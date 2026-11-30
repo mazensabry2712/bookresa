@@ -25,6 +25,22 @@ test('registered users can request a password reset link', function (): void {
     Notification::assertSentTo($user, ResetPassword::class);
 });
 
+test('users can open the password reset form with their email and token', function (): void {
+    $user = User::factory()->create([
+        'email' => 'reset@example.com',
+    ]);
+
+    $token = Password::createToken($user);
+
+    $this->get(route('password.reset', [
+        'token' => $token,
+        'email' => $user->email,
+    ]))
+        ->assertOk()
+        ->assertSee('name="token" value="'.$token.'"', false)
+        ->assertSee('name="email" type="email" value="'.$user->email.'"', false);
+});
+
 test('users can reset their password with a valid reset token', function (): void {
     $user = User::factory()->create([
         'email' => 'reset@example.com',
