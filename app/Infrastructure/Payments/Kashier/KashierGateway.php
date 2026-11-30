@@ -103,6 +103,192 @@ final class KashierGateway implements PaymentGateway
         );
     }
 
+    /**
+     * Reconcile an incoming webhook transaction against Kashier's server-side order record.
+     *
+     * The top-level webhook event is not part of the HMAC signature, so it is only
+     * accepted after the provider's transaction record confirms the operation.
+     *
+     * @param  array<string, mixed>  $webhookData
+     */
+    public function reconcileWebhookTransaction(
+        array $webhookData,
+        string $event,
+        string $expectedMerchantId,
+    ): PaymentGatewayResult {
+        $config = $this->platformSettings->kashierConfig();
+        $this->assertConfigured($config, ['secret_key']);
+
+        $merchantOrderId = trim((string) ($webhookData['merchantOrderId'] ?? ''));
+        $transactionId = trim((string) ($webhookData['transactionId'] ?? ''));
+        $orderReference = trim((string) ($webhookData['orderReference'] ?? ''));
+        $eventStatus = strtoupper(trim((string) ($webhookData['status'] ?? '')));
+        $eventAmountMinor = $this->amountToMinor($webhookData['amount'] ?? null);
+        $eventCurrency = strtoupper(trim((string) ($webhookData['currency'] ?? '')));
+
+        if (
+            $merchantOrderId === ''
+            || $transactionId === ''
+            || $orderReference === ''
+            || ! in_array($eventStatus, ['SUCCESS', 'FAILURE', 'PENDING'], true)
+            || ! preg_match('/^[A-Z]{3}$/', $eventCurrency)
+        ) {
+            throw new RuntimeException('Kashier webhook transaction identity is invalid.');
+        }
+
+        $response = $this->client()
+            ->withHeaders(['Authorization' => $config['secret_key']])
+            ->get('/v3/payment/orders', [
+                'search' => $merchantOrderId,
+                'limit' => 100,
+            ]);
+
+        if ($response->failed()) {
+            report(new RuntimeException('Kashier order reconciliation lookup failed.'));
+            throw new RuntimeException('Payment webhook could not be reconciled with Kashier.');
+        }
+
+        $orders = $response->json('data');
+
+        if (! is_array($orders) || ! array_is_list($orders)) {
+            throw new RuntimeException('Kashier returned an invalid order reconciliation response.');
+        }
+
+        $order = null;
+
+        foreach ($orders as $candidate) {
+            if (
+                is_array($candidate)
+                && trim((string) ($candidate['merchantOrderId'] ?? '')) === $merchantOrderId
+            ) {
+                $order = $candidate;
+
+                break;
+            }
+        }
+
+        if ($order === null) {
+            throw new RuntimeException('Kashier order reconciliation did not find the merchant order.');
+        }
+
+        $merchantId = trim((string) ($order['merchantId'] ?? ''));
+
+        if ($expectedMerchantId === '' || $merchantId !== trim($expectedMerchantId)) {
+            throw new RuntimeException('Kashier reconciled merchant account does not match the payment.');
+        }
+
+        if (trim((string) ($order['orderReference'] ?? '')) !== $orderReference) {
+            throw new RuntimeException('Kashier reconciled order reference does not match the webhook.');
+        }
+
+        $orderCurrency = strtoupper(trim((string) data_get($order, 'order.currency', '')));
+        $orderAmountMinor = $this->amountToMinor(data_get($order, 'order.amount'));
+
+        if ($orderCurrency !== $eventCurrency) {
+            throw new RuntimeException('Kashier reconciled order currency does not match the webhook.');
+        }
+
+        $transactions = $order['transactions'] ?? null;
+
+        if (! is_array($transactions) || ! array_is_list($transactions)) {
+            throw new RuntimeException('Kashier order reconciliation did not include transactions.');
+        }
+
+        $transaction = null;
+
+        foreach ($transactions as $candidate) {
+            if (
+                is_array($candidate)
+                && trim((string) ($candidate['transactionId'] ?? '')) === $transactionId
+            ) {
+                $transaction = $candidate;
+
+                break;
+            }
+        }
+
+        if ($transaction === null) {
+            throw new RuntimeException('Kashier transaction was not found in the reconciled order.');
+        }
+
+        $operation = strtolower(trim((string) ($transaction['operation'] ?? '')));
+        $transactionStatus = strtoupper(trim((string) ($transaction['status'] ?? '')));
+        $transactionCurrency = strtoupper(trim((string) ($transaction['currency'] ?? '')));
+        $transactionAmountMinor = $this->amountToMinor($transaction['amount'] ?? null);
+
+        if (
+            $operation !== strtolower(trim($event))
+            || $transactionStatus !== $eventStatus
+            || $transactionAmountMinor !== $eventAmountMinor
+            || $transactionCurrency !== $eventCurrency
+        ) {
+            throw new RuntimeException('Kashier webhook details do not match the provider transaction record.');
+        }
+
+        $totalRefundedAmountMinor = $this->amountToMinor($order['totalRefundedAmount'] ?? 0);
+
+        if ($totalRefundedAmountMinor > $orderAmountMinor) {
+            throw new RuntimeException('Kashier reported refunds above the original order amount.');
+        }
+
+        if (
+            in_array($operation, ['refund', 'partial_refund'], true)
+            && $transactionStatus === 'SUCCESS'
+            && ! array_key_exists('totalRefundedAmount', $order)
+        ) {
+            throw new RuntimeException('Kashier did not return the cumulative refunded amount.');
+        }
+
+        $refundedAmountMinor = $operation === 'reversal' && $transactionStatus === 'SUCCESS'
+            ? $orderAmountMinor
+            : $totalRefundedAmountMinor;
+
+        $mappedStatus = match (true) {
+            $transactionStatus === 'PENDING' => PaymentStatus::Processing,
+            $transactionStatus === 'FAILURE' => PaymentStatus::Failed,
+            in_array($operation, ['pay', 'capture'], true)
+                && $refundedAmountMinor >= $orderAmountMinor => PaymentStatus::Refunded,
+            in_array($operation, ['pay', 'capture', 'refund', 'partial_refund'], true)
+                && $transactionStatus === 'SUCCESS' => PaymentStatus::Paid,
+            $operation === 'authorize' && $transactionStatus === 'SUCCESS' => PaymentStatus::Processing,
+            in_array($operation, ['refund', 'partial_refund', 'reversal'], true)
+                && $transactionStatus === 'SUCCESS' => PaymentStatus::Refunded,
+            $operation === 'void' && $transactionStatus === 'SUCCESS' => PaymentStatus::Cancelled,
+            $operation === 'reject' && $transactionStatus === 'SUCCESS' => PaymentStatus::Failed,
+            default => PaymentStatus::Processing,
+        };
+
+        return new PaymentGatewayResult(
+            status: $mappedStatus,
+            providerReference: trim((string) ($order['sessionId'] ?? '')) ?: null,
+            method: isset($transaction['method'])
+                ? (string) $transaction['method']
+                : (isset($order['method']) ? (string) $order['method'] : null),
+            metadata: [
+                'kashier_event' => $operation,
+                'kashier_transaction_id' => $transactionId,
+                'kashier_merchant_order_id' => $merchantOrderId,
+                'kashier_order_reference' => $orderReference,
+                'kashier_status' => $transactionStatus,
+                'merchant_id' => $merchantId,
+                'merchant_order_id' => $merchantOrderId,
+                'amount' => data_get($order, 'order.amount'),
+                'currency' => $orderCurrency,
+                'order_amount_minor' => $orderAmountMinor,
+                'order_currency' => $orderCurrency,
+                'transaction_amount_minor' => $transactionAmountMinor,
+                'refunded_amount_minor' => $refundedAmountMinor,
+                'kashier_refund_status' => in_array($operation, ['refund', 'partial_refund'], true)
+                    ? $transactionStatus
+                    : null,
+                'transaction_response_code' => $transaction['transactionResponseCode'] ?? null,
+            ],
+            paidAt: in_array($operation, ['pay', 'capture'], true) && $transactionStatus === 'SUCCESS'
+                ? $this->parseDate($transaction['responseDate'] ?? $transaction['requestDate'] ?? null)
+                : null,
+        );
+    }
+
     public function verifyPayment(string $providerReference): PaymentGatewayResult
     {
         $config = $this->platformSettings->kashierConfig();
@@ -224,6 +410,23 @@ final class KashierGateway implements PaymentGateway
                 'refunded_amount_minor' => $amountMinor,
             ],
         );
+    }
+
+    private function amountToMinor(mixed $amount): int
+    {
+        if (! is_scalar($amount)) {
+            throw new RuntimeException('Kashier returned an invalid monetary amount.');
+        }
+
+        $value = trim((string) $amount);
+
+        if (! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
+            throw new RuntimeException('Kashier returned an invalid monetary amount.');
+        }
+
+        [$major, $minor] = array_pad(explode('.', $value, 2), 2, '');
+
+        return ((int) $major * 100) + (int) str_pad(substr($minor.'00', 0, 2), 2, '0');
     }
 
     private function client(): PendingRequest
