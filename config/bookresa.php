@@ -6,6 +6,11 @@ use App\Domain\Tenant\Services\CurrentTenant;
 return [
     'name' => env('BOOKRESA_NAME', 'BookResa'),
 
+    'super_admin' => [
+        'email' => env('BOOKRESA_SUPER_ADMIN_EMAIL', ''),
+        'password' => env('BOOKRESA_SUPER_ADMIN_PASSWORD', ''),
+    ],
+
     'locales' => [
         'en',
         'ar',

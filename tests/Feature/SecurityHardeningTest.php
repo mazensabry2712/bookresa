@@ -183,38 +183,13 @@ test('platform administrator grants and revocations are audited', function (): v
         ->and($revoked->properties['is_active'] ?? null)->toBeFalse();
 });
 
-test('platform admin seeder skips by default when bootstrap credentials are absent', function (): void {
-    $previousEmail = getenv('BOOKRESA_SUPER_ADMIN_EMAIL');
-    $previousPassword = getenv('BOOKRESA_SUPER_ADMIN_PASSWORD');
+test('platform admin seeder skips when bootstrap credentials are not configured', function (): void {
+    config([
+        'bookresa.super_admin.email' => '',
+        'bookresa.super_admin.password' => '',
+    ]);
 
-    putenv('BOOKRESA_SUPER_ADMIN_EMAIL=');
-    putenv('BOOKRESA_SUPER_ADMIN_PASSWORD=');
-    $_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'] = '';
-    $_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'] = '';
-    $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL'] = '';
-    $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD'] = '';
-
-    try {
-        app(PlatformAdminSeeder::class)->run();
-    } finally {
-        if ($previousEmail === false) {
-            putenv('BOOKRESA_SUPER_ADMIN_EMAIL');
-            unset($_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'], $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL']);
-        } else {
-            putenv('BOOKRESA_SUPER_ADMIN_EMAIL='.$previousEmail);
-            $_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'] = $previousEmail;
-            $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL'] = $previousEmail;
-        }
-
-        if ($previousPassword === false) {
-            putenv('BOOKRESA_SUPER_ADMIN_PASSWORD');
-            unset($_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'], $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD']);
-        } else {
-            putenv('BOOKRESA_SUPER_ADMIN_PASSWORD='.$previousPassword);
-            $_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $previousPassword;
-            $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $previousPassword;
-        }
-    }
+    app(PlatformAdminSeeder::class)->run();
 
     expect(User::query()->where('email', 'admin@bookresa.com')->exists())->toBeFalse();
 });
@@ -230,37 +205,12 @@ test('platform admin seeder never reactivates a revoked administrator', function
         'role' => 'super_admin',
     ]);
 
-    $previousEmail = getenv('BOOKRESA_SUPER_ADMIN_EMAIL');
-    $previousPassword = getenv('BOOKRESA_SUPER_ADMIN_PASSWORD');
+    config([
+        'bookresa.super_admin.email' => $email,
+        'bookresa.super_admin.password' => $password,
+    ]);
 
-    putenv('BOOKRESA_SUPER_ADMIN_EMAIL='.$email);
-    putenv('BOOKRESA_SUPER_ADMIN_PASSWORD='.$password);
-    $_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'] = $email;
-    $_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $password;
-    $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL'] = $email;
-    $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $password;
-
-    try {
-        app(PlatformAdminSeeder::class)->run();
-    } finally {
-        if ($previousEmail === false) {
-            putenv('BOOKRESA_SUPER_ADMIN_EMAIL');
-            unset($_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'], $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL']);
-        } else {
-            putenv('BOOKRESA_SUPER_ADMIN_EMAIL='.$previousEmail);
-            $_ENV['BOOKRESA_SUPER_ADMIN_EMAIL'] = $previousEmail;
-            $_SERVER['BOOKRESA_SUPER_ADMIN_EMAIL'] = $previousEmail;
-        }
-
-        if ($previousPassword === false) {
-            putenv('BOOKRESA_SUPER_ADMIN_PASSWORD');
-            unset($_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'], $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD']);
-        } else {
-            putenv('BOOKRESA_SUPER_ADMIN_PASSWORD='.$previousPassword);
-            $_ENV['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $previousPassword;
-            $_SERVER['BOOKRESA_SUPER_ADMIN_PASSWORD'] = $previousPassword;
-        }
-    }
+    app(PlatformAdminSeeder::class)->run();
 
     expect(PlatformAdmin::query()->where('user_id', $user->id)->value('is_active'))->toBeFalse();
 });

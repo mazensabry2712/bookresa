@@ -12,8 +12,8 @@ class PlatformAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = strtolower(trim((string) env('BOOKRESA_SUPER_ADMIN_EMAIL', '')));
-        $password = (string) env('BOOKRESA_SUPER_ADMIN_PASSWORD', '');
+        $email = strtolower(trim((string) config('bookresa.super_admin.email', '')));
+        $password = (string) config('bookresa.super_admin.password', '');
 
         if ($email === '' && $password === '') {
             $this->command?->info('Platform Super Admin bootstrap skipped; configure explicit credentials to create the initial account.');
