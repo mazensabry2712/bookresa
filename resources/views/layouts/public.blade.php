@@ -6,20 +6,24 @@
     <meta name="theme-color" content="#101B31">
 
     @php
-        $homeCanonical = route('home').'?locale='.app()->getLocale();
-        $homeAlternates = collect(config('bookresa.locales', ['en', 'ar']))
+        $pageTitle = trim((string) $__env->yieldContent('seo_title'));
+        $pageDescription = trim((string) $__env->yieldContent('seo_description'));
+        $pageUrl = request()->url();
+        $pageCanonical = $pageUrl.'?locale='.app()->getLocale();
+        $pageAlternates = collect(config('bookresa.locales', ['en', 'ar']))
             ->map(fn (string $locale): array => [
                 'locale' => $locale,
-                'url' => route('home').'?locale='.$locale,
+                'url' => $pageUrl.'?locale='.$locale,
             ])
             ->all();
+        $seoDescription = $pageDescription !== '' ? $pageDescription : __('app.home_ui.meta_description');
     @endphp
 
     <x-seo
-        :title="__('app.home_ui.meta_title')"
-        :description="__('app.home_ui.meta_description')"
-        :canonical="$homeCanonical"
-        :alternates="$homeAlternates"
+        :title="$pageTitle !== '' ? $pageTitle : __('app.home_ui.meta_title')"
+        :description="$seoDescription"
+        :canonical="$pageCanonical"
+        :alternates="$pageAlternates"
         :og-image="asset('logo.png')"
         :json-ld="[
             '@context' => 'https://schema.org',
@@ -27,12 +31,13 @@
             'name' => config('bookresa.name', 'BookResa'),
             'applicationCategory' => 'BusinessApplication',
             'operatingSystem' => 'Web',
-            'description' => __('app.home_ui.meta_description'),
-            'url' => $homeCanonical,
+            'description' => $seoDescription,
+            'url' => $pageCanonical,
         ]"
     />
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('public.partials.styles')
     @stack('styles')
 </head>
 <body class="br-public-page min-h-screen antialiased">
@@ -44,10 +49,12 @@
             </a>
 
             <nav class="br-primary-nav hidden lg:flex" aria-label="{{ __('app.home_ui.primary_navigation') }}">
-                <a href="#how-it-works">{{ __('app.home_ui.how_it_works') }}</a>
-                <a href="#features">{{ __('app.home_ui.features') }}</a>
-                <a href="#for-businesses">{{ __('app.home_ui.for_businesses') }}</a>
-                <a href="#faq">{{ __('app.home_ui.faq') }}</a>
+
+                <a href="{{ route('features') }}" aria-current="{{ request()->routeIs('features') ? 'page' : 'false' }}">{{ __('public.nav.product') }}</a>
+                <a href="{{ route('solutions') }}" aria-current="{{ request()->routeIs('solutions') ? 'page' : 'false' }}">{{ __('public.nav.solutions') }}</a>
+                <a href="{{ route('about') }}" aria-current="{{ request()->routeIs('about') ? 'page' : 'false' }}">{{ __('public.nav.about') }}</a>
+                <a href="{{ route('contact') }}" aria-current="{{ request()->routeIs('contact') ? 'page' : 'false' }}">{{ __('public.nav.contact') }}</a>
+                <a href="{{ route('home') }}#faq">{{ __('public.nav.faq') }}</a>
             </nav>
 
             <div class="br-header-actions hidden lg:flex">
@@ -72,11 +79,13 @@
         <div id="bookresa-public-menu" class="br-mobile-menu hidden" data-bookresa-public-menu-panel aria-hidden="true">
             <div class="br-mobile-menu-inner">
                 <nav class="br-mobile-nav" aria-label="{{ __('app.home_ui.primary_navigation') }}">
-                    <a href="#how-it-works">{{ __('app.home_ui.how_it_works') }}</a>
-                    <a href="#features">{{ __('app.home_ui.features') }}</a>
-                    <a href="#for-businesses">{{ __('app.home_ui.for_businesses') }}</a>
-                    <a href="#faq">{{ __('app.home_ui.faq') }}</a>
-                </nav>
+
+                <a href="{{ route('features') }}" aria-current="{{ request()->routeIs('features') ? 'page' : 'false' }}">{{ __('public.nav.product') }}</a>
+                <a href="{{ route('solutions') }}" aria-current="{{ request()->routeIs('solutions') ? 'page' : 'false' }}">{{ __('public.nav.solutions') }}</a>
+                <a href="{{ route('about') }}" aria-current="{{ request()->routeIs('about') ? 'page' : 'false' }}">{{ __('public.nav.about') }}</a>
+                <a href="{{ route('contact') }}" aria-current="{{ request()->routeIs('contact') ? 'page' : 'false' }}">{{ __('public.nav.contact') }}</a>
+                <a href="{{ route('home') }}#faq">{{ __('public.nav.faq') }}</a>
+            </nav>
                 <div class="br-mobile-menu-bottom">
                     <div class="flex items-center gap-2">
                         <x-locale-switcher />
@@ -102,7 +111,7 @@
     @yield('content')
 
     <footer class="br-site-footer">
-        <div class="br-footer-main">
+        <div class="br-footer-main br-footer-columns">
             <div class="br-footer-brand-block">
                 <a href="{{ route('home') }}" class="br-footer-brand" aria-label="BookResa">
                     <img src="{{ asset('logo.png') }}" alt="BookResa" width="707" height="353" loading="lazy" decoding="async" class="br-logo-light">
@@ -110,17 +119,27 @@
                 </a>
                 <p>{{ __('app.home_ui.footer_text') }}</p>
             </div>
-            <div class="br-footer-links">
-                <a href="#how-it-works">{{ __('app.home_ui.how_it_works') }}</a>
-                <a href="#features">{{ __('app.home_ui.features') }}</a>
-                <a href="#faq">{{ __('app.home_ui.faq') }}</a>
+            <div class="br-footer-group">
+                <h2>{{ __('public.footer.product') }}</h2>
+                <a href="{{ route('features') }}">{{ __('public.nav.product') }}</a>
+                <a href="{{ route('solutions') }}">{{ __('public.nav.solutions') }}</a>
+                <a href="{{ route('home') }}#how-it-works">{{ __('app.home_ui.how_it_works') }}</a>
+                <a href="{{ route('home') }}#faq">{{ __('public.nav.faq') }}</a>
+            </div>
+            <div class="br-footer-group">
+                <h2>{{ __('public.footer.company') }}</h2>
+                <a href="{{ route('about') }}">{{ __('public.footer.about') }}</a>
+                <a href="{{ route('contact') }}">{{ __('public.footer.contact') }}</a>
+            </div>
+            <div class="br-footer-group">
+                <h2>{{ __('public.footer.workspace') }}</h2>
                 <a href="{{ route('login') }}">{{ __('app.home_ui.login') }}</a>
                 <a href="{{ route('register') }}">{{ __('app.home_ui.get_started') }}</a>
             </div>
         </div>
         <div class="br-footer-bottom">
-            <span>© {{ now()->year }} BookResa. {{ __('app.home_ui.footer_text') }}</span>
-            <span class="br-footer-note">{{ app()->getLocale() === 'ar' ? 'مصمم لإدارة أفضل، كل يوم.' : 'Designed for better operations, every day.' }}</span>
+            <span>© {{ now()->year }} BookResa. {{ __('public.footer.rights') }}</span>
+            <span class="br-footer-note">{{ __('public.footer.tagline') }}</span>
         </div>
     </footer>
 

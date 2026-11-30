@@ -12,14 +12,16 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml',
+            'bookresa:sitemap:xml:v2',
             now()->addMinutes(10),
             function (): string {
-                $urls = collect([
-                    [
-                        'loc' => route('home'),
-                    ],
-                ]);
+                $urls = collect();
+
+                foreach (['home', 'features', 'solutions', 'about', 'contact'] as $routeName) {
+                    foreach (config('bookresa.locales', ['en', 'ar']) as $locale) {
+                        $urls->push(['loc' => route($routeName).'?locale='.$locale]);
+                    }
+                }
 
                 Tenant::query()
                     ->where('status', TenantStatus::Active)
