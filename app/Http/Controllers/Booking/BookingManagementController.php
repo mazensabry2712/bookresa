@@ -172,6 +172,7 @@ class BookingManagementController
                 $staff,
                 $request->filled('notes') ? $request->string('notes')->toString() : null,
                 $existingCustomer,
+                $request->validated('payment_method'),
             );
 
             return to_route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking])
@@ -310,14 +311,30 @@ class BookingManagementController
             'service',
             'staff',
             'payments' => fn ($query) => $query->latest('id'),
+            'cashMovements' => fn ($query) => $query->with('recordedBy')->latest('recorded_at'),
             'statusHistory' => fn ($query) => $query->with('changedBy')->latest('created_at'),
         ]);
+
+        $cashLedger = app(BookingCashCommissionLedger::class);
+        $cashNetCollectedMinor = $cashLedger->netCollectedForBooking($booking);
+        $cashRemainingMinor = max(
+            0,
+            (int) ($booking->service_price_minor_snapshot ?? 0) - $cashNetCollectedMinor,
+        );
+        $cashAllocation = BookingCommissionAllocation::query()
+            ->where('booking_id', $booking->getKey())
+            ->first();
 
         return view('booking.management.show', [
             'tenant' => $activeTenant,
             'booking' => $booking,
             'timezone' => $this->timezone($activeTenant),
             'staffMembers' => StaffProfile::query()->where('status', 'active')->orderBy('display_name')->get(['id', 'display_name']),
+            'cashNetCollectedMinor' => $cashNetCollectedMinor,
+            'cashRemainingMinor' => $cashRemainingMinor,
+            'cashCommissionDueMinor' => $cashAllocation !== null
+                ? $cashLedger->commissionDue($cashAllocation, $cashNetCollectedMinor)
+                : 0,
         ]);
     }
 
