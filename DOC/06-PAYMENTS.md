@@ -88,3 +88,8 @@ The requested target policy is a 1,000-booking free allowance per workspace per 
 The current code still bases eligibility on customer-profile ordinal, may inherit the active subscription's included-customer limit, and defaults to 5%. Cash bookings bypass online gateway checkout, while the current workspace payout view is a manual settlement ledger, not an automatic transfer integration. Do not enable live charges on the assumption that the target policy or marketplace split settlement exists.
 
 See [DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md](21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) for the current audit, required code touchpoints, cash/online funds model, ledger design, provider approval, test matrix, migration safety, and implementation phases. Keep this document in sync when that implementation is delivered.
+
+
+## Workspace cash collection and cash commission remittance
+
+Cash bookings use a separate workspace cash ledger and do not create Kashier `Payment` records. Workspace users record each customer cash collection or refund as an immutable event; booking paid/partially-paid/refunded status is derived from the net amount collected. Cash commission is calculated only on cash actually retained by the workspace, using the immutable monthly booking allocation. Finance records receipt of that commission only after an external transfer has been completed and its reference is supplied. This remains a manual ledger, not an automated transfer. Cash receivables and remittances are kept separate from online payment commissions and workspace payouts.

@@ -500,3 +500,15 @@ Not implemented at this baseline:
 - [ ] Production deployment of the new model.
 
 **End of document.**
+
+## Cash collection and commission receivables implementation (2026-11-30)
+
+The following cash path is implemented separately from gateway payments:
+
+- Workspace users can record customer cash collections and refunds against a booking explicitly marked `cash`. Each movement is an immutable, tenant-scoped entry with actor, timestamp and optional receipt reference.
+- Booking payment status is derived from net cash collected against the saved service price. Collections cannot exceed the remaining balance; refunds cannot exceed cash actually collected.
+- Cash commission receivables are calculated from the booking's immutable monthly allocation and net customer cash actually retained. They do not create fake `Payment` rows and do not enter the online workspace payout balance.
+- Finance Admin records a commission remittance only after an external transfer is completed and its reference is entered. A separate remittance-refund event records money actually returned to the workspace. An over-remittance after a later customer cash refund is displayed as a workspace credit; it is not silently netted against unrelated online payouts.
+- These entries are manual confirmations, not automated bank transfers. Verify transfer references and the cash ledger in production before closing the operational finance release gate.
+
+The migrations are `2026_11_30_210001_create_booking_cash_movements_table` and `2026_11_30_210002_create_booking_commission_remittances_table`. Automated feature tests cover tenant isolation, collection/refund limits, partial/full balances, remittance limits and audit metadata. This change has not been deployed to production.

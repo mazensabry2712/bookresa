@@ -175,6 +175,112 @@
                         @endforelse
                     </div>
                 </article>
+
+                @if ($booking->payment_method === 'cash')
+                    <article class="br-panel p-5 sm:p-6">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.cash_ledger') }}</p>
+                                <h3 class="mt-2 text-lg font-bold text-slate-950 dark:text-white">{{ __('app.booking_ui.cash_received') }}</h3>
+                                <p class="mt-1 text-xs text-slate-500">{{ __('app.booking_ui.cash_ledger_help') }}</p>
+                            </div>
+                            <div class="text-end">
+                                <p class="text-xs text-slate-500">{{ __('app.booking_ui.net_cash_collected') }}</p>
+                                <p class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ number_format($cashNetCollectedMinor / 100, 2) }} {{ $serviceCurrency }}</p>
+                            </div>
+                        </div>
+
+                        @if ($cashCommissionDueMinor > 0)
+                            <p class="mt-3 rounded-xl br-surface-soft px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                                {{ __('app.booking_ui.cash_commission_snapshot') }}:
+                                <strong>{{ number_format($cashCommissionDueMinor / 100, 2) }} {{ $serviceCurrency }}</strong>
+                            </p>
+                        @endif
+
+                        <div class="mt-4 space-y-2">
+                            @forelse ($booking->cashMovements as $movement)
+                                <div class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-900 dark:text-white">
+                                            {{ $movement->type === 'collection' ? __('app.booking_ui.cash_collection') : __('app.booking_ui.cash_refund') }}
+                                            <span class="ms-1 font-mono text-[11px] text-slate-400">{{ $movement->reference }}</span>
+                                        </p>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            {{ $movement->recorded_at?->setTimezone($timezone)->format('d M Y, H:i') }}
+                                            @if ($movement->recordedBy) · {{ $movement->recordedBy->name }} @endif
+                                        </p>
+                                        @if ($movement->external_reference)
+                                            <p class="mt-1 break-all text-xs text-slate-500">{{ __('app.booking_ui.cash_external_reference') }}: {{ $movement->external_reference }}</p>
+                                        @endif
+                                        @if ($movement->notes)
+                                            <p class="mt-1 text-xs text-slate-500">{{ $movement->notes }}</p>
+                                        @endif
+                                    </div>
+                                    <p class="font-bold {{ $movement->type === 'refund' ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300' }}">
+                                        {{ $movement->type === 'refund' ? '−' : '+' }}{{ number_format($movement->amount_minor / 100, 2) }} {{ $movement->currency }}
+                                    </p>
+                                </div>
+                            @empty
+                                <p class="text-sm text-slate-500">{{ __('app.booking_ui.no_cash_movements') }}</p>
+                            @endforelse
+                        </div>
+
+                        @error('cash')
+                            <p class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{{ $message }}</p>
+                        @enderror
+
+                        @can('bookings.update')
+                            @if (in_array($status, ['confirmed', 'completed'], true) && $cashRemainingMinor > 0)
+                                <form method="POST" action="{{ route('booking.management.cash-movements.store', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" class="mt-5 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                                    @csrf
+                                    <input type="hidden" name="type" value="collection">
+                                    <p class="text-sm font-bold text-slate-900 dark:text-white">{{ __('app.booking_ui.record_cash_collection') }}</p>
+                                    <p class="text-xs text-slate-500">{{ __('app.booking_ui.cash_remaining') }}: {{ number_format($cashRemainingMinor / 100, 2) }} {{ $serviceCurrency }}</p>
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <label>
+                                            <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.amount') }} · {{ $serviceCurrency }}</span>
+                                            <input name="amount" type="number" min="0.01" max="{{ number_format($cashRemainingMinor / 100, 2, '.', '') }}" step="0.01" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                        <label>
+                                            <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.cash_external_reference') }}</span>
+                                            <input name="external_reference" maxlength="128" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                    </div>
+                                    <label class="block">
+                                        <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.notes') }}</span>
+                                        <input name="notes" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <button class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white">{{ __('app.booking_ui.record_cash_collection') }}</button>
+                                </form>
+                            @endif
+
+                            @if ($cashNetCollectedMinor > 0 && in_array($status, ['confirmed', 'completed', 'cancelled', 'no_show'], true))
+                                <form method="POST" action="{{ route('booking.management.cash-movements.store', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" class="mt-5 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                                    @csrf
+                                    <input type="hidden" name="type" value="refund">
+                                    <p class="text-sm font-bold text-slate-900 dark:text-white">{{ __('app.booking_ui.record_cash_refund') }}</p>
+                                    <p class="text-xs text-slate-500">{{ __('app.booking_ui.cash_refundable') }}: {{ number_format($cashNetCollectedMinor / 100, 2) }} {{ $serviceCurrency }}</p>
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <label>
+                                            <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.amount') }} · {{ $serviceCurrency }}</span>
+                                            <input name="amount" type="number" min="0.01" max="{{ number_format($cashNetCollectedMinor / 100, 2, '.', '') }}" step="0.01" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                        <label>
+                                            <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.cash_external_reference') }}</span>
+                                            <input name="external_reference" maxlength="128" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                    </div>
+                                    <label class="block">
+                                        <span class="mb-1 block text-xs font-semibold text-slate-500">{{ __('app.booking_ui.notes') }}</span>
+                                        <input name="notes" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <button class="w-full rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 dark:border-rose-900 dark:text-rose-300">{{ __('app.booking_ui.record_cash_refund') }}</button>
+                                </form>
+                            @endif
+                        @endcan
+                    </article>
+                @endif
+
                 <article class="br-panel p-5 sm:p-6">
                     <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.customer') }}</p>
                     <div class="mt-4 flex items-start gap-4">

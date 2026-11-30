@@ -148,6 +148,16 @@
                             <span data-bookresa-booking-staff-help class="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.booking_ui.staff_help') }}</span>
                             @error('staff_id')<p class="mt-1.5 text-sm font-semibold text-rose-600">{{ $message }}</p>@enderror
                         </label>
+
+                        <label class="md:col-span-2">
+                            <span class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-200">{{ __('app.booking_ui.payment_method') }}</span>
+                            <select name="payment_method" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm outline-none focus:border-brand-indigo dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                                <option value="cash" @selected(old('payment_method', 'cash') === 'cash')>{{ __('app.booking_ui.cash_at_business') }}</option>
+                                <option value="online" @selected(old('payment_method') === 'online')>{{ __('app.booking_ui.online_payment') }}</option>
+                            </select>
+                            <span class="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.booking_ui.cash_method_help') }}</span>
+                            @error('payment_method')<p class="mt-1.5 text-sm font-semibold text-rose-600">{{ $message }}</p>@enderror
+                        </label>
                     </div>
                 </section>
 

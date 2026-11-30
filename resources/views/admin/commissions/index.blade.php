@@ -138,8 +138,81 @@
         </section>
 
         <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <h2 class="font-semibold">{{ __('Cash commission receivables') }}</h2>
+            <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('Cash customer collections are recorded by the workspace. This ledger calculates the commission due from net cash actually collected; transfers are recorded only after an external bank/provider reference is confirmed.') }}</p>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full min-w-[980px] text-start text-sm">
+                    <thead class="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800">
+                        <tr>
+                            <th class="py-3 pe-3 font-semibold">{{ __('Workspace / booking') }}</th>
+                            <th class="py-3 pe-3 font-semibold">{{ __('Month ordinal') }}</th>
+                            <th class="py-3 pe-3 font-semibold">{{ __('Cash collected') }}</th>
+                            <th class="py-3 pe-3 font-semibold">{{ __('Commission due') }}</th>
+                            <th class="py-3 pe-3 font-semibold">{{ __('Net remitted') }}</th>
+                            <th class="py-3 font-semibold">{{ __('Outstanding / credit') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @forelse ($cashReceivables as $receivable)
+                            <tr>
+                                <td class="py-3 pe-3">
+                                    <p class="font-semibold">{{ $receivable['tenant_name'] }}</p>
+                                    <p class="text-xs text-slate-500">{{ $receivable['booking_reference'] }} · {{ $receivable['customer_name'] }}</p>
+                                </td>
+                                <td class="py-3 pe-3">#{{ number_format($receivable['booking_ordinal']) }}</td>
+                                <td class="py-3 pe-3">{{ number_format($receivable['collected_minor'] / 100, 2) }} {{ $receivable['currency'] }}</td>
+                                <td class="py-3 pe-3">{{ number_format($receivable['commission_due_minor'] / 100, 2) }} {{ $receivable['currency'] }}</td>
+                                <td class="py-3 pe-3">{{ number_format($receivable['remitted_minor'] / 100, 2) }} {{ $receivable['currency'] }}</td>
+                                <td class="py-3 pe-3 font-semibold">
+                                    @if ($receivable['outstanding_minor'] >= 0)
+                                        {{ number_format($receivable['outstanding_minor'] / 100, 2) }} {{ $receivable['currency'] }}
+                                    @else
+                                        {{ __('Credit to workspace') }}: {{ number_format(abs($receivable['outstanding_minor']) / 100, 2) }} {{ $receivable['currency'] }}
+                                    @endif
+                                </td>
+                            </tr>
+                            @if ($receivable['outstanding_minor'] > 0 || $receivable['remitted_minor'] > 0)
+                                <tr>
+                                    <td colspan="6" class="pb-4">
+                                        <div class="grid gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60 md:grid-cols-2">
+                                            @if ($receivable['outstanding_minor'] > 0)
+                                                <form method="POST" action="{{ route('admin.commissions.cash-remittances.store', $receivable['allocation_id']) }}" class="space-y-2">
+                                                    @csrf
+                                                    <input type="hidden" name="type" value="received">
+                                                    <p class="text-xs font-bold">{{ __('Record cash commission remittance received') }}</p>
+                                                    <input name="amount" type="number" min="0.01" max="{{ number_format($receivable['outstanding_minor'] / 100, 2, '.', '') }}" step="0.01" required placeholder="{{ __('Amount') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <input name="external_reference" required maxlength="128" placeholder="{{ __('External transfer reference') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <input name="notes" maxlength="2000" placeholder="{{ __('Notes') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <button class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900">{{ __('Record received') }}</button>
+                                                </form>
+                                            @endif
+                                            @if ($receivable['remitted_minor'] > 0)
+                                                <form method="POST" action="{{ route('admin.commissions.cash-remittances.store', $receivable['allocation_id']) }}" class="space-y-2">
+                                                    @csrf
+                                                    <input type="hidden" name="type" value="refunded">
+                                                    <p class="text-xs font-bold">{{ __('Record commission returned to workspace') }}</p>
+                                                    <input name="amount" type="number" min="0.01" max="{{ number_format($receivable['remitted_minor'] / 100, 2, '.', '') }}" step="0.01" required placeholder="{{ __('Amount') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <input name="external_reference" required maxlength="128" placeholder="{{ __('External transfer reference') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <input name="notes" maxlength="2000" placeholder="{{ __('Notes') }}" class="w-full rounded-lg border-slate-300 px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                    <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold dark:border-slate-700">{{ __('Record refund') }}</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
+                        @empty
+                            <tr><td colspan="6" class="py-8 text-center text-slate-500">{{ __('No cash commission receivables yet.') }}</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4">{{ $cashReceivables->links() }}</div>
+        </section>
+
+        <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
             <h2 class="font-semibold">{{ __('Centralized commission ledger') }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ __('Online payment entries are reconciled to the confirmed booking’s monthly allocation. Cash commission receivables are not yet collected or reconciled by this ledger.') }}</p>
+            <p class="mt-1 text-sm text-slate-500">{{ __('Online payment entries are reconciled to the confirmed booking’s monthly allocation. Cash commission receivables are tracked separately above.') }}</p>
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full min-w-[760px] text-start text-sm">
                     <thead class="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-800">
