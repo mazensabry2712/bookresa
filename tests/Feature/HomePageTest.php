@@ -4,6 +4,13 @@ test('public home page renders the BookResa product home', function (): void {
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('BookResa')
+        ->assertSee('br-marketing', false)
+        ->assertSee('br-hero-grid', false)
+        ->assertSee('br-window', false)
+        ->assertSee('br-workflow-grid', false)
+        ->assertSee('br-features-grid', false)
+        ->assertSee('br-booking-preview', false)
+        ->assertSee('br-trust-list', false)
         ->assertSee('Start free')
         ->assertSee('A simpler way to run your bookings.')
         ->assertSee('Customer booking')
@@ -29,5 +36,7 @@ test('public home page supports Arabic navigation and copy', function (): void {
         ->assertSee('طريقة أبسط لإدارة حجوزاتك.')
         ->assertSee('حجز العميل')
         ->assertSee('اجعل الحجز بسيطًا من جهة العميل أيضًا.')
-        ->assertSee('أهم الأسئلة عن BookResa.');
+        ->assertSee('أهم الأسئلة عن BookResa.')
+        ->assertSee('br-hero-grid', false)
+        ->assertSee('br-booking-preview', false);
 });
