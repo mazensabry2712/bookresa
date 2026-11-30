@@ -87,6 +87,7 @@ test('platform finance admin can reserve and reconcile a payout without exceedin
     PlatformAdmin::query()->create([
         'user_id' => $admin->id,
         'is_active' => true,
+        'role' => 'finance_admin',
     ]);
     app(CurrentTenant::class)->clear();
 
