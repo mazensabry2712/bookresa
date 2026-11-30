@@ -25,6 +25,18 @@ Use a supported PHP 8.4 CLI and web runtime. Do not assume the default php comma
 
 Production should have HTTPS, secure cookies, OPcache, optimized Composer autoloading, supervised queue workers, a running scheduler, retained logs and tested backups. Redis is recommended for shared cache/locks/queue where the host supports it; do not claim Redis is active merely because the application is Redis-ready.
 
+## Current Hostinger profile
+
+The last verified BookResa shared-host profile (checked 2026-11-30) is:
+
+- Application checkout/document root: `~/domains/bookresa.com/public_html`.
+- PHP 8.4 CLI: `/opt/alt/php84/usr/bin/php`. Verify it with `/opt/alt/php84/usr/bin/php -v` before Artisan or Composer operations.
+- Node.js/npm are not available in the Hostinger shell. Build Vite assets in CI or another controlled release environment, then deploy the generated `public/build` output. Do not run `npm ci` or `npm run build` on this host.
+- Preserve host-managed `.htaccess`, uploads, and any untracked production files discovered during preflight. Never use blanket cleanup or `rsync --delete` until every affected path has been reviewed and backed up.
+- Do not run production seeders. Seed data belongs to local development or an explicitly approved non-production environment.
+
+These details are an operational baseline, not proof that the live host still has the same checkout or runtime. Re-verify them over SSH for every release.
+
 ## Pre-deployment safety gate
 
 Before touching production:
