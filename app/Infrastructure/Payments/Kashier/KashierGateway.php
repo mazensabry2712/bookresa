@@ -130,8 +130,8 @@ final class KashierGateway implements PaymentGateway
             $merchantOrderId === ''
             || $transactionId === ''
             || $orderReference === ''
-            || ! in_array($eventStatus, ['SUCCESS', 'FAILURE', 'PENDING'], true)
-            || ! preg_match('/^[A-Z]{3}$/', $eventCurrency)
+            || !in_array($eventStatus, ['SUCCESS', 'FAILURE', 'PENDING'], true)
+            || !preg_match('/^[A-Z]{3}$/', $eventCurrency)
         ) {
             throw new RuntimeException('Kashier webhook transaction identity is invalid.');
         }
@@ -150,7 +150,7 @@ final class KashierGateway implements PaymentGateway
 
         $orders = $response->json('data');
 
-        if (! is_array($orders) || ! array_is_list($orders)) {
+        if (!is_array($orders) || !array_is_list($orders)) {
             throw new RuntimeException('Kashier returned an invalid order reconciliation response.');
         }
 
@@ -190,7 +190,7 @@ final class KashierGateway implements PaymentGateway
 
         $transactions = $order['transactions'] ?? null;
 
-        if (! is_array($transactions) || ! array_is_list($transactions)) {
+        if (!is_array($transactions) || !array_is_list($transactions)) {
             throw new RuntimeException('Kashier order reconciliation did not include transactions.');
         }
 
@@ -240,7 +240,7 @@ final class KashierGateway implements PaymentGateway
         if (
             in_array($operation, ['refund', 'partial_refund'], true)
             && $transactionSucceeded
-            && ! array_key_exists('totalRefundedAmount', $order)
+            && !array_key_exists('totalRefundedAmount', $order)
         ) {
             throw new RuntimeException('Kashier did not return the cumulative refunded amount.');
         }
@@ -430,13 +430,13 @@ final class KashierGateway implements PaymentGateway
 
     private function amountToMinor(mixed $amount): int
     {
-        if (! is_scalar($amount)) {
+        if (!is_scalar($amount)) {
             throw new RuntimeException('Kashier returned an invalid monetary amount.');
         }
 
         $value = trim((string) $amount);
 
-        if (! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
+        if (!preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
             throw new RuntimeException('Kashier returned an invalid monetary amount.');
         }
 
