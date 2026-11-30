@@ -1,28 +1,38 @@
 # BookResa — Production Readiness Runbook
 
-**Snapshot date:** 2026-11-30  
-**Reviewed source commit:** 09060f8497da787c770a53400e28c76e57a3ba8e
+**Snapshot date:** 2026-12-01  
+**Reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24`  
+**Production evidence last checked:** 2026-11-30
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
 ## Latest verified CI gate
 
-GitHub Actions [run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124) completed successfully on commit 09060f8497da787c770a53400e28c76e57a3ba8e on 2026-11-30:
+GitHub Actions [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) completed successfully on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` on 2026-11-30:
 
-- **445 passed**
+- **450 passed**
 - **1 skipped**
-- **2,156 assertions**
+- **2,204 assertions**
 - PHPStan static analysis passed.
 - PHP syntax scan passed.
 - Changed-file Pint check passed.
 - npm audit with high-severity threshold passed.
 - Vite production build passed.
 
-The workflow uses PHP 8.4 and Node 24. Pint is run against changed PHP files for the commit; this is not a whole-repository formatting certification.
+The workflow used PHP 8.4 and Node 24. Pint checks changed PHP files for that run; this is not a whole-repository formatting certification.
 
-**What this proves:** the checked-in commit passed the configured automated CI workflow.
+**Coverage boundary:** this successful workflow predates the later public marketing-page redesign on `main`. No successful CI run has been verified for the current documentation-maintenance head. Run the full workflow and complete browser QA before deploying the newer source.
 
-**What this does not prove:** production is running this SHA; any migration has run on the live database; Redis, OPcache, queues or scheduler are healthy; a real Kashier payment/refund succeeded; or backups can be restored.
+**What this proves:** commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` passed the configured automated CI workflow.
+
+**What this does not prove:** the newer `main` head passed CI; production is running that newer source; any migration has run on the live database; Redis, OPcache, queues or scheduler are healthy; a real Kashier payment/refund succeeded; or backups can be restored.
+
+## Last recorded deployment checkpoint
+
+- Application: [https://bookresa.com/](https://bookresa.com/)
+- Last recorded Hostinger deployed SHA: `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30).
+- The subsequent public marketing-page redesign is present in `main` but is not included in that recorded production release.
+- Reconfirm the live SHA and migration table over SSH before acting on this snapshot. The record above is not a live server query.
 
 ## Current source-code status
 
