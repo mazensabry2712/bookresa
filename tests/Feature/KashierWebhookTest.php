@@ -241,8 +241,7 @@ test('signed Kashier success webhook accepts the official payload and reconciles
         ->and($booking->fresh()->payment_status)->toBe(BookingPaymentStatus::Paid)
         ->and(PaymentWebhookEvent::query()->count())->toBe(1);
 
-    Http::assertSent(fn ($request): bool =>
-        $request->url() === 'https://test-api.kashier.io/v3/payment/orders?search=PAY-WEBHOOK-001&limit=100'
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://test-api.kashier.io/v3/payment/orders?search=PAY-WEBHOOK-001&limit=100'
         && $request->header('Authorization')[0] === 'secret-key'
     );
 });
@@ -595,7 +594,6 @@ test('Kashier webhook rejects a provider order linked to a different local sessi
     expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
         ->and(PaymentWebhookEvent::query()->count())->toBe(0);
 });
-
 
 test('Kashier webhook order ID must match the verified payment session', function (): void {
     $tenant = webhookTenant('webhook-order-id-mismatch');

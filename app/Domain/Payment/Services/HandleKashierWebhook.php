@@ -45,7 +45,8 @@ final class HandleKashierWebhook
         private readonly SyncBookingPaymentStatus $bookingPaymentSync,
         private readonly SyncSubscriptionPaymentStatus $subscriptionPaymentSync,
         private readonly PlatformSettings $platformSettings,
-    ) {}
+    ) {
+    }
 
     /**
      * @param  array<string, mixed>  $payload
@@ -54,16 +55,16 @@ final class HandleKashierWebhook
     {
         $data = $payload['data'] ?? null;
 
-        if (! is_array($data)) {
+        if (!is_array($data)) {
             throw new RuntimeException('Invalid Kashier webhook payload.');
         }
 
         $signatureKeys = $data['signatureKeys'] ?? null;
 
         if (
-            ! is_array($signatureKeys)
-            || ! array_is_list($signatureKeys)
-            || array_filter($signatureKeys, static fn ($key): bool => ! is_string($key)) !== []
+            !is_array($signatureKeys)
+            || !array_is_list($signatureKeys)
+            || array_filter($signatureKeys, static fn ($key): bool => !is_string($key)) !== []
             || count($signatureKeys) !== count(array_unique($signatureKeys))
         ) {
             throw new RuntimeException('Kashier webhook signature keys are invalid.');
@@ -79,11 +80,11 @@ final class HandleKashierWebhook
         $status = strtoupper(trim((string) ($data['status'] ?? '')));
 
         if (
-            ! in_array($event, self::SUPPORTED_EVENTS, true)
+            !in_array($event, self::SUPPORTED_EVENTS, true)
             || $transactionId === ''
             || $merchantOrderId === ''
             || trim((string) ($data['kashierOrderId'] ?? '')) === ''
-            || ! in_array($status, ['SUCCESS', 'FAILURE', 'PENDING'], true)
+            || !in_array($status, ['SUCCESS', 'FAILURE', 'PENDING'], true)
         ) {
             throw new RuntimeException('Kashier webhook payload is missing required fields.');
         }
@@ -91,7 +92,7 @@ final class HandleKashierWebhook
         $kashierConfig = $this->platformSettings->kashierConfig();
         $apiKey = (string) ($kashierConfig['api_key'] ?? '');
 
-        if (! $this->verifier->verify($data, $signature, $apiKey)) {
+        if (!$this->verifier->verify($data, $signature, $apiKey)) {
             throw new LogicException('Invalid Kashier webhook signature.');
         }
 
@@ -193,7 +194,7 @@ final class HandleKashierWebhook
                         ], true)
                         || (
                             $lockedPayment->status === PaymentStatus::Paid
-                            && ! in_array($targetStatus, [PaymentStatus::Paid, PaymentStatus::Refunded], true)
+                            && !in_array($targetStatus, [PaymentStatus::Paid, PaymentStatus::Refunded], true)
                         )
                     ) {
                         $targetStatus = $lockedPayment->status;
