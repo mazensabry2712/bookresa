@@ -508,6 +508,7 @@ return [
         'proof_growth' => 'العملاء',
         'proof_growth_text' => 'احتفظ بملف عميل واحد وسجل حجوزاته.',
         'preview_label' => 'حجز العميل',
+        'preview_selected' => 'تم الاختيار',
         'preview_title' => 'اختر الموعد',
         'preview_bookings' => 'اليوم',
         'preview_staff' => 'الموظفون',
