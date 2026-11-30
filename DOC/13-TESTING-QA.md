@@ -30,9 +30,9 @@ Success/failure/pending, invalid signature, duplicate webhook idempotency, incor
 
 ## Commission and settlement tests
 
-The current `BookingCommissionTest` covers the legacy customer-profile ordinal, 5% fallback and payment-keyed commission row for paid/refunded online payments. Passing these tests does **not** establish that the target 1,000-booking monthly allowance or 10% rate is implemented.
+The current suite covers monthly booking allocation, immutable policy snapshots, the 1,000/1,001 boundary, independent commission enablement, online payment/refund reconciliation, and a separate cash collection/refund and cash-commission remittance ledger. BookingCashLedgerTest covers partial and full collections, refund limits, commission receivables/remittance limits, duplicate external references and the Finance Admin receivable workflow.
 
-The target suite must cover per-workspace/month ordinals, the 1,000/1,001 boundary, a customer with repeat bookings, concurrency, rescheduling/cancellation/no-show policy, independent commission enablement, separation from subscription customer usage, multiple payment attempts/partial payments, cash reconciliation and receivables, refunds after payout, currency separation, finance authorization and cross-tenant denial. DOC/21 contains the full matrix; keep every target item unchecked until implementation and test evidence exist.
+Keep additional edge cases under active review: high-concurrency allocation on the production database engine, provider-specific partial-refund payloads, reversals after an external payout, all currency/rounding combinations and recovery from failed external transfers. Automated tests do not replace a real Kashier sandbox transaction or production migration/restore evidence. See DOC/21.
 
 ## RBAC tests
 Positive and negative cases for every role.
@@ -42,3 +42,20 @@ Authorization bypass, CSRF, validation, rate limits, upload safety and sensitive
 
 ## Release gate
 Full tests, static analysis, formatting, production build, tenant isolation review, payment sandbox checks, mobile booking, Arabic/English, RTL/LTR, dark/light, SEO/sitemap/robots.
+
+
+## Latest verified CI snapshot — 2026-11-30
+
+Commit: 09060f8497da787c770a53400e28c76e57a3ba8e  
+GitHub Actions run: [46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
+
+- **445 passed**
+- **1 skipped**
+- **2,156 assertions**
+- PHPStan passed.
+- PHP syntax scan passed.
+- Changed-file Pint check passed.
+- npm audit at high severity passed.
+- Vite production build passed.
+
+CI's Pint step checks changed PHP files for that run; it does not certify that every historical PHP file is Pint-clean.

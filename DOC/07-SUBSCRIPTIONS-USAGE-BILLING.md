@@ -4,7 +4,7 @@
 
 - **Current implemented billing path:** subscription payments and subscription base pricing.
 - **Unique-customer usage:** the app measures unique customer count and over-limit count. At the audited baseline, `CalculateSubscriptionUsage` sets `additionalCustomerPriceMinor = 0` and `usageChargeMinor = 0`, and the current plan-admin save path stores `additional_customer_price_minor = 0`. The current Plan Admin UI explicitly says additional-customer surcharges are replaced by booking commissions. Older specification text describing a per-customer surcharge is stale relative to this current product direction; do not reactivate that surcharge unless explicitly re-approved.
-- **Booking commissions:** a separate target policy provides a default 1,000 qualifying bookings per workspace/calendar month and 10% on eligible bookings after that allowance. This target is not implemented at the audit baseline; current eligibility uses customer-profile ordinal and a 5% fallback. See DOC/21.
+- **Booking commissions:** a separate monthly booking policy is implemented in code on main: 1,000 free qualifying bookings per workspace/calendar month by default, then a 10% default rate on eligible bookings. The booking policy has its own independent enable switch, off by default, and immutable per-booking policy allocations. Online payments reconcile to the allocation; cash events are recorded in a separate cash ledger. This policy is not a customer surcharge and is not proof that any commission has been collected or deployed to production. See DOC/15, DOC/17 and DOC/21.
 - Optional premium modules and any future fee models require explicit product approval and verified accounting/collection paths.
 
 Do not combine unique-customer usage counts with booking counts, and do not present a planned surcharge or commission as collected revenue.
@@ -39,7 +39,7 @@ Count unique customer profiles inside the tenant, not bookings.
 
 `additional_customers = max(current_unique_customers - included_limit, 0)`
 
-This is a usage meter. At the current baseline, the extra-customer price and usage charge are zero; do not apply `additional_customers × additional_customer_price` as a payable charge. The separate monthly booking commission is based on qualifying booking count and is not implemented yet.
+This is a usage meter. The extra-customer price and usage charge are zero; do not apply additional_customers × additional_customer_price as a payable charge. The separate monthly booking commission counts qualifying bookings, not unique customer profiles, and uses its own monthly counter/allocation.
 
 ## Pricing snapshots
 Historical billing stores the exact inputs used for the charge. Future plan edits cannot change historical billing.
@@ -81,7 +81,7 @@ Billing must be deterministic, auditable and idempotent against duplicate jobs/e
 
 ## Relationship to booking commissions
 
-Subscription usage is measured in unique customer profiles; the monthly commission allowance must be measured in qualifying bookings. These are separate dimensions and must not reuse each other's limits or counters. The legacy commission implementation currently violates that target separation by consulting the subscription's `included_customer_limit`; DOC/21 records the gap and required tests. The current product direction treats the extra-customer surcharge as replaced by booking commissions, so the commission implementation must not silently introduce a second customer-based charge.
+Subscription usage is measured in unique customer profiles; the monthly commission allowance must be measured in qualifying bookings. These are separate dimensions and must not reuse each other's limits or counters. The monthly booking policy now uses a separate per-workspace/month counter and immutable booking allocation on main; it does not derive the allowance from included_customer_limit. Cash and online bookings are counted, while their money paths remain separate. The extra-customer surcharge stays disabled and must not be reintroduced as a second customer-based charge.
 
 ## Subscription payment
 

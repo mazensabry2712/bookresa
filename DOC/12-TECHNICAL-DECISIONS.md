@@ -15,8 +15,8 @@ Kashier is the first provider. Vendor-specific code stays under Infrastructure/P
 ## ADR-005 No Cashier for MVP
 BookResa has custom unique-customer usage billing and two payment contexts. Provider-specific subscription coupling is avoided.
 
-## ADR-006 No tenancy package for MVP
-Current model is shared DB + tenant_id. Reconsider only if the data-isolation model changes.
+## ADR-006 Shared-database tenancy with Spatie Multitenancy
+The application uses one shared MySQL database and tenant-owned rows with tenant_id. Spatie Laravel Multitenancy manages the current tenant lifecycle/context; application middleware and the BelongsToTenant concern enforce tenant resolution, query scoping and write/delete ownership. Spatie Permission Teams use the tenant ID for workspace roles. This is not database-per-tenant tenancy.
 
 ## ADR-007 No SPA for MVP
 No React/Vue/Inertia/Livewire stack. Use Blade + Alpine.

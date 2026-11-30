@@ -109,11 +109,24 @@ Use the platform console as the control center:
 
 For normal business operation, workspace owners and staff continue using their own workspace permissions.
 
-## Commission policy and finance controls — current status
+## Commission policy and finance controls — current implementation
 
-The current Platform Settings UI exposes the legacy `commission_free_customer_limit` setting (labelled as free customer profiles before commission) and `booking_commission_rate_basis_points` with a 5% default. Current commission eligibility uses the customer-profile ordinal and may use the active subscription's `included_customer_limit`. There is no independent commission-enabled switch in the current policy UI. The `centralized_booking_payments_enabled` setting controls online booking checkout availability; it is not a commission enable switch.
+The platform commission policy is separate from online-payment availability and subscription customer usage:
 
-The intended target is a separate allowance of 1,000 qualifying bookings per workspace/calendar month, a default 10% rate on eligible bookings after the allowance, and a dedicated enable/disable control. That policy, its monthly finance views and its cash/receivable workflow are not implemented at the audited baseline. The existing payout ledger only reserves balances and records an external transfer reference; it does not move money. See DOC/21 for the full design and release gates.
+- Default free allowance: 1,000 qualifying bookings per workspace/calendar month.
+- Default policy rate: 10% (1,000 basis points) on eligible bookings after the allowance.
+- Allocation is created on a booking's first transition to confirmed, using the workspace timezone. Retries and reschedules do not allocate another ordinal.
+- Each booking allocation stores the policy/rate/amount/currency snapshot. Historical allocations are not silently rewritten by later settings changes.
+- A dedicated commission-enabled switch is independent of centralized_booking_payments_enabled and defaults to **off**.
+- Both cash and online bookings receive a monthly booking allocation. Subscription included_customer_limit continues to measure unique customer usage and is not reused for monthly booking allowance.
+
+### Cash commission and collection
+
+Workspace cash collections/refunds are recorded as auditable events in booking_cash_movements. Amounts are limited by the remaining booking balance and by the net cash actually collected. The platform commissions screen exposes cash commission receivables. Finance can record a received or refunded remittance with a required external transfer reference in booking_commission_remittances.
+
+These are manual records of money received or sent outside the application. They do not initiate transfers, provide marketplace split settlement or constitute a full double-entry accounting system.
+
+The older 2026-10-20 audit text describing customer-profile ordinals and a 5% commission fallback is historical and has been superseded by the current monthly booking allocation code on main. See DOC/06, DOC/15 and DOC/21 for the detailed behavior and release gates.
 
 ## Verification
 
