@@ -73,7 +73,7 @@ $periodLabel=__('public.pricing.periods.'.$plan->billing_period->value);
 @if($plan->trial_days>0)<li>{{$plan->trial_days}} {{__('public.pricing.trial')}}</li>@endif
 @foreach($plan->modules as $module)
 @php $moduleName=data_get($module->name,app()->getLocale()) ?? data_get($module->name,'en') ?? data_get($module->name,'ar'); @endphp
-@if($moduleName)<li>{{$moduleName}}</li>@endif
+@if($module->is_active && $moduleName)<li>{{$moduleName}}</li>@endif
 @endforeach
 </ul>
 <a class="br-button-primary" href="{{route('register',['locale'=>app()->getLocale()])}}">{{__('public.pricing.start')}} ↗</a>

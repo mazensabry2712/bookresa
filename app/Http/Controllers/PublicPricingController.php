@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Billing\Models\Plan;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
 
 final class PublicPricingController
@@ -12,7 +11,7 @@ final class PublicPricingController
     {
         $plans = Plan::query()
             ->active()
-            ->with(['modules' => static fn (Builder $query): Builder => $query->where('is_active', true)])
+            ->with('modules')
             ->orderBy('price_minor')
             ->get();
 
