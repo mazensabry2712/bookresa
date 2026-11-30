@@ -18,14 +18,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function (): \void {
+beforeEach(function (): void {
     $this->seed([
         ModuleSeeder::class,
         BusinessTypeSeeder::class,
     ]);
 });
 
-function adminDashboardUser(\bool $admin = true): User
+function adminDashboardUser(bool $admin = true): User
 {
     $user = User::factory()->create();
 
@@ -52,7 +52,7 @@ function adminDashboardTenant(User $owner, string $name, TenantStatus $status = 
     ]);
 
     if ($status !== TenantStatus::Active) {
-        app(CurrentTenant::class)->run($tenant, function () use ($tenant, $status): \void {
+        app(CurrentTenant::class)->run($tenant, function () use ($tenant, $status): void {
             $tenant->forceFill(['status' => $status])->save();
         });
     }
@@ -60,7 +60,7 @@ function adminDashboardTenant(User $owner, string $name, TenantStatus $status = 
     return $tenant->fresh();
 }
 
-test('non platform admin cannot access platform dashboard or businesses', function (): \void {
+test('non platform admin cannot access platform dashboard or businesses', function (): void {
     $user = adminDashboardUser(false);
 
     $this->actingAs($user)
@@ -79,7 +79,7 @@ test('non platform admin cannot access platform dashboard or businesses', functi
         ->assertForbidden();
 });
 
-test('platform admin can view dashboard metrics', function (): \void {
+test('platform admin can view dashboard metrics', function (): void {
     $admin = adminDashboardUser();
 
     $ownerA = User::factory()->create(['email' => 'admin-dashboard-owner-a@example.com']);
@@ -92,17 +92,17 @@ test('platform admin can view dashboard metrics', function (): \void {
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSee(__('platform.platform_command_center'))
-        ->assertViewHas('metrics', function (\array $metrics): \bool {
+        ->assertViewHas('metrics', function (array $metrics): bool {
             return $metrics['businesses'] === 2
                 && $metrics['activeBusinesses'] === 1
                 && $metrics['suspendedBusinesses'] === 1;
         })
-        ->assertViewHas('recentBusinesses', function ($businesses): \bool {
+        ->assertViewHas('recentBusinesses', function ($businesses): bool {
             return $businesses->count() === 2;
         });
 });
 
-test('platform admin can list and search businesses', function (): \void {
+test('platform admin can list and search businesses', function (): void {
     $admin = adminDashboardUser();
 
     $ownerA = User::factory()->create(['email' => 'search-owner-a@example.com']);
@@ -125,7 +125,7 @@ test('platform admin can list and search businesses', function (): \void {
         ->assertDontSee('Beta Salon');
 });
 
-test('platform admin can suspend and reactivate a business', function (): \void {
+test('platform admin can suspend and reactivate a business', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'status-owner@example.com']);
     $tenant = adminDashboardTenant($owner, 'Status Clinic');
@@ -145,7 +145,7 @@ test('platform admin can suspend and reactivate a business', function (): \void 
     expect($tenant->fresh()->status)->toBe(TenantStatus::Active);
 });
 
-test('platform admin can view subscriptions payments and usage', function (): \void {
+test('platform admin can view subscriptions payments and usage', function (): void {
     $admin = adminDashboardUser();
 
     $this->actingAs($admin)
@@ -164,7 +164,7 @@ test('platform admin can view subscriptions payments and usage', function (): \v
         ->assertSee('Usage');
 });
 
-test('platform admin can suspend and activate a subscription', function (): \void {
+test('platform admin can suspend and activate a subscription', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'subscription-admin-owner@example.com']);
     $tenant = adminDashboardTenant($owner, 'Subscription Admin Clinic');
@@ -201,7 +201,7 @@ test('platform admin can suspend and activate a subscription', function (): \voi
     expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active);
 });
 
-test('finance admin can access commission and payout management routes', function (): \void {
+test('finance admin can access commission and payout management routes', function (): void {
     $admin = adminDashboardUser();
     $admin->platformAdmin()->update(['role' => 'finance_admin']);
 
@@ -211,7 +211,7 @@ test('finance admin can access commission and payout management routes', functio
         ->assertSee('Booking commissions & settlements');
 });
 
-test('platform finance pages reject non platform admins', function (): \void {
+test('platform finance pages reject non platform admins', function (): void {
     $user = adminDashboardUser(false);
 
     $this->actingAs($user)
@@ -227,7 +227,7 @@ test('platform finance pages reject non platform admins', function (): \void {
         ->assertForbidden();
 });
 
-test('platform admin can view a workspace control overview', function (): \void {
+test('platform admin can view a workspace control overview', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'workspace-owner@example.com']);
     $tenant = adminDashboardTenant($owner, 'Workspace Overview Clinic');
@@ -256,7 +256,7 @@ test('platform admin can view a workspace control overview', function (): \void 
         ->assertSee('Workspace Overview Clinic')
         ->assertSee('workspace-owner@example.com')
         ->assertSee('Overview Plan')
-        ->assertViewHas('stats', function (\array $stats): \bool {
+        ->assertViewHas('stats', function (array $stats): bool {
             return $stats['customers'] === 0
                 && $stats['bookings'] === 0
                 && $stats['services'] === 0
@@ -267,7 +267,7 @@ test('platform admin can view a workspace control overview', function (): \void 
         ->assertViewHas('subscriptionUsable', true);
 });
 
-test('platform admin can enter any workspace including suspended or disabled modules', function (): \void {
+test('platform admin can enter any workspace including suspended or disabled modules', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'super-admin-target@example.com']);
     $tenant = adminDashboardTenant($owner, 'Super Admin Target', TenantStatus::Suspended);
@@ -294,7 +294,7 @@ test('platform admin can enter any workspace including suspended or disabled mod
         ->assertOk();
 });
 
-test('platform routes remain independent from current tenant context', function (): \void {
+test('platform routes remain independent from current tenant context', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'independent-owner@example.com']);
     adminDashboardTenant($owner, 'Independent Clinic');
@@ -308,7 +308,7 @@ test('platform routes remain independent from current tenant context', function 
     expect(app(CurrentTenant::class)->get())->toBeNull();
 });
 
-test('platform admin workspace overview no longer exposes a per-workspace merchant account', function (): \void {
+test('platform admin workspace overview no longer exposes a per-workspace merchant account', function (): void {
     $admin = adminDashboardUser();
     $owner = User::factory()->create(['email' => 'central-account-owner@example.com']);
     $tenant = adminDashboardTenant($owner, 'Central Account Clinic');
