@@ -32,7 +32,7 @@ use Tests\Fakes\FakeSubscriptionGateway;
 
 uses(RefreshDatabase::class);
 
-afterEach(function (): \void {
+afterEach(function (): void {
     setPermissionsTeamId(null);
     app(CurrentTenant::class)->clear();
 });
@@ -103,7 +103,7 @@ function subscriptionPaymentPlan(array $overrides = []): Plan
     ], $overrides));
 }
 
-test('subscription checkout creates a tenant-owned payment and returns checkout url', function (): \void {
+test('subscription checkout creates a tenant-owned payment and returns checkout url', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-pay');
     $plan = subscriptionPaymentPlan();
     $subscription = app(CreateSubscription::class)->handle(
@@ -126,7 +126,7 @@ test('subscription checkout creates a tenant-owned payment and returns checkout 
         ->and(Payment::query()->count())->toBe(1);
 });
 
-test('subscription checkout is idempotent for repeated attempts', function (): \void {
+test('subscription checkout is idempotent for repeated attempts', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-idempotent');
     $plan = subscriptionPaymentPlan();
     $subscription = app(CreateSubscription::class)->handle(
@@ -145,7 +145,7 @@ test('subscription checkout is idempotent for repeated attempts', function (): \
         ->and(Payment::query()->count())->toBe(1);
 });
 
-test('trial subscriptions cannot start a paid checkout', function (): \void {
+test('trial subscriptions cannot start a paid checkout', function (): void {
     subscriptionPaymentTenant('subscription-trial');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(['trial_days' => 14]),
@@ -159,7 +159,7 @@ test('trial subscriptions cannot start a paid checkout', function (): \void {
         ->toThrow(RuntimeException::class);
 });
 
-test('owner can choose a zero-priced permanent plan without starting checkout', function (): \void {
+test('owner can choose a zero-priced permanent plan without starting checkout', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-free-plan');
     $user = subscriptionPaymentUser($tenant, 'free-plan@example.com');
     $plan = subscriptionPaymentPlan([
@@ -187,7 +187,7 @@ test('owner can choose a zero-priced permanent plan without starting checkout', 
         ->and($gateway->createCalls)->toBe(0);
 });
 
-test('subscription billing page requires billing permission', function (): \void {
+test('subscription billing page requires billing permission', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-forbidden');
     $user = User::factory()->create(['email' => 'forbidden@example.com']);
 
@@ -204,7 +204,7 @@ test('subscription billing page requires billing permission', function (): \void
         ->assertForbidden();
 });
 
-test('authorized owner can open subscription billing and start checkout', function (): \void {
+test('authorized owner can open subscription billing and start checkout', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-dashboard');
     $user = subscriptionPaymentUser($tenant, 'dashboard@example.com');
     $subscription = app(CreateSubscription::class)->handle(
@@ -227,7 +227,7 @@ test('authorized owner can open subscription billing and start checkout', functi
         ->assertRedirect('https://payments.example.test/session/001');
 });
 
-test('subscription checkout route cannot access another tenant subscription', function (): \void {
+test('subscription checkout route cannot access another tenant subscription', function (): void {
     $tenantA = subscriptionPaymentTenant('subscription-owner-a');
     $userA = subscriptionPaymentUser($tenantA, 'owner-a@example.com');
     $subscriptionA = app(CreateSubscription::class)->handle(
@@ -252,7 +252,7 @@ test('subscription checkout route cannot access another tenant subscription', fu
     expect($subscriptionA->exists)->toBeTrue();
 });
 
-test('paid subscription payment unlocks subscription entitlement', function (): \void {
+test('paid subscription payment unlocks subscription entitlement', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-sync-paid');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -287,7 +287,7 @@ test('paid subscription payment unlocks subscription entitlement', function (): 
         ->and($subscription->isUsable())->toBeTrue();
 });
 
-test('signed Kashier return completes subscription payment and returns to billing', function (): \void {
+test('signed Kashier return completes subscription payment and returns to billing', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-return');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -357,7 +357,7 @@ test('signed Kashier return completes subscription payment and returns to billin
         ->and($subscription->isUsable())->toBeTrue();
 });
 
-test('signed Kashier webhook completes a subscription payment after provider reconciliation', function (): \void {
+test('signed Kashier webhook completes a subscription payment after provider reconciliation', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-webhook');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -457,7 +457,7 @@ test('signed Kashier webhook completes a subscription payment after provider rec
         ->and($subscription->isUsable())->toBeTrue();
 });
 
-test('stale subscription payment does not unlock the current billing cycle', function (): \void {
+test('stale subscription payment does not unlock the current billing cycle', function (): void {
     subscriptionPaymentTenant('subscription-stale-payment');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -500,7 +500,7 @@ test('stale subscription payment does not unlock the current billing cycle', fun
     expect($subscription->fresh()->payment_status)->toBe(PaymentStatus::Pending);
 });
 
-test('renewed subscription does not reuse a paid payment from the previous cycle', function (): \void {
+test('renewed subscription does not reuse a paid payment from the previous cycle', function (): void {
     subscriptionPaymentTenant('subscription-cycle-isolation');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -549,7 +549,7 @@ test('renewed subscription does not reuse a paid payment from the previous cycle
         ->and(Payment::query()->count())->toBe(2);
 });
 
-test('expired subscription payment session creates a fresh attempt', function (): \void {
+test('expired subscription payment session creates a fresh attempt', function (): void {
     subscriptionPaymentTenant('subscription-expired-session');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -583,7 +583,7 @@ test('expired subscription payment session creates a fresh attempt', function ()
         ->and(Payment::query()->count())->toBe(2);
 });
 
-test('failed subscription payment can start a fresh payment attempt', function (): \void {
+test('failed subscription payment can start a fresh payment attempt', function (): void {
     subscriptionPaymentTenant('subscription-retry');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -615,7 +615,7 @@ test('failed subscription payment can start a fresh payment attempt', function (
         ->and(Payment::query()->count())->toBe(2);
 });
 
-test('subscription checkout can retry when provider session creation fails', function (): \void {
+test('subscription checkout can retry when provider session creation fails', function (): void {
     subscriptionPaymentTenant('subscription-provider-retry');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -681,7 +681,7 @@ test('subscription checkout can retry when provider session creation fails', fun
         ->and(Payment::query()->count())->toBe(1);
 });
 
-test('paid subscription renewal starts a fresh hosted checkout', function (): \void {
+test('paid subscription renewal starts a fresh hosted checkout', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-paid-renewal', 'renewal-owner@example.com');
     $user = subscriptionPaymentUser($tenant, 'renewal-owner@example.com');
     $subscription = app(CreateSubscription::class)->handle(
@@ -715,7 +715,7 @@ test('paid subscription renewal starts a fresh hosted checkout', function (): \v
         ->and($gateway->createCalls)->toBe(1);
 });
 
-test('zero-priced subscription renewal does not start a payment checkout', function (): \void {
+test('zero-priced subscription renewal does not start a payment checkout', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-free-renewal', 'free-renewal-owner@example.com');
     $user = subscriptionPaymentUser($tenant, 'free-renewal-owner@example.com');
     $subscription = app(CreateSubscription::class)->handle(
