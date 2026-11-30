@@ -231,10 +231,11 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier reported refunds above the original order amount.');
         }
 
-        $transactionSucceeded = match ($transactionStatus) {
+        $transactionSucceeded = [
             'SUCCESS' => true,
-            default => false,
-        };
+            'FAILURE' => false,
+            'PENDING' => false,
+        ][$transactionStatus] ?? false;
 
         if (
             in_array($operation, ['refund', 'partial_refund'], true)
@@ -248,21 +249,30 @@ final class KashierGateway implements PaymentGateway
             ? $orderAmountMinor
             : $totalRefundedAmountMinor;
 
-        $mappedStatus = match ($transactionStatus) {
+        $successfulOperationStatuses = [
+            'pay' => $refundedAmountMinor >= $orderAmountMinor
+                ? PaymentStatus::Refunded
+                : PaymentStatus::Paid,
+            'capture' => $refundedAmountMinor >= $orderAmountMinor
+                ? PaymentStatus::Refunded
+                : PaymentStatus::Paid,
+            'authorize' => PaymentStatus::Processing,
+            'refund' => PaymentStatus::Refunded,
+            'partial_refund' => $refundedAmountMinor >= $orderAmountMinor
+                ? PaymentStatus::Refunded
+                : PaymentStatus::Paid,
+            'reversal' => PaymentStatus::Refunded,
+            'void' => PaymentStatus::Cancelled,
+            'reject' => PaymentStatus::Failed,
+        ];
+
+        $mappedStatusByProviderStatus = [
             'PENDING' => PaymentStatus::Processing,
             'FAILURE' => PaymentStatus::Failed,
-            'SUCCESS' => match ($operation) {
-                'pay', 'capture' => $refundedAmountMinor >= $orderAmountMinor
-                    ? PaymentStatus::Refunded
-                    : PaymentStatus::Paid,
-                'authorize' => PaymentStatus::Processing,
-                'refund', 'partial_refund', 'reversal' => PaymentStatus::Refunded,
-                'void' => PaymentStatus::Cancelled,
-                'reject' => PaymentStatus::Failed,
-                default => PaymentStatus::Processing,
-            },
-            default => PaymentStatus::Processing,
-        };
+            'SUCCESS' => $successfulOperationStatuses[$operation] ?? PaymentStatus::Processing,
+        ];
+
+        $mappedStatus = $mappedStatusByProviderStatus[$transactionStatus] ?? PaymentStatus::Processing;
 
         return new PaymentGatewayResult(
             status: $mappedStatus,
