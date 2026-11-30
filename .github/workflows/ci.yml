@@ -69,36 +69,21 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
+      - name: Resolve secure Node dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Report Node dependency advisories
-        shell: bash
-        run: |
-          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
-          node - "$RUNNER_TEMP/npm-audit.json" <<'NODE'
-          const fs = require('node:fs');
-          const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-          const vulnerabilities = report.vulnerabilities ?? {};
+      - name: Audit Node dependencies
+        run: npm audit --audit-level=high
 
-          if (Object.keys(vulnerabilities).length === 0) {
-            console.log('npm audit: no dependency vulnerabilities found.');
-          }
-
-          for (const [name, item] of Object.entries(vulnerabilities)) {
-            console.log(JSON.stringify({
-              name,
-              severity: item.severity,
-              isDirect: item.isDirect,
-              range: item.range,
-              via: (item.via ?? []).map((entry) => typeof entry === 'string'
-                ? entry
-                : { name: entry.name, title: entry.title, url: entry.url, range: entry.range }),
-              fixAvailable: item.fixAvailable,
-              nodes: item.nodes,
-            }));
-          }
-          NODE
+      - name: Upload resolved Node lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: bookresa-package-lock
+          path: package-lock.json
+          if-no-files-found: error
 
       - name: Production build
         run: npm run build
