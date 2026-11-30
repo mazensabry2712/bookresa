@@ -248,7 +248,7 @@ Desktop, laptop, tablet and mobile. Public booking is mobile-first.
 The current MVP scope includes:
 Authentication, Business Creation, Workspace, Business Profile, Services, Staff, Working Hours, Calendar, Availability, Bookings, Customers, Public Booking Page, Booking Notifications, Subscription, Customer Usage Tracking, Payments, basic Reports and Platform Admin.
 
-Payments are provider-neutral at the domain level and use Kashier as the current MVP provider. Booking payments support Full Payment, Deposit and Pay Later. Subscription payments use the same provider-neutral Payment Core but remain a separate financial context from customer booking payments.
+Payments are provider-neutral at the domain level and use Kashier as the current MVP provider. The product requirement targets Full Payment, Deposit and Pay Later. **Current implementation is narrower:** customers can pay cash at the business or use full-price online checkout; an online deposit/partial-upfront mode is not implemented. Subscription payments use the same provider-neutral Payment Core but remain a separate financial context from customer booking payments. See DOC/06-PAYMENTS.md for the implemented contract.
 
 Later / Post-MVP:
 Invoices, additional payment providers, WhatsApp, SMS, Multiple Branches, Inventory, Recurring Bookings, CRM, Mobile App, Advanced Analytics and complex tax/invoicing capabilities.
