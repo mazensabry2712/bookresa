@@ -51,6 +51,15 @@ final class RecordBookingCommissionRemittance
             }
 
             $balance = $this->ledger->balance($allocation);
+            $externalReference = trim($externalReference);
+
+            if (DB::table('booking_commission_remittances')
+                ->where('tenant_id', $allocation->tenant_id)
+                ->where('external_reference', $externalReference)
+                ->exists()
+            ) {
+                throw new RuntimeException('This external transfer reference has already been recorded for the workspace.');
+            }
 
             if ($type === 'received' && $amountMinor > max(0, $balance['outstanding_minor'])) {
                 throw new RuntimeException('Remittance exceeds the outstanding cash commission receivable.');

@@ -21,6 +21,10 @@ final class BookingCashMovementController
     ): RedirectResponse {
         abort_unless($request->user()?->can('bookings.update'), 403);
 
+        if ($request->user()?->hasRole('staff')) {
+            abort_unless((int) $booking->staff?->user_id === (int) $request->user()->getKey(), 403);
+        }
+
         $validated = $request->validate([
             'type' => ['required', 'string', 'in:collection,refund'],
             'amount' => ['required', 'regex:/^\d+(?:\.\d{1,2})?$/'],

@@ -67,6 +67,15 @@ final class RecordBookingCashMovement
             }
 
             $netCollectedMinor = $this->ledger->netCollectedForBooking($lockedBooking);
+            $externalReference = trim((string) $externalReference);
+
+            if ($externalReference !== '' && DB::table('booking_cash_movements')
+                ->where('tenant_id', $tenantId)
+                ->where('external_reference', $externalReference)
+                ->exists()
+            ) {
+                throw new RuntimeException('This external cash reference has already been recorded in this workspace.');
+            }
 
             if ($type === 'collection') {
                 if (!in_array($lockedBooking->status, [BookingStatus::Confirmed, BookingStatus::Completed], true)) {
@@ -89,7 +98,7 @@ final class RecordBookingCashMovement
                 'type' => $type,
                 'amount_minor' => $amountMinor,
                 'currency' => $currency,
-                'external_reference' => $externalReference !== null ? trim($externalReference) : null,
+                'external_reference' => $externalReference !== '' ? $externalReference : null,
                 'recorded_by' => auth()->id(),
                 'recorded_at' => now(),
                 'notes' => $notes !== null ? trim($notes) : null,
