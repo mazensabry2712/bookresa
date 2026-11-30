@@ -159,7 +159,11 @@ The platform security console exposes:
 - 2FA status for every platform administrator
 - recent security events
 
-Fortify two-factor authentication remains enabled with password confirmation. The security console does not bypass the existing authentication flow.
+Platform admins can manage their own TOTP enrollment from **Admin → Account security**:
+- Enrollment, QR-code display, code confirmation, recovery-code rotation and disabling all require recent password confirmation through Fortify.
+- Once an administrator confirms setup, Fortify requires the authenticator challenge during subsequent logins.
+- Two-factor authentication is available but is **not mandatory for every platform administrator** in the current policy. Enforcing it globally is a separate access-policy decision and must be enabled deliberately after all active administrators have enrolled.
+- Passkeys remain disabled until registration, account management and end-to-end verification are implemented.
 
 ### Audit console
 

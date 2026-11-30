@@ -345,6 +345,9 @@ Route::middleware(['auth', 'verified', 'platform'])
     ->name('admin.')
     ->group(function (): void {
         Route::get('/', [PlatformDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/two-factor', fn (Request $request) => view('admin.security.two-factor', [
+            'user' => $request->user(),
+        ]))->middleware('password.confirm')->name('two-factor.index');
         Route::get('/audit', [PlatformAuditController::class, 'index'])->name('audit.index');
         Route::get('/audit/export', PlatformAuditExportController::class)->name('audit.export');
         Route::get('/security', [PlatformSecurityController::class, 'index'])->name('security.index');

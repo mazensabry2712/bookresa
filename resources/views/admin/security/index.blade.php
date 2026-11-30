@@ -8,6 +8,7 @@
         <section>
             <p class="text-sm text-slate-500">{{ __('platform.platform_security_help') }}</p>
             <h2 class="mt-1 text-2xl font-bold tracking-tight">{{ __('platform.platform_security') }}</h2>
+            <a href="{{ route('admin.two-factor.index') }}" class="mt-3 inline-flex rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-brand-indigo dark:hover:bg-indigo-400">{{ __('Account security') }}</a>
         </section>
 
         <div class="grid gap-4 lg:grid-cols-3">

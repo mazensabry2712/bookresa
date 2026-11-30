@@ -1,8 +1,11 @@
 <?php
 
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 uses(RefreshDatabase::class);
 
@@ -58,8 +61,81 @@ test('two factor challenge cannot be opened without a pending two factor login',
         ->assertRedirect(route('login'));
 });
 
-test('two factor authentication remains enabled with password confirmation required', function (): void {
-    expect(config('fortify.features'))
-        ->toContain('two-factor-authentication')
+test('two factor authentication is enabled with password confirmation while incomplete passkeys stay disabled', function (): void {
+    expect(config('fortify.features'))->toContain('two-factor-authentication')
+        ->and(in_array('passkeys', config('fortify.features'), true))->toBeFalse()
         ->and(config('fortify-options.two-factor-authentication.confirmPassword'))->toBeTrue();
+});
+
+
+test('confirmed two factor users must complete the authenticator challenge during login', function (): void {
+    $user = User::factory()->create([
+        'password' => 'Strong-Password-123!',
+    ]);
+
+    $user->forceFill([
+        'two_factor_secret' => Crypt::encryptString('JBSWY3DPEHPK3PXP'),
+        'two_factor_recovery_codes' => Crypt::encryptString(json_encode(['backup-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'Strong-Password-123!',
+    ])->assertRedirect(route('two-factor.login'));
+
+    expect(session('login.id'))->toBe($user->getKey());
+});
+
+test('platform administrators can enroll and confirm two factor authentication after password confirmation', function (): void {
+    $admin = User::factory()->create();
+
+    PlatformAdmin::query()->create([
+        'user_id' => $admin->getKey(),
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.two-factor.index'))
+        ->assertRedirect(route('password.confirm'));
+
+    $this->withSession(['auth.password_confirmed_at' => now()->unix()])
+        ->get(route('admin.two-factor.index'))
+        ->assertOk()
+        ->assertSee(__('Enable two-factor authentication'));
+
+    $this->post(route('two-factor.enable'))->assertRedirect();
+
+    expect($admin->fresh()->two_factor_secret)->not->toBeNull()
+        ->and($admin->fresh()->two_factor_confirmed_at)->toBeNull();
+
+    $this->get(route('admin.two-factor.index'))
+        ->assertOk()
+        ->assertSee('<svg', false)
+        ->assertSee(__('Confirmation code'));
+
+    $this->mock(TwoFactorAuthenticationProvider::class, function ($mock): void {
+        $mock->shouldReceive('verify')->once()->andReturnTrue();
+    });
+
+    $this->post(route('two-factor.confirm'), [
+        'code' => '123456',
+    ])->assertRedirect();
+
+    $confirmed = $admin->fresh();
+
+    expect($confirmed->two_factor_confirmed_at)->not->toBeNull()
+        ->and($confirmed->recoveryCodes())->toHaveCount(8);
+
+    $this->get(route('admin.two-factor.index'))
+        ->assertOk()
+        ->assertSee(__('Recovery codes'));
+});
+
+test('regular workspace users cannot access platform account security settings', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('admin.two-factor.index'))
+        ->assertForbidden();
 });

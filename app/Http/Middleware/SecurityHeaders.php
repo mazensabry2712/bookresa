@@ -29,6 +29,11 @@ final class SecurityHeaders
             'email/verify',
             'email/verify/*',
             'two-factor-challenge',
+            'user/confirm-password',
+            'user/two-factor-qr-code',
+            'user/two-factor-secret-key',
+            'user/two-factor-recovery-codes',
+            'admin/two-factor',
         ])) {
             $response->headers->set('Cache-Control', 'no-store, private');
             $response->headers->set('Pragma', 'no-cache');
