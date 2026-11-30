@@ -1,6 +1,5 @@
 <?php
 
-use Closure;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -117,7 +116,7 @@ class CreateBookingCommissionRemittancesTable extends Migration
         string $referencedTable,
         array $referencedColumns,
         string $onDelete,
-        Closure $definition,
+        callable $definition,
     ): void {
         foreach (Schema::getForeignKeys(self::TABLE) as $foreignKey) {
             $actualColumns = array_map('strtolower', $foreignKey['columns'] ?? []);
@@ -136,7 +135,7 @@ class CreateBookingCommissionRemittancesTable extends Migration
         $definition();
     }
 
-    private function ensureIndex(string $name, Closure $definition): void
+    private function ensureIndex(string $name, callable $definition): void
     {
         if (!Schema::hasIndex(self::TABLE, $name)) {
             $definition();
