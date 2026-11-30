@@ -95,7 +95,7 @@ class BookingManagementController
         $service = Service::query()->findOrFail((int) $validated['service_id']);
         $hasStaffAssignments = $service->staff()->exists();
         $hasActiveStaffAssignments = $service->staff()->where('status', StaffStatus::Active->value)->exists();
-        $staff = ! empty($validated['staff_id'])
+        $staff = !empty($validated['staff_id'])
             ? StaffProfile::query()->findOrFail((int) $validated['staff_id'])
             : null;
         $date = CarbonImmutable::createFromFormat(
@@ -213,8 +213,8 @@ class BookingManagementController
                     $fromDate = $request->input('from_date');
 
                     if (
-                        ! is_string($fromDate)
-                        || ! is_string($value)
+                        !is_string($fromDate)
+                        || !is_string($value)
                         || preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate) !== 1
                         || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1
                     ) {
@@ -412,6 +412,7 @@ class BookingManagementController
         return to_route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking])
             ->with('status', __('app.booking_ui.status_updated'));
     }
+
     private function timezone(Tenant $tenant): string
     {
         $profileTimezone = trim((string) data_get($tenant->profile, 'timezone'));
