@@ -277,7 +277,8 @@ test('finance admin can view cash commission receivables and record an external 
         ->assertRedirect()
         ->assertSessionHas('status', 'Cash commission remittance recorded.');
 
-    expect(BookingCommissionRemittance::query()
+    expect(BookingCommissionRemittance::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
         ->where('booking_commission_allocation_id', $allocation->getKey())
         ->where('external_reference', 'BANK-CASH-FINANCE-001')
         ->value('amount_minor'))->toBe(2000);
