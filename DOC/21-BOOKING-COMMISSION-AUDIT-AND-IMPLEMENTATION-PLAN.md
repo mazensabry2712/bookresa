@@ -2,12 +2,14 @@
 
 **Document:** DOC/21  
 **Current status:** Monthly booking allocation, online payment reconciliation, workspace cash collection/refund ledger and platform cash commission receivables/remittance workflow are implemented on `main`. Production migration/deployment state, real provider sandbox verification, provider/legal approval and external-transfer automation remain separate gates.  
-**Current reviewed commit:** `09060f8497da787c770a53400e28c76e57a3ba8e`  
-**Current status date:** 2026-11-30  
+**Current reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24`  
+**Current status date:** 2026-12-01  
+**Latest successful CI:** [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on `c897995fb186d2b6c527ec5cbbf30080f66c0901` — 450 passed, 1 skipped, 2,204 assertions. This CI predates the later public marketing-page redesign on `main`.  
+**Last recorded Hostinger release:** `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30); re-verify the live SHA and migration table before relying on production state.  
 **Historical audit baseline:** `bd7243f502af6f834361a401ba5e75b1e5236770` (2026-10-20)  
 **Scope:** Monthly booking allowance, commissions, online and cash collection, workspace settlement, Super Admin, reporting, tests, and production rollout.
 
-> **Historical-context warning:** the original audit findings and implementation plan below were written against the 2026-10-20 baseline. Later code on `main` has implemented the monthly booking allocation, online reconciliation and cash ledger/remittance workflows. Where the historical sections say a feature is not implemented, the dated **Current implementation snapshot** at the end of this document is authoritative. This document does not claim any production migration/deployment or real-money transaction has occurred.
+> **Historical-context warning:** the original audit findings and implementation plan below were written against the 2026-10-20 baseline. Later code on `main` has implemented the monthly booking allocation, online reconciliation and cash ledger/remittance workflows. Where the historical sections say a feature is not implemented, the dated **Current implementation snapshot** at the end of this document is authoritative. A Hostinger code release is recorded below, but this document does not claim that every production migration is applied or that real-money transaction/refund/transfer verification has occurred.
 
 ## 1. Executive summary
 
@@ -494,8 +496,8 @@ Not implemented at this baseline:
 - [ ] Cash collection, commission receivable and remittance flow.
 - [ ] Admin/workspace monthly statements and reporting changes.
 - [ ] New tests and required migrations.
-- [x] Code-level expired checkout release and signed customer retry path implemented and tested (CI green at `b6c3a19f0c8686933bb70e7bc8b6b05517def2f7`; not deployed).
-- [ ] Hostinger scheduler execution/log checks and full sandbox retry/expiry smoke test.
+- [x] Code-level expired checkout release and signed customer retry path implemented and tested; the implementation is included in the last recorded Hostinger release `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
+- [ ] Verify the production migration state, scheduler execution/logs and full sandbox retry/expiry smoke test.
 - [ ] Real Kashier sandbox end-to-end verification.
 - [ ] Provider/business/legal approval for marketplace funds flow.
 - [ ] Production deployment of the new model.
@@ -512,12 +514,12 @@ The following cash path is implemented separately from gateway payments:
 - Finance Admin records a commission remittance only after an external transfer is completed and its reference is entered. A separate remittance-refund event records money actually returned to the workspace. An over-remittance after a later customer cash refund is displayed as a workspace credit; it is not silently netted against unrelated online payouts.
 - These entries are manual confirmations, not automated bank transfers. Verify transfer references and the cash ledger in production before closing the operational finance release gate.
 
-The migrations are `2026_11_30_210001_create_booking_cash_movements_table` and `2026_11_30_210002_create_booking_commission_remittances_table`. Automated feature tests cover tenant isolation, collection/refund limits, partial/full balances, remittance limits and audit metadata. This change has not been deployed to production.
+The migrations are `2026_11_30_210001_create_booking_cash_movements_table` and `2026_11_30_210002_create_booking_commission_remittances_table`. Automated feature tests cover tenant isolation, collection/refund limits, partial/full balances, remittance limits and audit metadata. The application code is included in the last recorded Hostinger release `c897995fb186d2b6c527ec5cbbf30080f66c0901`; confirm that both migrations are present in the production migration table and run staging/production-like ledger smoke checks before treating the cash workflow as operational.
 
 
 ---
 
-## Current implementation snapshot — 2026-11-30
+## Current implementation snapshot — 2026-12-01
 
 This section supersedes older status statements in the historical audit above.
 
@@ -525,9 +527,11 @@ This section supersedes older status statements in the historical audit above.
 
 - Repository: mazensabry2712/bookresa
 - Branch: main
-- Reviewed commit: 09060f8497da787c770a53400e28c76e57a3ba8e
-- CI run: [46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
-- Result: **445 passed, 1 skipped, 2,156 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
+- Reviewed application-code baseline: `14ce44af238748f32eb845626afbd9bdae291b24`.
+- Latest successful CI run: [46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
+- Result on that CI commit: **450 passed, 1 skipped, 2,204 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
+- The successful CI run predates the later public marketing-page redesign on `main`; it is not verification of the current main head.
+- Last recorded Hostinger release: `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30). Verify the actual deployed SHA and cash-ledger migrations before production finance use.
 
 ### Monthly allocation and policy
 
@@ -565,7 +569,7 @@ These records are auditable but do not provide:
 
 ### Production and external verification status
 
-The repository commit and CI run are verified; production state is not established by them. Before using this policy for live financial collection:
+A Hostinger code release is recorded at commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30), but this does not establish that the cash-ledger migrations are applied or that financial workflows are operational. Before using this policy for live financial collection:
 
 - inspect the actual production deployed SHA and migration table;
 - review and apply the new migrations only after backup/restore preparation and an approved release;
