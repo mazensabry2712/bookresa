@@ -143,7 +143,7 @@ Two separate financial contexts:
 
 Payment architecture must support Full Payment, Deposit and Pay Later as product requirements.
 
-**Current implementation status (verified against main on 2026-10-20):** each workspace can configure its accepted booking-payment preference as offline only, online only or both in the Business profile. The selected preference is stored in the existing profile booking-settings JSON and enforced in both the public booking form and backend validation. The platform-wide `centralized_booking_payments_enabled` setting remains the global gate for online checkout: if it is off, online-only workspaces cannot accept new bookings until the platform activates checkout, while workspaces accepting both can continue with offline payment. Online checkout uses the platform's Kashier account and charges the full service amount. Deposit remains a product requirement but its amount calculation and checkout lifecycle are not implemented.
+**Current implementation status (checked against the application code on 2026-12-01; see DOC/06 for the payment contract):** each workspace can configure accepted booking payment as offline only, online only or both in the Business profile. The preference is stored in the existing profile booking-settings JSON and enforced by the public booking form and backend validation. The platform-wide `centralized_booking_payments_enabled` setting is the global gate for online checkout. If it is off, online-only workspaces cannot accept new bookings, while workspaces that accept both can continue with cash at the business. The current online checkout uses the platform's Kashier account and charges the full service price. **Online deposit/partial-upfront checkout is not implemented.** The product-level Full Payment/Deposit/Pay Later target above is not the same as the current checkout capability.
 
 BookResa owns a provider-neutral Payment Core. MVP provider is Kashier. Future gateways such as Stripe, Paymob, Fawry or others must be addable without rewriting Booking, Subscription or Billing.
 
@@ -168,7 +168,7 @@ Each plan stores an included number of unique customer profiles. Example: Plan 2
 
 The included-customer limit is a customer-usage metric. It is **not** the monthly free-booking allowance and must not determine commission eligibility under the target booking-commission model.
 
-**Current implementation/product-direction status (verified against main on 2026-10-20):** the application counts unique customer profiles and the over-limit count, but `CalculateSubscriptionUsage` returns `additionalCustomerPriceMinor = 0` and `usageChargeMinor = 0`; the current plan-admin save path stores `additional_customer_price_minor = 0`. The current Plan Admin UI explicitly says additional-customer surcharges are replaced by booking commissions. Treat the surcharge as disabled/superseded unless a future product decision explicitly re-approves it. Do not infer that a charge is collected just because its legacy database fields remain.
+**Current implementation/product-direction status (checked against main on 2026-12-01; see DOC/07):** the application counts unique customer profiles and the over-limit count, but `CalculateSubscriptionUsage` returns `additionalCustomerPriceMinor = 0` and `usageChargeMinor = 0`; the Plan Admin save path stores `additional_customer_price_minor = 0`. The Plan Admin UI says additional-customer surcharges are replaced by booking commissions. The surcharge is disabled/superseded unless a future product decision explicitly re-approves it. Do not infer that a charge is collected just because its legacy database fields remain.
 
 ## 21. Customer Count Definition
 Customer = Unique customer profile inside the Workspace/Tenant.
@@ -291,10 +291,10 @@ Business Owner → Create Account → Create Business → Choose Business Type �
 
 - **Current implemented revenue path:** subscription payments. The application also supports centralized online booking checkout when enabled and cash-at-business booking selection; neither means BookResa commission has already been collected.
 - **Unique-customer usage meter:** retain the customer count and included-customer limit as separate subscription/workspace metrics. The old specification's extra-customer surcharge is disabled in the current runtime, and the current Plan Admin UI says it is replaced by booking commissions.
-- **Booking commission target:** the monthly policy in Section 48 is the intended commission model. It is not implemented at the audit baseline; the legacy rule uses customer-profile ordinal, may inherit the subscription customer limit, and defaults to 5%.
+- **Booking commission policy:** the monthly policy in Section 48 is implemented in code on `main`: a separate per-workspace/month qualifying-booking counter, default 1,000-booking allowance, default 10% rate on eligible excess bookings and an independent enable switch that defaults off. It is not calculated from customer-profile ordinal or the subscription customer limit. See DOC/15 and DOC/21 for code-level details and DOC/17 for production gates.
 - **Future opportunities:** optional premium modules and any additional fee model explicitly approved in a future product decision.
 
-Do not report the old customer surcharge or target monthly booking commission as revenue collected until the applicable policy, accounting and collection path is implemented and reconciled.
+Do not report the old customer surcharge or booking commission as revenue collected merely because policy/allocation or ledger code exists. Cash remittances and workspace payouts are manual records of externally completed transfers; production migration, end-to-end reconciliation and provider/legal approval remain release gates.
 
 ## 39. Required Pre-Production Agreement
 Before production code, agree on:
@@ -320,7 +320,7 @@ The workspace is configurable and modular. Businesses activate tools such as ser
 
 Each business receives a public booking page that customers can use without necessarily creating an account. Customers choose service, staff, date and available time, provide contact details, optionally pay, and receive a Booking Reference.
 
-Plans define an included unique-customer limit used for usage visibility and customer-creation policy. The legacy extra-customer surcharge is currently disabled: the runtime returns zero usage charge and the current Plan Admin UI says the surcharge is replaced by booking commissions. The separate monthly booking-commission target in Section 48 is not yet implemented; its allowance must be based on qualifying bookings, not the included customer limit.
+Plans define an included unique-customer limit used for usage visibility and customer-creation policy. The legacy extra-customer surcharge is currently disabled: the runtime returns zero usage charge and the current Plan Admin UI says the surcharge is replaced by booking commissions. The separate monthly booking-commission policy in Section 48 is implemented in code on `main`; its allowance is based on qualifying bookings, not the included customer limit. Its production migration/deployment, reconciliation and external funds-flow gates remain separate.
 
 BookResa must be a true multi-tenant system with strict tenant isolation, RBAC, scalable booking/availability logic and modular architecture.
 
@@ -418,7 +418,7 @@ Hierarchy:
 
 When implementation changes an agreed behavior, update the existing relevant DOC first. Do not create duplicate documentation for the same subject.
 
-## 48. Monthly booking commission policy clarification (updated 2026-11-30)
+## 48. Monthly booking commission policy clarification (updated 2026-12-01)
 
 The booking commission model uses its own monthly booking counter. Each workspace has a default allowance of 1,000 qualifying bookings per calendar month; the default commission rate is 10% on eligible excess bookings. Super Admin controls the allowance, rate and an independent commission-enabled switch. The switch is off by default. A repeated customer can create multiple bookings and therefore consume multiple monthly booking slots; unique-customer count remains a separate subscription/usage metric. The additional-customer surcharge remains disabled and is not reintroduced by this policy.
 
