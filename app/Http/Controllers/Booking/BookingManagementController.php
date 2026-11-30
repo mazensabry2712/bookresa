@@ -174,7 +174,6 @@ class BookingManagementController
                 $staff,
                 $request->filled('notes') ? $request->string('notes')->toString() : null,
                 $existingCustomer,
-                $request->validated('payment_method'),
             );
 
             return to_route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking])

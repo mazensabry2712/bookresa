@@ -41,7 +41,6 @@ final class StoreBookingManagementRequest extends FormRequest
             ],
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['required', 'date_format:H:i'],
-            'payment_method' => ['nullable', 'string', Rule::in(['cash', 'online'])],
             'name' => ['required_without:customer_id', 'nullable', 'string', 'min:2', 'max:160'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:255'],
