@@ -94,7 +94,7 @@ final class PlatformCommissionController
                 $tenantName = (string) (
                     data_get($tenant?->profile?->name, app()->getLocale())
                     ?? data_get($tenant?->profile?->name, 'en')
-                    ?? $tenant?->slug
+                    ?? $tenant->slug
                     ?? $allocation->tenant_id
                 );
 
@@ -102,10 +102,10 @@ final class PlatformCommissionController
                     'allocation_id' => (int) $allocation->getKey(),
                     'tenant_id' => (int) $allocation->tenant_id,
                     'tenant_name' => $tenantName,
-                    'tenant_slug' => (string) ($tenant?->slug ?? ''),
-                    'booking_reference' => (string) ($booking?->booking_reference ?? ''),
-                    'customer_name' => (string) ($booking?->customer?->name ?? '—'),
-                    'period_start' => $allocation->period_start->toDateString(),
+                    'tenant_slug' => (string) $tenant->slug,
+                    'booking_reference' => (string) $booking->booking_reference,
+                    'customer_name' => (string) ($booking->customer?->name ?? '—'),
+                    'period_start' => \Carbon\CarbonImmutable::parse((string) $allocation->period_start)->toDateString(),
                     'booking_ordinal' => (int) $allocation->booking_ordinal,
                     'currency' => $allocation->currency,
                     ...$balance,

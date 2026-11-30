@@ -69,7 +69,7 @@ final class RecordBookingCommissionRemittance
                 throw new RuntimeException('Remittance refund exceeds the amount previously received.');
             }
 
-            return $this->currentTenant->run($tenant, function () use ($allocation, $tenant, $type, $amountMinor, $externalReference, $notes): BookingCommissionRemittance {
+            return $this->currentTenant->run($tenant, function () use ($allocation, $tenant, $booking, $type, $amountMinor, $externalReference, $notes): BookingCommissionRemittance {
                 $remittance = BookingCommissionRemittance::query()->create([
                     'tenant_id' => (int) $tenant->getKey(),
                     'booking_commission_allocation_id' => (int) $allocation->getKey(),

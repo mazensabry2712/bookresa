@@ -4,6 +4,7 @@ namespace App\Domain\Payment\Models;
 
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
+use App\Domain\Tenant\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Immutable monthly policy allocation. One qualifying booking consumes one workspace/month ordinal.
+ *
+ * @property-read Booking $booking
+ * @property-read Tenant $tenant
  */
 class BookingCommissionAllocation extends Model
 {
@@ -56,6 +60,12 @@ class BookingCommissionAllocation extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    /** @return BelongsTo<Tenant, $this> */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 
     /** @return HasMany<BookingCommissionRemittance, $this> */
