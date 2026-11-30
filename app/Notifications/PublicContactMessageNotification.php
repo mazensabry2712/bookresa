@@ -8,7 +8,9 @@ use Illuminate\Notifications\Notification;
 final class PublicContactMessageNotification extends Notification
 {
     /** @param array{name:string,email:string,phone?:string,subject:string,message:string} $contact */
-    public function __construct(private readonly array $contact) {}
+    public function __construct(private readonly array $contact)
+    {
+    }
 
     public function via(object $notifiable): array
     {
