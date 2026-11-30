@@ -34,6 +34,7 @@ BookResa is a **modular monolith**. Blade is the primary renderer; this reposito
 - Separate workspace cash collection/refund records and cash-commission receivables/remittance ledger.
 - Platform Admin workspace controls, finance, users, security, support, broadcasts, audit and health screens.
 - Arabic/English UI, RTL/LTR handling, light/dark theme support and public SEO metadata.
+- Public About, Features, Pricing, Solutions and Contact pages; pricing reads active plans and modules from the database, while contact messages are validated and sent to the configured support inbox.
 
 A feature being present in source code does not prove it is deployed or enabled in production. See the implementation and release documents below.
 
@@ -80,18 +81,22 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
-## CI baseline
+## CI verification and release boundary
 
-Latest verified CI on main at documentation baseline commit 09060f8497da787c770a53400e28c76e57a3ba8e:
+The latest successful full CI run verified during this review is [GitHub Actions run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30):
 
-- **445 passed**
+- **450 passed**
 - **1 skipped**
-- **2,156 assertions**
-- PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build completed successfully.
+- **2,204 assertions**
+- PHPStan static analysis, PHP syntax scan and changed-file Pint passed.
+- npm audit at the high-severity threshold passed.
+- Vite production build passed.
 
-[GitHub Actions run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
+The current `main` branch has since received the public marketing-page redesign and documentation maintenance. A successful workflow run has **not** been verified for the current `main` HEAD. Do not treat the older successful run as CI evidence for those later commits; run the full workflow before deployment.
 
-This is repository CI evidence only. It is not a live payment test, a database restore drill or proof of a Hostinger deployment.
+The last recorded Hostinger release is commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30). The subsequent public marketing-page redesign is not part of that recorded release. Recheck the live deployed SHA over SSH before any release.
+
+This CI evidence is repository-only. It is not a live payment test, a database restore drill or proof that production infrastructure is healthy.
 
 ## Repository workflow
 
