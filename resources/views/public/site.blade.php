@@ -8,6 +8,9 @@
 @elseif($page==='solutions')
 @section('seo_title',__('public.solutions.meta_title'))
 @section('seo_description',__('public.solutions.meta_description'))
+@elseif($page==='pricing')
+@section('seo_title',__('public.pricing.meta_title'))
+@section('seo_description',__('public.pricing.meta_description'))
 @elseif($page==='contact')
 @section('seo_title',__('public.contact.meta_title'))
 @section('seo_description',__('public.contact.meta_description'))
@@ -45,6 +48,40 @@
 <section class="br-page-section"><div class="br-container br-solution-grid">@foreach(__('public.solutions.industries') as $item)<article class="br-solution"><small>{{$item[0]}}</small><h3>{{$item[1]}}</h3><p>{{$item[2]}}</p></article>@endforeach</div></section>
 <section class="br-page-section is-muted"><div class="br-container br-split"><div><h2 class="br-section-title">{{__('public.solutions.section_title')}}</h2><p class="br-section-desc">{{__('public.solutions.section_text')}}</p></div><ul class="br-capabilities">@foreach(__('public.solutions.capabilities') as $item)<li>{{$item}}</li>@endforeach</ul></div></section>
 <section class="br-page-section" style="padding-top:0"><div class="br-container"><div class="br-cta"><div><h2>{{__('public.solutions.cta')}}</h2><p>{{__('public.solutions.cta_text')}}</p></div><a class="br-button-light" href="{{route('contact')}}">{{__('public.solutions.cta_button')}} ↗</a></div></div></section>
+@elseif($page==='pricing')
+<section class="br-page-hero"><div class="br-container br-page-hero-grid">
+<div><p class="br-page-eyebrow">{{__('public.pricing.eyebrow')}}</p><h1 class="br-page-title">{{__('public.pricing.title')}}</h1><p class="br-page-lead">{{__('public.pricing.lead')}}</p></div>
+<aside class="br-page-aside"><small>BookResa</small><h2>{{__('public.pricing.title')}}</h2><p>{{__('public.pricing.lead')}}</p></aside>
+</div></section>
+<section class="br-page-section"><div class="br-container">
+@if($plans->isEmpty())
+<div class="br-pricing-empty"><p>{{__('public.pricing.empty')}}</p><a class="br-button-primary" href="{{route('contact',['locale'=>app()->getLocale()])}}">{{__('public.pricing.contact')}} ↗</a></div>
+@else
+<div class="br-pricing-grid">
+@foreach($plans as $plan)
+@php
+$planName=data_get($plan->name,app()->getLocale()) ?? data_get($plan->name,'en') ?? data_get($plan->name,'ar') ?? 'BookResa';
+$planDescription=data_get($plan->description,app()->getLocale()) ?? data_get($plan->description,'en') ?? data_get($plan->description,'ar') ?? __('public.pricing.default_description');
+$periodLabel=__('public.pricing.periods.'.$plan->billing_period->value);
+@endphp
+<article class="br-pricing-card">
+<div class="br-pricing-card-top"><span>{{__('public.pricing.eyebrow')}}</span><h2>{{$planName}}</h2><p>{{$planDescription}}</p></div>
+<div class="br-price"><strong>{{number_format($plan->price_minor/100,2)}}</strong><span>{{$plan->currency}}</span></div>
+<p class="br-price-period">{{__('public.pricing.per')}} {{$periodLabel}}</p>
+<ul class="br-pricing-features">
+@if($plan->included_customer_limit>0)<li>{{number_format($plan->included_customer_limit)}} {{__('public.pricing.included')}}</li>@endif
+@if($plan->trial_days>0)<li>{{$plan->trial_days}} {{__('public.pricing.trial')}}</li>@endif
+@foreach($plan->modules as $module)
+@php $moduleName=data_get($module->name,app()->getLocale()) ?? data_get($module->name,'en') ?? data_get($module->name,'ar'); @endphp
+@if($moduleName)<li>{{$moduleName}}</li>@endif
+@endforeach
+</ul>
+<a class="br-button-primary" href="{{route('register',['locale'=>app()->getLocale()])}}">{{__('public.pricing.start')}} ↗</a>
+</article>
+@endforeach
+</div>
+@endif
+</div></section>
 @elseif($page==='contact')
 <section class="br-page-hero"><div class="br-container br-page-hero-grid">
 <div><p class="br-page-eyebrow">{{__('public.contact.eyebrow')}}</p><h1 class="br-page-title">{{__('public.contact.title')}}</h1><p class="br-page-lead">{{__('public.contact.lead')}}</p></div>

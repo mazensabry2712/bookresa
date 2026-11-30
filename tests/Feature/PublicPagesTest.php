@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Models\Plan;
 use App\Domain\Platform\Models\PlatformSetting;
 use App\Notifications\PublicContactMessageNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +20,37 @@ test('public product and company pages render in English and Arabic', function (
     $this->get(route('about').'?locale=ar')->assertOk()->assertSee('dir="rtl"', false)->assertSee('طريقة أوضح لإدارة نشاط يعتمد على المواعيد.');
     $this->get(route('features').'?locale=ar')->assertOk()->assertSee('كل الأدوات المرتبطة بالموعد تعمل معًا.');
     $this->get(route('solutions').'?locale=ar')->assertOk()->assertSee('مصمم للأنشطة التي يكون فيها الوقت مهمًا.');
+});
+
+test('public pricing displays only active plans and their configured values', function (): void {
+    Plan::query()->create([
+        'name' => ['en' => 'Starter', 'ar' => 'البداية'],
+        'description' => ['en' => 'A plan for small teams.', 'ar' => 'خطة للفرق الصغيرة.'],
+        'price_minor' => 19900,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 200,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 14,
+        'is_active' => true,
+    ]);
+    Plan::query()->create([
+        'name' => ['en' => 'Hidden plan', 'ar' => 'خطة مخفية'],
+        'price_minor' => 9900,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 50,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 0,
+        'is_active' => false,
+    ]);
+
+    $this->get(route('pricing'))
+        ->assertOk()
+        ->assertSee('Starter')
+        ->assertSee('199.00')
+        ->assertSee('200 included customers')
+        ->assertDontSee('Hidden plan');
 });
 
 test('contact form sends a validated message to the configured support inbox', function (): void {

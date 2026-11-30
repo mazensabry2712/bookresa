@@ -37,6 +37,7 @@ use App\Http\Controllers\Platform\PlatformUserOperationsController;
 use App\Http\Controllers\Platform\SupportTicketController;
 use App\Http\Controllers\PublicBookingController;
 use App\Http\Controllers\PublicContactController;
+use App\Http\Controllers\PublicPricingController;
 use App\Http\Controllers\Report\ReportController;
 use App\Http\Controllers\Scheduling\SchedulingManagementController;
 use App\Http\Controllers\SeoController;
@@ -52,6 +53,7 @@ Route::get('/', function () {
 })->name('home');
 
 Route::view('/features', 'public.site', ['page' => 'features'])->name('features');
+Route::get('/pricing', PublicPricingController::class)->name('pricing');
 Route::view('/solutions', 'public.site', ['page' => 'solutions'])->name('solutions');
 Route::view('/about', 'public.site', ['page' => 'about'])->name('about');
 Route::get('/contact', [PublicContactController::class, 'show'])->name('contact');

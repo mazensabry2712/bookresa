@@ -17,7 +17,7 @@ final class SeoController
             function (): string {
                 $urls = collect();
 
-                foreach (['home', 'features', 'solutions', 'about', 'contact'] as $routeName) {
+                foreach (['home', 'features', 'pricing', 'solutions', 'about', 'contact'] as $routeName) {
                     foreach (config('bookresa.locales', ['en', 'ar']) as $locale) {
                         $urls->push(['loc' => route($routeName).'?locale='.$locale]);
                     }

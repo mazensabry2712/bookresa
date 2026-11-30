@@ -64,6 +64,21 @@
 .br-solution p{position:relative;z-index:1;max-width:430px;margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.85}
 .br-capabilities{display:grid;gap:14px;margin:20px 0 0;padding:0;list-style:none}.br-capabilities li{display:flex;gap:12px;color:var(--ink);font-size:14px;font-weight:750}
 .br-capabilities li:before{content:"✓";display:grid;width:22px;height:22px;flex:0 0 auto;place-items:center;border-radius:50%;background:#16a37a1f;color:#16a37a}
+.br-pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px;align-items:stretch}
+.br-pricing-card{display:flex;min-height:100%;flex-direction:column;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,3vw,34px);background:var(--s);box-shadow:0 18px 50px #111e3410}
+.br-pricing-card-top>span{color:var(--indigo);font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.br-pricing-card h2{margin:15px 0 0;color:var(--ink);font-size:24px;font-weight:850}
+.br-pricing-card-top p{min-height:54px;margin:10px 0 0;color:var(--muted);font-size:13px;line-height:1.8}
+.br-price{display:flex;align-items:baseline;gap:9px;margin-top:28px;color:var(--ink)}
+.br-price strong{font-size:clamp(34px,4vw,46px);font-weight:900;letter-spacing:-.04em}
+.br-price span{color:var(--muted);font-size:13px;font-weight:800}
+.br-price-period{margin:4px 0 0;color:var(--muted);font-size:12px}
+.br-pricing-features{display:grid;gap:13px;margin:24px 0 28px;padding:22px 0 0;border-top:1px solid var(--line);list-style:none}
+.br-pricing-features li{display:flex;gap:10px;color:var(--ink);font-size:13px;line-height:1.6}
+.br-pricing-features li:before{content:'✓';color:#16a37a;font-weight:900}
+.br-pricing-card .br-button-primary{margin-top:auto}
+.br-pricing-empty{max-width:680px;margin:auto;border:1px solid var(--line);border-radius:22px;padding:38px;background:var(--s);text-align:center}
+.br-pricing-empty p{margin:0 0 20px;color:var(--muted);font-size:15px;line-height:1.8}
 .br-contact-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:22px;align-items:start}
 .br-contact-panel,.br-contact-side-card{border:1px solid var(--line);border-radius:23px;padding:clamp(24px,3.5vw,42px);background:var(--s);box-shadow:0 18px 55px #121e340b}
 .br-contact-panel h2{margin:0;color:var(--ink);font-size:23px;font-weight:850}.br-contact-panel>p{margin:10px 0 25px;color:var(--muted);font-size:13px;line-height:1.85}
@@ -79,6 +94,6 @@
 .br-flash{margin-bottom:16px;border:1px solid #16a37a55;border-radius:12px;padding:13px;background:#16a37a12;color:#138260;font-size:13px}
 .br-error{margin-bottom:16px;color:#c43d38;font-size:13px}
 @media(max-width:900px){.br-header-inner{gap:14px}.br-site-brand{width:132px}.br-footer-main.br-footer-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}.br-page-hero-grid,.br-split,.br-contact-grid{grid-template-columns:1fr}.br-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.br-header-inner{width:calc(100% - 28px);min-height:68px}.br-footer-main,.br-footer-bottom{width:calc(100% - 32px)}.br-footer-main.br-footer-columns{gap:24px 12px;padding-block:34px}.br-footer-bottom{flex-direction:column}.br-page-hero{padding-block:64px 72px}.br-page-title{font-size:clamp(35px,10vw,48px)}.br-page-lead{font-size:14px}.br-card-grid,.br-flow,.br-solution-grid{grid-template-columns:1fr}.br-flow article+article{border-inline-start:0;border-top:1px solid var(--line)}.br-cta{align-items:flex-start;flex-direction:column}.br-form-grid{grid-template-columns:1fr}.br-field.full{grid-column:auto}}
+@media(max-width:640px){.br-header-inner{width:calc(100% - 28px);min-height:68px}.br-footer-main,.br-footer-bottom{width:calc(100% - 32px)}.br-footer-main.br-footer-columns{gap:24px 12px;padding-block:34px}.br-footer-bottom{flex-direction:column}.br-page-hero{padding-block:64px 72px}.br-page-title{font-size:clamp(35px,10vw,48px)}.br-page-lead{font-size:14px}.br-card-grid,.br-flow,.br-solution-grid,.br-pricing-grid{grid-template-columns:1fr}.br-flow article+article{border-inline-start:0;border-top:1px solid var(--line)}.br-cta{align-items:flex-start;flex-direction:column}.br-form-grid{grid-template-columns:1fr}.br-field.full{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){.br-info-card,.br-header-cta,.br-button-primary{transition:none}.br-info-card:hover,.br-header-cta:hover,.br-button-primary:hover{transform:none}}
 </style>

@@ -1,8 +1,9 @@
 <?php
 
 return [
- 'nav'=>['product'=>'Product','solutions'=>'Solutions','about'=>'About','contact'=>'Contact','faq'=>'FAQs'],
+ 'nav'=>['product'=>'Product','pricing'=>'Pricing','solutions'=>'Solutions','about'=>'About','contact'=>'Contact','faq'=>'FAQs'],
  'footer'=>['product'=>'Explore BookResa','company'=>'Company','about'=>'About BookResa','contact'=>'Contact us','workspace'=>'Your workspace','rights'=>'All rights reserved.','tagline'=>'Appointments, clearly managed.'],
+ 'nav_pricing_placeholder'=>'',
  'about'=>[
   'title'=>'A clearer way to run a business built around appointments.',
   'lead'=>'BookResa brings customer booking and day-to-day operations into one organised workspace, so your team can spend less time coordinating and more time doing the work.',
@@ -60,6 +61,22 @@ return [
   'cta'=>'Your services are different. Your booking workflow can still be clear.','cta_text'=>'Explore the product or talk to the team about your setup.','cta_button'=>'Talk to BookResa',
   'meta_title'=>'BookResa Solutions | Appointment software for service businesses',
   'meta_description'=>'See how BookResa helps clinics, dental clinics, salons, barbers and appointment-based teams manage bookings and schedules.',
+ ],
+ 'pricing'=>[
+  'eyebrow'=>'Straightforward plans',
+  'title'=>'Choose a plan that fits the way you work.',
+  'lead'=>'Live subscription plans configured by the BookResa team, with current prices and billing periods shown directly from the platform.',
+  'empty'=>'There are no public plans available right now. Contact our team and we will help you understand the next step.',
+  'contact'=>'Talk to our team',
+  'per'=>'per',
+  'included'=>'included customers',
+  'trial'=>'trial days',
+  'modules'=>'Included tools',
+  'default_description'=>'A plan for organising bookings, services and the people behind them.',
+  'start'=>'Create your workspace',
+  'periods'=>['monthly'=>'month','3_months'=>'3 months','6_months'=>'6 months','yearly'=>'year'],
+  'meta_title'=>'BookResa Pricing | Plans for appointment and business management',
+  'meta_description'=>'Compare the active BookResa subscription plans, prices, billing periods, included customer limits and available modules.',
  ],
  'contact'=>[
   'eyebrow'=>'Contact','title'=>'Let’s talk about your booking workflow.',
