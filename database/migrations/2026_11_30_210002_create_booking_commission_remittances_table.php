@@ -117,7 +117,8 @@ return new class extends Migration {
         array $referencedColumns,
         string $onDelete,
         Closure $definition,
-    ): void {
+    ): void
+    {
         foreach (Schema::getForeignKeys(self::TABLE) as $foreignKey) {
             $actualColumns = array_map('strtolower', $foreignKey['columns'] ?? []);
             $actualReferencedColumns = array_map('strtolower', $foreignKey['foreign_columns'] ?? []);
