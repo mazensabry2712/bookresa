@@ -260,7 +260,7 @@ final class KashierGateway implements PaymentGateway
 
         return new PaymentGatewayResult(
             status: $mappedStatus,
-            providerReference: trim((string) ($order['sessionId'] ?? '')) ?: null,
+            providerReference: trim((string) ($webhookData['kashierOrderId'] ?? '')) ?: null,
             method: isset($transaction['method'])
                 ? (string) $transaction['method']
                 : (isset($order['method']) ? (string) $order['method'] : null),

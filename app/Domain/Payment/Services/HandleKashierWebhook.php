@@ -7,24 +7,45 @@ use App\Domain\Payment\Data\PaymentGatewayResult;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Infrastructure\Payments\Kashier\KashierGateway;
 use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
 use App\Support\PlatformSettings;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
 
 final class HandleKashierWebhook
 {
+    private const REQUIRED_SIGNED_FIELDS = [
+        'amount',
+        'currency',
+        'kashierOrderId',
+        'merchantOrderId',
+        'orderReference',
+        'status',
+        'transactionId',
+    ];
+
+    private const SUPPORTED_EVENTS = [
+        'pay',
+        'authorize',
+        'capture',
+        'refund',
+        'partial_refund',
+        'void',
+        'reject',
+        'reversal',
+    ];
+
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly KashierWebhookVerifier $verifier,
+        private readonly KashierGateway $gateway,
         private readonly PaymentService $payments,
         private readonly SyncBookingPaymentStatus $bookingPaymentSync,
         private readonly SyncSubscriptionPaymentStatus $subscriptionPaymentSync,
         private readonly PlatformSettings $platformSettings,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -33,24 +54,44 @@ final class HandleKashierWebhook
     {
         $data = $payload['data'] ?? null;
 
-        if (!is_array($data)) {
+        if (! is_array($data)) {
             throw new RuntimeException('Invalid Kashier webhook payload.');
         }
 
-        $event = strtolower(trim((string) ($payload['event'] ?? '')));
-        $transactionId = (string) ($data['transactionId'] ?? '');
-        $orderReference = (string) ($data['orderReference'] ?? '');
-        $merchantOrderId = (string) ($data['merchantOrderId'] ?? '');
-        $status = strtoupper((string) ($data['status'] ?? ''));
+        $signatureKeys = $data['signatureKeys'] ?? null;
 
-        if ($event === '' || $transactionId === '' || $merchantOrderId === '' || $orderReference === '' || !in_array($status, ['SUCCESS', 'FAILURE', 'PENDING'], true)) {
+        if (
+            ! is_array($signatureKeys)
+            || ! array_is_list($signatureKeys)
+            || array_filter($signatureKeys, static fn ($key): bool => ! is_string($key)) !== []
+            || count($signatureKeys) !== count(array_unique($signatureKeys))
+        ) {
+            throw new RuntimeException('Kashier webhook signature keys are invalid.');
+        }
+
+        if (array_diff(self::REQUIRED_SIGNED_FIELDS, $signatureKeys) !== []) {
+            throw new RuntimeException('Kashier webhook signature is missing required payment fields.');
+        }
+
+        $event = strtolower(trim((string) ($payload['event'] ?? '')));
+        $transactionId = trim((string) ($data['transactionId'] ?? ''));
+        $merchantOrderId = trim((string) ($data['merchantOrderId'] ?? ''));
+        $status = strtoupper(trim((string) ($data['status'] ?? '')));
+
+        if (
+            ! in_array($event, self::SUPPORTED_EVENTS, true)
+            || $transactionId === ''
+            || $merchantOrderId === ''
+            || trim((string) ($data['kashierOrderId'] ?? '')) === ''
+            || ! in_array($status, ['SUCCESS', 'FAILURE', 'PENDING'], true)
+        ) {
             throw new RuntimeException('Kashier webhook payload is missing required fields.');
         }
 
         $kashierConfig = $this->platformSettings->kashierConfig();
         $apiKey = (string) ($kashierConfig['api_key'] ?? '');
 
-        if (!$this->verifier->verify($data, $signature, $apiKey)) {
+        if (! $this->verifier->verify($data, $signature, $apiKey)) {
             throw new LogicException('Invalid Kashier webhook signature.');
         }
 
@@ -63,29 +104,37 @@ final class HandleKashierWebhook
             throw new RuntimeException('Payment for Kashier merchant order ID was not found.');
         }
 
-        $eventAmountMinor = $this->amountToMinor($data['amount'] ?? null);
-
-        if ($event === 'partial_refund') {
-            if ($eventAmountMinor <= 0 || $eventAmountMinor > (int) $payment->amount_minor) {
-                throw new RuntimeException('Kashier partial refund amount is invalid.');
-            }
-        } elseif ($eventAmountMinor !== (int) $payment->amount_minor) {
-            throw new RuntimeException('Kashier webhook amount does not match the payment.');
+        if (
+            DB::table('payment_webhook_events')
+                ->where('tenant_id', $payment->tenant_id)
+                ->where('provider', 'kashier')
+                ->where('transaction_id', $transactionId)
+                ->where('event', $event)
+                ->where('status', $status)
+                ->exists()
+        ) {
+            return false;
         }
 
-        if (strtoupper((string) ($data['currency'] ?? '')) !== strtoupper((string) $payment->currency)) {
-            throw new RuntimeException('Kashier webhook currency does not match the payment.');
-        }
-
-        $merchantId = trim((string) ($data['merchantId'] ?? ''));
-        $usesCentralPlatformMerchant = $payment->payable_type === Subscription::class
+        $usesCentralPlatformMerchant = $payment->payable_type === (new Subscription)->getMorphClass()
             || filter_var(data_get($payment->metadata, 'centralized_payment', false), FILTER_VALIDATE_BOOL);
         $expectedMerchantId = $usesCentralPlatformMerchant
-            ? (string) ($kashierConfig['merchant_id'] ?? '')
+            ? trim((string) ($kashierConfig['merchant_id'] ?? ''))
             : trim((string) data_get($payment->metadata, 'connected_account_merchant_id'));
 
-        if ($merchantId === '' || $expectedMerchantId === '' || $merchantId !== $expectedMerchantId) {
-            throw new RuntimeException('Kashier webhook merchant account does not match the payment.');
+        $reconciled = $this->gateway->reconcileWebhookTransaction(
+            $data,
+            $event,
+            $expectedMerchantId,
+        );
+
+        if (
+            trim((string) $reconciled->providerReference) === ''
+            || $reconciled->providerReference !== $payment->provider_reference
+            || (int) data_get($reconciled->metadata, 'order_amount_minor', -1) !== (int) $payment->amount_minor
+            || strtoupper(trim((string) data_get($reconciled->metadata, 'order_currency'))) !== strtoupper((string) $payment->currency)
+        ) {
+            throw new RuntimeException('Kashier reconciled payment does not match the stored payment.');
         }
 
         $tenant = $payment->tenant;
@@ -96,8 +145,8 @@ final class HandleKashierWebhook
 
         return $this->currentTenant->run(
             $tenant,
-            function () use ($payment, $payload, $data, $event, $transactionId, $status, $eventAmountMinor): bool {
-                return DB::transaction(function () use ($payment, $payload, $data, $event, $transactionId, $status, $eventAmountMinor): bool {
+            function () use ($payment, $payload, $event, $transactionId, $status, $reconciled): bool {
+                return DB::transaction(function () use ($payment, $payload, $event, $transactionId, $status, $reconciled): bool {
                     $inserted = DB::table('payment_webhook_events')->insertOrIgnore([
                         'tenant_id' => $payment->tenant_id,
                         'provider' => 'kashier',
@@ -119,18 +168,67 @@ final class HandleKashierWebhook
                         ->lockForUpdate()
                         ->firstOrFail();
 
+                    $operation = (string) data_get($reconciled->metadata, 'kashier_event');
+                    $providerStatus = (string) data_get($reconciled->metadata, 'kashier_status');
+                    $targetStatus = $reconciled->status;
+                    $refundedAmountMinor = (int) data_get(
+                        $reconciled->metadata,
+                        'refunded_amount_minor',
+                        $lockedPayment->refunded_amount_minor,
+                    );
+
                     if (
-                        $event === 'partial_refund'
-                        && $status === 'SUCCESS'
-                        && $eventAmountMinor > (int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor
+                        in_array($operation, ['refund', 'partial_refund'], true)
+                        && $providerStatus !== 'SUCCESS'
                     ) {
-                        throw new RuntimeException('Kashier partial refund exceeds the remaining refundable amount.');
+                        $targetStatus = $lockedPayment->status;
+                        $refundedAmountMinor = (int) $lockedPayment->refunded_amount_minor;
                     }
 
-                    $mapped = $this->mapResult($lockedPayment, $event, $status, $data, $eventAmountMinor);
+                    if (
+                        in_array($lockedPayment->status, [
+                            PaymentStatus::Cancelled,
+                            PaymentStatus::Refunded,
+                        ], true)
+                        || (
+                            $lockedPayment->status === PaymentStatus::Paid
+                            && ! in_array($targetStatus, [PaymentStatus::Paid, PaymentStatus::Refunded], true)
+                        )
+                    ) {
+                        $targetStatus = $lockedPayment->status;
+                    }
 
-                    $updated = $this->payments->applyResult($lockedPayment, $mapped);
+                    $result = new PaymentGatewayResult(
+                        status: $targetStatus,
+                        providerReference: $reconciled->providerReference,
+                        method: $reconciled->method,
+                        metadata: array_merge($reconciled->metadata, [
+                            'refunded_amount_minor' => $refundedAmountMinor,
+                        ]),
+                        paidAt: $reconciled->paidAt,
+                        expiresAt: $reconciled->expiresAt,
+                    );
 
+                    if (
+                        $targetStatus === PaymentStatus::Refunded
+                        && in_array($lockedPayment->status, [
+                            PaymentStatus::Pending,
+                            PaymentStatus::Processing,
+                            PaymentStatus::Failed,
+                        ], true)
+                    ) {
+                        $paidResult = new PaymentGatewayResult(
+                            status: PaymentStatus::Paid,
+                            providerReference: $reconciled->providerReference,
+                            method: $reconciled->method,
+                            metadata: $result->metadata,
+                            paidAt: $reconciled->paidAt,
+                        );
+
+                        $lockedPayment = $this->payments->applyResult($lockedPayment, $paidResult);
+                    }
+
+                    $updated = $this->payments->applyResult($lockedPayment, $result);
                     $this->bookingPaymentSync->handle($updated, $updated->status);
                     $this->subscriptionPaymentSync->handle($updated, $updated->status);
 
@@ -138,99 +236,5 @@ final class HandleKashierWebhook
                 });
             },
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function mapResult(
-        Payment $payment,
-        string $event,
-        string $status,
-        array $data,
-        int $eventAmountMinor,
-    ): PaymentGatewayResult {
-        $isRefundEvent = in_array($event, ['refund', 'partial_refund'], true);
-        $refundSucceeded = $isRefundEvent && $status === 'SUCCESS';
-        $cumulativeRefundMinor = (int) $payment->refunded_amount_minor;
-
-        if ($event === 'refund' && $refundSucceeded) {
-            $cumulativeRefundMinor = (int) $payment->amount_minor;
-        } elseif ($event === 'partial_refund' && $refundSucceeded) {
-            $cumulativeRefundMinor += $eventAmountMinor;
-        }
-
-        $isPaymentOperation = in_array($event, ['pay', 'capture'], true);
-        $isInFlight = in_array($payment->status, [
-            PaymentStatus::Pending,
-            PaymentStatus::Processing,
-        ], true);
-        $isTerminal = in_array($payment->status, [
-            PaymentStatus::Cancelled,
-            PaymentStatus::Refunded,
-        ], true);
-
-        $mappedStatus = match (true) {
-            $event === 'refund' && $refundSucceeded => PaymentStatus::Refunded,
-            $event === 'partial_refund' && $refundSucceeded && $payment->status === PaymentStatus::Paid && $cumulativeRefundMinor >= (int) $payment->amount_minor => PaymentStatus::Refunded,
-            $event === 'partial_refund' && $refundSucceeded && $payment->status === PaymentStatus::Paid => PaymentStatus::Paid,
-            $isRefundEvent => $payment->status,
-            $isTerminal => $payment->status,
-            $event === 'reversal' && $status === 'SUCCESS' && $payment->status === PaymentStatus::Paid => PaymentStatus::Refunded,
-            $event === 'reversal' && $status === 'SUCCESS' && $isInFlight => PaymentStatus::Failed,
-            $event === 'void' && $status === 'SUCCESS' && $isInFlight => PaymentStatus::Cancelled,
-            $event === 'reject' && $status === 'SUCCESS' && $isInFlight => PaymentStatus::Failed,
-            $event === 'authorize' && $status === 'SUCCESS' && $isInFlight => PaymentStatus::Processing,
-            $isPaymentOperation && $status === 'SUCCESS' => PaymentStatus::Paid,
-            in_array($event, ['pay', 'capture', 'authorize', 'reject'], true) && $status === 'FAILURE' && $isInFlight => PaymentStatus::Failed,
-            $status === 'PENDING' && $isInFlight => PaymentStatus::Processing,
-            default => $payment->status,
-        };
-
-        return new PaymentGatewayResult(
-            status: $mappedStatus,
-            providerReference: $payment->provider_reference,
-            method: isset($data['method']) ? (string) $data['method'] : null,
-            metadata: [
-                'kashier_event' => $event,
-                'kashier_transaction_id' => $data['transactionId'] ?? null,
-                'kashier_order_id' => $data['kashierOrderId'] ?? null,
-                'kashier_merchant_order_id' => $data['merchantOrderId'] ?? null,
-                'kashier_status' => $status,
-                'transaction_response_code' => $data['transactionResponseCode'] ?? null,
-                'kashier_refund_status' => $isRefundEvent ? $status : null,
-                'refunded_amount_minor' => $cumulativeRefundMinor,
-                'refund_event_amount_minor' => $isRefundEvent ? $eventAmountMinor : null,
-            ],
-            paidAt: $isPaymentOperation && $status === 'SUCCESS' && $mappedStatus === PaymentStatus::Paid
-                ? $this->parseDate($data['creationDate'] ?? null) ?? CarbonImmutable::now('UTC')
-                : null,
-        );
-    }
-
-    private function amountToMinor(mixed $amount): int
-    {
-        $value = trim((string) $amount);
-
-        if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $value)) {
-            throw new RuntimeException('Kashier webhook amount is invalid.');
-        }
-
-        [$major, $minor] = array_pad(explode('.', $value, 2), 2, '');
-
-        return ((int) $major) * 100 + (int) str_pad(substr($minor.'00', 0, 2), 2, '0');
-    }
-
-    private function parseDate(mixed $value): ?CarbonImmutable
-    {
-        if (!is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        try {
-            return CarbonImmutable::parse($value)->utc();
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }
