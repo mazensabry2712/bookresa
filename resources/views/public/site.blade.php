@@ -8,6 +8,9 @@
 @elseif($page==='solutions')
 @section('seo_title',__('public.solutions.meta_title'))
 @section('seo_description',__('public.solutions.meta_description'))
+@elseif($page==='contact')
+@section('seo_title',__('public.contact.meta_title'))
+@section('seo_description',__('public.contact.meta_description'))
 @endif
 @section('content')
 <main class="br-content-page">

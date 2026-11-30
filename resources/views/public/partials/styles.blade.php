@@ -1,6 +1,7 @@
 <style>
-.br-content-page{--p:#f6f5f1;--s:#fff;--ink:#17233d;--muted:#69758a;--line:rgba(23,35,61,.12);--indigo:#6366f1;background:var(--p);color:var(--ink);overflow:hidden}
-.dark .br-content-page{--p:#0b1220;--s:#111d32;--ink:#f6f8fc;--muted:#9aa9bf;--line:rgba(226,232,240,.12)}
+.br-public-page{--p:#f6f5f1;--s:#fff;--ink:#17233d;--muted:#69758a;--line:rgba(23,35,61,.12);--indigo:#6366f1;background:var(--p);color:var(--ink)}
+.dark .br-public-page{--p:#0b1220;--s:#111d32;--ink:#f6f8fc;--muted:#9aa9bf;--line:rgba(226,232,240,.12)}
+.br-content-page{background:var(--p);color:var(--ink);overflow:hidden}
 .br-site-header{position:sticky;top:0;z-index:50;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--p) 90%,transparent);backdrop-filter:blur(18px)}
 .br-header-inner{width:min(100% - 40px,1320px);min-height:78px;margin:auto;display:flex;align-items:center;gap:24px}
 .br-site-brand{position:relative;display:flex;width:150px;height:52px;flex:0 0 auto;align-items:center;overflow:hidden}
