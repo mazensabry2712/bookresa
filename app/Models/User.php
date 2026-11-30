@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Identity\Services\EmailVerificationOtpService;
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Staff\Models\StaffProfile;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Models\TenantMembership;
@@ -25,7 +26,6 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property-read Tenant|null $tenant
  */
-
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -44,10 +44,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(StaffProfile::class);
     }
 
-    /** @return HasOne<\App\Domain\Platform\Models\PlatformAdmin, $this> */
+    /** @return HasOne<PlatformAdmin, $this> */
     public function platformAdmin(): HasOne
     {
-        return $this->hasOne(\App\Domain\Platform\Models\PlatformAdmin::class);
+        return $this->hasOne(PlatformAdmin::class);
     }
 
     /** @return HasMany<TenantMembership, $this> */
