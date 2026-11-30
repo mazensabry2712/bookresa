@@ -36,25 +36,35 @@ The documents serve different purposes:
 | [16 — Notifications](16-NOTIFICATIONS.md) | Notification channels and delivery behavior |
 | [17 — Production Readiness](17-PRODUCTION-READINESS.md) | Production release gates and runbook |
 | [18 — Frontend Design Implementation](18-FRONTEND-DESIGN-IMPLEMENTATION.md) | Visual system, UX, implementation order and quality bar |
-| [19 — Kashier Sandbox Runbook](19-KASHIER-SANDBOX-RUNBOOK.md) | Real provider sandbox test procedure |
-| [19 — Tenant Workspace Routing](19-TENANT-WORKSPACE-ROUTING.md) | Workspace routing and tenant resolution |
+| [19A — Kashier Sandbox Runbook](19-KASHIER-SANDBOX-RUNBOOK.md) | Real provider sandbox test procedure |
+| [19B — Tenant Workspace Routing](19-TENANT-WORKSPACE-ROUTING.md) | Workspace routing and tenant resolution |
 | [20 — Super Admin Control](20-SUPER-ADMIN-CONTROL.md) | Platform roles, workspace controls and security |
 | [21 — Booking Commission Audit and Implementation](21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) | Monthly allocation, online reconciliation, cash ledger and settlement boundaries |
 
-## Current repository snapshot — 2026-11-30
+## Current repository snapshot — 2026-12-01
 
-- Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL 8.x.
+### Application source
+
+- Reviewed application-code baseline on `main`: `14ce44af238748f32eb845626afbd9bdae291b24`. This is the public marketing-page redesign baseline; the documentation edits in this maintenance pass do not change runtime code.
+- Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
 - Booking: public booking, availability, booking lifecycle, workspace management and calendar.
 - Payments: provider-neutral Payment Core with Kashier hosted sessions, server verification, signed returns/webhooks, idempotency and refund handling.
 - Commission: monthly per-workspace booking allocation with a default 1,000-booking allowance and 10% policy rate; commission collection is independently disabled by default.
-- Cash ledger: workspace cash collections/refunds and platform-side cash commission receivables/remittance records are implemented in code and covered by feature tests.
+- Cash ledger: workspace cash collections/refunds and platform-side cash commission receivables/remittance records are implemented in code and covered by feature tests. These do not initiate transfers or provide double-entry accounting.
 - Platform security: platform role matrix, custom permissions, audit/security screens and optional self-service TOTP 2FA are implemented; global mandatory 2FA is not enabled.
-- Verification: latest CI on commit 09060f8497da787c770a53400e28c76e57a3ba8e passed **445 tests, 1 skipped, 2,156 assertions** ([run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)).
+- Public website: Home, About, Features, Pricing, Solutions and Contact. Pricing uses active configured plans/modules; the contact form requires a configured support inbox and working mail transport.
+
+### CI and production boundary
+
+- Last successful full CI: [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
+- Result: **450 passed, 1 skipped, 2,204 assertions**; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
+- This run predates the current public marketing redesign on `main`. No successful CI run has been verified for the later redesign commits or the current documentation-maintenance head.
+- Last recorded Hostinger deployment: `c897995fb186d2b6c527ec5cbbf30080f66c0901` on 2026-11-30. The subsequent marketing-page redesign is not included in that recorded production release. Verify the live SHA before deployment.
 
 ## Frontend direction
 
-The frontend is intentionally Blade-first with Tailwind CSS and a small amount of Alpine.js.
+The product UI is intentionally Blade-first with Tailwind CSS and a small amount of Alpine.js. The public marketing pages use a separate, page-specific visual system so their layouts do not have to imitate the operational workspace screens.
 
 Brand references:
 - Navy #1E2A44
