@@ -17,8 +17,8 @@ use App\Domain\Service\Actions\CreateService;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
-use App\Support\PlatformSettings;
 use App\Models\User;
+use App\Support\PlatformSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
@@ -235,7 +235,6 @@ test('cash ledger rejects duplicate external receipt references within a workspa
 
     expect(BookingCashMovement::query()->where('booking_id', $booking->id)->count())->toBe(1);
 });
-
 
 test('finance admin can view cash commission receivables and record an external remittance', function (): void {
     $tenant = cashLedgerTestTenant('cash-ledger-finance-ui');
