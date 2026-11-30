@@ -98,7 +98,7 @@
 @media(prefers-reduced-motion:reduce){.br-info-card,.br-header-cta,.br-button-primary{transition:none}.br-info-card:hover,.br-header-cta:hover,.br-button-primary:hover{transform:none}}
 
 /* Premium public marketing system */
-.br-marketing-page{--p:#f6f5f1;--s:#fff;--ink:#17233d;--muted:#69758a;--line:rgba(23,35,61,.12);--indigo:#6366f1;--coral:#ff7a66;--teal:#16a37a;color:var(--ink);background:var(--p);font-family:var(--font-sans),"Noto Sans Arabic",Tahoma,sans-serif}
+.br-marketing-page{--p:#f6f5f1;--s:#fff;--ink:#17233d;--muted:#626f83;--line:rgba(23,35,61,.12);--indigo:#4f51c9;--coral:#ff7a66;--teal:#16a37a;--type-caption:12px;--type-small:14px;--type-body:16px;--type-subheading:20px;color:var(--ink);background:var(--p);font-family:var(--font-sans),"Noto Sans Arabic",Tahoma,sans-serif}
 .dark .br-marketing-page{--p:#0b1220;--s:#111d32;--ink:#f6f8fc;--muted:#9aa9bf;--line:rgba(226,232,240,.12)}
 .br-marketing-page *,.br-marketing-page *:before,.br-marketing-page *:after{box-sizing:border-box}
 .br-marketing-page .br-container{width:min(100% - 48px,1280px);margin-inline:auto}
@@ -264,7 +264,7 @@
 .br-about-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:58px}
 .br-about-pillar{position:relative;min-height:255px;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:27px;background:var(--s);transition:transform .22s,box-shadow .22s,border-color .22s}
 .br-about-pillar:hover{transform:translateY(-5px);border-color:#6366f15c;box-shadow:0 22px 55px #121e3417}
-.br-pillar-index{color:var(--coral);font-size:10px;font-weight:950;letter-spacing:.1em}
+.br-pillar-index{color:#b94b3e;font-size:10px;font-weight:950;letter-spacing:.1em}
 .br-pillar-mark{display:grid;width:41px;height:41px;margin-top:20px;place-items:center;border:1px solid #6366f12e;border-radius:12px;background:#6366f114;color:var(--indigo);font-size:17px}
 .br-about-pillar h3{margin:20px 0 0;color:var(--ink);font-size:18px;font-weight:900;line-height:1.5}
 .br-about-pillar p{margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.85}
@@ -274,7 +274,7 @@
 .br-about-principles-heading .br-section-desc{max-width:390px;margin-top:17px;color:var(--muted);font-size:14px;line-height:1.9}
 .br-marketing-page .br-principles{border-top:1px solid var(--line)}
 .br-marketing-page .br-principle{grid-template-columns:35px minmax(0,1fr) 20px;align-items:start;gap:13px;padding-block:22px;border-bottom:1px solid var(--line)}
-.br-marketing-page .br-principle>b{color:var(--coral);font-size:10px}
+.br-marketing-page .br-principle>b{color:#b94b3e;font-size:10px}
 .br-marketing-page .br-principle h3{color:var(--ink);font-size:15px;font-weight:900}
 .br-marketing-page .br-principle p{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.85}
 .br-marketing-page .br-principle>span{color:#a3a9b7;font-size:14px}
