@@ -113,10 +113,7 @@ Verify OPcache through the web runtime, not only CLI. If timestamp validation is
 
 Back up the database and persistent files before risky releases. Example logical MySQL backup:
 
-    mysqldump --single-transaction --routines --triggers --events
-      -h "$DB_HOST" -P "$DB_PORT"
-      -u "$DB_USERNAME" -p "$DB_DATABASE"
-      > "bookresa-YYYYMMDD-HHMMSS.sql"
+    mysqldump --single-transaction --routines --triggers --events -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -p "$DB_DATABASE" > "bookresa-YYYYMMDD-HHMMSS.sql"
 
 Restore to a separate staging database, not over production. Validate authentication, tenant resolution, bookings, payments, subscription records, cash movements, commissions and notifications. Record the restore result/date and clean up the temporary database after verification.
 
