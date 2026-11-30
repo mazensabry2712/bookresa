@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Domain\Payment\Actions\RecordBookingCommissionRemittance;
 use App\Domain\Payment\Models\BookingCommission;
+use App\Domain\Payment\Models\BookingCommissionAllocation;
+use App\Domain\Payment\Services\BookingCashCommissionLedger;
+use App\Http\Requests\Platform\StoreBookingCommissionRemittanceRequest;
 use App\Domain\Payment\Models\WorkspacePayout;
 use App\Domain\Tenant\Models\Tenant;
 use App\Support\AuditLogger;
@@ -15,7 +19,7 @@ use Illuminate\View\View;
 
 final class PlatformCommissionController
 {
-    public function index(): View
+    public function index(BookingCashCommissionLedger $cashLedger): View
     {
         $this->authorizeFinance();
 
@@ -68,7 +72,48 @@ final class PlatformCommissionController
                 ->with(['profile' => fn ($profileQuery) => $profileQuery->withoutGlobalScopes()]),
         ];
 
+        $cashReceivables = BookingCommissionAllocation::withoutGlobalScopes()
+            ->where('eligible', true)
+            ->where('commission_amount_minor_snapshot', '>', 0)
+            ->whereHas('booking', fn ($query) => $query->withoutGlobalScopes()->where('payment_method', 'cash'))
+            ->with([
+                'tenant' => $relationLoader['tenant'],
+                'booking' => fn ($query) => $query->withoutGlobalScopes()->with([
+                    'customer' => fn ($customerQuery) => $customerQuery->withoutGlobalScopes(),
+                    'cashMovements' => fn ($movementQuery) => $movementQuery->withoutGlobalScopes()->orderBy('recorded_at'),
+                ]),
+                'remittances' => fn ($query) => $query->withoutGlobalScopes()->orderBy('recorded_at'),
+            ])
+            ->latest('id')
+            ->paginate(30, ['*'], 'cash_page')
+            ->through(function (BookingCommissionAllocation $allocation) use ($cashLedger): array {
+                $balance = $cashLedger->balance($allocation);
+                $tenant = $allocation->tenant;
+                $booking = $allocation->booking;
+
+                $tenantName = (string) (
+                    data_get($tenant?->profile?->name, app()->getLocale())
+                    ?? data_get($tenant?->profile?->name, 'en')
+                    ?? $tenant?->slug
+                    ?? $allocation->tenant_id
+                );
+
+                return [
+                    'allocation_id' => (int) $allocation->getKey(),
+                    'tenant_id' => (int) $allocation->tenant_id,
+                    'tenant_name' => $tenantName,
+                    'tenant_slug' => (string) ($tenant?->slug ?? ''),
+                    'booking_reference' => (string) ($booking?->booking_reference ?? ''),
+                    'customer_name' => (string) ($booking?->customer?->name ?? '—'),
+                    'period_start' => $allocation->period_start->toDateString(),
+                    'booking_ordinal' => (int) $allocation->booking_ordinal,
+                    'currency' => $allocation->currency,
+                    ...$balance,
+                ];
+            });
+
         return view('admin.commissions.index', [
+            'cashReceivables' => $cashReceivables,
             'balances' => $balances,
             'totalCommissionMinor' => (int) BookingCommission::withoutGlobalScopes()->sum('commission_amount_minor'),
             'totalPaidOutMinor' => (int) WorkspacePayout::query()->where('status', 'paid')->sum('amount_minor'),
@@ -209,6 +254,42 @@ final class PlatformCommissionController
         ]);
 
         return back()->with('status', __('Payout reservation cancelled.'));
+    }
+
+    public function storeCashRemittance(
+        StoreBookingCommissionRemittanceRequest $request,
+        int $allocation,
+        RecordBookingCommissionRemittance $recordRemittance,
+    ): RedirectResponse {
+        $this->authorizeFinance();
+
+        $validated = $request->validated();
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+
+        if ($amountMinor <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => __('Enter a remittance amount greater than zero.'),
+            ]);
+        }
+
+        try {
+            $remittance = $recordRemittance->handle(
+                $allocation,
+                (string) $validated['type'],
+                $amountMinor,
+                (string) $validated['external_reference'],
+                isset($validated['notes']) ? (string) $validated['notes'] : null,
+            );
+        } catch (\LogicException|\RuntimeException $exception) {
+            return back()->withErrors(['cash_remittance' => $exception->getMessage()])->withInput();
+        }
+
+        return back()->with(
+            'status',
+            $remittance->type === 'received'
+                ? __('Cash commission remittance recorded.')
+                : __('Cash commission remittance refund recorded.'),
+        );
     }
 
     private function authorizeFinance(): void

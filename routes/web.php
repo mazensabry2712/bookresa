@@ -4,6 +4,7 @@ use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Http\Controllers\Auth\EmailVerificationOtpController;
 use App\Http\Controllers\Billing\SubscriptionBillingController;
+use App\Http\Controllers\Booking\BookingCashMovementController;
 use App\Http\Controllers\Booking\BookingManagementController;
 use App\Http\Controllers\Business\BusinessModuleController;
 use App\Http\Controllers\Business\BusinessProfileController;
@@ -289,6 +290,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'module:appointments', 'permiss
 
         Route::post('/{booking}/reschedule', [BookingManagementController::class, 'reschedule'])
             ->name('booking.management.reschedule');
+
+        Route::post('/{booking}/cash-movements', [BookingCashMovementController::class, 'store'])
+            ->middleware('permission:bookings.update')
+            ->name('booking.management.cash-movements.store');
     });
 
 Route::middleware(['auth', 'verified', 'tenant', 'module:calendar', 'permission:calendar.view'])
@@ -380,6 +385,8 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::get('/payments', [PlatformFinanceController::class, 'payments'])->name('payments.index');
         Route::get('/commissions', [PlatformCommissionController::class, 'index'])->name('commissions.index');
         Route::post('/commissions/payouts', [PlatformCommissionController::class, 'storePayout'])->name('commissions.payouts.store');
+        Route::post('/commissions/cash-remittances/{allocation}', [PlatformCommissionController::class, 'storeCashRemittance'])
+            ->name('commissions.cash-remittances.store');
         Route::patch('/commissions/payouts/{payout}/paid', [PlatformCommissionController::class, 'markPayoutPaid'])->name('commissions.payouts.paid');
         Route::patch('/commissions/payouts/{payout}/cancel', [PlatformCommissionController::class, 'cancelPayout'])->name('commissions.payouts.cancel');
         Route::get('/payments/{paymentId}', [PlatformPaymentController::class, 'show'])->name('payments.show');

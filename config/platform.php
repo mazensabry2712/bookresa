@@ -218,6 +218,7 @@ return [
         'admin.commissions.payouts.store' => 'finance.manage',
         'admin.commissions.payouts.paid' => 'finance.manage',
         'admin.commissions.payouts.cancel' => 'finance.manage',
+        'admin.commissions.cash-remittances.store' => 'finance.manage',
         'admin.reports.index' => 'reports.view',
         'admin.support.index' => 'support.view',
         'admin.support.show' => 'support.view',
