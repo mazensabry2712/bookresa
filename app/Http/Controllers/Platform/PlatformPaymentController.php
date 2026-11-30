@@ -68,7 +68,7 @@ final class PlatformPaymentController
                 && $verifiedAmountMinor === (int) $payment->amount_minor
                 && $returnedCurrency === strtoupper((string) $payment->currency);
 
-            if (! $verificationMatches) {
+            if (!$verificationMatches) {
                 return back()->withErrors([
                     'payment' => __('Provider verification details do not match this payment. No changes were made.'),
                 ]);
@@ -96,7 +96,7 @@ final class PlatformPaymentController
     {
         $value = trim((string) $amount);
 
-        if (! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
+        if (!preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
             return null;
         }
 
@@ -155,7 +155,7 @@ final class PlatformPaymentController
                 && (int) data_get($result->metadata, 'refunded_amount_minor', -1) === (int) $payment->amount_minor
                 && $result->status === PaymentStatus::Refunded;
 
-            if (! $refundMatches) {
+            if (!$refundMatches) {
                 return back()->withErrors([
                     'payment' => __('Provider refund reconciliation details do not match this payment. No local changes were made.'),
                 ]);

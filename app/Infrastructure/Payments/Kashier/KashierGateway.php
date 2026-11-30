@@ -86,7 +86,7 @@ final class KashierGateway implements PaymentGateway
 
         $data = $response->json();
 
-        if (! is_array($data) || ! isset($data['sessionUrl'], $data['_id'])) {
+        if (!is_array($data) || !isset($data['sessionUrl'], $data['_id'])) {
             throw new RuntimeException('Kashier returned an invalid payment session response.');
         }
 
@@ -130,8 +130,8 @@ final class KashierGateway implements PaymentGateway
             $merchantOrderId === ''
             || $transactionId === ''
             || $orderReference === ''
-            || ! in_array($eventStatus, ['SUCCESS', 'FAILURE', 'PENDING'], true)
-            || ! preg_match('/^[A-Z]{3}$/', $eventCurrency)
+            || !in_array($eventStatus, ['SUCCESS', 'FAILURE', 'PENDING'], true)
+            || !preg_match('/^[A-Z]{3}$/', $eventCurrency)
         ) {
             throw new RuntimeException('Kashier webhook transaction identity is invalid.');
         }
@@ -150,7 +150,7 @@ final class KashierGateway implements PaymentGateway
 
         $orders = $response->json('data');
 
-        if (! is_array($orders) || ! array_is_list($orders)) {
+        if (!is_array($orders) || !array_is_list($orders)) {
             throw new RuntimeException('Kashier returned an invalid order reconciliation response.');
         }
 
@@ -190,7 +190,7 @@ final class KashierGateway implements PaymentGateway
 
         $transactions = $order['transactions'] ?? null;
 
-        if (! is_array($transactions) || ! array_is_list($transactions)) {
+        if (!is_array($transactions) || !array_is_list($transactions)) {
             throw new RuntimeException('Kashier order reconciliation did not include transactions.');
         }
 
@@ -240,7 +240,7 @@ final class KashierGateway implements PaymentGateway
         if (
             in_array($operation, ['refund', 'partial_refund'], true)
             && $transactionSucceeded
-            && ! array_key_exists('totalRefundedAmount', $order)
+            && !array_key_exists('totalRefundedAmount', $order)
         ) {
             throw new RuntimeException('Kashier did not return the cumulative refunded amount.');
         }
@@ -325,7 +325,7 @@ final class KashierGateway implements PaymentGateway
         $body = $response->json();
         $data = $response->json('data');
 
-        if (! is_array($data)) {
+        if (!is_array($data)) {
             $data = is_array($body) ? $body : [];
         }
 
@@ -383,7 +383,7 @@ final class KashierGateway implements PaymentGateway
 
         $data = $lookup->json('data', []);
 
-        if (! is_array($data)) {
+        if (!is_array($data)) {
             throw new RuntimeException('Kashier returned an invalid payment lookup response.');
         }
 
@@ -401,7 +401,7 @@ final class KashierGateway implements PaymentGateway
         if (
             $merchantOrderId === ''
             || $merchantId === ''
-            || ! preg_match('/^[A-Z]{3}$/', $sessionCurrency)
+            || !preg_match('/^[A-Z]{3}$/', $sessionCurrency)
             || $sessionAmountMinor <= 0
         ) {
             throw new RuntimeException('Kashier payment identity is incomplete for refund.');
@@ -506,7 +506,7 @@ final class KashierGateway implements PaymentGateway
 
         $orders = $response->json('data');
 
-        if (! is_array($orders) || ! array_is_list($orders)) {
+        if (!is_array($orders) || !array_is_list($orders)) {
             throw new RuntimeException('Kashier returned an invalid order reconciliation response.');
         }
 
@@ -565,13 +565,13 @@ final class KashierGateway implements PaymentGateway
 
     private function amountToMinor(mixed $amount): int
     {
-        if (! is_scalar($amount)) {
+        if (!is_scalar($amount)) {
             throw new RuntimeException('Kashier returned an invalid monetary amount.');
         }
 
         $value = trim((string) $amount);
 
-        if (! preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
+        if (!preg_match('/^\\d+(?:\\.\\d{1,2})?$/', $value)) {
             throw new RuntimeException('Kashier returned an invalid monetary amount.');
         }
 
@@ -605,7 +605,7 @@ final class KashierGateway implements PaymentGateway
 
     private function parseDate(mixed $value): ?CarbonImmutable
     {
-        if (! is_string($value) || trim($value) === '') {
+        if (!is_string($value) || trim($value) === '') {
             return null;
         }
 
