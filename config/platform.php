@@ -225,6 +225,7 @@ return [
         'admin.support.reply' => 'support.manage',
         'admin.settings.index' => 'settings.manage',
         'admin.settings.update' => 'settings.manage',
+        'admin.settings.kashier.update' => 'security.manage',
         'admin.plans.index' => 'plans.manage',
         'admin.plans.create' => 'plans.manage',
         'admin.plans.store' => 'plans.manage',

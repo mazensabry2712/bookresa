@@ -213,6 +213,34 @@ test('finance admin can access commission and payout management routes', functio
         ->assertSee('Booking commissions & settlements');
 });
 
+test('Kashier integration credentials are restricted to platform security administrators', function (): void {
+    $credentials = [
+        'kashier_merchant_id' => 'MID-SECURITY-TEST',
+        'kashier_api_key' => 'test-payment-api-key',
+        'kashier_secret_key' => 'test-secret-key-with-enough-entropy',
+    ];
+
+    $financeAdmin = adminDashboardUser();
+    $financeAdmin->platformAdmin()->update(['role' => 'finance_admin']);
+
+    $this->actingAs($financeAdmin)
+        ->put(route('admin.settings.kashier.update'), $credentials)
+        ->assertForbidden();
+
+    $securityAdmin = adminDashboardUser();
+    $securityAdmin->platformAdmin()->update(['role' => 'security_admin']);
+
+    $this->actingAs($securityAdmin)
+        ->put(route('admin.settings.kashier.update'), $credentials)
+        ->assertRedirect(route('admin.settings.index'));
+
+    $stored = app(\App\Support\PlatformSettings::class)->storedKashierConfig();
+
+    expect($stored['merchant_id'])->toBe('MID-SECURITY-TEST')
+        ->and($stored['api_key'])->toBe('test-payment-api-key')
+        ->and($stored['secret_key'])->toBe('test-secret-key-with-enough-entropy');
+});
+
 test('platform finance pages reject non platform admins', function (): void {
     $user = adminDashboardUser(false);
 
