@@ -67,7 +67,6 @@ test('two factor authentication is enabled with password confirmation while inco
         ->and(config('fortify-options.two-factor-authentication.confirmPassword'))->toBeTrue();
 });
 
-
 test('confirmed two factor users must complete the authenticator challenge during login', function (): void {
     $user = User::factory()->create([
         'password' => 'Strong-Password-123!',
