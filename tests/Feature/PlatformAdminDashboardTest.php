@@ -14,6 +14,7 @@ use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
+use App\Support\PlatformSettings;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -234,7 +235,7 @@ test('Kashier integration credentials are restricted to platform security admini
         ->put(route('admin.settings.kashier.update'), $credentials)
         ->assertRedirect(route('admin.settings.index'));
 
-    $stored = app(\App\Support\PlatformSettings::class)->storedKashierConfig();
+    $stored = app(PlatformSettings::class)->storedKashierConfig();
 
     expect($stored['merchant_id'])->toBe('MID-SECURITY-TEST')
         ->and($stored['api_key'])->toBe('test-payment-api-key')
