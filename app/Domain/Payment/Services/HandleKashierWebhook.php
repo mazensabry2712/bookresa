@@ -126,6 +126,7 @@ final class HandleKashierWebhook
             $data,
             $event,
             $expectedMerchantId,
+            trim((string) $payment->provider_reference),
         );
 
         if (

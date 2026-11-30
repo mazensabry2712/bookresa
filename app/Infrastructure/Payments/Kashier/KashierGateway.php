@@ -115,10 +115,8 @@ final class KashierGateway implements PaymentGateway
         array $webhookData,
         string $event,
         string $expectedMerchantId,
+        string $expectedSessionId,
     ): PaymentGatewayResult {
-        $config = $this->platformSettings->kashierConfig();
-        $this->assertConfigured($config, ['secret_key']);
-
         $merchantOrderId = trim((string) ($webhookData['merchantOrderId'] ?? ''));
         $transactionId = trim((string) ($webhookData['transactionId'] ?? ''));
         $orderReference = trim((string) ($webhookData['orderReference'] ?? ''));
@@ -136,6 +134,32 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier webhook transaction identity is invalid.');
         }
 
+        $session = $this->verifyPayment($expectedSessionId);
+        $sessionMetadata = $session->metadata;
+        $sessionId = trim((string) data_get($sessionMetadata, 'session_id'));
+        $sessionOrderId = trim((string) data_get($sessionMetadata, 'kashier_order_id'));
+        $merchantId = trim((string) data_get($sessionMetadata, 'merchant_id'));
+        $sessionMerchantOrderId = trim((string) data_get($sessionMetadata, 'merchant_order_id'));
+        $sessionAmountMinor = $this->amountToMinor(data_get($sessionMetadata, 'amount'));
+        $sessionCurrency = strtoupper(trim((string) data_get($sessionMetadata, 'currency')));
+        $webhookOrderId = trim((string) ($webhookData['kashierOrderId'] ?? ''));
+
+        if (
+            $expectedSessionId === ''
+            || $sessionId !== $expectedSessionId
+            || $sessionOrderId === ''
+            || strtoupper($sessionOrderId) === 'NA'
+            || $webhookOrderId !== $sessionOrderId
+            || $expectedMerchantId === ''
+            || $merchantId !== trim($expectedMerchantId)
+            || $sessionMerchantOrderId !== $merchantOrderId
+            || $sessionAmountMinor !== $eventAmountMinor
+            || $sessionCurrency !== $eventCurrency
+        ) {
+            throw new RuntimeException('Kashier payment session does not match the signed webhook identity.');
+        }
+
+        $config = $this->platformSettings->kashierConfig();
         $response = $this->client()
             ->withHeaders(['Authorization' => $config['secret_key']])
             ->get('/v3/payment/orders', [
@@ -171,21 +195,21 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier order reconciliation did not find the merchant order.');
         }
 
-        $merchantId = trim((string) ($order['merchantId'] ?? ''));
+        $reconciledOrderId = trim((string) ($order['orderId'] ?? ''));
 
-        if ($expectedMerchantId === '' || $merchantId !== trim($expectedMerchantId)) {
-            throw new RuntimeException('Kashier reconciled merchant account does not match the payment.');
-        }
-
-        if (trim((string) ($order['orderReference'] ?? '')) !== $orderReference) {
-            throw new RuntimeException('Kashier reconciled order reference does not match the webhook.');
+        if (
+            $reconciledOrderId === ''
+            || $reconciledOrderId !== $sessionOrderId
+            || trim((string) ($order['orderReference'] ?? '')) !== $orderReference
+        ) {
+            throw new RuntimeException('Kashier reconciled order does not match the verified payment session.');
         }
 
         $orderCurrency = strtoupper(trim((string) data_get($order, 'order.currency', '')));
         $orderAmountMinor = $this->amountToMinor(data_get($order, 'order.amount'));
 
-        if ($orderCurrency !== $eventCurrency) {
-            throw new RuntimeException('Kashier reconciled order currency does not match the webhook.');
+        if ($orderCurrency !== $eventCurrency || $orderAmountMinor !== $sessionAmountMinor) {
+            throw new RuntimeException('Kashier reconciled order amount or currency does not match the payment session.');
         }
 
         $transactions = $order['transactions'] ?? null;
@@ -276,7 +300,7 @@ final class KashierGateway implements PaymentGateway
 
         return new PaymentGatewayResult(
             status: $mappedStatus,
-            providerReference: trim((string) ($webhookData['kashierOrderId'] ?? '')) ?: null,
+            providerReference: $expectedSessionId,
             method: isset($transaction['method'])
                 ? (string) $transaction['method']
                 : (isset($order['method']) ? (string) $order['method'] : null),
@@ -410,8 +434,8 @@ final class KashierGateway implements PaymentGateway
         $orderBeforeRefund = $this->findReconciledOrder($merchantOrderId);
         $this->assertRefundOrderMatchesSession(
             $orderBeforeRefund,
+            $orderId,
             $merchantOrderId,
-            $merchantId,
             $sessionAmountMinor,
             $sessionCurrency,
         );
@@ -456,8 +480,8 @@ final class KashierGateway implements PaymentGateway
         $orderAfterRefund = $this->findReconciledOrder($merchantOrderId);
         $this->assertRefundOrderMatchesSession(
             $orderAfterRefund,
+            $orderId,
             $merchantOrderId,
-            $merchantId,
             $sessionAmountMinor,
             $sessionCurrency,
         );
@@ -527,18 +551,18 @@ final class KashierGateway implements PaymentGateway
      */
     private function assertRefundOrderMatchesSession(
         array $order,
+        string $orderId,
         string $merchantOrderId,
-        string $merchantId,
         int $sessionAmountMinor,
         string $sessionCurrency,
     ): void {
-        $orderMerchantId = trim((string) ($order['merchantId'] ?? ''));
+        $reconciledOrderId = trim((string) ($order['orderId'] ?? ''));
         $orderReference = trim((string) ($order['merchantOrderId'] ?? ''));
         $orderAmountMinor = $this->amountToMinor(data_get($order, 'order.amount'));
         $orderCurrency = strtoupper(trim((string) data_get($order, 'order.currency')));
 
         if (
-            $orderMerchantId !== $merchantId
+            $reconciledOrderId !== $orderId
             || $orderReference !== $merchantOrderId
             || $orderAmountMinor !== $sessionAmountMinor
             || $orderCurrency !== $sessionCurrency

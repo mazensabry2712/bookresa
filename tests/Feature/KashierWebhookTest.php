@@ -106,7 +106,7 @@ function webhookPayload(
         'event' => $event,
         'data' => [
             'merchantOrderId' => $reference,
-            'kashierOrderId' => 'KASHIER-SESSION-001',
+            'kashierOrderId' => 'KASHIER-ORDER-001',
             'orderReference' => 'TEST-ORD-WEBHOOK-001',
             'transactionId' => $transactionId,
             'status' => $status,
@@ -150,8 +150,8 @@ function webhookOrderResponse(
                 'currency' => 'EGP',
             ],
             'status' => $totalRefundedAmount >= 250 ? 'REFUNDED' : 'CAPTURED',
-            'merchantId' => 'MID-WEBHOOK',
             'orderReference' => 'TEST-ORD-WEBHOOK-001',
+            'orderId' => 'KASHIER-ORDER-001',
             'merchantOrderId' => $payment->reference,
             'totalRefundedAmount' => $totalRefundedAmount,
             'totalCapturedAmount' => 250,
@@ -187,6 +187,17 @@ function fakeWebhookOrderReconciliation(Payment $payment, array $transactions): 
     }
 
     Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/KASHIER-SESSION-001/payment' => Http::response([
+            'data' => [
+                'sessionId' => 'KASHIER-SESSION-001',
+                'status' => 'PENDING',
+                'merchantId' => 'MID-WEBHOOK',
+                'merchantOrderId' => $payment->reference,
+                'amount' => '250.00',
+                'currency' => 'EGP',
+                'orderId' => 'KASHIER-ORDER-001',
+            ],
+        ]),
         'https://test-api.kashier.io/v3/payment/orders*' => $sequence,
     ]);
 }
@@ -570,6 +581,31 @@ test('Kashier webhook rejects a provider order linked to a different local sessi
 
     $payload = webhookPayload($payment->reference);
     $payload['data']['kashierOrderId'] = 'OTHER-KASHIER-SESSION';
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
+
+    $this->postJson(route('webhooks.kashier'), $payload, [
+        'x-kashier-signature' => signWebhook($payload),
+    ])->assertUnprocessable();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
+        ->and(PaymentWebhookEvent::query()->count())->toBe(0);
+});
+
+
+test('Kashier webhook order ID must match the verified payment session', function (): void {
+    $tenant = webhookTenant('webhook-order-id-mismatch');
+    $booking = webhookBooking($tenant);
+    $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
+
+    $payload = webhookPayload($payment->reference);
+    $payload['data']['kashierOrderId'] = 'KASHIER-ORDER-OTHER';
+
     fakeWebhookOrderReconciliation($payment, [[
         'transactionId' => 'TX-WEBHOOK-001',
         'operation' => 'pay',
