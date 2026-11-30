@@ -12,11 +12,13 @@ use App\Domain\Payment\Models\BookingCashMovement;
 use App\Domain\Payment\Models\BookingCommissionAllocation;
 use App\Domain\Payment\Models\BookingCommissionRemittance;
 use App\Domain\Payment\Services\BookingCashCommissionLedger;
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Service\Actions\CreateService;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Support\PlatformSettings;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
@@ -232,4 +234,52 @@ test('cash ledger rejects duplicate external receipt references within a workspa
     ))->toThrow(RuntimeException::class, 'This external cash reference has already been recorded in this workspace.');
 
     expect(BookingCashMovement::query()->where('booking_id', $booking->id)->count())->toBe(1);
+});
+
+
+test('finance admin can view cash commission receivables and record an external remittance', function (): void {
+    $tenant = cashLedgerTestTenant('cash-ledger-finance-ui');
+    $booking = cashLedgerTestBooking($tenant, 'BR-CASH-FINANCE-001');
+    $allocation = confirmCashLedgerBooking($booking);
+
+    app(RecordBookingCashMovement::class)->handle(
+        $booking,
+        'collection',
+        20000,
+        'CASH-FINANCE-RECEIPT-001',
+    );
+
+    $admin = User::factory()->create(['email' => 'cash-finance-admin@example.com']);
+    PlatformAdmin::query()->create([
+        'user_id' => $admin->id,
+        'is_active' => true,
+        'role' => 'finance_admin',
+        'permissions' => [],
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $this->actingAs($admin)
+        ->get(route('admin.commissions.index'))
+        ->assertOk()
+        ->assertSee('Cash commission receivables')
+        ->assertSee('BR-CASH-FINANCE-001')
+        ->assertSee('20.00 EGP');
+
+    $this->actingAs($admin)
+        ->post(route('admin.commissions.cash-remittances.store', [
+            'allocation' => $allocation->getKey(),
+        ]), [
+            'type' => 'received',
+            'amount' => '20.00',
+            'external_reference' => 'BANK-CASH-FINANCE-001',
+            'notes' => 'Verified transfer from workspace',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Cash commission remittance recorded.');
+
+    expect(BookingCommissionRemittance::query()
+        ->where('booking_commission_allocation_id', $allocation->getKey())
+        ->where('external_reference', 'BANK-CASH-FINANCE-001')
+        ->value('amount_minor'))->toBe(2000);
 });
