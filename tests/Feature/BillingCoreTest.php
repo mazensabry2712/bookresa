@@ -126,7 +126,7 @@ test('a zero-priced plan without a trial is usable without a payment', function 
 
     $subscription = app(CreateSubscription::class)->handle(
         $plan,
-        CarbonImmutable::parse('2026-10-01 10:00:00', 'UTC'),
+        CarbonImmutable::now('UTC')->startOfDay(),
     );
 
     expect($subscription->status)->toBe(SubscriptionStatus::Active)

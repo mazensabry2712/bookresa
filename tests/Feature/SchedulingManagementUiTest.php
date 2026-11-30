@@ -129,10 +129,13 @@ test('owner can view and manage business scheduling', function (): void {
         ])
         ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
 
+    $holidayDate = CarbonImmutable::now('Africa/Cairo')->addDay()->toDateString();
+    $specialWorkDate = CarbonImmutable::now('Africa/Cairo')->addDays(2)->toDateString();
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('scheduling.holidays.store', ['tenant' => $tenant->slug]), [
-            'holiday_date' => '2026-11-01',
+            'holiday_date' => $holidayDate,
             'reason' => 'Public holiday',
         ])
         ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
@@ -140,7 +143,7 @@ test('owner can view and manage business scheduling', function (): void {
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('scheduling.special-hours.store', ['tenant' => $tenant->slug]), [
-            'work_date' => '2026-11-02',
+            'work_date' => $specialWorkDate,
             'opens_at' => '10:00',
             'closes_at' => '15:00',
             'reason' => 'Short day',
@@ -506,11 +509,15 @@ test('owner can manage a selected staff schedule', function (): void {
         ->put(route('scheduling.staff-hours.update', ['tenant' => $tenant->slug, 'staff' => $staff]), ['hours' => $hours])
         ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id]));
 
+    $dayOffStart = CarbonImmutable::now('Africa/Cairo')->addDays(10)->toDateString();
+    $dayOffEnd = CarbonImmutable::now('Africa/Cairo')->addDays(12)->toDateString();
+    $availabilityDate = CarbonImmutable::now('Africa/Cairo')->addDays(14)->toDateString();
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('scheduling.staff-days-off.store', ['tenant' => $tenant->slug, 'staff' => $staff]), [
-            'starts_on' => '2026-11-10',
-            'ends_on' => '2026-11-12',
+            'starts_on' => $dayOffStart,
+            'ends_on' => $dayOffEnd,
             'reason' => 'Leave',
         ])
         ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id]));
@@ -518,7 +525,7 @@ test('owner can manage a selected staff schedule', function (): void {
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('scheduling.staff-availability.store', ['tenant' => $tenant->slug, 'staff' => $staff]), [
-            'available_date' => '2026-11-14',
+            'available_date' => $availabilityDate,
             'starts_at' => '11:00',
             'ends_at' => '14:00',
         ])

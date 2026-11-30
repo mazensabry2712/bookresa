@@ -256,7 +256,7 @@ test('paid subscription payment unlocks subscription entitlement', function (): 
     $tenant = subscriptionPaymentTenant('subscription-sync-paid');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::now('UTC')->startOfDay(),
     );
 
     $payment = Payment::query()->create([
@@ -291,7 +291,7 @@ test('signed Kashier return completes subscription payment and returns to billin
     $tenant = subscriptionPaymentTenant('subscription-return');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::now('UTC')->startOfDay(),
     );
 
     $payment = Payment::query()->create([
@@ -361,7 +361,7 @@ test('signed Kashier webhook completes a subscription payment after provider rec
     $tenant = subscriptionPaymentTenant('subscription-webhook');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::now('UTC')->startOfDay(),
     );
 
     $payment = Payment::query()->create([
@@ -705,6 +705,8 @@ test('paid subscription renewal starts a fresh hosted checkout', function (): vo
         ]))
         ->assertRedirect('https://payments.example.test/session/001');
 
+    app(CurrentTenant::class)->set($tenant);
+
     $renewed = $subscription->fresh();
     $payment = Payment::query()->where('payable_id', $subscription->id)->firstOrFail();
 
@@ -740,6 +742,8 @@ test('zero-priced subscription renewal does not start a payment checkout', funct
         ]))
         ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertSessionHas('status', __('app.billing_ui.free_plan_renewed'));
+
+    app(CurrentTenant::class)->set($tenant);
 
     expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active)
         ->and($subscription->fresh()->payment_status)->toBe(PaymentStatus::Paid)

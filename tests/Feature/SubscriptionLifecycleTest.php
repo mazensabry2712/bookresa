@@ -62,7 +62,7 @@ test('active subscription is not usable until its payment is paid', function ():
     lifecycleTenant('usable-pending');
     $subscription = app(CreateSubscription::class)->handle(
         lifecyclePlan(),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::now('UTC')->startOfDay(),
     );
 
     expect($subscription->isUsable())->toBeFalse();
