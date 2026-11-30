@@ -25,6 +25,7 @@ use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\Fakes\FakeSubscriptionGateway;
