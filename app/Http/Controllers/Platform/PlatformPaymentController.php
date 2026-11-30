@@ -110,6 +110,7 @@ final class PlatformPaymentController
         PaymentGateway $gateway,
         CurrentTenant $currentTenant,
         AuditLogger $audit,
+        PlatformSettings $platformSettings,
     ): RedirectResponse {
         $payment = Payment::withoutGlobalScopes()->findOrFail($paymentId);
 
@@ -136,6 +137,29 @@ final class PlatformPaymentController
             $result = $gateway->refundPayment((string) $payment->provider_reference, $remainingRefundMinor);
         } catch (\Throwable $e) {
             return back()->withErrors(['payment' => $e->getMessage()]);
+        }
+
+        if ($payment->provider === 'kashier') {
+            $kashierConfig = $platformSettings->kashierConfig();
+            $usesCentralPlatformMerchant = $payment->payable_type === (new Subscription)->getMorphClass()
+                || filter_var(data_get($payment->metadata, 'centralized_payment', false), FILTER_VALIDATE_BOOL);
+            $expectedMerchantId = $usesCentralPlatformMerchant
+                ? trim((string) ($kashierConfig['merchant_id'] ?? ''))
+                : trim((string) data_get($payment->metadata, 'connected_account_merchant_id'));
+
+            $refundMatches = $expectedMerchantId !== ''
+                && trim((string) data_get($result->metadata, 'merchant_id')) === $expectedMerchantId
+                && trim((string) data_get($result->metadata, 'merchant_order_id')) === $payment->reference
+                && (int) data_get($result->metadata, 'order_amount_minor', -1) === (int) $payment->amount_minor
+                && strtoupper(trim((string) data_get($result->metadata, 'order_currency'))) === strtoupper((string) $payment->currency)
+                && (int) data_get($result->metadata, 'refunded_amount_minor', -1) === (int) $payment->amount_minor
+                && $result->status === PaymentStatus::Refunded;
+
+            if (! $refundMatches) {
+                return back()->withErrors([
+                    'payment' => __('Provider refund reconciliation details do not match this payment. No local changes were made.'),
+                ]);
+            }
         }
 
         $currentTenant->run($tenant, function () use ($payment, $result): void {

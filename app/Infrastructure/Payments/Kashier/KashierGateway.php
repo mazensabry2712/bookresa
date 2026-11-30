@@ -393,9 +393,45 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier order identifier is missing for refund.');
         }
 
-        $response = $this->client()
+        $merchantOrderId = trim((string) ($data['merchantOrderId'] ?? ''));
+        $merchantId = trim((string) ($data['merchantId'] ?? ''));
+        $sessionAmountMinor = $this->amountToMinor($data['amount'] ?? null);
+        $sessionCurrency = strtoupper(trim((string) ($data['currency'] ?? '')));
+
+        if (
+            $merchantOrderId === ''
+            || $merchantId === ''
+            || ! preg_match('/^[A-Z]{3}$/', $sessionCurrency)
+            || $sessionAmountMinor <= 0
+        ) {
+            throw new RuntimeException('Kashier payment identity is incomplete for refund.');
+        }
+
+        $orderBeforeRefund = $this->findReconciledOrder($merchantOrderId);
+        $this->assertRefundOrderMatchesSession(
+            $orderBeforeRefund,
+            $merchantOrderId,
+            $merchantId,
+            $sessionAmountMinor,
+            $sessionCurrency,
+        );
+
+        $orderAmountMinor = $this->amountToMinor(data_get($orderBeforeRefund, 'order.amount'));
+        $previouslyRefundedMinor = $this->amountToMinor($orderBeforeRefund['totalRefundedAmount'] ?? 0);
+
+        if ($previouslyRefundedMinor > $orderAmountMinor) {
+            throw new RuntimeException('Kashier reported refunds above the original order amount.');
+        }
+
+        $expectedRefundedMinor = $previouslyRefundedMinor + $amountMinor;
+
+        if ($expectedRefundedMinor > $orderAmountMinor) {
+            throw new RuntimeException('Refund amount exceeds the remaining Kashier order balance.');
+        }
+
+        $response = $this->refundClient($config)
             ->withHeaders(['Authorization' => $config['secret_key']])
-            ->put('/v3/payment/refund/'.rawurlencode((string) $orderId), [
+            ->put('/v3/orders/'.rawurlencode($orderId), [
                 'apiOperation' => 'REFUND',
                 'transaction' => [
                     'amount' => number_format($amountMinor / 100, 2, '.', ''),
@@ -404,7 +440,6 @@ final class KashierGateway implements PaymentGateway
 
         if ($response->failed()) {
             report(new RuntimeException('Kashier refund failed.'));
-
             throw new RuntimeException('Payment refund failed.');
         }
 
@@ -418,14 +453,114 @@ final class KashierGateway implements PaymentGateway
             );
         }
 
+        $orderAfterRefund = $this->findReconciledOrder($merchantOrderId);
+        $this->assertRefundOrderMatchesSession(
+            $orderAfterRefund,
+            $merchantOrderId,
+            $merchantId,
+            $sessionAmountMinor,
+            $sessionCurrency,
+        );
+
+        $refundedAmountMinor = $this->amountToMinor($orderAfterRefund['totalRefundedAmount'] ?? 0);
+
+        if ($refundedAmountMinor !== $expectedRefundedMinor) {
+            throw new RuntimeException('Kashier refund was accepted but its cumulative amount could not be reconciled.');
+        }
+
+        $isFullyRefunded = $refundedAmountMinor === $orderAmountMinor;
+
         return new PaymentGatewayResult(
-            status: PaymentStatus::Refunded,
+            status: $isFullyRefunded ? PaymentStatus::Refunded : PaymentStatus::Paid,
             providerReference: $providerReference,
             metadata: [
-                'kashier_refund_status' => $response->json('status'),
-                'refunded_amount_minor' => $amountMinor,
+                'kashier_refund_status' => $status,
+                'merchant_id' => $merchantId,
+                'merchant_order_id' => $merchantOrderId,
+                'order_amount_minor' => $orderAmountMinor,
+                'order_currency' => $sessionCurrency,
+                'refund_operation_amount_minor' => $amountMinor,
+                'refunded_amount_minor' => $refundedAmountMinor,
             ],
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function findReconciledOrder(string $merchantOrderId): array
+    {
+        $config = $this->platformSettings->kashierConfig();
+
+        $response = $this->client()
+            ->withHeaders(['Authorization' => $config['secret_key']])
+            ->get('/v3/payment/orders', [
+                'search' => $merchantOrderId,
+                'limit' => 100,
+            ]);
+
+        if ($response->failed()) {
+            report(new RuntimeException('Kashier order reconciliation lookup failed.'));
+            throw new RuntimeException('Payment could not be reconciled with Kashier.');
+        }
+
+        $orders = $response->json('data');
+
+        if (! is_array($orders) || ! array_is_list($orders)) {
+            throw new RuntimeException('Kashier returned an invalid order reconciliation response.');
+        }
+
+        foreach ($orders as $order) {
+            if (
+                is_array($order)
+                && trim((string) ($order['merchantOrderId'] ?? '')) === $merchantOrderId
+            ) {
+                return $order;
+            }
+        }
+
+        throw new RuntimeException('Kashier order reconciliation did not find the merchant order.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $order
+     */
+    private function assertRefundOrderMatchesSession(
+        array $order,
+        string $merchantOrderId,
+        string $merchantId,
+        int $sessionAmountMinor,
+        string $sessionCurrency,
+    ): void {
+        $orderMerchantId = trim((string) ($order['merchantId'] ?? ''));
+        $orderReference = trim((string) ($order['merchantOrderId'] ?? ''));
+        $orderAmountMinor = $this->amountToMinor(data_get($order, 'order.amount'));
+        $orderCurrency = strtoupper(trim((string) data_get($order, 'order.currency')));
+
+        if (
+            $orderMerchantId !== $merchantId
+            || $orderReference !== $merchantOrderId
+            || $orderAmountMinor !== $sessionAmountMinor
+            || $orderCurrency !== $sessionCurrency
+        ) {
+            throw new RuntimeException('Kashier reconciled refund order does not match the original payment session.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function refundClient(array $config): PendingRequest
+    {
+        $mode = strtolower(trim((string) ($config['mode'] ?? 'live')));
+        $baseUrl = $mode === 'test'
+            ? 'https://test-fep.kashier.io'
+            : 'https://fep.kashier.io';
+
+        return Http::baseUrl($baseUrl)
+            ->acceptJson()
+            ->timeout(15)
+            ->retry(2, 250);
     }
 
     private function amountToMinor(mixed $amount): int

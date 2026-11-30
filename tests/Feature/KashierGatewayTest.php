@@ -163,18 +163,48 @@ test('Kashier gateway marks a refund only after explicit provider success', func
         'https://test-api.kashier.io/v3/payment/sessions/session-refund-success/payment' => Http::response([
             'data' => [
                 'merchantOrderId' => 'PAY-REFUND-SUCCESS',
+                'merchantId' => 'MID-123',
+                'amount' => '125.00',
+                'currency' => 'EGP',
                 'orderId' => 'KASHIER-ORDER-REFUND-SUCCESS',
             ],
         ]),
-        'https://test-api.kashier.io/v3/payment/refund/KASHIER-ORDER-REFUND-SUCCESS' => Http::response([
+        'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-SUCCESS' => Http::response([
             'status' => 'SUCCESS',
         ]),
+        'https://test-api.kashier.io/v3/payment/orders*' => Http::sequence()
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 125, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-REFUND-SUCCESS',
+                    'totalRefundedAmount' => 0,
+                ]],
+            ])
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 125, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-REFUND-SUCCESS',
+                    'totalRefundedAmount' => 125,
+                ]],
+            ]),
     ]);
 
     $result = app(KashierGateway::class)->refundPayment('session-refund-success', 12500);
 
     expect($result->status)->toBe(PaymentStatus::Refunded)
-        ->and($result->metadata['refunded_amount_minor'])->toBe(12500);
+        ->and($result->metadata['refunded_amount_minor'])->toBe(12500)
+        ->and($result->metadata['order_amount_minor'])->toBe(12500)
+        ->and($result->metadata['merchant_order_id'])->toBe('PAY-REFUND-SUCCESS');
+
+    Http::assertSent(fn ($request): bool =>
+        $request->url() === 'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-SUCCESS'
+        && $request['apiOperation'] === 'REFUND'
+        && $request['transaction']['amount'] === '125.00'
+    );
 });
 
 test('Kashier gateway does not treat a pending refund as complete', function (): void {
@@ -184,10 +214,13 @@ test('Kashier gateway does not treat a pending refund as complete', function ():
         'https://test-api.kashier.io/v3/payment/sessions/session-refund-pending/payment' => Http::response([
             'data' => [
                 'merchantOrderId' => 'PAY-REFUND-PENDING',
+                'merchantId' => 'MID-123',
+                'amount' => '125.00',
+                'currency' => 'EGP',
                 'orderId' => 'KASHIER-ORDER-REFUND-PENDING',
             ],
         ]),
-        'https://test-api.kashier.io/v3/payment/refund/KASHIER-ORDER-REFUND-PENDING' => Http::response([
+        'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-PENDING' => Http::response([
             'status' => 'PENDING',
         ]),
     ]);
@@ -204,6 +237,9 @@ test('Kashier refund never substitutes the local merchant reference for its orde
         'https://test-api.kashier.io/v3/payment/sessions/session-refund-without-order/payment' => Http::response([
             'data' => [
                 'merchantOrderId' => 'PAY-REFUND-WITHOUT-ORDER',
+                'merchantId' => 'MID-123',
+                'amount' => '125.00',
+                'currency' => 'EGP',
                 'orderId' => 'NA',
             ],
         ]),
@@ -213,4 +249,91 @@ test('Kashier refund never substitutes the local merchant reference for its orde
         ->toThrow(RuntimeException::class, 'order identifier is missing');
 
     Http::assertSentCount(1);
+});
+
+
+test('Kashier gateway stores cumulative partial refunds and keeps the payment paid', function (): void {
+    kashierConfig();
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-partial-refund/payment' => Http::response([
+            'data' => [
+                'merchantOrderId' => 'PAY-PARTIAL-REFUND',
+                'merchantId' => 'MID-123',
+                'amount' => '250.00',
+                'currency' => 'EGP',
+                'orderId' => 'KASHIER-ORDER-PARTIAL-REFUND',
+            ],
+        ]),
+        'https://test-api.kashier.io/v3/payment/orders*' => Http::sequence()
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 250, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-PARTIAL-REFUND',
+                    'totalRefundedAmount' => 0,
+                ]],
+            ])
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 250, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-PARTIAL-REFUND',
+                    'totalRefundedAmount' => 50,
+                ]],
+            ]),
+        'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-PARTIAL-REFUND' => Http::response([
+            'status' => 'SUCCESS',
+        ]),
+    ]);
+
+    $result = app(KashierGateway::class)->refundPayment('session-partial-refund', 5000);
+
+    expect($result->status)->toBe(PaymentStatus::Paid)
+        ->and($result->metadata['refund_operation_amount_minor'])->toBe(5000)
+        ->and($result->metadata['refunded_amount_minor'])->toBe(5000)
+        ->and($result->metadata['order_amount_minor'])->toBe(25000);
+});
+
+test('Kashier gateway refuses to record a refund until the cumulative amount reconciles', function (): void {
+    kashierConfig();
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-unreconciled-refund/payment' => Http::response([
+            'data' => [
+                'merchantOrderId' => 'PAY-UNRECONCILED-REFUND',
+                'merchantId' => 'MID-123',
+                'amount' => '250.00',
+                'currency' => 'EGP',
+                'orderId' => 'KASHIER-ORDER-UNRECONCILED-REFUND',
+            ],
+        ]),
+        'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-UNRECONCILED-REFUND' => Http::response([
+            'status' => 'SUCCESS',
+        ]),
+        'https://test-api.kashier.io/v3/payment/orders*' => Http::sequence()
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 250, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-UNRECONCILED-REFUND',
+                    'totalRefundedAmount' => 0,
+                ]],
+            ])
+            ->push([
+                'status' => 'SUCCESS',
+                'data' => [[
+                    'order' => ['amount' => 250, 'currency' => 'EGP'],
+                    'merchantId' => 'MID-123',
+                    'merchantOrderId' => 'PAY-UNRECONCILED-REFUND',
+                    'totalRefundedAmount' => 50,
+                ]],
+            ]),
+    ]);
+
+    expect(fn () => app(KashierGateway::class)->refundPayment('session-unreconciled-refund', 12500))
+        ->toThrow(RuntimeException::class, 'cumulative amount could not be reconciled');
 });

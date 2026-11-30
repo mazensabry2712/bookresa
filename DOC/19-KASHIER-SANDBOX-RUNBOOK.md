@@ -73,9 +73,10 @@ After a successful sandbox payment, run one refund through the configured operat
 
 Kashier's current refund endpoint is:
 
-    PUT /v3/payment/refund/{orderId}
+    TEST: PUT https://test-fep.kashier.io/v3/orders/{orderId}
+    LIVE: PUT https://fep.kashier.io/v3/orders/{orderId}
 
-using the merchant secret key.
+Use the Kashier order ID returned for the session (not BookResa's merchant order reference), authenticate with the merchant secret key, and reconcile the order's cumulative `totalRefundedAmount` after the provider confirms success.
 
 ## Completion rule
 
