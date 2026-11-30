@@ -46,16 +46,20 @@ Full tests, static analysis, formatting, production build, tenant isolation revi
 
 ## Latest verified CI snapshot — 2026-11-30
 
-Commit: 09060f8497da787c770a53400e28c76e57a3ba8e  
-GitHub Actions run: [46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
+Commit: `c897995fb186d2b6c527ec5cbbf30080f66c0901`  
+GitHub Actions run: [46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948)
 
-- **445 passed**
+- **450 passed**
 - **1 skipped**
-- **2,156 assertions**
+- **2,204 assertions**
 - PHPStan passed.
 - PHP syntax scan passed.
 - Changed-file Pint check passed.
 - npm audit at high severity passed.
 - Vite production build passed.
+
+This successful run covers commit `c897995fb186d2b6c527ec5cbbf30080f66c0901`, not the later public marketing-page redesign commits on `main`. No successful workflow run has been verified for the current head. Re-run the full CI workflow before deploying the newer source.
+
+CI's Pint step checks changed PHP files for that run; it does not certify that every historical PHP file is Pint-clean.
 
 CI's Pint step checks changed PHP files for that run; it does not certify that every historical PHP file is Pint-clean.
