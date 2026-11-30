@@ -231,30 +231,36 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier reported refunds above the original order amount.');
         }
 
+        $transactionSucceeded = match ($transactionStatus) {
+            'SUCCESS' => true,
+            default => false,
+        };
+
         if (
             in_array($operation, ['refund', 'partial_refund'], true)
-            && $transactionStatus === 'SUCCESS'
+            && $transactionSucceeded
             && ! array_key_exists('totalRefundedAmount', $order)
         ) {
             throw new RuntimeException('Kashier did not return the cumulative refunded amount.');
         }
 
-        $refundedAmountMinor = $operation === 'reversal' && $transactionStatus === 'SUCCESS'
+        $refundedAmountMinor = $operation === 'reversal' && $transactionSucceeded
             ? $orderAmountMinor
             : $totalRefundedAmountMinor;
 
-        $mappedStatus = match (true) {
-            $transactionStatus === 'PENDING' => PaymentStatus::Processing,
-            $transactionStatus === 'FAILURE' => PaymentStatus::Failed,
-            in_array($operation, ['pay', 'capture'], true)
-                && $refundedAmountMinor >= $orderAmountMinor => PaymentStatus::Refunded,
-            in_array($operation, ['pay', 'capture', 'refund', 'partial_refund'], true)
-                && $transactionStatus === 'SUCCESS' => PaymentStatus::Paid,
-            $operation === 'authorize' && $transactionStatus === 'SUCCESS' => PaymentStatus::Processing,
-            in_array($operation, ['refund', 'partial_refund', 'reversal'], true)
-                && $transactionStatus === 'SUCCESS' => PaymentStatus::Refunded,
-            $operation === 'void' && $transactionStatus === 'SUCCESS' => PaymentStatus::Cancelled,
-            $operation === 'reject' && $transactionStatus === 'SUCCESS' => PaymentStatus::Failed,
+        $mappedStatus = match ($transactionStatus) {
+            'PENDING' => PaymentStatus::Processing,
+            'FAILURE' => PaymentStatus::Failed,
+            'SUCCESS' => match ($operation) {
+                'pay', 'capture' => $refundedAmountMinor >= $orderAmountMinor
+                    ? PaymentStatus::Refunded
+                    : PaymentStatus::Paid,
+                'authorize' => PaymentStatus::Processing,
+                'refund', 'partial_refund', 'reversal' => PaymentStatus::Refunded,
+                'void' => PaymentStatus::Cancelled,
+                'reject' => PaymentStatus::Failed,
+                default => PaymentStatus::Processing,
+            },
             default => PaymentStatus::Processing,
         };
 

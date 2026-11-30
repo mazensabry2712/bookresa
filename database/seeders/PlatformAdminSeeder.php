@@ -22,7 +22,7 @@ class PlatformAdminSeeder extends Seeder
         }
 
         if (
-            ! filter_var($email, FILTER_VALIDATE_EMAIL)
+            !filter_var($email, FILTER_VALIDATE_EMAIL)
             || $password === ''
             || strlen($password) < 24
         ) {

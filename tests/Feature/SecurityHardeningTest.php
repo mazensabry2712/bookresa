@@ -10,19 +10,19 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentService;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Staff\Actions\AddStaffMember;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
-use App\Domain\Tenant\Models\Tenant;
+use App\Support\AuditLogger;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Database\Seeders\PlatformAdminSeeder;
-use App\Support\AuditLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
 
-test('web responses include baseline security headers', function (): void {
+test('web responses include baseline security headers', function (): \void {
     $this->get(route('home'))
         ->assertOk()
         ->assertHeader('X-Content-Type-Options', 'nosniff')
@@ -31,7 +31,7 @@ test('web responses include baseline security headers', function (): void {
         ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 });
 
-test('audit logger records sensitive application events without secrets', function (): void {
+test('audit logger records sensitive application events without secrets', function (): \void {
     $user = User::factory()->create();
 
     $this->actingAs($user);
@@ -58,8 +58,7 @@ test('audit logger records sensitive application events without secrets', functi
         ->and($activity->properties['api_key'] ?? null)->toBeNull();
 });
 
-
-test('staff role changes are audited', function (): void {
+test('staff role changes are audited', function (): \void {
     $this->seed([ModuleSeeder::class, BusinessTypeSeeder::class]);
 
     $owner = User::factory()->create();
@@ -88,7 +87,7 @@ test('staff role changes are audited', function (): void {
         ->and($activity->properties['role'] ?? null)->toBe('staff');
 });
 
-test('payment status changes are audited', function (): void {
+test('payment status changes are audited', function (): \void {
     $tenant = Tenant::query()->create(['slug' => 'audit-payment']);
     app(CurrentTenant::class)->set($tenant);
 
@@ -123,7 +122,7 @@ test('payment status changes are audited', function (): void {
         ->and($activity->properties['to_status'] ?? null)->toBe('paid');
 });
 
-test('platform pricing changes are audited', function (): void {
+test('platform pricing changes are audited', function (): \void {
     $admin = User::factory()->create();
     \App\Domain\Platform\Models\PlatformAdmin::query()->create([
         'user_id' => $admin->id,
@@ -156,8 +155,7 @@ test('platform pricing changes are audited', function (): void {
         ->and($activity->properties['price_minor'] ?? null)->toBe(19900);
 });
 
-
-test('platform administrator grants and revocations are audited', function (): void {
+test('platform administrator grants and revocations are audited', function (): \void {
     $user = User::factory()->create(['email' => 'platform-audit@example.com']);
 
     $this->artisan('platform-admin:set', ['email' => $user->email])
@@ -185,8 +183,7 @@ test('platform administrator grants and revocations are audited', function (): v
         ->and($revoked->properties['is_active'] ?? null)->toBeFalse();
 });
 
-
-test('platform admin seeder skips by default when bootstrap credentials are absent', function (): void {
+test('platform admin seeder skips by default when bootstrap credentials are absent', function (): \void {
     $previousEmail = getenv('BOOKRESA_SUPER_ADMIN_EMAIL');
     $previousPassword = getenv('BOOKRESA_SUPER_ADMIN_PASSWORD');
 
@@ -222,7 +219,7 @@ test('platform admin seeder skips by default when bootstrap credentials are abse
     expect(User::query()->where('email', 'admin@bookresa.com')->exists())->toBeFalse();
 });
 
-test('platform admin seeder never reactivates a revoked administrator', function (): void {
+test('platform admin seeder never reactivates a revoked administrator', function (): \void {
     $email = 'revoked-bootstrap@example.com';
     $password = 'A-unique-bootstrap-password-2026-with-strong-entropy';
 
