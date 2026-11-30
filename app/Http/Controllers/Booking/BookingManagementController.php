@@ -45,7 +45,7 @@ class BookingManagementController
             ->limit(50)
             ->get(['id', 'name', 'phone', 'email']);
 
-        if ($selectedCustomer !== null && ! $customers->contains('id', $selectedCustomer->getKey())) {
+        if ($selectedCustomer !== null && !$customers->contains('id', $selectedCustomer->getKey())) {
             $customers->prepend($selectedCustomer);
         }
 
@@ -132,7 +132,7 @@ class BookingManagementController
 
         $response = ['data' => $availableSlots];
 
-        if ($availableSlots->isEmpty() && $hasStaffAssignments && ! $hasActiveStaffAssignments) {
+        if ($availableSlots->isEmpty() && $hasStaffAssignments && !$hasActiveStaffAssignments) {
             $response['reason'] = 'no_active_staff';
         }
 
