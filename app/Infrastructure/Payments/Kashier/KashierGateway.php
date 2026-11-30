@@ -235,7 +235,7 @@ final class KashierGateway implements PaymentGateway
             'SUCCESS' => true,
             'FAILURE' => false,
             'PENDING' => false,
-        ][$transactionStatus] ?? false;
+        ][$transactionStatus];
 
         if (
             in_array($operation, ['refund', 'partial_refund'], true)
@@ -272,7 +272,7 @@ final class KashierGateway implements PaymentGateway
             'SUCCESS' => $successfulOperationStatuses[$operation] ?? PaymentStatus::Processing,
         ];
 
-        $mappedStatus = $mappedStatusByProviderStatus[$transactionStatus] ?? PaymentStatus::Processing;
+        $mappedStatus = $mappedStatusByProviderStatus[$transactionStatus];
 
         return new PaymentGatewayResult(
             status: $mappedStatus,
