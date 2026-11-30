@@ -5,7 +5,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+class CreateBookingCommissionRemittancesTable extends Migration
+{
     private const TABLE = 'booking_commission_remittances';
 
     public function up(): void
@@ -117,8 +118,7 @@ return new class extends Migration {
         array $referencedColumns,
         string $onDelete,
         Closure $definition,
-    ): void
-    {
+    ): void {
         foreach (Schema::getForeignKeys(self::TABLE) as $foreignKey) {
             $actualColumns = array_map('strtolower', $foreignKey['columns'] ?? []);
             $actualReferencedColumns = array_map('strtolower', $foreignKey['foreign_columns'] ?? []);
@@ -147,4 +147,4 @@ return new class extends Migration {
     {
         Schema::dropIfExists(self::TABLE);
     }
-};
+}
