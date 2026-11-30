@@ -386,7 +386,7 @@ test('signed Kashier webhook completes a subscription payment after provider rec
         'amount' => 199,
         'channel' => 'online | e-commerce',
         'currency' => 'EGP',
-        'kashierOrderId' => 'KASHIER-SESSION-SUB-001',
+        'kashierOrderId' => 'KASHIER-ORDER-SUB-001',
         'merchantOrderId' => $payment->reference,
         'method' => 'card',
         'orderReference' => 'TEST-ORD-SUB-WEBHOOK-001',
@@ -410,12 +410,23 @@ test('signed Kashier webhook completes a subscription payment after provider rec
     $signature = app(KashierWebhookVerifier::class)->sign($data, 'api-key');
 
     Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/KASHIER-SESSION-SUB-001/payment' => Http::response([
+            'data' => [
+                'sessionId' => 'KASHIER-SESSION-SUB-001',
+                'status' => 'PAID',
+                'merchantId' => 'MID-PLATFORM-TEST',
+                'merchantOrderId' => $payment->reference,
+                'amount' => 199,
+                'currency' => 'EGP',
+                'orderId' => 'KASHIER-ORDER-SUB-001',
+            ],
+        ]),
         'https://test-api.kashier.io/v3/payment/orders*' => Http::response([
             'status' => 'SUCCESS',
             'data' => [[
                 'order' => ['amount' => 199, 'currency' => 'EGP'],
                 'status' => 'CAPTURED',
-                'merchantId' => 'MID-PLATFORM-TEST',
+                'orderId' => 'KASHIER-ORDER-SUB-001',
                 'orderReference' => 'TEST-ORD-SUB-WEBHOOK-001',
                 'merchantOrderId' => $payment->reference,
                 'totalRefundedAmount' => 0,

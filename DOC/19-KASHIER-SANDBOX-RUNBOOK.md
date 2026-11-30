@@ -83,3 +83,7 @@ Use the Kashier order ID returned for the session (not BookResa's merchant order
 Do not mark the BookResa checklist item real Kashier sandbox end-to-end verification as complete until Step 2 through Step 4 have been performed against the real Kashier test account.
 
 A passing automated suite with HTTP fakes is not equivalent to a real sandbox verification.
+
+## Webhook identifier contract
+
+`Payment.provider_reference` stores the Kashier payment `sessionId`. The signed webhook's `data.kashierOrderId` is the Kashier `orderId`, not that session ID. Before applying a webhook, BookResa verifies the session and its merchant/order/amount/currency, then confirms that the signed order ID matches the Order Reconciliation record and that the signed transaction matches the provider's transaction list. The Order Reconciliation response is not assumed to contain `merchantId` or `sessionId`; merchant ownership is checked against the verified Session API response.
