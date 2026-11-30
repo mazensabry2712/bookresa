@@ -10,12 +10,12 @@ use App\Domain\Payment\Services\BookingCashCommissionLedger;
 use App\Domain\Tenant\Models\Tenant;
 use App\Http\Requests\Platform\StoreBookingCommissionRemittanceRequest;
 use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 
 final class PlatformCommissionController
@@ -300,7 +300,7 @@ final class PlatformCommissionController
 
     private function moneyToMinor(string $value): int
     {
-        if (! preg_match('/^\d+(?:\.\d{1,2})?$/', $value)) {
+        if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $value)) {
             throw ValidationException::withMessages(['amount' => __('Enter an amount with no more than two decimal places.')]);
         }
 
