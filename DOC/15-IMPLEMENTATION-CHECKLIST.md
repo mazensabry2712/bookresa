@@ -1,8 +1,8 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-11-30  
+**Snapshot date:** 2026-12-01  
 **Source branch:** main  
-**Reviewed commit:** 09060f8497da787c770a53400e28c76e57a3ba8e
+**Reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24` (documentation-only changes after this code review do not change runtime behavior)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -117,24 +117,37 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [x] Platform system health screen
 - [x] Global module catalog controls
 
+## Public website and marketing pages
+
+- [x] Public Home page and shared public navigation/footer.
+- [x] About, Features and Solutions pages with distinct page-specific content/layouts.
+- [x] Pricing page backed by active plans, configured prices and active modules (not hard-coded sample pricing).
+- [x] Contact page with server-side validation, honeypot field, throttling and notification to the configured support inbox.
+- [x] Arabic/English public copy and page metadata for the public content pages.
+- [ ] Configure a valid `support_email` in Admin → Settings and verify production mail delivery before treating contact submissions as operational leads.
+- [ ] Complete manual browser review of the redesigned marketing pages at mobile/tablet/desktop widths, Arabic RTL and English LTR, and light/dark themes.
+
 ## QA and repository CI
 
-Latest verified CI: [run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124) on commit 09060f8497da787c770a53400e28c76e57a3ba8e.
+Latest successful full CI: [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
 
-- [x] Pest suite: **445 passed / 1 skipped / 2,156 assertions**
+- [x] Pest suite: **450 passed / 1 skipped / 2,204 assertions**
 - [x] PHPStan static analysis
 - [x] PHP syntax scan
 - [x] Changed-file Pint check
 - [x] npm audit with high-severity threshold
 - [x] Vite production build
 - [x] Tenant isolation and role/permission tests included in the suite
+- [ ] CI verification for the later marketing redesign commits and current documentation-maintenance head
 - [ ] Full-repository Pint cleanliness (CI checks changed PHP files, not every legacy file)
-- [ ] Browser/device QA across desktop and mobile
+- [ ] Browser/device QA across desktop and mobile, including the new marketing pages
 - [ ] Full Arabic/English content review
 - [ ] RTL/LTR visual QA
 - [ ] Dark/Light visual QA
 - [ ] Accessibility review with keyboard/screen reader
 - [ ] Load/concurrency testing against production-like MySQL and queue infrastructure
+
+The successful CI run above predates the marketing-page redesign on `main`; it must not be used as a green check for the newer source.
 
 ## Production-only gates
 
