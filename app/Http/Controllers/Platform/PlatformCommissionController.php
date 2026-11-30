@@ -5,16 +5,17 @@ namespace App\Http\Controllers\Platform;
 use App\Domain\Payment\Actions\RecordBookingCommissionRemittance;
 use App\Domain\Payment\Models\BookingCommission;
 use App\Domain\Payment\Models\BookingCommissionAllocation;
-use App\Domain\Payment\Services\BookingCashCommissionLedger;
-use App\Http\Requests\Platform\StoreBookingCommissionRemittanceRequest;
 use App\Domain\Payment\Models\WorkspacePayout;
+use App\Domain\Payment\Services\BookingCashCommissionLedger;
 use App\Domain\Tenant\Models\Tenant;
+use App\Http\Requests\Platform\StoreBookingCommissionRemittanceRequest;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 
 final class PlatformCommissionController
@@ -105,7 +106,7 @@ final class PlatformCommissionController
                     'tenant_slug' => (string) $tenant->slug,
                     'booking_reference' => (string) $booking->booking_reference,
                     'customer_name' => (string) ($booking->customer->name ?? '—'),
-                    'period_start' => \Carbon\CarbonImmutable::parse((string) $allocation->period_start)->toDateString(),
+                    'period_start' => CarbonImmutable::parse((string) $allocation->period_start)->toDateString(),
                     'booking_ordinal' => (int) $allocation->booking_ordinal,
                     'currency' => $allocation->currency,
                     ...$balance,
