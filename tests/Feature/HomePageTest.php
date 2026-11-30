@@ -11,6 +11,8 @@ test('public home page renders the BookResa product home', function (): void {
         ->assertSee('br-features-grid', false)
         ->assertSee('br-booking-preview', false)
         ->assertSee('br-trust-list', false)
+        ->assertDontSee('app.home_ui.preview_price')
+        ->assertSee('Selected')
         ->assertSee('Start free')
         ->assertSee('A simpler way to run your bookings.')
         ->assertSee('Customer booking')
