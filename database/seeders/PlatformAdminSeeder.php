@@ -55,7 +55,7 @@ class PlatformAdminSeeder extends Seeder
             return;
         }
 
-        if (! $platformAdmin->is_active) {
+        if (!$platformAdmin->is_active) {
             $this->command?->warn('The configured administrator already exists but is disabled; the seeder left that access unchanged.');
 
             return;
