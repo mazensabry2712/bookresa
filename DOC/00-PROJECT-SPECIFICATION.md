@@ -1,6 +1,6 @@
 # BookResa — Complete Product & Technical Requirements
 
-Source of truth for the complete BookResa product and technical specification.
+Source of truth for the intended BookResa product and technical specification. This is a requirements document, not a live implementation report. Use DOC/15 for code-level status and DOC/17 for production verification; historical or planned statements here must not be read as proof that a feature is already deployed.
 
 ## Project Name
 BookResa

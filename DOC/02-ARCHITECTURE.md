@@ -38,21 +38,17 @@ Blade is the primary renderer. Alpine.js handles local interactions only. Do not
 Targeted queries, proper composite indexes, eager loading, pagination, smart caching, asynchronous queues, Redis in production and OPcache.
 
 ## Packages
-Focused runtime packages:
-- laravel/fortify
-- spatie/laravel-permission
-- spatie/laravel-activitylog
-- spatie/laravel-sitemap
-- intervention/image
+The current Composer runtime dependencies include:
+- laravel/fortify — authentication and two-factor flows
+- spatie/laravel-permission — workspace Permission Teams and role checks
+- spatie/laravel-activitylog — audit history
+- spatie/laravel-multitenancy — current tenant lifecycle/context
 
-Development:
-- pestphp/pest
-- pestphp/pest-plugin-laravel
-- larastan/larastan
-- laravel/pint
-- barryvdh/laravel-debugbar (dev only)
+Development dependencies include Pest, Pest's Laravel plugin, Larastan, Laravel Pint and Laravel Boost. See composer.json for exact versions and composer.lock for resolved versions.
 
-Avoid packages for functionality already covered by Laravel.
+The current npm build uses Tailwind CSS 4, Vite 8 and the Laravel Vite plugin. Alpine is used for small browser interactions; do not introduce a second frontend framework without an explicit architectural decision.
+
+Avoid documenting packages that are not present in composer.json or package.json.
 
 ## API readiness
 MVP is Blade-first. Add versioned APIs and Sanctum when mobile/third-party API work actually starts.

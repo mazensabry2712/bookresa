@@ -15,7 +15,7 @@ Each Business:
 - pays a subscription;
 - has a unique-customer usage meter separate from booking counts.
 
-The older extra-customer surcharge requirement is superseded by the current product direction shown in Plan Admin: additional-customer surcharges are replaced by booking commissions. The runtime currently applies no extra-customer surcharge. The target monthly booking commission remains unimplemented; see DOC/21.
+The older extra-customer surcharge requirement is superseded by the current product direction shown in Plan Admin: additional-customer surcharges are replaced by booking commissions. The runtime currently applies no extra-customer surcharge. The monthly booking-allocation and commission policy is now implemented in code on main; its cash collection and commission-remittance ledger is also present. Commission remains independently disabled by default, and production migration/provider/legal gates are separate. See DOC/15, DOC/17 and DOC/21.
 
 ## 2. Target customers
 - Small businesses

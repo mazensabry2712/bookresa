@@ -54,11 +54,21 @@ Subscription and customer-booking payment records are separate; a successful cus
 
 Kashier's per-session `serverWebhook` can receive multiple operation events, not just `pay`. The handler currently interprets `data.amount` as a major-unit amount and converts it to minor units. Kashier's standard payload example shows `amount` as a JSON number (for example `11334`) but does not explicitly label its unit on the payload page; the separate Wix-specific documentation says standard Kashier `data.amount` is the plain order amount, unlike Wix refund notifications. Therefore the real sandbox release gate must confirm this exact field using a known charge and its webhook (and a partial refund if supported), and provider operation/status semantics—especially authorization, capture, void, and reversal—before live collection is enabled.
 
-## Commission ledger and workspace payouts
+## Commission, cash collection and settlement
 
-Booking commission is snapshotted when checkout starts and reconciled after paid/refunded outcomes. Commission and workspace net are stored separately from the raw payment record.
+The current commission policy allocates a qualifying booking ordinal once, on the booking's first transition to confirmed. Allocation is per workspace and workspace-local calendar month. The default free allowance is 1,000 bookings and the policy rate defaults to 10%; a separate commission-enabled setting is off by default and is independent of the platform online-payment switch.
 
-The current platform payout screen is a **manual payout ledger**: creating a payout reserves the recorded available balance, and marking it paid records an external transfer reference. It does not initiate a bank or Kashier transfer itself. Do not describe this as automated merchant settlement.
+The allocation stores an immutable policy and booking amount/currency snapshot. Cash and online bookings participate in the booking count. Online paid/refunded payment attempts reconcile to that booking allocation in stable order and cannot exceed its commission snapshot.
+
+Cash bookings do not create Kashier Payment records. Workspace users record cash collections and refunds as separate auditable events in booking_cash_movements. The booking payment status is synchronized from net cash retained. Cash commission due is calculated from net cash actually retained, not simply from the booking's face value.
+
+The platform Finance Admin view exposes cash commission receivables. Finance records a received or refunded cash commission remittance only after an external transfer has occurred and a unique external reference is supplied. These events are stored in booking_commission_remittances.
+
+There are two distinct manual ledgers:
+- workspace_payouts reserves a workspace payout balance and later records the reference of an externally executed payout;
+- booking_commission_remittances records cash commission received from a workspace, or a refund of that remittance.
+
+Neither ledger sends money. Neither is automated marketplace split settlement. The cash ledger is not a full double-entry accounting system.
 
 ## Refunds
 
@@ -81,13 +91,9 @@ Implement the `PaymentGateway` contract, add provider configuration/client and s
 The real Kashier sandbox end-to-end check remains incomplete until a real test checkout has been completed and the return, webhook, duplicate delivery, booking/subscription synchronization, and refund paths have been verified against the current Kashier test account. Confirm the actual webhook amount format using a known payment amount and validate all configured event types before enabling live collection.
 
 
-## Monthly booking commission policy — audit note (2026-10-20)
+## Historical audit note
 
-The requested target policy is a 1,000-booking free allowance per workspace per calendar month and a 10% default commission on eligible bookings beyond the allowance, controlled from Super Admin. This target is documented but is **not implemented at the current audit baseline**.
-
-The current code still bases eligibility on customer-profile ordinal, may inherit the active subscription's included-customer limit, and defaults to 5%. Cash bookings bypass online gateway checkout, while the current workspace payout view is a manual settlement ledger, not an automatic transfer integration. Do not enable live charges on the assumption that the target policy or marketplace split settlement exists.
-
-See [DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md](21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) for the current audit, required code touchpoints, cash/online funds model, ledger design, provider approval, test matrix, migration safety, and implementation phases. Keep this document in sync when that implementation is delivered.
+The 2026-10-20 audit text that originally described customer-profile ordinals and a 5% fallback is historical and has been superseded by the monthly booking-allocation implementation on main. Do not use that earlier behavior as the current policy. The current implementation and its remaining release gates are documented above and in DOC/21.
 
 
 ## Workspace cash collection and cash commission remittance

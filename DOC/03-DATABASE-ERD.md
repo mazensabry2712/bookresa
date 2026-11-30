@@ -67,22 +67,29 @@ Immutable lifecycle/history entries.
 ### payments
 id, tenant_id nullable for platform context, payable_type, payable_id, gateway, gateway_reference, gateway_transaction_id, amount_minor, currency, status, payment_method, metadata, paid_at, timestamps.
 
-## Current commission and settlement tables
+## Commission and settlement tables
 
-### booking_commissions (current implementation)
-Current columns: id, tenant_id, payment_id (unique), customer_id nullable, customer_ordinal, included_customer_limit, eligible, rate_basis_points, gross_amount_minor, refunded_amount_minor, commission_amount_minor, workspace_net_minor, currency, status, metadata and timestamps. The row is payment-linked and reflects the legacy customer-profile ordinal policy; it is not a monthly booking-allocation record.
+### booking_commission_period_counters
+Serializes monthly booking ordinals per tenant and workspace-local calendar month. The counter is locked during allocation to prevent concurrent confirmations from receiving the same ordinal.
 
-### workspace_payouts (current manual ledger)
-Current columns: id, tenant_id, reference (unique), currency, amount_minor, status, payout_method nullable, payout_reference nullable, notes nullable, created_by nullable, paid_at nullable, metadata and timestamps. Reserving a payout does not initiate a transfer; a finance operator records the external transfer reference after separately executing it.
+### booking_commission_allocations
+One immutable allocation per qualifying booking. Stores tenant and booking ownership, period boundaries, timezone, ordinal, free allowance, commission-enabled snapshot, rate basis points, booking amount/currency snapshot, commission amount snapshot, policy version and qualifying timestamp. The first qualifying event is the first transition to confirmed; retries and reschedules do not allocate a second slot.
 
-### Monthly booking commission allocation (implemented on main; migration not yet deployed)
-- `booking_commission_period_counters`: one locked next-ordinal row per tenant and workspace-local calendar month.
-- `booking_commission_allocations`: one immutable row per confirmed booking, storing period/timezone, ordinal, free allowance, enabled flag, rate, booking amount/currency, commission snapshot and policy version.
-- `booking_commissions` retains historical payment-keyed rows and now links new online-payment rows to a booking allocation, including the monthly ordinal and free allowance. Paid/refunded payment attempts are reconciled in stable payment-ID order; combined commission is capped by the allocation snapshot.
+### booking_commissions
+Retains payment-linked online commission reconciliation records. New online payment commission rows link back to the booking allocation. Multiple payment attempts/refunds reconcile in stable order and the total is capped by the booking allocation snapshot. Historical payment-keyed records are not rewritten by the new policy.
 
-The first qualifying event is the first transition to `confirmed`. Each booking consumes at most one slot after rescheduling/re-confirming; cancellation or no-show does not silently decrement the counter. Commission is off by default and independent from online-payment availability. The monthly policy uses a separate 1,000-basis-point default key so the retired customer-profile rate cannot override it. Historical ledger rows are not backfilled or rewritten.
+### workspace_payouts
+Platform-managed manual payout ledger. A pending record reserves an available workspace balance. Marking it paid records an external transfer reference after a finance operator has separately executed the transfer. It does not initiate a transfer.
 
-Cash bookings receive an ordinal, but this payment ledger still represents verified online payment amounts only. Cash collection, commission receivable/remittance, monthly finance views, and external settlement remain open. The new schema/code is on `main` but has not been deployed to Hostinger. Review DOC/21 and the production release gate before deployment.
+### booking_cash_movements
+Immutable workspace cash events for collection and refund. Each row stores tenant, booking, internal reference, amount in minor units, currency, optional external receipt reference, actor, timestamp, notes and metadata. Composite booking/tenant foreign-key integrity and tenant-scoped unique references protect ownership and duplicate external receipts.
+
+### booking_commission_remittances
+Manual platform-side cash commission remittance events for received and refunded amounts. Each row stores tenant, booking allocation, internal reference, amount/currency, required external transfer reference, actor and timestamp. Duplicate external references are prevented within a workspace.
+
+Cash movement and cash commission remittance records are separate from online payments, online booking commissions and workspace payouts. The ledger is auditable but is not a full double-entry accounting system and does not call a bank/provider transfer API.
+
+**Deployment status:** the schema and application code are committed on main. Do not assume these migrations have been applied to any production database without checking the deployed release and migration table. Review DOC/17 before production rollout.
 
 ## Billing
 ### plans
