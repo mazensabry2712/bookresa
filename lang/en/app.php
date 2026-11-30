@@ -509,6 +509,7 @@ return [
         'proof_growth' => 'Customers',
         'proof_growth_text' => 'Keep one customer record across bookings.',
         'preview_label' => 'Customer booking',
+        'preview_selected' => 'Selected',
         'preview_title' => 'Choose a time',
         'preview_bookings' => 'Today',
         'preview_staff' => 'Staff',
