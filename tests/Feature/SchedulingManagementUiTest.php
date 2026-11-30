@@ -7,7 +7,10 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Service\Actions\CreateService;
+use App\Domain\Scheduling\Actions\AddStaffAvailability;
+use App\Domain\Scheduling\Actions\AddStaffDayOff;
 use App\Domain\Scheduling\Actions\SetBusinessWorkingHours;
+use App\Domain\Scheduling\Actions\SetStaffWorkingHours;
 use App\Domain\Scheduling\Enums\DayOfWeek;
 use App\Domain\Scheduling\Models\BusinessBreak;
 use App\Domain\Scheduling\Models\BusinessHoliday;
@@ -181,8 +184,8 @@ test('each staff member has a separate weekly schedule that can be edited indepe
         ? ['day_of_week' => $day, 'opens_at' => '11:00', 'closes_at' => '19:00']
         : ['day_of_week' => $day, 'is_closed' => 1])->all();
 
-    app(\App\Domain\Scheduling\Actions\SetStaffWorkingHours::class)->handle($firstStaff, $firstHours);
-    app(\App\Domain\Scheduling\Actions\SetStaffWorkingHours::class)->handle($secondStaff, $secondHours);
+    app(SetStaffWorkingHours::class)->handle($firstStaff, $firstHours);
+    app(SetStaffWorkingHours::class)->handle($secondStaff, $secondHours);
 
     $page = $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -278,12 +281,12 @@ test('owner can apply one weekly schedule to multiple staff without changing ind
         ['display_name' => 'Dr. Untouched'],
     );
 
-    app(\App\Domain\Scheduling\Actions\AddStaffDayOff::class)->handle($firstStaff, [
+    app(AddStaffDayOff::class)->handle($firstStaff, [
         'starts_on' => '2026-11-01',
         'ends_on' => '2026-11-02',
         'reason' => 'Personal leave',
     ]);
-    app(\App\Domain\Scheduling\Actions\AddStaffAvailability::class)->handle($secondStaff, [
+    app(AddStaffAvailability::class)->handle($secondStaff, [
         'available_date' => '2026-11-03',
         'starts_at' => '10:00',
         'ends_at' => '12:00',
