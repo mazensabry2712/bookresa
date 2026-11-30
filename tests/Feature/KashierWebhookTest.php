@@ -15,6 +15,7 @@ use App\Domain\Tenant\Services\CurrentTenant;
 use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
@@ -47,6 +48,7 @@ function webhookBooking(Tenant $tenant): Booking
     $service = app(CreateService::class)->handle([
         'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
         'price_minor' => 25000,
+        'currency' => 'EGP',
         'duration_minutes' => 30,
         'buffer_minutes' => 0,
     ]);
@@ -80,7 +82,7 @@ function webhookPayment(Tenant $tenant, Booking $booking): Payment
         'payable_id' => $booking->id,
         'reference' => 'PAY-WEBHOOK-001',
         'provider' => 'kashier',
-        'provider_reference' => 'session-webhook-001',
+        'provider_reference' => 'KASHIER-SESSION-001',
         'amount_minor' => 25000,
         'currency' => 'EGP',
         'status' => PaymentStatus::Processing,
@@ -90,29 +92,35 @@ function webhookPayment(Tenant $tenant, Booking $booking): Payment
     ]);
 }
 
-function webhookPayload(string $reference, string $transactionId = 'TX-WEBHOOK-001', string $status = 'SUCCESS'): array
-{
+/**
+ * @return array<string, mixed>
+ */
+function webhookPayload(
+    string $reference,
+    string $transactionId = 'TX-WEBHOOK-001',
+    string $status = 'SUCCESS',
+    int $amount = 250,
+    string $event = 'pay',
+): array {
     return [
-        'event' => 'pay',
+        'event' => $event,
         'data' => [
             'merchantOrderId' => $reference,
-            'kashierOrderId' => 'KASHIER-001',
-            'merchantId' => 'MID-WEBHOOK',
+            'kashierOrderId' => 'KASHIER-SESSION-001',
             'orderReference' => 'TEST-ORD-WEBHOOK-001',
             'transactionId' => $transactionId,
             'status' => $status,
             'method' => 'card',
             'creationDate' => '2026-09-21T01:00:00Z',
-            'amount' => 250,
+            'amount' => $amount,
             'currency' => 'EGP',
-            'transactionResponseCode' => '00',
+            'transactionResponseCode' => $status === 'SUCCESS' ? '00' : 'DECLINED',
             'channel' => 'online | e-commerce',
             'signatureKeys' => [
                 'amount',
                 'channel',
                 'currency',
                 'kashierOrderId',
-                'merchantId',
                 'merchantOrderId',
                 'method',
                 'orderReference',
@@ -124,18 +132,96 @@ function webhookPayload(string $reference, string $transactionId = 'TX-WEBHOOK-0
     ];
 }
 
-test('signed Kashier success webhook marks payment and booking as paid', function (): void {
+/**
+ * @param  array{transactionId: string, operation: string, status: string, amount: int}  $transaction
+ * @return array<string, mixed>
+ */
+function webhookOrderResponse(
+    Payment $payment,
+    array $transaction,
+    int $totalRefundedAmount = 0,
+): array {
+    return [
+        'status' => 'SUCCESS',
+        'message' => 'Orders retrieved successfully',
+        'data' => [[
+            'order' => [
+                'amount' => 250,
+                'currency' => 'EGP',
+            ],
+            'status' => $totalRefundedAmount >= 250 ? 'REFUNDED' : 'CAPTURED',
+            'merchantId' => 'MID-WEBHOOK',
+            'orderReference' => 'TEST-ORD-WEBHOOK-001',
+            'merchantOrderId' => $payment->reference,
+            'totalRefundedAmount' => $totalRefundedAmount,
+            'totalCapturedAmount' => 250,
+            'method' => 'card',
+            'transactions' => [[
+                'reconcilation' => 'OK',
+                'merchantWebhookReconciliation' => 'OK',
+                'operation' => $transaction['operation'],
+                'transactionId' => $transaction['transactionId'],
+                'status' => $transaction['status'],
+                'amount' => $transaction['amount'],
+                'currency' => 'EGP',
+                'requestDate' => '2026-09-21T01:00:00Z',
+                'responseDate' => '2026-09-21T01:00:01Z',
+                'transactionResponseCode' => $transaction['status'] === 'SUCCESS' ? '00' : 'DECLINED',
+            ]],
+        ]],
+    ];
+}
+
+/**
+ * @param  list<array{transactionId: string, operation: string, status: string, amount: int, totalRefundedAmount?: int}>  $transactions
+ */
+function fakeWebhookOrderReconciliation(Payment $payment, array $transactions): void
+{
+    $sequence = Http::sequence();
+
+    foreach ($transactions as $transaction) {
+        $totalRefundedAmount = (int) ($transaction['totalRefundedAmount'] ?? 0);
+        unset($transaction['totalRefundedAmount']);
+
+        $sequence->push(webhookOrderResponse($payment, $transaction, $totalRefundedAmount));
+    }
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/orders*' => $sequence,
+    ]);
+}
+
+function configureWebhookGateway(): void
+{
+    config([
+        'bookresa.payments.kashier.api_key' => 'api-key',
+        'bookresa.payments.kashier.secret_key' => 'secret-key',
+        'bookresa.payments.kashier.base_url' => 'https://test-api.kashier.io',
+        'bookresa.payments.kashier.merchant_id' => 'MID-WEBHOOK',
+    ]);
+}
+
+function signWebhook(array $payload): string
+{
+    return app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
+}
+
+test('signed Kashier success webhook accepts the official payload and reconciles payment and booking', function (): void {
     $tenant = webhookTenant('webhook-success');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
 
     $payload = webhookPayload($payment->reference);
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -143,20 +229,29 @@ test('signed Kashier success webhook marks payment and booking as paid', functio
     expect($payment->fresh()->status)->toBe(PaymentStatus::Paid)
         ->and($booking->fresh()->payment_status)->toBe(BookingPaymentStatus::Paid)
         ->and(PaymentWebhookEvent::query()->count())->toBe(1);
+
+    Http::assertSent(fn ($request): bool =>
+        $request->url() === 'https://test-api.kashier.io/v3/payment/orders?search=PAY-WEBHOOK-001&limit=100'
+        && $request->header('Authorization')[0] === 'secret-key'
+    );
 });
 
 test('successful authorization webhook does not mark the payment as paid before capture', function (): void {
     $tenant = webhookTenant('webhook-authorization');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
 
-    $payload = webhookPayload($payment->reference);
-    $payload['event'] = 'authorize';
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    $payload = webhookPayload($payment->reference, event: 'authorize');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'authorize',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -172,14 +267,18 @@ test('successful reversal webhook reconciles an already-paid payment as refunded
     $payment = webhookPayment($tenant, $booking);
     $payment->forceFill(['status' => PaymentStatus::Paid])->save();
     $booking->forceFill(['payment_status' => BookingPaymentStatus::Paid])->save();
+    configureWebhookGateway();
 
-    $payload = webhookPayload($payment->reference, 'TX-WEBHOOK-REVERSAL');
-    $payload['event'] = 'reversal';
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    $payload = webhookPayload($payment->reference, 'TX-WEBHOOK-REVERSAL', event: 'reversal');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-REVERSAL',
+        'operation' => 'reversal',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -193,14 +292,18 @@ test('successful void webhook never marks an uncompleted payment as paid', funct
     $tenant = webhookTenant('webhook-void');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
 
-    $payload = webhookPayload($payment->reference, 'TX-WEBHOOK-VOID');
-    $payload['event'] = 'void';
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    $payload = webhookPayload($payment->reference, 'TX-WEBHOOK-VOID', event: 'void');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-VOID',
+        'operation' => 'void',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -213,25 +316,36 @@ test('different Kashier operations remain distinct when transaction ID and statu
     $tenant = webhookTenant('webhook-distinct-operations');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    configureWebhookGateway();
 
     $pay = webhookPayload($payment->reference, 'TX-SHARED-OPERATION');
-    $paySignature = app(KashierWebhookVerifier::class)->sign($pay['data'], 'api-key');
+    $capture = webhookPayload($payment->reference, 'TX-SHARED-OPERATION', event: 'capture');
+
+    fakeWebhookOrderReconciliation($payment, [
+        [
+            'transactionId' => 'TX-SHARED-OPERATION',
+            'operation' => 'pay',
+            'status' => 'SUCCESS',
+            'amount' => 250,
+        ],
+        [
+            'transactionId' => 'TX-SHARED-OPERATION',
+            'operation' => 'capture',
+            'status' => 'SUCCESS',
+            'amount' => 250,
+        ],
+    ]);
 
     $this->postJson(route('webhooks.kashier'), $pay, [
-        'x-kashier-signature' => $paySignature,
-    ])->assertOk();
-
-    $capture = webhookPayload($payment->reference, 'TX-SHARED-OPERATION');
-    $capture['event'] = 'capture';
-    $captureSignature = app(KashierWebhookVerifier::class)->sign($capture['data'], 'api-key');
-
-    $this->postJson(route('webhooks.kashier'), $capture, [
-        'x-kashier-signature' => $captureSignature,
+        'x-kashier-signature' => signWebhook($pay),
     ])->assertOk();
 
     $this->postJson(route('webhooks.kashier'), $capture, [
-        'x-kashier-signature' => $captureSignature,
+        'x-kashier-signature' => signWebhook($capture),
+    ])->assertOk();
+
+    $this->postJson(route('webhooks.kashier'), $capture, [
+        'x-kashier-signature' => signWebhook($capture),
     ])->assertStatus(409);
 
     app(CurrentTenant::class)->set($tenant);
@@ -245,12 +359,17 @@ test('duplicate Kashier webhook is acknowledged without double processing', func
     $tenant = webhookTenant('webhook-duplicate');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
 
     $payload = webhookPayload($payment->reference);
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
-    $headers = ['x-kashier-signature' => $signature];
+    $headers = ['x-kashier-signature' => signWebhook($payload)];
 
     $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertOk();
     $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertStatus(409);
@@ -265,8 +384,7 @@ test('invalid Kashier webhook signature is rejected', function (): void {
     $tenant = webhookTenant('webhook-invalid');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
-
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    configureWebhookGateway();
 
     $this->postJson(route('webhooks.kashier'), webhookPayload($payment->reference), [
         'x-kashier-signature' => 'invalid-signature',
@@ -278,20 +396,65 @@ test('invalid Kashier webhook signature is rejected', function (): void {
         ->and(PaymentWebhookEvent::query()->count())->toBe(0);
 });
 
-test('Kashier webhook amount mismatch is rejected', function (): void {
+test('required payment identity fields must be included in the signed webhook fields', function (): void {
+    $tenant = webhookTenant('webhook-unsigned-identity');
+    $booking = webhookBooking($tenant);
+    $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
+
+    $payload = webhookPayload($payment->reference);
+    $payload['data']['signatureKeys'] = array_values(array_diff(
+        $payload['data']['signatureKeys'],
+        ['merchantOrderId'],
+    ));
+
+    $this->postJson(route('webhooks.kashier'), $payload, [
+        'x-kashier-signature' => signWebhook($payload),
+    ])->assertUnprocessable();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
+        ->and(PaymentWebhookEvent::query()->count())->toBe(0);
+});
+
+test('an unsigned event name cannot change a payment operation', function (): void {
+    $tenant = webhookTenant('webhook-tampered-event');
+    $booking = webhookBooking($tenant);
+    $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
+
+    $payload = webhookPayload($payment->reference, event: 'refund');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
+
+    $this->postJson(route('webhooks.kashier'), $payload, [
+        'x-kashier-signature' => signWebhook($payload),
+    ])->assertUnprocessable();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
+        ->and(PaymentWebhookEvent::query()->count())->toBe(0);
+});
+
+test('Kashier webhook amount mismatch is rejected against the reconciled transaction', function (): void {
     $tenant = webhookTenant('webhook-amount');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
 
-    $payload = webhookPayload($payment->reference);
-    $payload['data']['amount'] = 999;
-
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    $payload = webhookPayload($payment->reference, amount: 999);
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
-    ])->assertStatus(422);
+        'x-kashier-signature' => signWebhook($payload),
+    ])->assertUnprocessable();
 
     expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
         ->and(PaymentWebhookEvent::query()->count())->toBe(0);
@@ -302,16 +465,21 @@ test('failed Kashier refund does not regress a paid payment', function (): void 
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
     $payment->forceFill(['status' => PaymentStatus::Paid])->save();
+    configureWebhookGateway();
 
-    $payload = webhookPayload($payment->reference, 'TX-REFUND-FAILURE', 'FAILURE');
-    $payload['event'] = 'refund';
-
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
+    $payload = webhookPayload($payment->reference, 'TX-REFUND-FAILURE', 'FAILURE', 250, 'refund');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-REFUND-FAILURE',
+        'operation' => 'refund',
+        'status' => 'FAILURE',
+        'amount' => 250,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
+
+    app(CurrentTenant::class)->set($tenant);
 
     expect($payment->fresh()->status)->toBe(PaymentStatus::Paid)
         ->and($payment->fresh()->metadata)->toMatchArray([
@@ -319,23 +487,35 @@ test('failed Kashier refund does not regress a paid payment', function (): void 
         ]);
 });
 
-test('successful Kashier partial refunds reduce net paid amount and sync booking state', function (): void {
+test('successful Kashier partial refunds use the cumulative provider refund amount', function (): void {
     $tenant = webhookTenant('webhook-partial-refund');
     $booking = webhookBooking($tenant);
     $payment = webhookPayment($tenant, $booking);
     $payment->forceFill(['status' => PaymentStatus::Paid])->save();
     $booking->forceFill(['payment_status' => BookingPaymentStatus::Paid])->save();
+    configureWebhookGateway();
 
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
-
-    $partial = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-001', 'SUCCESS');
-    $partial['event'] = 'partial_refund';
-    $partial['data']['amount'] = 50;
-    $partial['data']['creationDate'] = null;
-    $signature = app(KashierWebhookVerifier::class)->sign($partial['data'], 'api-key');
+    $partial = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-001', 'SUCCESS', 50, 'partial_refund');
+    $second = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-002', 'SUCCESS', 200, 'partial_refund');
+    fakeWebhookOrderReconciliation($payment, [
+        [
+            'transactionId' => 'TX-PARTIAL-REFUND-001',
+            'operation' => 'partial_refund',
+            'status' => 'SUCCESS',
+            'amount' => 50,
+            'totalRefundedAmount' => 50,
+        ],
+        [
+            'transactionId' => 'TX-PARTIAL-REFUND-002',
+            'operation' => 'partial_refund',
+            'status' => 'SUCCESS',
+            'amount' => 200,
+            'totalRefundedAmount' => 250,
+        ],
+    ]);
 
     $this->postJson(route('webhooks.kashier'), $partial, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($partial),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -344,14 +524,8 @@ test('successful Kashier partial refunds reduce net paid amount and sync booking
         ->and($payment->fresh()->refunded_amount_minor)->toBe(5000)
         ->and($booking->fresh()->payment_status)->toBe(BookingPaymentStatus::PartiallyPaid);
 
-    $full = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-002', 'SUCCESS');
-    $full['event'] = 'partial_refund';
-    $full['data']['amount'] = 200;
-    $full['data']['creationDate'] = null;
-    $signature = app(KashierWebhookVerifier::class)->sign($full['data'], 'api-key');
-
-    $this->postJson(route('webhooks.kashier'), $full, [
-        'x-kashier-signature' => $signature,
+    $this->postJson(route('webhooks.kashier'), $second, [
+        'x-kashier-signature' => signWebhook($second),
     ])->assertOk();
 
     expect($payment->fresh()->status)->toBe(PaymentStatus::Refunded)
@@ -365,16 +539,19 @@ test('pending Kashier partial refund does not change the payment balance', funct
     $payment = webhookPayment($tenant, $booking);
     $payment->forceFill(['status' => PaymentStatus::Paid])->save();
     $booking->forceFill(['payment_status' => BookingPaymentStatus::Paid])->save();
+    configureWebhookGateway();
 
-    config(['bookresa.payments.kashier.api_key' => 'api-key']);
-
-    $payload = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-PENDING', 'PENDING');
-    $payload['event'] = 'partial_refund';
-    $payload['data']['amount'] = 50;
-    $signature = app(KashierWebhookVerifier::class)->sign($payload['data'], 'api-key');
+    $payload = webhookPayload($payment->reference, 'TX-PARTIAL-REFUND-PENDING', 'PENDING', 50, 'partial_refund');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-PARTIAL-REFUND-PENDING',
+        'operation' => 'partial_refund',
+        'status' => 'PENDING',
+        'amount' => 50,
+        'totalRefundedAmount' => 0,
+    ]]);
 
     $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
+        'x-kashier-signature' => signWebhook($payload),
     ])->assertOk();
 
     app(CurrentTenant::class)->set($tenant);
@@ -383,4 +560,27 @@ test('pending Kashier partial refund does not change the payment balance', funct
         ->and($payment->fresh()->refunded_amount_minor)->toBe(0)
         ->and($payment->fresh()->metadata)->toMatchArray(['kashier_refund_status' => 'PENDING'])
         ->and($booking->fresh()->payment_status)->toBe(BookingPaymentStatus::Paid);
+});
+
+test('Kashier webhook rejects a provider order linked to a different local session', function (): void {
+    $tenant = webhookTenant('webhook-session-mismatch');
+    $booking = webhookBooking($tenant);
+    $payment = webhookPayment($tenant, $booking);
+    configureWebhookGateway();
+
+    $payload = webhookPayload($payment->reference);
+    $payload['data']['kashierOrderId'] = 'OTHER-KASHIER-SESSION';
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
+
+    $this->postJson(route('webhooks.kashier'), $payload, [
+        'x-kashier-signature' => signWebhook($payload),
+    ])->assertUnprocessable();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
+        ->and(PaymentWebhookEvent::query()->count())->toBe(0);
 });

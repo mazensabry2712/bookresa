@@ -356,7 +356,7 @@ test('signed Kashier return completes subscription payment and returns to billin
         ->and($subscription->isUsable())->toBeTrue();
 });
 
-test('signed Kashier webhook completes a subscription payment idempotently', function (): void {
+test('signed Kashier webhook completes a subscription payment after provider reconciliation', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-webhook');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
@@ -368,7 +368,7 @@ test('signed Kashier webhook completes a subscription payment idempotently', fun
         'payable_id' => $subscription->id,
         'reference' => 'PAY-SUB-WEBHOOK-001',
         'provider' => 'kashier',
-        'provider_reference' => 'session-sub-webhook-001',
+        'provider_reference' => 'KASHIER-SESSION-SUB-001',
         'amount_minor' => 19900,
         'currency' => 'EGP',
         'status' => PaymentStatus::Processing,
@@ -377,23 +377,64 @@ test('signed Kashier webhook completes a subscription payment idempotently', fun
     config([
         'bookresa.payments.kashier.merchant_id' => 'MID-PLATFORM-TEST',
         'bookresa.payments.kashier.api_key' => 'api-key',
+        'bookresa.payments.kashier.secret_key' => 'secret-key',
+        'bookresa.payments.kashier.base_url' => 'https://test-api.kashier.io',
     ]);
 
     $data = [
-        'signatureKeys' => ['amount', 'currency', 'merchantId', 'merchantOrderId', 'orderReference', 'status', 'transactionId'],
-        'amount' => '199',
+        'amount' => 199,
+        'channel' => 'online | e-commerce',
         'currency' => 'EGP',
-        'merchantId' => 'MID-PLATFORM-TEST',
+        'kashierOrderId' => 'KASHIER-SESSION-SUB-001',
         'merchantOrderId' => $payment->reference,
+        'method' => 'card',
         'orderReference' => 'TEST-ORD-SUB-WEBHOOK-001',
         'status' => 'SUCCESS',
         'transactionId' => 'TX-SUB-WEBHOOK-001',
-        'creationDate' => '2026-09-21T01:00:00Z',
-        'method' => 'card',
+        'transactionResponseCode' => '00',
+        'signatureKeys' => [
+            'amount',
+            'channel',
+            'currency',
+            'kashierOrderId',
+            'merchantOrderId',
+            'method',
+            'orderReference',
+            'status',
+            'transactionId',
+            'transactionResponseCode',
+        ],
     ];
 
-    $signature = app(KashierWebhookVerifier::class)
-        ->sign($data, 'api-key');
+    $signature = app(KashierWebhookVerifier::class)->sign($data, 'api-key');
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/orders*' => Http::response([
+            'status' => 'SUCCESS',
+            'data' => [[
+                'order' => ['amount' => 199, 'currency' => 'EGP'],
+                'status' => 'CAPTURED',
+                'merchantId' => 'MID-PLATFORM-TEST',
+                'orderReference' => 'TEST-ORD-SUB-WEBHOOK-001',
+                'merchantOrderId' => $payment->reference,
+                'totalRefundedAmount' => 0,
+                'totalCapturedAmount' => 199,
+                'method' => 'card',
+                'transactions' => [[
+                    'reconcilation' => 'OK',
+                    'merchantWebhookReconciliation' => 'OK',
+                    'operation' => 'pay',
+                    'transactionId' => 'TX-SUB-WEBHOOK-001',
+                    'status' => 'SUCCESS',
+                    'amount' => 199,
+                    'currency' => 'EGP',
+                    'requestDate' => '2026-09-21T01:00:00Z',
+                    'responseDate' => '2026-09-21T01:00:01Z',
+                    'transactionResponseCode' => '00',
+                ]],
+            ]],
+        ]),
+    ]);
 
     app(CurrentTenant::class)->clear();
 
@@ -402,13 +443,10 @@ test('signed Kashier webhook completes a subscription payment idempotently', fun
         'data' => $data,
     ];
 
-    $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
-    ])->assertOk();
+    $headers = ['x-kashier-signature' => $signature];
 
-    $this->postJson(route('webhooks.kashier'), $payload, [
-        'x-kashier-signature' => $signature,
-    ])->assertStatus(409);
+    $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertOk();
+    $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertStatus(409);
 
     $subscription = Subscription::withoutGlobalScopes()->findOrFail($subscription->id);
     $payment = Payment::withoutGlobalScopes()->findOrFail($payment->id);
