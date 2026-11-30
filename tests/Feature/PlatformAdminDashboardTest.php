@@ -201,6 +201,16 @@ test('platform admin can suspend and activate a subscription', function (): void
     expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active);
 });
 
+test('finance admin can access commission and payout management routes', function (): void {
+    $admin = adminDashboardUser();
+    $admin->platformAdmin()->update(['role' => 'finance_admin']);
+
+    $this->actingAs($admin)
+        ->get(route('admin.commissions.index'))
+        ->assertOk()
+        ->assertSee('Booking commissions & settlements');
+});
+
 test('platform finance pages reject non platform admins', function (): void {
     $user = adminDashboardUser(false);
 

@@ -642,3 +642,70 @@ test('subscription checkout can retry when provider session creation fails', fun
         ->and($gateway->createCalls)->toBe(2)
         ->and(Payment::query()->count())->toBe(1);
 });
+
+
+test('paid subscription renewal starts a fresh hosted checkout', function (): void {
+    $tenant = subscriptionPaymentTenant('subscription-paid-renewal', 'renewal-owner@example.com');
+    $user = subscriptionPaymentUser($tenant, 'renewal-owner@example.com');
+    $subscription = app(CreateSubscription::class)->handle(
+        subscriptionPaymentPlan(),
+        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+    );
+    $subscription->forceFill([
+        'status' => SubscriptionStatus::Expired,
+        'end_at' => CarbonImmutable::now('UTC')->subDay(),
+    ])->save();
+
+    $gateway = new FakeSubscriptionGateway;
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscription.renew', [
+            'tenant' => $tenant->slug,
+            'subscription' => $subscription,
+        ]))
+        ->assertRedirect('https://payments.example.test/session/001');
+
+    $renewed = $subscription->fresh();
+    $payment = Payment::query()->where('payable_id', $subscription->id)->firstOrFail();
+
+    expect($renewed->status)->toBe(SubscriptionStatus::Active)
+        ->and($renewed->payment_status)->toBe(PaymentStatus::Pending)
+        ->and($renewed->isUsable())->toBeFalse()
+        ->and($payment->status)->toBe(PaymentStatus::Processing)
+        ->and($payment->checkout_url)->toBe('https://payments.example.test/session/001')
+        ->and($gateway->createCalls)->toBe(1);
+});
+
+test('zero-priced subscription renewal does not start a payment checkout', function (): void {
+    $tenant = subscriptionPaymentTenant('subscription-free-renewal', 'free-renewal-owner@example.com');
+    $user = subscriptionPaymentUser($tenant, 'free-renewal-owner@example.com');
+    $subscription = app(CreateSubscription::class)->handle(
+        subscriptionPaymentPlan(['price_minor' => 0, 'trial_days' => 0]),
+        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+    );
+    $subscription->forceFill([
+        'status' => SubscriptionStatus::Expired,
+        'end_at' => CarbonImmutable::now('UTC')->subDay(),
+        'payment_status' => PaymentStatus::Pending,
+    ])->save();
+
+    $gateway = new FakeSubscriptionGateway;
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscription.renew', [
+            'tenant' => $tenant->slug,
+            'subscription' => $subscription,
+        ]))
+        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertSessionHas('status', __('app.billing_ui.free_plan_renewed'));
+
+    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active)
+        ->and($subscription->fresh()->payment_status)->toBe(PaymentStatus::Paid)
+        ->and($subscription->fresh()->isUsable())->toBeTrue()
+        ->and(Payment::query()->where('payable_id', $subscription->id)->count())->toBe(0)
+        ->and($gateway->createCalls)->toBe(0);
+});
