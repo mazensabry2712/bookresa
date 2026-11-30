@@ -33,7 +33,7 @@ If checkout-session creation fails before there is evidence that a provider sess
 
 The signed booking confirmation page now offers a throttled POST retry action when an online payment attempt failed/expired. If an earlier attempt caused a cancellation, the retry path only reopens bookings carrying one of the dedicated payment-retry cancellation reasons, rechecks future time/service/availability under the booking lock, and records status history/audit data. An active checkout is reused; a paid/refunded booking cannot create a new attempt.
 
-**Deployment boundary:** this code and its automated tests are green on main, but it has not been deployed to Hostinger in this change. Verify the production scheduler actually runs the command, inspect logs and test the full retry/expiry flow against the Kashier sandbox before marking the operational release gate complete. This command does not replace real provider end-to-end verification.
+**Deployment and operations boundary:** the pending-payment expiry/retry implementation is included in the last recorded Hostinger release, commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30). This is code-release evidence only. Recheck the deployed SHA and migration state before relying on it; verify that the production scheduler actually runs the command, inspect execution logs, and test the full retry/expiry flow against the Kashier sandbox before closing the operational release gate. The recorded deployment does not replace real provider end-to-end verification.
 
 ## Subscription payment
 
