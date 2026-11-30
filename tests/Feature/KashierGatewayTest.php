@@ -220,6 +220,15 @@ test('Kashier gateway does not treat a pending refund as complete', function ():
                 'orderId' => 'KASHIER-ORDER-REFUND-PENDING',
             ],
         ]),
+        'https://test-api.kashier.io/v3/payment/orders*' => Http::response([
+            'status' => 'SUCCESS',
+            'data' => [[
+                'order' => ['amount' => 125, 'currency' => 'EGP'],
+                'merchantId' => 'MID-123',
+                'merchantOrderId' => 'PAY-REFUND-PENDING',
+                'totalRefundedAmount' => 0,
+            ]],
+        ]),
         'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-PENDING' => Http::response([
             'status' => 'PENDING',
         ]),
