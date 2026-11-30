@@ -247,7 +247,7 @@ The current MVP release scope includes the operational platform already defined 
 Must Have:
 Authentication, Business Creation, Workspace, Business Profile, Services, Staff, Working Hours, Calendar, Availability, Bookings, Customers, Public Booking Page, Booking Notifications, Subscription, Customer Usage Tracking, Payments, Platform Admin Dashboard and basic Reports.
 
-Payments in the MVP use the provider-neutral PaymentGateway architecture with Kashier as the first provider. Full Payment, Deposit and Pay Later remain the product-level target modes; at the current implementation snapshot, Full Payment and Pay Later are implemented, while Deposit is not yet available. Real Kashier sandbox end-to-end verification remains a release gate until completed against the real test environment.
+Payments in the MVP use the provider-neutral PaymentGateway architecture with Kashier as the current online provider. The product-level target remains Full Payment, Deposit and Pay Later. **Current booking behavior is cash at the business or full-price online checkout**, subject to the workspace preference and the platform-wide online-payment gate. Online deposit/partial-upfront checkout and a separate Pay Later checkout mode are not implemented. Real Kashier sandbox end-to-end verification remains a release gate until completed against the real test environment.
 
 Later / Post-MVP:
 Invoices, additional payment providers beyond the current MVP provider, WhatsApp, SMS, Multiple Branches, Inventory, Recurring Bookings, CRM, Mobile App, Advanced Analytics, advanced tax/invoicing capabilities and other premium modules.
