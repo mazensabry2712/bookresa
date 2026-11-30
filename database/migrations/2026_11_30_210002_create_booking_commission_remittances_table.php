@@ -13,7 +13,7 @@ return new class extends Migration
         // Split table creation from constraints so an interrupted MySQL DDL
         // migration can safely resume without dropping a partially-created table.
         if (! Schema::hasTable(self::TABLE)) {
-            Schema::create(self::TABLE, function (Blueprint $table): void {
+            Schema::create('booking_commission_remittances', function (Blueprint $table): void {
                 $table->id();
                 $table->foreignId('tenant_id');
                 $table->foreignId('booking_commission_allocation_id');
