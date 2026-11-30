@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -35,7 +35,6 @@ return new class extends Migration
             'tenants',
             ['id'],
             'restrict',
-            'booking_commission_remittances_tenant_fk',
             function (): void {
                 Schema::table(self::TABLE, function (Blueprint $table): void {
                     $table->foreign('tenant_id', 'booking_commission_remittances_tenant_fk')
@@ -51,7 +50,6 @@ return new class extends Migration
             'booking_commission_allocations',
             ['id'],
             'restrict',
-            'booking_commission_remittances_allocation_fk',
             function (): void {
                 Schema::table(self::TABLE, function (Blueprint $table): void {
                     $table->foreign(
@@ -69,7 +67,6 @@ return new class extends Migration
             'users',
             ['id'],
             'set null',
-            'booking_commission_remittances_recorded_by_fk',
             function (): void {
                 Schema::table(self::TABLE, function (Blueprint $table): void {
                     $table->foreign('recorded_by', 'booking_commission_remittances_recorded_by_fk')
@@ -119,8 +116,7 @@ return new class extends Migration
         string $referencedTable,
         array $referencedColumns,
         string $onDelete,
-        string $name,
-        \\Closure $definition,
+        \Closure $definition,
     ): void {
         foreach (Schema::getForeignKeys(self::TABLE) as $foreignKey) {
             $actualColumns = array_map('strtolower', $foreignKey['columns'] ?? []);
@@ -139,7 +135,7 @@ return new class extends Migration
         $definition();
     }
 
-    private function ensureIndex(string $name, \\Closure $definition): void
+    private function ensureIndex(string $name, \Closure $definition): void
     {
         if (! Schema::hasIndex(self::TABLE, $name)) {
             $definition();
