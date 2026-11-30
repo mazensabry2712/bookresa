@@ -1,183 +1,176 @@
 # BookResa — Production Readiness Runbook
 
-## Current verified CI gate
+**Snapshot date:** 2026-11-30  
+**Reviewed source commit:** 09060f8497da787c770a53400e28c76e57a3ba8e
 
-Verified on 2026-10-20 against commit `44b7f6bbc07ff0601dd6fce9914de9412f3c7451` ([GitHub Actions run 39357759308](https://github.com/mazensabry2712/bookresa/actions/runs/39357759308)):
-- full test suite: **409 passed, 1 skipped, 1926 assertions**
-- PHPStan static analysis: passed
-- PHP syntax scan: passed
-- changed-file Pint: passed
-- Vite production build: passed
+This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
-This confirms the repository code and automated CI checks only. It does **not** prove the live Hostinger deployment is at this commit or that a real Kashier payment succeeded. Real payment sandbox E2E and infrastructure release gates remain separate.
+## Latest verified CI gate
 
-**Hostinger CLI compatibility finding (2026-10-20):** the default `php` command returned PHP `8.3.35`, while Composer reports that dependencies require PHP `>=8.4.1`. Before running Artisan, Composer or deployment commands, explicitly locate and use the Hostinger PHP 8.4+ CLI binary; do not run `php artisan` using the incompatible default CLI.
+GitHub Actions [run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124) completed successfully on commit 09060f8497da787c770a53400e28c76e57a3ba8e on 2026-11-30:
 
-Pint: changed files pass; the full repository previously reported 101 existing style issues across 301 files. Re-run the repository-wide formatter check before marking whole-repo Pint clean.
-- PHP 8.4 is the project target
-- Larastan is declared in Composer and locked on `main`, so CI enforces PHPStan
+- **445 passed**
+- **1 skipped**
+- **2,156 assertions**
+- PHPStan static analysis passed.
+- PHP syntax scan passed.
+- Changed-file Pint check passed.
+- npm audit with high-severity threshold passed.
+- Vite production build passed.
 
-The CI workflow in `.github/workflows/ci.yml` runs Composer validation/install, PHPStan, syntax, changed-file Pint, frontend build and the full test suite.
+The workflow uses PHP 8.4 and Node 24. Pint is run against changed PHP files for the commit; this is not a whole-repository formatting certification.
 
-## Production environment
+**What this proves:** the checked-in commit passed the configured automated CI workflow.
 
-Use PHP 8.4 in production.
+**What this does not prove:** production is running this SHA; any migration has run on the live database; Redis, OPcache, queues or scheduler are healthy; a real Kashier payment/refund succeeded; or backups can be restored.
 
-Recommended production environment values:
+## Current source-code status
 
-```dotenv
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://your-domain.example
+- Monthly booking allocation is per workspace/calendar month and is assigned on a booking's first transition to confirmed. The allocation stores timezone, ordinal, allowance, enabled flag, rate and booking amount/currency snapshot.
+- Default policy values in code: 1,000 free qualifying bookings per workspace/month and 10% commission rate. The commission feature has an independent enable switch and is off by default.
+- Cash and online bookings participate in the booking-count allocation. Online payment/refund attempts reconcile against the same booking allocation without exceeding its commission snapshot.
+- Workspace cash collections/refunds use booking_cash_movements. Cash commission due is based on net cash retained. Platform Finance records manual cash commission remittances/refunds in booking_commission_remittances.
+- Workspace payout reservation and cash commission remittance are separate ledgers. Neither executes a bank/provider transfer.
+- Self-service TOTP 2FA for platform administrators is implemented. It requires recent password confirmation for management and is not mandatory for every admin. Passkeys are disabled.
 
-SESSION_DRIVER=redis
-SESSION_SECURE_COOKIE=true
-SESSION_HTTP_ONLY=true
-SESSION_SAME_SITE=lax
+These are repository-level facts, not deployment confirmation. Treat production schema as unknown until deployed SHA and database migration state are inspected.
 
-CACHE_STORE=redis
+## Production environment requirements
 
-QUEUE_CONNECTION=redis
-REDIS_CLIENT=phpredis
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-REDIS_PASSWORD=change-me
+Use PHP 8.4 for both CLI and web runtime. On shared hosting with multiple PHP installations, locate and verify the exact PHP binary before running Composer or Artisan:
 
-MAIL_MAILER=...
-FILESYSTEM_DISK=...
-```
+    /path/to/php84 -v
+    /path/to/php84 artisan --version
 
-Keep the existing local Herd configuration simple. Production should use Redis for cache, queues, rate limiting and distributed locks.
+Set and verify at least:
 
-Never commit real secrets. Set Kashier credentials and other secrets through the deployment environment.
+    APP_ENV=production
+    APP_DEBUG=false
+    APP_URL=https://your-domain.example
+    SESSION_SECURE_COOKIE=true
+    SESSION_HTTP_ONLY=true
+    SESSION_SAME_SITE=lax
 
-## Deploy sequence
+Select cache/queue drivers only after confirming host support. Redis is recommended when supported, but the values are not a claim that Redis is configured. Keep cache, queue and lock infrastructure private and authenticated. Use the host-supported driver if Redis is unavailable. Never commit real secrets. Protect APP_KEY, database credentials and encrypted platform payment settings.
 
-From a clean production checkout:
+## Preflight — mandatory before deployment
 
-```bash
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-npm ci
-npm run build
+1. Record the deployed commit SHA and working-tree status.
+2. Confirm document root, PHP-FPM/web PHP and PHP 8.4 CLI binary.
+3. Confirm MySQL version, database name, required extensions and storage permissions.
+4. Review the full release diff and every pending migration. Identify destructive changes, locks, backfills and compatibility impact.
+5. Make a database backup and verify the archive/file is readable. Include uploads and application-specific persistent files in the backup plan.
+6. Store a recoverable copy away from the application document root and preferably off-server.
+7. Confirm APP_KEY continuity and payment integration configuration without printing secrets.
+8. Confirm webhook URL, HTTPS, mail transport, queue driver, scheduler and log access.
+9. Define rollback and recovery steps before migration. Do not assume every migration can be safely rolled back after new writes.
+10. Do not run general seeders on production.
 
-php artisan migrate --force
-php artisan storage:link
+A green CI run is necessary but does not replace this gate.
 
-php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan event:cache
-php artisan optimize
-```
+## Release sequence
 
-Run database migrations before routing traffic to code that depends on the new schema.
+Use the reviewed deployment method for the actual host. Typical application commands:
 
-## Queue workers
+    composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+    npm ci
+    npm run build
 
-Run supervised queue workers in production:
+    # Only after backup + migration review + approval:
+    php artisan migrate --force
 
-```bash
-php artisan queue:work redis --sleep=1 --tries=3 --timeout=120
-```
+    php artisan storage:link
+    php artisan optimize:clear
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
+    php artisan event:cache
+    php artisan optimize
 
-Use a process supervisor such as systemd, Supervisor, or the hosting platform's process manager. Restart workers after deployments so they load the new application code.
+Use the explicitly verified PHP 8.4 CLI binary in place of php if the default shell binary is different. If the host does not build Node assets, build in the release environment and deploy the output while preserving host-specific files such as .htaccess.
 
-The scheduler must also run continuously:
+Do not run migrations simply because a new commit is available. Confirm the deployed code and the schema transition are compatible.
 
-```bash
-php artisan schedule:run
-```
+## Queues and scheduler
 
-Configure the host to invoke that command every minute.
+Run queue workers under the host's supervisor/process manager and restart workers after deployment:
 
-## Redis
+    php artisan queue:work --sleep=1 --tries=3 --timeout=120
 
-Use separate logical Redis databases/connections for application cache and queue data where appropriate. Keep Redis private to the application network and require authentication when the deployment architecture supports it.
+Run Laravel Scheduler every minute:
 
-Do not make live availability authoritative from Redis cache. Availability must continue to read current booking state.
+    php artisan schedule:run
 
-## OPcache
+Verify actual execution timestamps and inspect logs/failed jobs. The code defines an hourly bookresa:expire-pending-booking-payments task with overlap protection; a configured schedule alone is not evidence that it ran successfully.
 
-Production PHP should have OPcache enabled. A typical baseline is:
+## Cache and OPcache
 
-```ini
-opcache.enable=1
-opcache.enable_cli=0
-opcache.validate_timestamps=0
-opcache.memory_consumption=192
-opcache.interned_strings_buffer=16
-opcache.max_accelerated_files=20000
-opcache.save_comments=1
-```
+Redis is recommended for shared cache/queue/locks when supported by the selected host. Do not claim it is active without checking the runtime.
 
-With timestamp validation disabled, restart PHP-FPM or the application runtime after every deployment.
+Verify OPcache through the web runtime, not only CLI. If timestamp validation is disabled, restart PHP-FPM or the app runtime after every deployment. Tune memory and accelerated-file limits using actual metrics.
 
-Tune OPcache using production measurements rather than blindly increasing memory values.
+## Backups and restore drill
 
-## MySQL backups
+Back up the database and persistent files before risky releases. Example logical MySQL backup:
 
-Create a logical backup before every risky migration or release:
+    mysqldump --single-transaction --routines --triggers --events
+      -h "$DB_HOST" -P "$DB_PORT"
+      -u "$DB_USERNAME" -p "$DB_DATABASE"
+      > "bookresa-YYYYMMDD-HHMMSS.sql"
 
-```bash
-mysqldump --single-transaction --routines --triggers --events \
-  -h "$DB_HOST" -P "$DB_PORT" \
-  -u "$DB_USERNAME" -p "$DB_DATABASE" \
-  > "bookresa-$(date +%Y%m%d-%H%M%S).sql"
-```
+Restore to a separate staging database, not over production. Validate authentication, tenant resolution, bookings, payments, subscription records, cash movements, commissions and notifications. Record the restore result/date and clean up the temporary database after verification.
 
-Store backups outside the application server when possible. Encrypt backup storage when supported by the infrastructure.
+**Current status:** a production backup/restore drill has not been evidenced by the CI run. Keep this gate open until it is performed.
 
-## Restore test
+## Payment release gate
 
-A backup is not considered verified until it has been restored into a separate staging database.
+Before enabling real customer charges:
 
-Example:
+- Complete a real Kashier sandbox checkout and verify signed merchant return.
+- Verify signed webhook delivery, the HTTP acknowledgement contract, duplicate delivery and operation/status mapping.
+- Confirm merchant, provider order reference, transaction, amount and currency match the saved session/payment.
+- Verify booking and subscription payment synchronization independently.
+- Test partial/full refund and repeat notifications with actual provider payloads.
+- Confirm live merchant methods and account permissions with the provider.
+- Verify the production webhook URL, HTTPS and logs.
+- Obtain provider and legal/commercial approval for the centralized funds flow across independent businesses.
 
-```bash
-mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -p \
-  -e "CREATE DATABASE bookresa_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+The online public booking path charges the full service-price snapshot. Deposit checkout is not implemented. Do not present the cash ledger or manual payout/remittance records as automated settlement.
 
-mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -p bookresa_restore \
-  < bookresa-YYYYMMDD-HHMMSS.sql
-```
+## Booking commission and cash ledger release gate
 
-Then run the application against the restored database and verify authentication, tenant resolution, booking lookup, billing records and notifications.
+The code includes monthly per-workspace booking allocation, online commission reconciliation and a separate cash ledger. The monthly commission switch defaults off. Before enabling it or using it to collect real funds:
 
-Delete the temporary restore database after verification if it is no longer needed.
+- inspect the actual production deployed SHA and migration table;
+- review and apply new migrations only after backup;
+- test allocation, cash collection/refund and remittance on a production-like MySQL database;
+- verify per-currency balances and reconciliation;
+- approve the provider/funds model and contractual/legal role;
+- test reversals/refunds after external remittance/payout;
+- verify an auditable monthly statement/reconciliation process.
 
-The restore procedure must be executed against a real staging backup before the checklist item is marked complete.
+The cash ledger records manual receipts and transfers; it is not double-entry accounting and does not send money.
 
-## Release gate
+## Security release gate
 
-Required before production traffic:
-- CI green
-- full local test suite green
-- Pint green
-- production frontend build green
-- tenant isolation tests green
-- payment sandbox verification complete
-- backup/restore drill complete
-- production HTTPS and security headers verified
-- Redis/cache/queue workers healthy
-- scheduler healthy
-- OPcache enabled
-- monitoring and error logs visible
+- HTTPS and secure cookie behavior verified.
+- APP_DEBUG=false; secrets excluded from Git and logs.
+- Password reset/email verification flows tested.
+- Platform Admin permissions checked, including unmapped-route denial.
+- TOTP setup/login/recovery tested for platform administrators; global mandatory 2FA remains a separate policy decision.
+- File uploads and storage access tested.
+- Rate limits, error handling and audit logs reviewed.
+- Backups and access to logs/failed jobs verified.
 
-Do not mark a production item complete only because configuration files exist; verify the deployed infrastructure itself.
+## Post-deployment smoke test
 
-### Booking payment retry/expiry operational check
+1. Confirm the deployed SHA and expected release directory.
+2. Check home, login, password confirmation and workspace resolution.
+3. Verify a workspace member cannot access another workspace's IDs/routes.
+4. Create a test booking on staging/sandbox and inspect status/history.
+5. Confirm queue notifications and scheduler execution.
+6. Run a sandbox payment/refund through the real provider test account.
+7. Inspect Laravel, web server, PHP and provider webhook logs.
+8. Confirm database backup and monitoring timestamps.
 
-The current main branch defines and schedules `bookresa:expire-pending-booking-payments` hourly with overlap protection. The command verifies expired latest payment attempts with Kashier and only releases a pending slot after a terminal failure/cancellation is verified against the saved merchant, order reference, amount and currency. A signed, throttled retry action is available from the booking confirmation page for eligible failed/expired attempts. CI has passed 418 tests / 1 skipped / 1,998 assertions on main. This is code-level verification only. After deployment, verify Hostinger's Laravel scheduler is actually invoking the command, inspect command/application logs, and test a full sandbox checkout, expiry/failure, retry and successful payment before marking this operational item complete.
-
-## Booking commission and settlement release gate
-
-The target policy of 1,000 qualifying bookings per workspace/calendar month followed by a default 10% commission has now been added to `main` as code, but its migration has not been run on Hostinger. The main-branch CI gate is green (421 passed / 1 skipped / 2,022 assertions, [run](https://github.com/mazensabry2712/bookresa/actions/runs/39377850538)). Allocation is first-confirmation-based, workspace-timezone-aware and unique per booking. Online payment rows reconcile to the allocation and cap commission across settled attempts/refunds. Cash bookings are counted, but the auditable cash-collection/commission-receivable/remittance workflow is still missing. Before deploying or activating the policy or collecting its commission, require all of the following:
-
-- monthly allocation, immutable policy snapshot and booking-level ledger deployed with reviewed migrations and preserved historical finance records;
-- automated policy-boundary, concurrency, tenant-isolation, retries, cash, refund and payout-reversal tests green;
-- actual Kashier sandbox checkout/return/webhook/refund evidence for online paths, plus a separately audited cash/receivable/remittance path;
-- provider and legal/commercial approval for receiving and settling funds across independent workspaces;
-- currency-safe finance reconciliation, external-transfer evidence, backup/restore and production smoke evidence.
-
-This is a separate commission/settlement gate. A successful payment checkout or a setting that enables online payments does not prove that this commission model or marketplace settlement is active or approved.
+Do not mark an item complete because a config file, route or migration exists. Record evidence from the actual deployed environment.

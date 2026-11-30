@@ -1,197 +1,155 @@
 # BookResa — Implementation Checklist
 
-**Backend implementation progress: platform control and customer intelligence are now included in the implemented scope; production-only gates remain environment-dependent.**
+**Snapshot date:** 2026-11-30  
+**Source branch:** main  
+**Reviewed commit:** 09060f8497da787c770a53400e28c76e57a3ba8e
 
-This checklist measures the current backend/product implementation scope, not the frontend rollout. Frontend execution is governed by DOC/18. Production readiness is governed by DOC/17.
+This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
-## Foundation
-- [x] Confirm Herd PHP 8.4
-- [x] Align Composer PHP constraint to target
-- [x] Configure MySQL
-- [x] Define timezone policy
-- [x] Arabic/English locale (middleware + browser/session resolution + EN/AR dictionaries)
-- [x] RTL/LTR foundation (direction-safe document roots + shared JS fallback)
-- [x] Light/Dark foundation (dark class + system preference + persisted theme API)
-- [x] Blade design tokens (central brand + semantic CSS variables)
-- [x] Verified current CI baseline (409 passed / 1 skipped / 1926 assertions on 2026-10-20; [GitHub Actions run 39357759308](https://github.com/mazensabry2712/bookresa/actions/runs/39357759308), commit `44b7f6bbc07ff0601dd6fce9914de9412f3c7451`)
+## Foundation and platform
 
-## Identity/Tenancy
-- [x] Fortify
-- [x] users
-- [x] tenants
-- [x] memberships
-- [x] TenantResolver/context
-- [x] tenant-aware authorization (middleware/context/scopes/services/tests)
-- [x] cross-tenant tests
-- [x] email verification (Fortify + verified middleware + verification tests)
+- [x] Laravel 13 / PHP 8.4 application baseline
+- [x] Windows + Herd local development support
+- [x] MySQL shared-database tenancy
+- [x] Spatie Multitenancy current-tenant context
+- [x] Tenant-owned model scopes and guarded writes/deletes
+- [x] Active tenant membership resolution
+- [x] Spatie Permission Teams for workspace RBAC
+- [x] Platform Admin control plane, separate from workspace roles
+- [x] Fortify authentication, password reset/update and email verification
+- [x] Arabic/English locale and RTL/LTR foundation
+- [x] Light/Dark theme foundation
+- [x] Blade/Tailwind design tokens
+- [x] Public SEO metadata, sitemap/robots and private-area noindex rules
 
-## RBAC
-- [x] Spatie Permission
-- [x] Platform Admin
-- [x] Owner/Manager/Receptionist/Staff
-- [x] Permissions
-- [x] Module-aware access
-- [x] Negative authorization tests
+## Business operations
 
-## Business
-- [x] business types
-- [x] business profile
-- [x] modules
-- [x] tenant modules
-- [x] localized content
-- [x] public slug
+- [x] Business types and onboarding
+- [x] Workspace/business profile and localized content
+- [x] Global module catalog and workspace module settings
+- [x] Services and staff profiles
+- [x] Service/staff assignment
+- [x] Business hours, breaks, holidays and special working hours
+- [x] Staff working hours, days off and availability
+- [x] Customer create/update/list/history
+- [x] Public booking page and availability endpoint
+- [x] Booking lifecycle and immutable status history
+- [x] Booking management list/detail/status and rescheduling
+- [x] Monthly calendar view
+- [x] Booking concurrency/slot protection
+- [x] Booking reminders and operational notifications
 
-## Scheduling
-- [x] services
-- [x] staff profiles
-- [x] service_staff
-- [x] business hours
-- [x] breaks
-- [x] holidays
-- [x] special hours
-- [x] staff hours
-- [x] days off
-- [x] availability
-- [x] tenant-facing scheduling management
+## Payments and booking commissions
 
-## Booking
-- [x] customers
-- [x] customer management list/create/update/history
-- [x] public booking
-- [x] availability engine
-- [x] booking lifecycle
-- [x] reference
-- [x] management list/detail/status actions
-- [x] monthly calendar view
-- [x] concurrency protection
+- [x] Provider-neutral PaymentGateway contract and PaymentService
+- [x] Kashier hosted session creation and server-side session verification
+- [x] Signed merchant return validation
+- [x] Signed webhook verification and operation-aware status mapping
+- [x] Webhook idempotency and duplicate acknowledgements (HTTP 200/409 contract)
+- [x] Merchant/order/amount/currency checks before payment state changes
+- [x] Booking and subscription payment contexts kept separate
+- [x] Full-price online booking checkout (deposit mode is not implemented)
+- [x] Cash-at-business booking choice, validated server-side
+- [x] Signed/throttled retry for eligible failed/expired online booking attempts
+- [x] Pending online booking payment expiry command with provider verification
+- [x] Monthly qualifying-booking allocation per workspace/calendar month
+- [x] Default 1,000-booking free allowance and 10% default commission rate
+- [x] Independent commission enable/disable setting, off by default
+- [x] Immutable booking-level policy/rate/amount/timezone snapshot
+- [x] Repeat payment attempts reconciled against one booking allocation
+- [x] Online payment/refund commission reconciliation capped at the allocation snapshot
+- [x] Cash bookings consume the same qualifying-booking allocation
+- [x] Separate workspace cash collection/refund event ledger
+- [x] Cash balance checks prevent over-collection and refunds beyond net cash received
+- [x] Booking payment status synchronized from net cash movements
+- [x] Cash commission due calculated from actual net cash retained
+- [x] Platform cash commission receivables view
+- [x] Manual cash commission remittance/refund records with external references
+- [x] Audit events for cash collection, refunds and cash commission remittance
+- [x] Duplicate cash receipt/transfer references constrained per workspace
+- [x] Separate manual workspace payout reservation/external paid reference (no automatic transfer)
 
-## Payments
-- [x] PaymentGateway contract
-- [x] PaymentService
-- [x] payments
-- [x] Kashier adapter
-- [x] secure checkout/session
-- [x] signed webhook
-- [x] idempotency
-- [x] gateway tests
-- [x] existing payment-keyed commission reconciliation for the legacy customer-profile ordinal policy (not the target monthly policy)
-- [x] manual workspace payout reservation and external-reference recording (no automatic transfer)
-- [x] monthly qualifying-booking allocation per workspace/calendar month (default 1,000), timezone-aware ordinal and 10% default rate (code on main; migration not deployed)
-- [x] independent commission-enabled switch, separate from centralized online-payment availability (defaults off)
-- [x] eligibility no longer derives from subscription included-customer limits or customer-profile counts
-- [x] online-payment commission rows reconcile paid/refunded attempts in stable order and cap total commission at one booking allocation snapshot
-- [ ] auditable cash collection, commission receivable/remittance and settlement workflow
-- [ ] monthly Super Admin/workspace finance views and currency-safe commission reporting
-- [ ] auditable cash collection, commission receivable/remittance and settlement workflow (cash bookings are counted but not yet reconciled as commission receivables)
-- [ ] provider and legal/commercial approval for the chosen marketplace/collection path
-- [x] public booking payment choice (cash at center always; full online payment when enabled)
-- [x] selected payment method persisted on new public bookings and server-validated
-- [x] signed merchant return + server-side verification
-- [x] operation-aware webhook state mapping and HTTP 200/409 acknowledgements
-- [x] webhook idempotency keyed by operation as well as transaction/status to avoid cross-operation collisions
-- [x] server-side verification matches merchant, order reference, amount and currency before applying provider state
-- [ ] real Kashier sandbox end-to-end verification
-- [x] signed existing-booking payment retry after failed/expired checkout (CI feature test green; not yet production-deployed)
-- [x] code-level pending booking payment expiry/release command with provider verification and focused feature tests (CI green; Hostinger scheduler/log verification still open)
-- [ ] production scheduler execution and retry/expiry smoke test after deployment
+### Payment and funds-flow limitations
 
-## Billing
-- [x] plans
-- [x] plan modules
-- [x] subscriptions
-- [x] pricing snapshots
-- [x] usage periods/charges
-- [x] upgrade/downgrade policy
-- [x] owner usage dashboard
-- [x] platform plan CRUD and activation controls
-- [x] renewal/expiry core
-- [x] admin pricing
-- [x] subscription checkout/payment flow
+- [ ] Real Kashier sandbox checkout/return/webhook/duplicate/refund end-to-end evidence
+- [ ] Verify current provider webhook amount units and all relevant operation/status semantics against real sandbox transactions
+- [ ] Provider confirmation that the platform merchant/funds flow is permitted for the intended business model
+- [ ] Legal/commercial approval for receiving and remitting funds for independent workspaces
+- [ ] Automated bank/provider payout or marketplace split settlement
+- [ ] Deposit/partial upfront booking checkout mode
+- [ ] Full double-entry accounting, reconciliation and accounting export
+- [ ] Reversal/recovery workflow evidence for refunds after cash commission remittance or workspace payout
+- [ ] Currency-by-currency production finance reconciliation and statements
 
-## Notifications
-- [x] confirmations
-- [x] cancellations
-- [x] reschedules
-- [x] reminders
-- [x] payment alerts
-- [x] subscription expiry
-- [x] usage warnings
-- [x] queue delivery
+## Subscription and usage billing
 
-## SEO
-- [x] SEO helper/component
-- [x] title/description
-- [x] canonical
-- [x] hreflang (locale query variants for public booking URLs)
-- [x] Open Graph
-- [x] social image (public/logo.png configured in shared SEO metadata)
-- [x] JSON-LD
-- [x] sitemap
-- [x] robots
-- [x] noindex private areas
+- [x] Plan catalog and module assignment
+- [x] Subscription lifecycle and immutable pricing snapshot
+- [x] Trial, paid subscription checkout and payment synchronization
+- [x] Scheduled cancellation/reactivation
+- [x] Scheduled plan changes at billing boundaries
+- [x] Subscription expiry command and hourly schedule definition
+- [x] Explicit renewal flow for expired subscriptions
+- [x] Unique-customer usage measurement and history
+- [x] Additional-customer surcharge remains zero/disabled
+- [x] Platform plan create/edit/activation controls
+- [x] Owner billing/usage dashboard
 
-## Performance/Security
-- [x] query/index review
-- [x] no N+1
-- [x] pagination
-- [x] stable-data cache
-- [x] queue heavy work
-- [ ] Redis production
-- [ ] OPcache
-- [x] rate limits
-- [x] audit logs
-- [ ] backup/restore test
-- [x] production build
+## Platform administration and security
 
-## Platform Admin / SaaS Super Admin
-- [x] platform admin dashboard
-- [x] cross-workspace Super Admin access
-- [x] businesses/workspaces list and search
-- [x] Workspace Overview with owner, members, subscription, usage, operational quick links and direct status controls
-- [x] Platform Workspace CRUD (create/edit/delete) and lifecycle controls
-- [x] Platform workspace member management (add, role, owner transfer, suspend, remove)
-- [x] business suspension/activation
-- [x] subscriptions list
-- [x] payments list
-- [x] usage periods list
-- [x] platform users management
-- [x] cross-workspace Customer Intelligence
-- [x] customer search, workspace filtering and objective customer signals
-- [x] currency-safe customer spending ranking
-- [x] Platform Command Center metrics and currency-separated revenue view
-- [x] Workspace 360 operational and security activity view
-- [x] secure platform impersonation with audited start/stop
-- [x] platform security posture view and 2FA status
-- [x] platform Activity Log console with workspace/admin/date filters
-- [x] support management
-- [x] platform settings
-- [x] flexible Platform Admin roles with custom permissions
-- [x] platform user security controls
-- [x] platform payment verification and refund operations
-- [x] customer editing and VIP controls
-- [x] reversible workspace archive/restore
-- [x] two-way support conversations
-- [x] platform broadcast center
-- [x] platform system health center
-- [x] audit CSV export
-- [x] global module catalog controls
+- [x] Platform Command Center and workspace search
+- [x] Workspace overview and operational controls
+- [x] Workspace archive/restore
+- [x] Workspace/member lifecycle management
+- [x] Secure platform impersonation with start/stop audit trail
+- [x] Platform Admin roles: Super Admin, Operations, Finance, Support, Security and Read Only
+- [x] Additive custom platform permissions
+- [x] Explicit route-to-permission map; unmapped admin routes are denied
+- [x] Platform user profile, password, verification and session operations
+- [x] Platform security posture and activity views
+- [x] Self-service TOTP 2FA enrollment/confirmation/recovery-code rotation/disable
+- [x] Recent password confirmation required for sensitive 2FA management
+- [x] Confirmed 2FA users challenged by Fortify at login
+- [x] 2FA available but not globally mandatory for all admins
+- [x] Passkeys disabled until fully implemented
+- [x] Support conversations and platform broadcasts
+- [x] Audit console and bounded CSV export
+- [x] Platform system health screen
+- [x] Global module catalog controls
 
-## Reports
-- [x] business reports
-- [x] platform reports
+## QA and repository CI
 
-## Release gate
+Latest verified CI: [run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124) on commit 09060f8497da787c770a53400e28c76e57a3ba8e.
 
-The items below are release verification tasks. A previously green baseline does not stay green automatically after code changes.
-- [x] previous baseline suite (409 passed / 1 skipped / 1,926 assertions on 2026-10-20; [CI run](https://github.com/mazensabry2712/bookresa/actions/runs/39357759308))
-- [x] monthly commission tranche CI, PHPStan, syntax scan, Pint, Vite production build and feature/unit tests (421 passed / 1 skipped / 2,022 assertions on 2026-10-20; [CI run](https://github.com/mazensabry2712/bookresa/actions/runs/39377850538))
-- [x] static analysis (PHPStan passed on commit `44b7f6bbc07ff0601dd6fce9914de9412f3c7451`)
-- [ ] Pint (full repository currently has 101 style issues across 301 files; changed-file CI checks pass)
-- [x] production build
-- [x] tenant isolation green (covered by automated suite)
-- [ ] payment sandbox green
-- [ ] mobile booking QA
-- [ ] Arabic/English QA
-- [ ] RTL/LTR QA
-- [ ] dark/light QA
-- [x] SEO QA (automated metadata/sitemap/robots checks)
+- [x] Pest suite: **445 passed / 1 skipped / 2,156 assertions**
+- [x] PHPStan static analysis
+- [x] PHP syntax scan
+- [x] Changed-file Pint check
+- [x] npm audit with high-severity threshold
+- [x] Vite production build
+- [x] Tenant isolation and role/permission tests included in the suite
+- [ ] Full-repository Pint cleanliness (CI checks changed PHP files, not every legacy file)
+- [ ] Browser/device QA across desktop and mobile
+- [ ] Full Arabic/English content review
+- [ ] RTL/LTR visual QA
+- [ ] Dark/Light visual QA
+- [ ] Accessibility review with keyboard/screen reader
+- [ ] Load/concurrency testing against production-like MySQL and queue infrastructure
+
+## Production-only gates
+
+- [ ] Confirm production deployed SHA and environment/runtime versions
+- [ ] Review and apply pending migrations only after backup and explicit release approval
+- [ ] Verify database and uploaded-file backup/restore drill
+- [ ] Verify production HTTPS, cookies and security headers
+- [ ] Verify queue worker supervision and scheduler execution
+- [ ] Verify Redis/cache/locks if selected for the host
+- [ ] Verify OPcache configuration and restart behavior
+- [ ] Verify mail delivery and failed-job monitoring
+- [ ] Verify Kashier sandbox E2E and webhook endpoint before any live payment
+- [ ] Verify cash and commission reconciliation in a production-like/staging database
+- [ ] Verify rollback procedure and incident logs
+
+## Workflow
+
+Project changes are maintained directly on main. Do not create feature branches or Pull Requests for this workflow. Preserve branch history; no reset or force push.

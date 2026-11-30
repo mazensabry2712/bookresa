@@ -1,58 +1,104 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# BookResa
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**BookResa** is a multi-tenant SaaS booking and business-operations platform for service businesses. Each business operates in an isolated workspace with its own services, staff, schedule, customers, bookings, subscription and permissions.
 
-## About Laravel
+## Current technical baseline
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Area | Current implementation |
+|---|---|
+| Backend | Laravel 13, PHP 8.4 |
+| UI | Blade + Alpine.js |
+| Styling/build | Tailwind CSS 4 + Vite 8 |
+| Database | MySQL 8.x / InnoDB |
+| Authentication | Laravel Fortify |
+| Tenant isolation | Shared database, tenant context and tenant-scoped models |
+| Workspace RBAC | Spatie Permission Teams |
+| Platform operations | Dedicated Platform Admin control plane |
+| Audit | Spatie Activitylog |
+| Payments | Provider-neutral Payment Core with Kashier adapter |
+| Tests | Pest 5, Larastan/PHPStan, Pint |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+BookResa is a **modular monolith**. Blade is the primary renderer; this repository is not a React/Vue SPA.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Product capabilities
 
-## Learning Laravel
+- Business onboarding, business types, workspace profiles and configurable modules.
+- Multiple workspace members with Owner, Manager, Receptionist and Staff permissions.
+- Service and staff management, business hours, breaks, holidays, special hours and staff availability.
+- Public booking pages, availability checks, booking confirmation, rescheduling and booking management.
+- Customer records, customer history, booking calendar and reports.
+- Subscription plans, trials, renewals, expiry, scheduled plan changes and unique-customer usage measurement.
+- Cash-at-business and centralized online booking-payment choices.
+- Kashier hosted checkout, signed return/webhook handling, server verification, idempotency, refunds and eligible payment retry/expiry handling.
+- Monthly booking-commission allocation and online-payment reconciliation.
+- Separate workspace cash collection/refund records and cash-commission receivables/remittance ledger.
+- Platform Admin workspace controls, finance, users, security, support, broadcasts, audit and health screens.
+- Arabic/English UI, RTL/LTR handling, light/dark theme support and public SEO metadata.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+A feature being present in source code does not prove it is deployed or enabled in production. See the implementation and release documents below.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Local development
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+The primary local environment is **Windows + Laravel Herd + PHP 8.4 + MySQL**. Docker and WSL are not required.
 
-## Agentic Development
+1. Clone the repository into your Herd projects directory, for example C:\Herd\bookresa.
+2. Install PHP dependencies: **composer install**.
+3. Create the local environment file if it does not exist: **Copy-Item .env.example .env**.
+4. Configure the local MySQL database and required values in .env, then run **php artisan key:generate**.
+5. Run migrations and seeders against your **local development database only**: **php artisan migrate --seed**.
+6. Install frontend dependencies and build assets: **npm ci** then **npm run build**.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+With Laravel Herd, use the local domain configured by Herd. The recommended project domain is bookresa.test.
 
-```bash
-composer require laravel/boost --dev
+Do not copy production secrets into source control or commit .env.
 
-php artisan boost:install
-```
+## Useful commands
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- **composer test** — run the test suite through Artisan.
+- **php artisan test --compact** — run the Pest feature/unit suite.
+- **vendor/bin/phpstan analyse --memory-limit=2G** — run static analysis.
+- **vendor/bin/pint --test** — check PHP formatting. CI currently checks changed PHP files; that is not a claim that every historical file has been reformatted.
+- **npm audit --audit-level=high** — audit the npm dependency tree.
+- **npm run build** — create production frontend assets.
 
-## Contributing
+Do not run local seeders or destructive test commands against a production database.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Architecture and documentation
 
-## Code of Conduct
+The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- [DOC/00-PROJECT-SPECIFICATION.md](DOC/00-PROJECT-SPECIFICATION.md) — intended product and technical specification.
+- [DOC/02-ARCHITECTURE.md](DOC/02-ARCHITECTURE.md) — application architecture and domain boundaries.
+- [DOC/03-DATABASE-ERD.md](DOC/03-DATABASE-ERD.md) — database model and tenant relationships.
+- [DOC/04-TENANCY-RBAC.md](DOC/04-TENANCY-RBAC.md) — tenant context and workspace authorization.
+- [DOC/06-PAYMENTS.md](DOC/06-PAYMENTS.md) — booking/subscription payment behavior and provider integration.
+- [DOC/07-SUBSCRIPTIONS-USAGE-BILLING.md](DOC/07-SUBSCRIPTIONS-USAGE-BILLING.md) — subscriptions, usage and commission separation.
+- [DOC/20-SUPER-ADMIN-CONTROL.md](DOC/20-SUPER-ADMIN-CONTROL.md) — platform administration and security.
+- [DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md](DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) — booking commission and cash-ledger implementation.
+- [DOC/15-IMPLEMENTATION-CHECKLIST.md](DOC/15-IMPLEMENTATION-CHECKLIST.md) — implemented code scope and outstanding tasks.
+- [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md) — operational and production release gates.
 
-## Security Vulnerabilities
+**Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## CI baseline
 
-## License
+Latest verified CI on main at documentation baseline commit 09060f8497da787c770a53400e28c76e57a3ba8e:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **445 passed**
+- **1 skipped**
+- **2,156 assertions**
+- PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build completed successfully.
+
+[GitHub Actions run 46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
+
+This is repository CI evidence only. It is not a live payment test, a database restore drill or proof of a Hostinger deployment.
+
+## Repository workflow
+
+The maintenance workflow for this project is direct-to-main. Do not create feature branches or Pull Requests for this work. Preserve the existing main history; do not use reset or force-push as a shortcut.
+
+## Production safety
+
+Before deploying: identify the exact target checkout and PHP 8.4 CLI, review the commit and migrations, make and verify a database backup, confirm storage/environment requirements, and plan rollback. Never run migrations, seeders, or payment actions against production merely to test whether the application works.
+
+Real Kashier sandbox end-to-end verification, production infrastructure checks and backup/restore evidence remain separate release gates. See [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md).

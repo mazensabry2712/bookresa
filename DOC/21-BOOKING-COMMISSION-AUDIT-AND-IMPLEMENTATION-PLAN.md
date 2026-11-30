@@ -1,12 +1,13 @@
 # BookResa — Booking Commission Audit and Implementation Plan
 
 **Document:** DOC/21  
-**Status:** Monthly booking allocation and online payment reconciliation are implemented on `main`; migration not deployed. Cash commission receivables, finance views and provider/legal release gates remain open.  
-**Audit baseline:** main at commit bd7243f502af6f834361a401ba5e75b1e5236770  
-**Date:** 2026-10-20  
+**Current status:** Monthly booking allocation, online payment reconciliation, workspace cash collection/refund ledger and platform cash commission receivables/remittance workflow are implemented on `main`. Production migration/deployment state, real provider sandbox verification, provider/legal approval and external-transfer automation remain separate gates.  
+**Current reviewed commit:** `09060f8497da787c770a53400e28c76e57a3ba8e`  
+**Current status date:** 2026-11-30  
+**Historical audit baseline:** `bd7243f502af6f834361a401ba5e75b1e5236770` (2026-10-20)  
 **Scope:** Monthly booking allowance, commissions, online and cash collection, workspace settlement, Super Admin, reporting, tests, and production rollout.
 
-> Status note (2026-10-20): the audit-baseline behavior below describes what existed before the implementation tranche. Main now contains monthly booking allocation on first confirmation, an independent commission switch and 10% default, plus online payment/refund reconciliation capped to the booking-level commission snapshot. The migration is not deployed, cash commission receivables remain unimplemented, and this change does not enable live collection, change secrets or run migrations.
+> **Historical-context warning:** the original audit findings and implementation plan below were written against the 2026-10-20 baseline. Later code on `main` has implemented the monthly booking allocation, online reconciliation and cash ledger/remittance workflows. Where the historical sections say a feature is not implemented, the dated **Current implementation snapshot** at the end of this document is authoritative. This document does not claim any production migration/deployment or real-money transaction has occurred.
 
 ## 1. Executive summary
 
@@ -512,3 +513,66 @@ The following cash path is implemented separately from gateway payments:
 - These entries are manual confirmations, not automated bank transfers. Verify transfer references and the cash ledger in production before closing the operational finance release gate.
 
 The migrations are `2026_11_30_210001_create_booking_cash_movements_table` and `2026_11_30_210002_create_booking_commission_remittances_table`. Automated feature tests cover tenant isolation, collection/refund limits, partial/full balances, remittance limits and audit metadata. This change has not been deployed to production.
+
+
+---
+
+## Current implementation snapshot — 2026-11-30
+
+This section supersedes older status statements in the historical audit above.
+
+### Repository and CI
+
+- Repository: mazensabry2712/bookresa
+- Branch: main
+- Reviewed commit: 09060f8497da787c770a53400e28c76e57a3ba8e
+- CI run: [46516127124](https://github.com/mazensabry2712/bookresa/actions/runs/46516127124)
+- Result: **445 passed, 1 skipped, 2,156 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
+
+### Monthly allocation and policy
+
+- booking_commission_period_counters serializes a tenant/workspace's monthly qualifying-booking ordinal.
+- booking_commission_allocations stores one immutable allocation per booking with period, timezone, ordinal, allowance, enabled state, rate basis points, amount/currency snapshot, commission snapshot, policy version and qualifying timestamp.
+- The first qualifying event is the booking's first transition to confirmed. Rescheduling/retries do not create a new ordinal. Cancellation/no-show does not silently release an allocation.
+- Default allowance is 1,000 qualifying bookings per workspace/calendar month; default rate is 10%.
+- The commission-enabled setting is independent from centralized online booking payments and defaults to off.
+- Unique-customer subscription usage remains a separate meter. included_customer_limit is not the booking allowance.
+- Online payment/refund attempts reconcile against one booking allocation in stable payment-ID order. Reconciled commission is capped at the allocation's immutable commission snapshot.
+
+### Cash collection and cash commission receivables
+
+- Cash bookings receive the same monthly booking allocation but do not create online Payment records.
+- Workspace cash collection/refund events are recorded in booking_cash_movements, with actor/time, amount/currency, internal reference, optional external receipt reference, notes and audit event.
+- The recorder checks the current tenant, cash payment method, booking status for collections, available balance and maximum refundable net cash. Booking payment status is synchronized from net cash retained.
+- Cash commission due is calculated from net cash actually retained, using the immutable booking allocation.
+- The platform Finance Admin commissions view lists cash commission receivables. booking_commission_remittances records external remittances and refunds with unique external references and audit data.
+- Finance actions are permission-gated. The UI records an externally completed transfer; it does not initiate one.
+
+### Ledgers and explicit limitations
+
+Keep these separate:
+1. Online customer payments and online booking commission reconciliation.
+2. Workspace cash collections/refunds.
+3. Cash commission due to BookResa and manually recorded remittances.
+4. Workspace payout reservations and externally confirmed payout references.
+
+These records are auditable but do not provide:
+- automatic bank/provider transfers or marketplace split settlement;
+- full double-entry accounting/general ledger;
+- automated bank statement reconciliation;
+- complete recovery for every reversal after external funds have already moved;
+- a deposit/partial upfront booking checkout mode (online booking checkout currently uses full service price).
+
+### Production and external verification status
+
+The repository commit and CI run are verified; production state is not established by them. Before using this policy for live financial collection:
+
+- inspect the actual production deployed SHA and migration table;
+- review and apply the new migrations only after backup/restore preparation and an approved release;
+- test on production-like MySQL, including locking/concurrency and all supported currencies;
+- complete Kashier sandbox checkout, signed return, webhook, duplicate, status/operation and refund tests using known transaction amounts;
+- obtain provider and legal/commercial approval for the platform's centralized collection/remittance model;
+- reconcile external cash transfers with independent finance evidence;
+- complete backup/restore, operational monitoring and production smoke checks.
+
+The policy switch remains off by default. A green CI run or a saved platform setting is not evidence of provider approval, live collection or successful production settlement.
