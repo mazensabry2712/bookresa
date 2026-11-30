@@ -161,9 +161,12 @@ test('Kashier gateway marks a refund only after explicit provider success', func
 
     Http::fake([
         'https://test-api.kashier.io/v3/payment/sessions/session-refund-success/payment' => Http::response([
-            'data' => ['merchantOrderId' => 'PAY-REFUND-SUCCESS'],
+            'data' => [
+                'merchantOrderId' => 'PAY-REFUND-SUCCESS',
+                'orderId' => 'KASHIER-ORDER-REFUND-SUCCESS',
+            ],
         ]),
-        'https://test-api.kashier.io/v3/payment/refund/PAY-REFUND-SUCCESS' => Http::response([
+        'https://test-api.kashier.io/v3/payment/refund/KASHIER-ORDER-REFUND-SUCCESS' => Http::response([
             'status' => 'SUCCESS',
         ]),
     ]);
@@ -179,13 +182,35 @@ test('Kashier gateway does not treat a pending refund as complete', function ():
 
     Http::fake([
         'https://test-api.kashier.io/v3/payment/sessions/session-refund-pending/payment' => Http::response([
-            'data' => ['merchantOrderId' => 'PAY-REFUND-PENDING'],
+            'data' => [
+                'merchantOrderId' => 'PAY-REFUND-PENDING',
+                'orderId' => 'KASHIER-ORDER-REFUND-PENDING',
+            ],
         ]),
-        'https://test-api.kashier.io/v3/payment/refund/PAY-REFUND-PENDING' => Http::response([
+        'https://test-api.kashier.io/v3/payment/refund/KASHIER-ORDER-REFUND-PENDING' => Http::response([
             'status' => 'PENDING',
         ]),
     ]);
 
     expect(fn () => app(KashierGateway::class)->refundPayment('session-refund-pending', 12500))
         ->toThrow(RuntimeException::class, 'pending confirmation');
+});
+
+
+test('Kashier refund never substitutes the local merchant reference for its order ID', function (): void {
+    kashierConfig();
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-refund-without-order/payment' => Http::response([
+            'data' => [
+                'merchantOrderId' => 'PAY-REFUND-WITHOUT-ORDER',
+                'orderId' => 'NA',
+            ],
+        ]),
+    ]);
+
+    expect(fn () => app(KashierGateway::class)->refundPayment('session-refund-without-order', 12500))
+        ->toThrow(RuntimeException::class, 'order identifier is missing');
+
+    Http::assertSentCount(1);
 });

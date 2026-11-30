@@ -124,7 +124,7 @@ test('payment status changes are audited', function (): void {
 
 test('platform pricing changes are audited', function (): void {
     $admin = User::factory()->create();
-    \App\Domain\Platform\Models\PlatformAdmin::query()->create([
+    PlatformAdmin::query()->create([
         'user_id' => $admin->id,
         'is_active' => true,
     ]);

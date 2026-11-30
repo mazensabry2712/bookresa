@@ -387,9 +387,9 @@ final class KashierGateway implements PaymentGateway
             throw new RuntimeException('Kashier returned an invalid payment lookup response.');
         }
 
-        $orderId = $data['merchantOrderId'] ?? $data['orderId'] ?? null;
+        $orderId = trim((string) ($data['orderId'] ?? ''));
 
-        if (!$orderId) {
+        if ($orderId === '' || strtoupper($orderId) === 'NA') {
             throw new RuntimeException('Kashier order identifier is missing for refund.');
         }
 

@@ -6,8 +6,10 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Platform\Models\PlatformAdmin;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -274,11 +276,11 @@ test('platform admin can enter any workspace including suspended or disabled mod
 
     app(CurrentTenant::class)->set($tenant);
 
-    $servicesModule = \App\Domain\Module\Models\Module::query()
+    $servicesModule = Module::query()
         ->where('key', 'services')
         ->firstOrFail();
 
-    \App\Domain\Module\Models\TenantModule::query()
+    TenantModule::query()
         ->where('tenant_id', $tenant->id)
         ->where('module_id', $servicesModule->id)
         ->update(['enabled' => false]);
