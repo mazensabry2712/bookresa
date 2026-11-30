@@ -186,7 +186,7 @@ test('Kashier gateway marks a refund only after explicit provider success', func
                 'status' => 'SUCCESS',
                 'data' => [[
                     'order' => ['amount' => 125, 'currency' => 'EGP'],
-                    'merchantId' => 'MID-123',
+                    'orderId' => 'KASHIER-ORDER-REFUND-SUCCESS',
                     'merchantOrderId' => 'PAY-REFUND-SUCCESS',
                     'totalRefundedAmount' => 125,
                 ]],
@@ -285,7 +285,7 @@ test('Kashier gateway stores cumulative partial refunds and keeps the payment pa
                 'status' => 'SUCCESS',
                 'data' => [[
                     'order' => ['amount' => 250, 'currency' => 'EGP'],
-                    'merchantId' => 'MID-123',
+                    'orderId' => 'KASHIER-ORDER-PARTIAL-REFUND',
                     'merchantOrderId' => 'PAY-PARTIAL-REFUND',
                     'totalRefundedAmount' => 50,
                 ]],
@@ -333,7 +333,7 @@ test('Kashier gateway refuses to record a refund until the cumulative amount rec
                 'status' => 'SUCCESS',
                 'data' => [[
                     'order' => ['amount' => 250, 'currency' => 'EGP'],
-                    'merchantId' => 'MID-123',
+                    'orderId' => 'KASHIER-ORDER-UNRECONCILED-REFUND',
                     'merchantOrderId' => 'PAY-UNRECONCILED-REFUND',
                     'totalRefundedAmount' => 50,
                 ]],

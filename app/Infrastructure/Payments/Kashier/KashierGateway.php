@@ -153,7 +153,6 @@ final class KashierGateway implements PaymentGateway
             || $expectedMerchantId === ''
             || $merchantId !== trim($expectedMerchantId)
             || $sessionMerchantOrderId !== $merchantOrderId
-            || $sessionAmountMinor !== $eventAmountMinor
             || $sessionCurrency !== $eventCurrency
         ) {
             throw new RuntimeException('Kashier payment session does not match the signed webhook identity.');
