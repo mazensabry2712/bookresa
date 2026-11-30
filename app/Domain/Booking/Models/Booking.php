@@ -5,6 +5,7 @@ namespace App\Domain\Booking\Models;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Enums\PaymentStatus;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Payment\Models\BookingCashMovement;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Service\Models\Service;
 use App\Domain\Staff\Models\StaffProfile;
@@ -126,5 +127,13 @@ class Booking extends Model
     public function payments(): MorphMany
     {
         return $this->morphMany(Payment::class, 'payable');
+    }
+
+    /**
+     * @return HasMany<BookingCashMovement, $this>
+     */
+    public function cashMovements(): HasMany
+    {
+        return $this->hasMany(BookingCashMovement::class);
     }
 }
