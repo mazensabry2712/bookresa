@@ -104,7 +104,7 @@ final class PlatformCommissionController
                     'tenant_name' => $tenantName,
                     'tenant_slug' => (string) $tenant->slug,
                     'booking_reference' => (string) $booking->booking_reference,
-                    'customer_name' => (string) ($booking->customer?->name ?? '—'),
+                    'customer_name' => (string) ($booking->customer->name ?? '—'),
                     'period_start' => \Carbon\CarbonImmutable::parse((string) $allocation->period_start)->toDateString(),
                     'booking_ordinal' => (int) $allocation->booking_ordinal,
                     'currency' => $allocation->currency,

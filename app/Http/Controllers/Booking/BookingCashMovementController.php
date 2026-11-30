@@ -21,7 +21,7 @@ final class BookingCashMovementController
     ): RedirectResponse {
         abort_unless($request->user()?->can('bookings.update'), 403);
 
-        if ($request->user()?->hasRole('staff')) {
+        if ($request->user()->hasRole('staff')) {
             abort_unless((int) $booking->staff?->user_id === (int) $request->user()->getKey(), 403);
         }
 
