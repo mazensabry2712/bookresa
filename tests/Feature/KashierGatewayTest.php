@@ -200,8 +200,7 @@ test('Kashier gateway marks a refund only after explicit provider success', func
         ->and($result->metadata['order_amount_minor'])->toBe(12500)
         ->and($result->metadata['merchant_order_id'])->toBe('PAY-REFUND-SUCCESS');
 
-    Http::assertSent(fn ($request): bool =>
-        $request->url() === 'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-SUCCESS'
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://test-fep.kashier.io/v3/orders/KASHIER-ORDER-REFUND-SUCCESS'
         && $request['apiOperation'] === 'REFUND'
         && $request['transaction']['amount'] === '125.00'
     );
@@ -238,7 +237,6 @@ test('Kashier gateway does not treat a pending refund as complete', function ():
         ->toThrow(RuntimeException::class, 'pending confirmation');
 });
 
-
 test('Kashier refund never substitutes the local merchant reference for its order ID', function (): void {
     kashierConfig();
 
@@ -259,7 +257,6 @@ test('Kashier refund never substitutes the local merchant reference for its orde
 
     Http::assertSentCount(1);
 });
-
 
 test('Kashier gateway stores cumulative partial refunds and keeps the payment paid', function (): void {
     kashierConfig();
