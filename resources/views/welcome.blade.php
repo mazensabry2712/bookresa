@@ -1163,7 +1163,7 @@
                     <p class="br-booking-field-label">{{ __('app.home_ui.booking_service_label') }}</p>
                     <div class="br-booking-service">
                         <span>{{ __('app.home_ui.preview_service_1') }}</span>
-                        <strong>{{ __('app.home_ui.preview_price') }}</strong>
+                        <strong>{{ __('app.home_ui.preview_selected') }}</strong>
                     </div>
                 </div>
 
