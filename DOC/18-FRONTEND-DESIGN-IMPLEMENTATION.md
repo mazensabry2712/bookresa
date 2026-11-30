@@ -1221,7 +1221,7 @@ Rules:
 - phone is required by the current booking contract;
 - email follows Business settings;
 - customer account creation is not required;
-- Full Payment, Deposit and Pay Later are supported by the current booking payment model;
+- cash at the business or full-price online checkout are supported by the current booking flow; online deposit/partial-upfront checkout and a separate Pay Later checkout mode are not implemented (see DOC/06);
 - the canonical public booking route is the only new frontend link target; legacy public routes remain compatibility routes.
 
 Exit condition:
@@ -1459,17 +1459,49 @@ Official product references used for UX study:
 
 These references are inspiration for interaction and product patterns only. BookResa keeps its own brand, copy, information architecture, backend rules, and implementation.
 
-## 35. Automated QA verification baseline
+## 35. Public marketing website
 
-Latest verified frontend/application gate on 2026-09-26:
+The public acquisition pages are part of the product surface, but they are separate from the authenticated workspace application shell.
 
-- PHP test suite: 241 passed, 1 skipped, 890 assertions
-- Calendar feature tests: 4 passed, 13 assertions
+### Page map
+
+- `/` — Home.
+- `/about` — About BookResa.
+- `/features` — product capabilities.
+- `/pricing` — active subscription plans and configured prices/modules.
+- `/solutions` — business-type and workflow use cases.
+- `/contact` — validated contact form and support destination.
+
+### Design and content contract
+
+- Each public content page has its own hero composition and page-specific content hierarchy. Do not collapse all pages into the same generic hero + repeated three-card layout.
+- Use the public marketing design tokens defined in `resources/views/public/partials/styles.blade.php`: warm neutral surfaces, deep navy text, indigo primary accents, coral highlights and restrained teal.
+- The hero workspace/calendar/conversation visuals are CSS mock illustrations, not screenshots of live customer data or proof of product functionality.
+- Pricing must remain database-backed: display active plans and their configured price/billing period/modules; never hard-code sample plan prices into the page.
+- Contact submissions are validated and throttled, and notifications are sent only to the configured `support_email`. A successful form test with a fake notification does not prove production SMTP delivery. Verify both the support inbox setting and mail transport.
+- Keep Arabic/English page content and metadata aligned. Review Arabic RTL and English LTR separately; do not assume mirroring alone makes either version correct.
+
+### Public-page QA gate
+
+- [ ] Verify page hierarchy and content on `/`, `/about`, `/features`, `/pricing`, `/solutions` and `/contact`.
+- [ ] Review 375px, 768px, 1024px and 1440px widths for overflow, readable line lengths and sensible stacking.
+- [ ] Review Arabic RTL and English LTR, including navigation, forms, icons and decorative mockups.
+- [ ] Review light and dark themes, focus states, keyboard navigation and form validation.
+- [ ] Confirm live plan data and support email/mail delivery on a production-like environment.
+
+## 36. Automated QA verification baseline
+
+Latest successful full CI run reviewed on 2026-11-30:
+
+- GitHub Actions: [46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948)
+- Commit: `c897995fb186d2b6c527ec5cbbf30080f66c0901`
+- PHP test suite: **450 passed, 1 skipped, 2,204 assertions**
+- PHPStan, PHP syntax scan and changed-file Pint: passed
+- npm audit at high severity: passed
 - Vite production build: passed
-- Blade view cache: passed
-- GitHub Actions CI for commit `1cdb7443`: passed
-- PHPStan, PHP syntax scan and changed-file Pint: passed in CI
-- Mobile sidebar keyboard/accessibility behavior: verified by automated build/test gate
-- RTL directional-arrow primitive: covered in Calendar feature tests
+
+This run predates the subsequent public marketing-page redesign commits on `main`; it is not CI evidence for the newer layouts. The current head still requires its own successful workflow run.
+
+Manual browser review remains required for the visual/responsive checklist in section 31 and the public-page checklist in section 35 across target widths, locales and themes.
 
 Manual browser review is still required for the visual/responsive checklist in section 31 across the target widths, locales and themes.
