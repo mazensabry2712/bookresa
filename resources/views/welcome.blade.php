@@ -1,3 +1,5 @@
+@extends('layouts.public')
+
 @php
     $isArabic = app()->getLocale() === 'ar';
     $weekdayLabels = $isArabic ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
