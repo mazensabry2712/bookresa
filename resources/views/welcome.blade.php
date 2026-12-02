@@ -3,30 +3,24 @@
 @php
     $isArabic = app()->getLocale() === 'ar';
     $weekdayLabels = $isArabic ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    $stats = [
-        [__('app.dashboard_ui.today_bookings'), '12', 'br-stat-indigo'],
-        [__('app.dashboard_ui.upcoming_bookings'), '07', 'br-stat-coral'],
-        [__('app.dashboard_ui.new_customers'), '04', 'br-stat-green'],
-        [__('app.dashboard_ui.open_bookings'), '03', 'br-stat-blue'],
-    ];
     $appointments = [
-        ['09:00', __('app.home_ui.preview_service_1'), 'A'],
-        ['11:30', __('app.home_ui.preview_service_2'), 'M'],
-        ['14:00', __('app.home_ui.preview_service_3'), 'S'],
+        ['09:00', __('app.home_ui.preview_service_1'), __('app.dashboard_ui.status_confirmed')],
+        ['11:30', __('app.home_ui.preview_service_2'), __('app.dashboard_ui.status_confirmed')],
+        ['14:00', __('app.home_ui.preview_service_3'), __('app.dashboard_ui.status_confirmed')],
     ];
     $features = [
         [__('app.home_ui.feature_bookings_title'), __('app.home_ui.feature_bookings_text'), 'calendar'],
         [__('app.home_ui.feature_calendar_title'), __('app.home_ui.feature_calendar_text'), 'clock'],
-        [__('app.home_ui.feature_services_title'), __('app.home_ui.feature_services_text'), 'spark'],
+        [__('app.home_ui.feature_services_title'), __('app.home_ui.feature_services_text'), 'list'],
         [__('app.home_ui.feature_staff_title'), __('app.home_ui.feature_staff_text'), 'users'],
         [__('app.home_ui.feature_customers_title'), __('app.home_ui.feature_customers_text'), 'user'],
         [__('app.home_ui.feature_billing_title'), __('app.home_ui.feature_billing_text'), 'wallet'],
     ];
     $businesses = [
-        [__('app.home_ui.business_type_clinics'), __('app.home_ui.business_clinics_text'), 'plus'],
-        [__('app.home_ui.business_type_dental'), __('app.home_ui.business_dental_text'), 'tooth'],
-        [__('app.home_ui.business_type_salons'), __('app.home_ui.business_salons_text'), 'scissors'],
-        [__('app.home_ui.business_type_barbers'), __('app.home_ui.business_barbers_text'), 'razor'],
+        [__('app.home_ui.business_type_clinics'), __('app.home_ui.business_clinics_text')],
+        [__('app.home_ui.business_type_dental'), __('app.home_ui.business_dental_text')],
+        [__('app.home_ui.business_type_salons'), __('app.home_ui.business_salons_text')],
+        [__('app.home_ui.business_type_barbers'), __('app.home_ui.business_barbers_text')],
     ];
     $workflow = [
         [__('app.home_ui.step_1_title'), __('app.home_ui.step_1_text')],
@@ -34,6 +28,9 @@
         [__('app.home_ui.step_3_title'), __('app.home_ui.step_3_text')],
         [__('app.home_ui.step_4_title'), __('app.home_ui.step_4_text')],
     ];
+    $bookingPreviewDays = collect(range(0, 3))
+        ->map(fn (int $offset) => now()->startOfDay()->addDays($offset))
+        ->all();
     $bookingSteps = [
         __('app.home_ui.booking_step_service'),
         __('app.home_ui.booking_step_date'),
@@ -924,7 +921,7 @@
             <div class="br-hero-stage" aria-label="{{ __('app.home_ui.product_preview') }}">
                 <div class="br-window">
                     <div class="br-window-topbar">
-                        <div class="br-window-brand"><span class="br-window-mark">B</span> BookResa <span class="br-window-live">{{ $isArabic ? 'معاينة مباشرة' : 'Live preview' }}</span></div>
+                        <div class="br-window-brand"><span class="br-window-mark">B</span> BookResa <span class="br-window-live">{{ __('app.home_ui.preview_demo_label') }}</span></div>
                         <span class="br-window-date">{{ __('app.dashboard_ui.today') }}</span>
                     </div>
                     <div class="br-window-body">
@@ -945,15 +942,6 @@
                                 <span class="br-window-date">{{ $isArabic ? 'نظرة عامة' : 'Overview' }}</span>
                             </div>
 
-                            <div class="br-window-stats">
-                                @foreach ($stats as $stat)
-                                    <div class="br-window-stat {{ $stat[2] }}">
-                                        <span class="br-window-stat-label">{{ $stat[0] }}</span>
-                                        <strong class="br-window-stat-value">{{ $stat[1] }}</strong>
-                                    </div>
-                                @endforeach
-                            </div>
-
                             <div class="br-window-agenda">
                                 <div class="br-window-agenda-head">
                                     <span>{{ __('app.dashboard_ui.upcoming') }}</span>
@@ -962,30 +950,16 @@
                                 @foreach ($appointments as $appointment)
                                     <div class="br-agenda-row">
                                         <span class="br-agenda-time">{{ $appointment[0] }}</span>
-                                        <span class="br-agenda-avatar">{{ $appointment[2] }}</span>
                                         <span class="br-agenda-name">{{ $appointment[1] }}</span>
-                                        <span class="br-agenda-status">{{ __('app.dashboard_ui.status_confirmed') }}</span>
+                                        <span class="br-agenda-status">{{ $appointment[2] }}</span>
                                     </div>
                                 @endforeach
                             </div>
 
-                            <div class="br-window-chart" aria-hidden="true">
-                                @foreach (range(1, 7) as $bar)
-                                    <span></span>
-                                @endforeach
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="br-floating-card">
-                    <span class="br-floating-icon">✓</span>
-                    <span class="br-floating-copy">
-                        <strong>{{ $isArabic ? 'كل شيء في مكان واحد' : 'Everything in sync' }}</strong>
-                        <small>{{ $isArabic ? 'الحجوزات والفريق والعملاء' : 'Bookings, team & customers' }}</small>
-                    </span>
-                    <span class="br-floating-check">↗</span>
-                </div>
             </div>
         </div>
 
@@ -1022,64 +996,6 @@
         </div>
     </section>
 
-    <section class="br-section br-product-section">
-        <div class="br-container br-product-grid">
-            <div class="br-product-copy">
-                <p class="br-section-kicker">{{ __('app.home_ui.product_eyebrow') }}</p>
-                <h2 class="br-section-title">{{ __('app.home_ui.product_title') }}</h2>
-                <p class="br-section-description">{{ __('app.home_ui.product_description') }}</p>
-
-                <div class="br-product-points">
-                    @foreach ([
-                        [__('app.home_ui.feature_bookings_title'), __('app.home_ui.feature_bookings_text')],
-                        [__('app.home_ui.feature_calendar_title'), __('app.home_ui.feature_calendar_text')],
-                        [__('app.home_ui.feature_services_title'), __('app.home_ui.feature_services_text')],
-                        [__('app.home_ui.feature_customers_title'), __('app.home_ui.feature_customers_text')],
-                    ] as $point)
-                        <div class="br-product-point">
-                            <span class="br-point-check">✓</span>
-                            <div>
-                                <strong>{{ $point[0] }}</strong>
-                                <p>{{ $point[1] }}</p>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="br-dashboard-card">
-                <div class="br-dashboard-top">
-                    <strong>{{ __('app.dashboard_ui.summary') }}</strong>
-                    <span>{{ __('app.home_ui.product_preview') }}</span>
-                </div>
-
-                <div class="br-dashboard-stats">
-                    @foreach ($stats as $stat)
-                        <div class="br-dashboard-stat">
-                            <small>{{ $stat[0] }}</small>
-                            <strong>{{ $stat[1] }}</strong>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="br-dashboard-agenda">
-                    <div class="br-dashboard-agenda-title">
-                        <span>{{ __('app.dashboard_ui.upcoming') }}</span>
-                        <span>{{ __('app.dashboard_ui.today') }}</span>
-                    </div>
-                    @foreach ($appointments as $appointment)
-                        <div class="br-dashboard-appointment">
-                            <span class="br-dashboard-time">{{ $appointment[0] }}</span>
-                            <span class="br-dashboard-avatar">{{ $appointment[2] }}</span>
-                            <span class="br-dashboard-name">{{ $appointment[1] }}</span>
-                            <span class="br-dashboard-status">{{ __('app.dashboard_ui.status_confirmed') }}</span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </section>
-
     <section id="features" class="br-section br-features-section">
         <div class="br-container">
             <div class="br-section-heading is-centered">
@@ -1096,8 +1012,8 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17M8 14h3M8 17h6"/></svg>
                             @elseif ($feature[2] === 'clock')
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-                            @elseif ($feature[2] === 'spark')
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>
+                            @elseif ($feature[2] === 'list')
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
                             @elseif ($feature[2] === 'users')
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.5 3.5 0 0 1 0 6.8M17 14a5.5 5.5 0 0 1 4.2 5.3"/></svg>
                             @elseif ($feature[2] === 'user')
@@ -1123,15 +1039,9 @@
             </div>
 
             <div class="br-business-grid">
-                @foreach ($businesses as $business)
+                @foreach ($businesses as $index => $business)
                     <article class="br-business-card">
-                        <span class="br-business-symbol" aria-hidden="true">
-                            @if ($business[2] === 'plus') ＋
-                            @elseif ($business[2] === 'tooth') ◇
-                            @elseif ($business[2] === 'scissors') ✂
-                            @else ✳
-                            @endif
-                        </span>
+                        <span class="br-business-symbol" aria-hidden="true">{{ str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) }}</span>
                         <h3>{{ $business[0] }}</h3>
                         <p>{{ $business[1] }}</p>
                     </article>
@@ -1163,7 +1073,7 @@
                         <small>{{ __('app.home_ui.preview_label') }}</small>
                         <h3>{{ __('app.home_ui.booking_preview_title') }}</h3>
                     </div>
-                    <span>{{ $isArabic ? 'خطوات بسيطة' : 'Simple flow' }}</span>
+                    <span>{{ __('app.home_ui.preview_demo_label') }}</span>
                 </div>
 
                 <div class="br-booking-field">
@@ -1177,10 +1087,10 @@
                 <div class="br-booking-field">
                     <p class="br-booking-field-label">{{ __('app.home_ui.booking_date_label') }}</p>
                     <div class="br-booking-days">
-                        @foreach (['24','25','26','27'] as $index => $day)
-                            <span class="br-booking-day {{ $day === '26' ? 'is-selected' : '' }}">
-                                <small>{{ $weekdayLabels[$index] }}</small>
-                                <strong>{{ $day }}</strong>
+                        @foreach ($bookingPreviewDays as $index => $day)
+                            <span class="br-booking-day {{ $index === 0 ? 'is-selected' : '' }}">
+                                <small>{{ $weekdayLabels[(int) $day->dayOfWeek] }}</small>
+                                <strong>{{ $day->format('d') }}</strong>
                             </span>
                         @endforeach
                     </div>
@@ -1190,7 +1100,7 @@
                     <p class="br-booking-field-label">{{ __('app.home_ui.booking_time_label') }}</p>
                     <div class="br-booking-times">
                         @foreach (['09:00','10:30','11:30','13:00','14:00','15:30'] as $time)
-                            <span class="br-booking-time {{ $time === '11:30' ? 'is-selected' : '' }}">{{ $time }}</span>
+                            <span class="br-booking-time {{ $time === '09:00' ? 'is-selected' : '' }}">{{ $time }}</span>
                         @endforeach
                     </div>
                 </div>
