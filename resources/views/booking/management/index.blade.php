@@ -250,12 +250,12 @@
                             </div>
                             <div class="rounded-xl br-surface-soft p-3">
                                 <span class="block font-semibold text-slate-400">{{ __('app.booking_ui.payment') }}</span>
-                                <span class="mt-1 block font-bold text-slate-900 dark:text-white">{{ $paymentLabels[$paymentStatus] ?? $paymentStatus }}</span>
+                                <span class="mt-1 inline-flex max-w-full rounded-full border px-2.5 py-1 text-[11px] font-bold {{ $paymentClasses[$paymentStatus] ?? $paymentClasses['unpaid'] }}">{{ $paymentLabels[$paymentStatus] ?? $paymentStatus }}</span>
                             </div>
                         </div>
                     </a>
                 @empty
-                    <div class="px-5 py-14 text-center">
+                    <div class="col-span-full px-5 py-14 text-center">
                         <p class="font-bold text-slate-950 dark:text-white">{{ __('app.booking_ui.no_bookings') }}</p>
                         <p class="mt-1 text-sm text-slate-500">{{ __('app.booking_ui.no_bookings_help') }}</p>
                     </div>
