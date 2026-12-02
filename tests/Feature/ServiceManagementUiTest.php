@@ -127,6 +127,11 @@ test('owner can search and filter services and see assigned staff count', functi
         ->assertDontSee('Consultation');
 });
 
+test('service status filter label is localized', function (): void {
+    expect(__('app.service_ui.status', [], 'ar'))->toBe('الحالة')
+        ->and(__('app.service_ui.status', [], 'en'))->toBe('Status');
+});
+
 test('service catalog respects view-only permissions and hides management controls', function (): void {
     [, $tenant] = serviceWorkspaceOwner();
     $service = serviceUiService('View-only consultation');
