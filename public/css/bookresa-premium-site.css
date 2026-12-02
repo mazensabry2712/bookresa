@@ -298,24 +298,6 @@ body.br-public-page.br-marketing-page .br-marketing-actions .br-button-primary {
     box-shadow: 0 9px 22px rgba(98, 88, 232, .18);
 }
 
-body.br-public-page.br-marketing-page .br-hero-art {
-    min-height: 410px;
-}
-
-body.br-public-page.br-marketing-page .br-hero-art::before {
-    border-color: rgba(98, 88, 232, .14);
-    box-shadow:
-        0 0 0 35px rgba(98, 88, 232, .035),
-        0 0 0 70px rgba(98, 88, 232, .025),
-        0 0 0 105px rgba(98, 88, 232, .016);
-}
-
-body.br-public-page.br-marketing-page .br-art-floating-note {
-    border-color: rgba(230, 233, 244, .95);
-    background: rgba(255, 255, 255, .97);
-    box-shadow: 0 18px 42px rgba(25, 37, 67, .14);
-}
-
 body.br-public-page.br-marketing-page .br-hero-bottom {
     border-color: var(--br-premium-line);
     background: rgba(255, 255, 255, .58);
@@ -380,9 +362,6 @@ body.br-public-page.br-marketing-page .br-solution,
 body.br-public-page.br-marketing-page .br-pricing-card,
 body.br-public-page.br-marketing-page .br-contact-panel,
 body.br-public-page.br-marketing-page .br-contact-side-card,
-body.br-public-page.br-marketing-page .br-art-window,
-body.br-public-page.br-marketing-page .br-art-dashboard,
-body.br-public-page.br-marketing-page .br-art-calendar,
 body.br-public-page.br-marketing-page .br-art-conversation {
     border-color: var(--br-premium-line);
     border-radius: 20px;
@@ -940,11 +919,6 @@ body.br-booking-page .br-confirmation-card .bg-brand-indigo {
         min-height: 0;
     }
 
-    body.br-public-page.br-marketing-page .br-hero-art {
-        width: min(100%, 760px);
-        margin-inline: auto;
-    }
-
     body.br-guest-page .br-guest-content {
         grid-template-columns: minmax(0, 1fr);
         max-width: 680px;
@@ -1007,10 +981,6 @@ body.br-booking-page .br-confirmation-card .bg-brand-indigo {
     body.br-public-page.br-marketing-page .br-page-lead {
         margin-top: 16px;
         font-size: 15px;
-    }
-
-    body.br-public-page.br-marketing-page .br-hero-art {
-        min-height: 320px;
     }
 
     body.br-public-page.br-marketing-page .br-page-section {
@@ -1101,5 +1071,90 @@ body.br-booking-page .br-confirmation-card .bg-brand-indigo {
     body.br-public-page .br-mobile-toggle,
     body.br-public-page .br-mobile-menu {
         display: none !important;
+    }
+}
+
+
+/* Editorial marketing heroes: real product language, no placeholder illustrations. */
+body.br-public-page.br-marketing-page .br-marketing-hero {
+    background: var(--br-premium-paper);
+    border-bottom: 1px solid var(--br-premium-line);
+}
+
+.dark body.br-public-page.br-marketing-page .br-marketing-hero {
+    background: var(--br-premium-paper);
+}
+
+body.br-public-page.br-marketing-page .br-marketing-hero::before,
+body.br-public-page.br-marketing-page .br-marketing-hero::after {
+    display: none;
+    content: none;
+}
+
+body.br-public-page.br-marketing-page .br-marketing-hero-grid {
+    display: block;
+    width: min(100% - 56px, 1120px);
+    min-height: 0;
+    padding-block: clamp(72px, 8vw, 112px);
+}
+
+body.br-public-page.br-marketing-page .br-marketing-copy {
+    max-width: 900px;
+}
+
+body.br-public-page.br-marketing-page .br-page-title {
+    max-width: 880px;
+    font-size: clamp(40px, 5vw, 64px);
+    line-height: 1.2;
+}
+
+[dir="rtl"] body.br-public-page.br-marketing-page .br-page-title {
+    line-height: 1.42;
+}
+
+body.br-public-page.br-marketing-page .br-page-lead {
+    max-width: 760px;
+    margin-top: 22px;
+    font-size: clamp(16px, 1.2vw, 18px);
+    line-height: 2;
+}
+
+body.br-public-page.br-marketing-page .br-marketing-actions {
+    margin-top: 30px;
+}
+
+body.br-public-page.br-marketing-page .br-info-card,
+body.br-public-page.br-marketing-page .br-about-pillar,
+body.br-public-page.br-marketing-page .br-feature-card,
+body.br-public-page.br-marketing-page .br-solution,
+body.br-public-page.br-marketing-page .br-pricing-card,
+body.br-public-page.br-marketing-page .br-contact-panel,
+body.br-public-page.br-marketing-page .br-contact-side-card {
+    border-radius: 16px;
+    box-shadow: none;
+}
+
+body.br-public-page.br-marketing-page .br-cta {
+    border-radius: 16px;
+    background: #17233d;
+}
+
+@media (max-width: 640px) {
+    body.br-public-page.br-marketing-page .br-marketing-hero-grid {
+        width: min(100% - 32px, 1120px);
+        padding-block: 56px 64px;
+    }
+
+    body.br-public-page.br-marketing-page .br-page-title {
+        font-size: clamp(32px, 8.8vw, 42px);
+    }
+
+    [dir="rtl"] body.br-public-page.br-marketing-page .br-page-title {
+        line-height: 1.48;
+    }
+
+    body.br-public-page.br-marketing-page .br-page-lead {
+        font-size: 15px;
+        line-height: 1.9;
     }
 }
