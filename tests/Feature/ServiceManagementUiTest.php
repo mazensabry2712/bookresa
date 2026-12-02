@@ -104,7 +104,7 @@ test('owner can search and filter services and see assigned staff count', functi
 
 test('service catalog respects view-only permissions and hides management controls', function (): void {
     [, $tenant] = serviceWorkspaceOwner();
-    serviceUiService('View-only consultation');
+    $service = serviceUiService('View-only consultation');
 
     $viewer = User::factory()->create([
         'name' => 'Service Viewer',
@@ -130,6 +130,13 @@ test('service catalog respects view-only permissions and hides management contro
         ->assertDontSee(__('app.service_ui.create_service'))
         ->assertDontSee(__('app.service_ui.edit'))
         ->assertDontSee(__('app.service_ui.delete'));
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('services.index', ['tenant' => $tenant->slug, 'edit' => $service->id]))
+        ->assertOk()
+        ->assertSee(__('app.service_ui.edit_unavailable'))
+        ->assertDontSee('id="service-form"', false);
 });
 
 test('service list paginates large service lists', function (): void {
