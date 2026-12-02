@@ -1252,8 +1252,7 @@ body.br-guest-page .br-guest-panel {
     box-shadow: 0 12px 34px rgba(0,0,0,.18);
 }
 
-body.br-guest-page input:not([type="checkbox"]),
-body.br-guest-page input:not([type="radio"]),
+body.br-guest-page input:not([type="checkbox"]):not([type="radio"]),
 body.br-guest-page select,
 body.br-guest-page textarea {
     border-radius: 9px;
@@ -1278,8 +1277,7 @@ body.br-booking-page .br-confirmation-card {
     box-shadow: 0 12px 34px rgba(0,0,0,.18);
 }
 
-body.br-booking-page input:not([type="checkbox"]),
-body.br-booking-page input:not([type="radio"]),
+body.br-booking-page input:not([type="checkbox"]):not([type="radio"]),
 body.br-booking-page select,
 body.br-booking-page textarea {
     border-radius: 9px;
