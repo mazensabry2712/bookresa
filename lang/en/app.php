@@ -487,7 +487,7 @@ return [
     ],
     'home_ui' => [
         'meta_title' => 'BookResa | Online Appointment Booking & Scheduling Software',
-        'meta_description' => 'BookResa helps clinics, dental practices, salons and barbers accept online bookings and manage services, staff schedules and customer records.',
+        'meta_description' => 'BookResa is online appointment booking software for clinics, dental practices, salons and barbers. Manage services, staff schedules and customer records.',
         'primary_navigation' => 'Primary navigation',
         'features' => 'Features',
         'how_it_works' => 'How it works',
