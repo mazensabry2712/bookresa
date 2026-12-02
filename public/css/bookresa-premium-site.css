@@ -298,31 +298,6 @@ body.br-public-page.br-marketing-page .br-marketing-actions .br-button-primary {
     box-shadow: 0 9px 22px rgba(98, 88, 232, .18);
 }
 
-body.br-public-page.br-marketing-page .br-hero-bottom {
-    border-color: var(--br-premium-line);
-    background: rgba(255, 255, 255, .58);
-}
-
-.dark body.br-public-page.br-marketing-page .br-hero-bottom {
-    background: rgba(255, 255, 255, .025);
-}
-
-body.br-public-page.br-marketing-page .br-hero-bottom-inner {
-    min-height: 76px;
-}
-
-body.br-public-page.br-marketing-page .br-hero-bottom-inner > span {
-    color: var(--br-premium-muted);
-    font-size: 11px;
-    font-weight: 650;
-}
-
-body.br-public-page.br-marketing-page .br-hero-bottom-inner > div {
-    color: var(--br-premium-ink);
-    font-size: 12px;
-    font-weight: 600;
-}
-
 body.br-public-page.br-marketing-page .br-page-section {
     padding-block: clamp(70px, 8vw, 108px);
 }
