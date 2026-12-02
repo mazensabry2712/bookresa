@@ -139,7 +139,7 @@ test('authorized user can open the monthly calendar', function (): void {
         ->assertSee('br-calendar-month-compact', false)
         ->assertSee('br-calendar-month-desktop', false)
         ->assertSee('data-calendar-period-bookings', false)
-        ->assertSee('mobile_month_hint')
+        ->assertSee(__('app.calendar_ui.mobile_month_hint'))
         ->assertDontSee('href="'.route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]).'"', false);
 });
 
