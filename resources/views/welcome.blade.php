@@ -921,25 +921,17 @@
             <div class="br-hero-stage" aria-label="{{ __('app.home_ui.product_preview') }}">
                 <div class="br-window">
                     <div class="br-window-topbar">
-                        <div class="br-window-brand"><span class="br-window-mark">B</span> BookResa <span class="br-window-live">{{ __('app.home_ui.preview_demo_label') }}</span></div>
+                        <div class="br-window-brand"><img src="{{ asset('icondark.png') }}" alt="" width="28" height="28" class="br-window-mark-image"> BookResa <span class="br-window-live">{{ __('app.home_ui.preview_demo_label') }}</span></div>
                         <span class="br-window-date">{{ __('app.dashboard_ui.today') }}</span>
                     </div>
                     <div class="br-window-body">
-                        <aside class="br-window-sidebar" aria-hidden="true">
-                            <p class="br-window-side-label">{{ $isArabic ? 'مساحة العمل' : 'Workspace' }}</p>
-                            <div class="br-window-side-link is-active"><span class="br-window-side-icon">▦</span>{{ __('app.dashboard_ui.summary') }}</div>
-                            <div class="br-window-side-link"><span class="br-window-side-icon">◷</span>{{ __('app.home_ui.proof_bookings') }}</div>
-                            <div class="br-window-side-link"><span class="br-window-side-icon">♧</span>{{ __('app.home_ui.proof_team') }}</div>
-                            <div class="br-window-side-link"><span class="br-window-side-icon">◇</span>{{ __('app.home_ui.proof_growth') }}</div>
-                        </aside>
-
-                        <div class="br-window-content">
+                        <div class="br-window-content br-window-schedule">
                             <div class="br-window-title-row">
                                 <div>
-                                    <p class="br-window-title">{{ __('app.dashboard_ui.summary') }}</p>
+                                    <p class="br-window-title">{{ __('app.home_ui.preview_schedule_title') }}</p>
                                     <p class="br-window-subtitle">{{ __('app.dashboard_ui.today') }} · BookResa</p>
                                 </div>
-                                <span class="br-window-date">{{ $isArabic ? 'نظرة عامة' : 'Overview' }}</span>
+                                <span class="br-window-date">{{ __('app.home_ui.preview_demo_label') }}</span>
                             </div>
 
                             <div class="br-window-agenda">
