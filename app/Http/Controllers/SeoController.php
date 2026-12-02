@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Billing\Models\Plan;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use Illuminate\Http\Response;
@@ -12,14 +13,22 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml:v4',
+            'bookresa:sitemap:xml:v5',
             now()->addMinutes(10),
             function (): string {
                 $urls = collect();
                 $locales = array_values(config('bookresa.locales', ['en', 'ar']));
                 $defaultLocale = (string) config('bookresa.default_locale', 'en');
 
-                foreach (['home', 'features', 'pricing', 'solutions', 'about', 'contact'] as $routeName) {
+                $routeNames = ['home', 'features'];
+
+                if (Plan::query()->active()->exists()) {
+                    $routeNames[] = 'pricing';
+                }
+
+                $routeNames = [...$routeNames, 'solutions', 'about', 'contact'];
+
+                foreach ($routeNames as $routeName) {
                     $baseUrl = route($routeName);
                     $alternates = collect($locales)
                         ->mapWithKeys(fn (string $locale): array => [
