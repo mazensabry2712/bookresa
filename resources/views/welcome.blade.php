@@ -886,6 +886,10 @@
 </style>
 @endpush
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-home.css') }}?v=20261202-1">
+@endpush
+
 @section('content')
 <main class="br-marketing">
     <section class="br-hero">
