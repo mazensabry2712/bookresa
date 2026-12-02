@@ -16,6 +16,10 @@ test('login page uses the application login view', function (): void {
         ->assertSee('Welcome back')
         ->assertSee('Account access')
         ->assertSee('Sign in to manage your business workspace.')
+        ->assertSee('Manage bookings and staff schedules.')
+        ->assertSee('Bookings and their status')
+        ->assertSee('Services and staff availability')
+        ->assertSee('Customer records and booking history')
         ->assertSee('data-bookresa-password-toggle', false)
         ->assertSee('logo.png')
         ->assertDontSee('Run bookings, customers and your workspace from one place.');
