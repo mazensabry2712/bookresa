@@ -10,12 +10,16 @@ use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
+    Cache::forget('bookresa:sitemap:xml:v5');
     $this->seed([BusinessTypeSeeder::class, ModuleSeeder::class]);
 });
+
+afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v5'));
 
 test('marketing homepage identifies BookResa in English and Arabic', function (): void {
     $this->get(route('home', ['locale' => 'en']))
@@ -206,6 +210,17 @@ test('sitemap includes public marketing and active bookable pages with language 
         ->assertDontSee(route('public.booking.canonical.show', $notReady).'?locale=ar', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=en', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=ar', false);
+});
+
+test('pricing stays out of search and the sitemap until an active plan is published', function (): void {
+    $this->get(route('pricing'))
+        ->assertOk()
+        ->assertSee('name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false);
+
+    $this->get(route('sitemap'))
+        ->assertOk()
+        ->assertDontSee(route('pricing').'?locale=en', false)
+        ->assertDontSee(route('pricing').'?locale=ar', false);
 });
 
 test('robots disallows private areas and points to sitemap', function (): void {
