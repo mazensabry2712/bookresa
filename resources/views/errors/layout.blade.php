@@ -48,9 +48,12 @@
                      class="absolute inset-x-1/2 top-1/2 hidden h-auto w-[230px] max-w-none -translate-x-1/2 -translate-y-1/2 scale-110 dark:block">
             </a>
 
-            <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-slate-500 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
-                <span class="h-1.5 w-1.5 rounded-full bg-brand-indigo"></span>
-                {{ __('app.errors_ui.eyebrow') }}
+            <div class="flex items-center gap-2">
+                <x-theme-toggle compact />
+                <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-slate-500 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
+                    <span class="h-1.5 w-1.5 rounded-full bg-brand-indigo"></span>
+                    {{ __('app.errors_ui.eyebrow') }}
+                </div>
             </div>
         </header>
 
