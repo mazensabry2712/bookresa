@@ -361,8 +361,7 @@ body.br-public-page.br-marketing-page .br-feature-card,
 body.br-public-page.br-marketing-page .br-solution,
 body.br-public-page.br-marketing-page .br-pricing-card,
 body.br-public-page.br-marketing-page .br-contact-panel,
-body.br-public-page.br-marketing-page .br-contact-side-card,
-body.br-public-page.br-marketing-page .br-art-conversation {
+body.br-public-page.br-marketing-page .br-contact-side-card {
     border-color: var(--br-premium-line);
     border-radius: 20px;
     box-shadow: 0 12px 34px rgba(23, 35, 61, .055);
@@ -1307,4 +1306,65 @@ body.br-booking-page button {
     body.br-guest-page .br-guest-panel {
         max-width: none;
     }
+}
+
+
+/* Final public chrome: solid surfaces, consistent controls, no decorative motion. */
+body.br-public-page .br-site-header {
+    background: var(--br-premium-surface);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.dark body.br-public-page .br-site-header {
+    background: #101a2b;
+    box-shadow: none;
+}
+
+body.br-public-page .br-header-inner {
+    min-height: 74px;
+}
+
+body.br-public-page .br-header-cta,
+body.br-public-page .br-button-primary,
+body.br-public-page.br-marketing-page .br-marketing-actions .br-button-primary,
+body.br-public-page.br-marketing-page .br-contact-submit button {
+    min-height: 46px;
+    border: 1px solid #5148d2;
+    border-radius: 9px;
+    padding-inline: 20px;
+    background: #6258e8;
+    box-shadow: none;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+body.br-public-page .br-header-cta:hover,
+body.br-public-page .br-button-primary:hover,
+body.br-public-page.br-marketing-page .br-marketing-actions .br-button-primary:hover,
+body.br-public-page.br-marketing-page .br-contact-submit button:hover {
+    transform: none;
+    border-color: #463dbd;
+    background: #5147d9;
+    box-shadow: none;
+}
+
+body.br-public-page .br-mobile-toggle {
+    border: 1px solid var(--br-premium-line);
+    border-radius: 9px;
+    box-shadow: none;
+}
+
+body.br-public-page .br-mobile-menu {
+    border: 1px solid var(--br-premium-line);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(23,35,61,.08);
+}
+
+body.br-public-page .br-primary-nav a {
+    transition: color .15s ease;
+}
+
+body.br-public-page .br-footer-group a {
+    transition: color .15s ease;
 }
