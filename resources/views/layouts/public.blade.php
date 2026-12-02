@@ -118,7 +118,7 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('public.partials.styles')
-    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261202-3">
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261202-4">
     @if (app()->getLocale() === 'ar')
         <link rel="preload" href="{{ asset('fonts/alexandria-arabic.woff2') }}?v=20261202-2" as="font" type="font/woff2" crossorigin>
         <link rel="stylesheet" href="{{ asset('css/bookresa-arabic-font.css') }}?v=20261202-2">
