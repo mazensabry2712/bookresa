@@ -15,6 +15,12 @@
     --color-brand-slate: #4B5563;
 }
 
+html[lang='ar'] {
+    --font-sans: 'Alexandria', 'Instrument Sans', 'Noto Sans Arabic', Tahoma, sans-serif;
+    font-kerning: normal;
+    font-feature-settings: 'kern' 1, 'liga' 1;
+}
+
 :root {
     color-scheme: light;
     --br-background: #f7f8fc;
