@@ -12,11 +12,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Cache::forget('bookresa.platform_settings');
-    Cache::forget('bookresa:sitemap:xml:v5');
+    Cache::forget('bookresa:sitemap:xml:v6');
 });
 afterEach(function (): void {
     Cache::forget('bookresa.platform_settings');
-    Cache::forget('bookresa:sitemap:xml:v5');
+    Cache::forget('bookresa:sitemap:xml:v6');
 });
 
 test('public product and company pages render in English and Arabic', function (): void {
