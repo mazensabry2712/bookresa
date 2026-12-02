@@ -1,8 +1,8 @@
 <?php
 
-use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
+use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Service\Actions\CreateService;
 use App\Domain\Service\Models\Service;
