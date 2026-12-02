@@ -119,7 +119,8 @@ test('calendar falls back to the application timezone when the workspace timezon
         ->get(route('calendar.index', ['tenant' => $tenant->slug, 'date' => '2026-09-28']))
         ->assertOk()
         ->assertViewHas('timezone', $expectedTimezone)
-        ->assertSee('· '.$expectedTimezone);
+        ->assertSee('br-calendar-meta', false)
+        ->assertSee($expectedTimezone);
 });
 
 test('authorized user can open the monthly calendar', function (): void {
@@ -160,9 +161,7 @@ test('calendar day view renders the booking for its local start date', function 
         ->assertViewHas('bookingsByDate', fn ($bookingsByDate): bool => $bookingsByDate->has('2026-09-28'))
         ->assertSee('BR-CAL-DAY')
         ->assertSee('Calendar Customer')
-        ->assertSee('10:00')
-        ->assertSee('br-calendar-week-compact', false)
-        ->assertSee('br-calendar-week-desktop', false);
+        ->assertSee('10:00');
 });
 
 test('calendar week view renders bookings for local dates in the week', function (): void {
@@ -181,7 +180,9 @@ test('calendar week view renders bookings for local dates in the week', function
     $response->assertOk()
         ->assertViewHas('bookingsByDate', fn ($bookingsByDate): bool => $bookingsByDate->has('2026-09-28'))
         ->assertSee('Calendar Customer')
-        ->assertSee('10:00');
+        ->assertSee('10:00')
+        ->assertSee('br-calendar-week-compact', false)
+        ->assertSee('br-calendar-week-desktop', false);
 });
 
 test('calendar filters by service and status', function (): void {
