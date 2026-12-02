@@ -151,7 +151,7 @@ test('service catalog respects view-only permissions and hides management contro
         ->assertSee('View-only consultation')
         ->assertSee(__('app.service_ui.view_only'))
         ->assertDontSee('id="service-form"', false)
-        ->assertDontSee('href="#service-form"', false)
+        ->assertDontSee('create=1#service-form', false)
         ->assertDontSee(__('app.service_ui.create_service'))
         ->assertDontSee(__('app.service_ui.edit'))
         ->assertDontSee(__('app.service_ui.delete'));
