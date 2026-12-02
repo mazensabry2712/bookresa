@@ -651,7 +651,7 @@
                     @endif
                 </section>
 
-                <details class="m-4 rounded-xl border border-slate-200 dark:border-slate-800" @if ($staffExceptionsOpen) open @endif>
+                <details data-staff-exceptions-panel class="m-4 rounded-xl border border-slate-200 dark:border-slate-800" @if ($staffExceptionsOpen) open @endif>
                     <summary class="cursor-pointer px-4 py-3 text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.manage_staff_exceptions_title') }}</summary>
                     <div class="border-t border-slate-200 dark:border-slate-800">
                         <div class="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-5">
