@@ -135,6 +135,21 @@ test('authorized tenant user can list and filter bookings', function (): void {
         ->assertSee('Customer One');
 });
 
+test('booking index adapts filters and booking cards for tablet and wide desktop layouts', function (): void {
+    $tenant = managementTenant('management-responsive-list');
+    $user = managementUser($tenant, 'management-responsive-list@example.com');
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('booking.management.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8', false)
+        ->assertSee('hidden overflow-x-auto 2xl:block', false)
+        ->assertSee('grid gap-3 p-3 sm:grid-cols-2 sm:p-4 2xl:hidden', false)
+        ->assertSee('focus-visible:ring-2 focus-visible:ring-brand-indigo', false)
+        ->assertSee('type="search" name="search"', false);
+});
+
 test('booking list can filter by payment status', function (): void {
     $tenant = managementTenant('management-payment-filter');
     $user = managementUser($tenant, 'management-payment-filter@example.com');
