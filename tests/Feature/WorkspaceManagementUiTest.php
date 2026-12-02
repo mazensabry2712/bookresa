@@ -101,7 +101,14 @@ test('dashboard presents a shareable booking link and a branded QR image downloa
         ->assertSee(__('app.dashboard_ui.download_booking_poster'))
         ->assertSee('data-bookresa-dashboard-booking-qr', false)
         ->assertSee('data-bookresa-download-booking-poster', false)
-        ->assertSee('js/qrcode.min.js');
+        ->assertSee('js/qrcode.min.js')
+        ->assertSee('min-w-0 w-full max-w-[15rem]', false)
+        ->assertSee('role="img"', false)
+        ->assertDontSee('min-w-60', false)
+        ->assertSee('Math.min(240, availableWidth)', false)
+        ->assertSee('new ResizeObserver(renderQrCode)', false)
+        ->assertSee("qrOutput.style.width = '100%';", false)
+        ->assertSee('canvas.toBlob((result)', false);
 });
 
 test('owner can view and update business profile', function (): void {
