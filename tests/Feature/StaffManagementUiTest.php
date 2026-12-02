@@ -310,6 +310,47 @@ test('receptionist cannot access or manage staff', function (): void {
     unset($owner);
 });
 
+test('staff view-only access cannot open create or edit forms', function (): void {
+    [, $tenant] = staffWorkspaceOwner('Staff View Only Owner');
+
+    $viewer = User::factory()->create([
+        'name' => 'Staff Catalog Viewer',
+        'email' => 'staff-catalog-viewer@example.com',
+    ]);
+    $target = User::factory()->create([
+        'name' => 'Visible Staff Member',
+        'email' => 'visible-staff@example.com',
+    ]);
+
+    app(CurrentTenant::class)->set($tenant);
+    app(AddStaffMember::class)->handle($viewer, 'staff', [
+        'display_name' => 'Staff Catalog Viewer',
+    ]);
+    $targetProfile = app(AddStaffMember::class)->handle($target, 'staff', [
+        'display_name' => 'Visible Staff Member',
+    ]);
+
+    setPermissionsTeamId($tenant->id);
+    $viewer->givePermissionTo('staff.view');
+    setPermissionsTeamId(null);
+
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('visible-staff@example.com')
+        ->assertSee(__('app.staff_ui.view_only'))
+        ->assertDontSee('create=1', false)
+        ->assertDontSee('edit='.$targetProfile->id, false)
+        ->assertDontSee('id="staff-form"', false);
+
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', ['tenant' => $tenant->slug, 'create' => 1]))
+        ->assertOk()
+        ->assertSee('visible-staff@example.com')
+        ->assertSee(__('app.staff_ui.view_only'))
+        ->assertDontSee('id="staff-form"', false);
+});
+
 test('same user can be staff in multiple tenants without moving their profile', function (): void {
     [$ownerA, $tenantA] = staffWorkspaceOwner('Owner A');
     [$ownerB, $tenantB] = staffWorkspaceOwner('Owner B');
