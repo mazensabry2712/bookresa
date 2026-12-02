@@ -32,7 +32,7 @@
         $templateClose = old('bulk_hours.closes_at', $defaultTemplateHours ? substr((string) data_get($defaultTemplateHours, 'closes_at'), 0, 5) : '17:00');
         $selectedBulkStaffIds = collect(old('staff_ids', []))->map(fn ($id) => (string) $id)->all();
         $businessHoursOld = old('schedule_form') === 'business';
-        $requestedSchedulePanel = (string) $request->query('panel', '');
+        $requestedSchedulePanel = (string) request()->query('panel', '');
         $activeSchedulePanel = match (old('schedule_form')) {
             'business' => 'business-hours',
             'business-exceptions' => 'business-exceptions',
@@ -42,7 +42,7 @@
                 : ($openBusinessHours > 0 && $staffMembers->isNotEmpty() ? 'staff-schedule' : 'business-hours'),
         };
         $staffExceptionsOpen = old('schedule_form') === 'staff-exceptions'
-            || $request->boolean('staff_exceptions');
+            || request()->boolean('staff_exceptions');
     @endphp
 
     <div class="space-y-6">
