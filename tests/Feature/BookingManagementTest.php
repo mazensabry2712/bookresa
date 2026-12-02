@@ -144,6 +144,7 @@ test('booking index adapts filters and booking cards for tablet and wide desktop
         ->assertSee('sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8', false)
         ->assertSee('hidden overflow-x-auto 2xl:block', false)
         ->assertSee('grid gap-3 p-3 sm:grid-cols-2 sm:p-4 2xl:hidden', false)
+        ->assertSee('col-span-full px-5 py-14 text-center', false)
         ->assertSee('focus-visible:ring-2 focus-visible:ring-brand-indigo', false)
         ->assertSee('type="search" name="search"', false);
 });
