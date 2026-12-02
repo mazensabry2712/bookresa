@@ -277,6 +277,7 @@
                                         <span class="br-calendar-event-time">{{ $booking->starts_at->setTimezone($timezone)->format('H:i') }}</span>
                                         <span class="br-calendar-event-customer">{{ $booking->customer?->name ?? '—' }}</span>
                                         <span class="br-calendar-event-service">{{ $serviceName($booking->service_name_snapshot ?? $booking->service) }}</span>
+                                        <span class="br-calendar-event-reference">{{ $booking->booking_reference }}</span>
                                         <span class="br-calendar-event-status {{ $statusClasses[$bookingStatus] ?? $statusClasses['pending'] }}">
                                             {{ $statusLabels[$bookingStatus] ?? $bookingStatus }}
                                         </span>
