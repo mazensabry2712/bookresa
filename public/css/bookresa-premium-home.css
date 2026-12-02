@@ -1365,3 +1365,252 @@ body.br-home-page .br-agenda-status {
         font-size: 9px;
     }
 }
+
+
+/* BookResa product UI: measured typography, clear structure, restrained surfaces. */
+body.br-home-page .br-hero {
+    background: #f5f7fa;
+}
+
+.dark body.br-home-page .br-hero {
+    background: #101a2b;
+}
+
+body.br-home-page .br-hero::before,
+body.br-home-page .br-hero::after,
+body.br-home-page .br-business-section::before,
+body.br-home-page .br-cta-section::before {
+    display: none;
+    content: none;
+}
+
+body.br-home-page .br-hero-grid {
+    padding-block: clamp(58px, 6.5vw, 88px);
+}
+
+body.br-home-page .br-eyebrow {
+    border-radius: 7px;
+    border-color: rgba(23, 35, 61, .12);
+    background: transparent;
+    color: #4f5b70;
+}
+
+.dark body.br-home-page .br-eyebrow {
+    border-color: rgba(255, 255, 255, .16);
+    color: #bac6d8;
+}
+
+body.br-home-page .br-window {
+    border-radius: 15px;
+    box-shadow: 0 14px 38px rgba(24, 37, 63, .09);
+}
+
+body.br-home-page .br-window-topbar {
+    min-height: 52px;
+    background: #fbfcfd;
+}
+
+body.br-home-page .br-window-content {
+    padding: clamp(18px, 2.3vw, 27px);
+}
+
+body.br-home-page .br-window-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+body.br-home-page .br-window-subtitle {
+    font-size: 11px;
+}
+
+body.br-home-page .br-window-agenda {
+    margin-top: 18px;
+    border-radius: 10px;
+}
+
+body.br-home-page .br-window-agenda-head {
+    min-height: 42px;
+    background: #f8f9fb;
+}
+
+body.br-home-page .br-agenda-row {
+    min-height: 54px;
+}
+
+body.br-home-page .br-agenda-status {
+    border: 1px solid rgba(21, 155, 123, .16);
+    background: rgba(21, 155, 123, .055);
+}
+
+body.br-home-page .br-hero-bottom {
+    display: none !important;
+}
+
+body.br-home-page .br-workflow-card,
+body.br-home-page .br-feature-card {
+    min-height: 0;
+    border: 0;
+    border-top: 1px solid var(--br-line);
+    border-radius: 0;
+    padding: 22px 4px 20px;
+    background: transparent;
+    box-shadow: none;
+    transition: none;
+}
+
+body.br-home-page .br-workflow-card:hover,
+body.br-home-page .br-feature-card:hover {
+    transform: none;
+    border-color: var(--br-line);
+    box-shadow: none;
+}
+
+body.br-home-page .br-workflow-number {
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--br-indigo);
+    font-size: 12px;
+    letter-spacing: .08em;
+}
+
+body.br-home-page .br-workflow-card h3 {
+    margin-top: 17px;
+    font-size: 16px;
+}
+
+body.br-home-page .br-feature-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: rgba(98, 88, 232, .07);
+}
+
+body.br-home-page .br-feature-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+body.br-home-page .br-feature-card h3 {
+    margin-top: 14px;
+    font-size: 16px;
+}
+
+body.br-home-page .br-business-section {
+    background: #17263f;
+}
+
+body.br-home-page .br-business-card {
+    min-height: 0;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 0;
+    padding: 20px 4px 22px;
+    background: transparent;
+    backdrop-filter: none;
+    transition: none;
+}
+
+body.br-home-page .br-business-card:hover {
+    transform: none;
+    border-color: rgba(255, 255, 255, .2);
+    background: transparent;
+}
+
+body.br-home-page .br-business-symbol {
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    color: #b9c5dd;
+    font-size: 11px;
+    letter-spacing: .1em;
+}
+
+body.br-home-page .br-business-card h3 {
+    margin-top: 16px;
+    font-size: 16px;
+}
+
+body.br-home-page .br-booking-step {
+    border: 0;
+    border-bottom: 1px solid var(--br-line);
+    border-radius: 0;
+    padding-inline: 0;
+}
+
+body.br-home-page .br-booking-preview {
+    border-radius: 15px;
+    box-shadow: 0 12px 34px rgba(24, 37, 63, .07);
+}
+
+body.br-home-page .br-trust-item {
+    min-height: 0;
+    border: 0;
+    border-bottom: 1px solid var(--br-line);
+    border-radius: 0;
+    padding: 17px 0;
+    background: transparent;
+}
+
+body.br-home-page .br-trust-check {
+    flex: 0 0 25px;
+    border-radius: 50%;
+}
+
+body.br-home-page .br-cta-section {
+    background: #17263f;
+}
+
+body.br-home-page .br-faq-item summary {
+    padding-block: 19px;
+}
+
+@media (min-width: 768px) {
+    body.br-home-page .br-workflow-grid {
+        gap: 25px;
+    }
+
+    body.br-home-page .br-features-grid {
+        gap: 25px 28px;
+    }
+
+    body.br-home-page .br-business-grid {
+        gap: 22px 28px;
+    }
+}
+
+@media (max-width: 767px) {
+    body.br-home-page .br-workflow-card,
+    body.br-home-page .br-feature-card,
+    body.br-home-page .br-business-card {
+        padding-block: 18px;
+    }
+
+    body.br-home-page .br-window {
+        border-radius: 12px;
+    }
+
+    body.br-home-page .br-window-topbar {
+        min-height: 46px;
+    }
+
+    body.br-home-page .br-booking-preview {
+        padding: 18px 15px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.br-home-page *,
+    body.br-home-page *::before,
+    body.br-home-page *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
