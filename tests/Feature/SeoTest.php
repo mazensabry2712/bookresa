@@ -29,13 +29,13 @@ test('Arabic is the default public language while English remains selectable', f
         ->assertOk()
         ->assertSee('lang="ar"', false)
         ->assertSee('dir="rtl"', false)
-        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.');
+        ->assertSee('استقبل الحجوزات ونظّم جداول فريقك من مكان واحد.');
 
     $this->get(route('home', ['locale' => 'en']))
         ->assertOk()
         ->assertSee('lang="en"', false)
         ->assertSee('dir="ltr"', false)
-        ->assertSee('Online appointment booking, organised around your business.');
+        ->assertSee('Accept online bookings and manage your team’s schedule in one place.');
 });
 
 test('marketing homepage identifies BookResa in English and Arabic', function (): void {
@@ -65,7 +65,7 @@ test('marketing homepage identifies BookResa in English and Arabic', function ()
     $this->get(route('home', ['locale' => 'ar']))
         ->assertOk()
         ->assertSee('BookResa | نظام حجز المواعيد وإدارة الحجوزات', false)
-        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.', false)
+        ->assertSee('استقبل الحجوزات ونظّم جداول فريقك من مكان واحد.', false)
         ->assertSee('نظام حجز المواعيد وإدارة الحجوزات', false);
 });
 
