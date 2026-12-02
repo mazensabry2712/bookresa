@@ -110,7 +110,6 @@ test('owner can view and manage business scheduling', function (): void {
         ->assertSee('data-business-hours-form', false)
         ->assertSee('grid gap-3 sm:grid-cols-2', false)
         ->assertSee('xl:grid-cols-2 2xl:grid-cols-3', false)
-        ->assertSee('class="mt-7 grid gap-5 xl:grid-cols-2"', false)
         ->assertSee('businessHoursRows.filter(', false)
         ->assertSee('const activateSchedulePanel = (panelId) => {', false);
 
@@ -711,7 +710,8 @@ test('scheduling view restores the selected panel and staff exceptions disclosur
         ->assertOk()
         ->assertSee('data-schedule-tab="staff-schedule" data-active="true"', false)
         ->assertSee('data-staff-exceptions-panel', false)
-        ->assertSee('data-bulk-staff-hours-form', false);
+        ->assertSee('data-bulk-staff-hours-form', false)
+        ->assertSee('class="mt-7 grid gap-5 xl:grid-cols-2"', false);
 
     expect(preg_match(
         '/<details(?=[^>]*data-staff-exceptions-panel)(?=[^>]*\\bopen\\b)[^>]*>/',
