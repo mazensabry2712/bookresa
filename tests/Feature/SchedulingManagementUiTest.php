@@ -108,6 +108,9 @@ test('owner can view and manage business scheduling', function (): void {
         ->assertSee('<details id="business-exceptions" data-schedule-panel="business-exceptions"', false)
         ->assertSee('<details id="staff-schedule" data-schedule-panel="staff-schedule"', false)
         ->assertSee('data-business-hours-form', false)
+        ->assertSee('grid gap-3 sm:grid-cols-2', false)
+        ->assertSee('xl:grid-cols-2 2xl:grid-cols-3', false)
+        ->assertSee('class="mt-7 grid gap-5 xl:grid-cols-2"', false)
         ->assertSee('businessHoursRows.filter(', false)
         ->assertSee('const activateSchedulePanel = (panelId) => {', false);
 
@@ -430,7 +433,7 @@ test('recurring schedule requires valid times on open days and permits closed da
         ->put(route('scheduling.business-hours.update', ['tenant' => $tenant->slug]), [
             'hours' => $closedHours,
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-hours']));
 
     app(CurrentTenant::class)->set($tenant);
 
@@ -683,17 +686,21 @@ test('scheduling view restores the selected panel and staff exceptions disclosur
         ['display_name' => 'Dr. Panel State'],
     );
 
-    $this->actingAs($owner)
+    $businessExceptionsPage = $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('scheduling.index', [
             'tenant' => $tenant->slug,
             'panel' => 'business-exceptions',
         ]))
         ->assertOk()
-        ->assertSee('data-schedule-tab="business-exceptions" data-active="true"', false)
-        ->assertSee('<details id="business-exceptions" data-schedule-panel="business-exceptions" open', false);
+        ->assertSee('data-schedule-tab="business-exceptions" data-active="true"', false);
 
-    $this->actingAs($owner)
+    expect(preg_match(
+        '/<details(?=[^>]*id="business-exceptions")(?=[^>]*\\bopen\\b)[^>]*>/',
+        $businessExceptionsPage->getContent(),
+    ))->toBe(1);
+
+    $staffExceptionsPage = $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('scheduling.index', [
             'tenant' => $tenant->slug,
@@ -703,6 +710,11 @@ test('scheduling view restores the selected panel and staff exceptions disclosur
         ]))
         ->assertOk()
         ->assertSee('data-schedule-tab="staff-schedule" data-active="true"', false)
-        ->assertSee('<details class="m-4 rounded-xl border border-slate-200 dark:border-slate-800" open>', false)
+        ->assertSee('data-staff-exceptions-panel', false)
         ->assertSee('data-bulk-staff-hours-form', false);
+
+    expect(preg_match(
+        '/<details(?=[^>]*data-staff-exceptions-panel)(?=[^>]*\\bopen\\b)[^>]*>/',
+        $staffExceptionsPage->getContent(),
+    ))->toBe(1);
 });
