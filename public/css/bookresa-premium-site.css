@@ -1158,3 +1158,155 @@ body.br-public-page.br-marketing-page .br-cta {
         line-height: 1.9;
     }
 }
+
+/* Account and booking surfaces — clear, quiet and operational. */
+body.br-guest-page,
+body.br-booking-page {
+    background: #f5f7fa;
+}
+
+.dark body.br-guest-page,
+.dark body.br-booking-page {
+    background: #0e1728;
+}
+
+body.br-guest-page .br-guest-aside {
+    min-height: 0;
+    border: 0;
+    border-radius: 16px;
+    padding: clamp(28px, 3.4vw, 42px);
+    background: #17263f;
+    box-shadow: none;
+}
+
+body.br-guest-page .br-guest-aside::before,
+body.br-guest-page .br-guest-aside::after {
+    display: none;
+    content: none;
+}
+
+body.br-guest-page .br-guest-aside h2 {
+    max-width: 430px;
+    font-size: clamp(30px, 3vw, 39px);
+    line-height: 1.35;
+    letter-spacing: 0;
+}
+
+body.br-guest-page .br-guest-aside p {
+    max-width: 420px;
+    margin-top: 16px;
+    color: #c5cfdf;
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+body.br-guest-page .br-guest-preview {
+    gap: 0;
+    margin-top: 26px;
+    border: 0;
+    border-top: 1px solid rgba(255,255,255,.19);
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+}
+
+body.br-guest-page .br-guest-preview-row {
+    min-height: 50px;
+    gap: 14px;
+    border: 0;
+    border-bottom: 1px solid rgba(255,255,255,.14);
+    border-radius: 0;
+    padding: 11px 0;
+    background: transparent;
+    color: #eef2f8;
+    font-size: 13px;
+    font-weight: 550;
+}
+
+body.br-guest-page .br-guest-preview-mark {
+    width: 25px;
+    height: 25px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #aebbd0;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+body.br-guest-page .br-guest-panel {
+    max-width: 580px;
+    border: 1px solid #e4e8ef;
+    border-radius: 16px;
+    padding: clamp(24px, 3vw, 36px);
+    background: #fff;
+    box-shadow: 0 12px 34px rgba(23,35,61,.055);
+    backdrop-filter: none;
+}
+
+.dark body.br-guest-page .br-guest-panel {
+    border-color: #28364c;
+    background: #121e31;
+    box-shadow: 0 12px 34px rgba(0,0,0,.18);
+}
+
+body.br-guest-page input:not([type="checkbox"]),
+body.br-guest-page input:not([type="radio"]),
+body.br-guest-page select,
+body.br-guest-page textarea {
+    border-radius: 9px;
+    box-shadow: none;
+}
+
+body.br-guest-page button[type="submit"] {
+    min-height: 48px;
+    border-radius: 9px;
+    box-shadow: none;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+body.br-booking-page .br-booking-card,
+body.br-booking-page .br-confirmation-card {
+    border-radius: 16px;
+    box-shadow: 0 12px 34px rgba(23,35,61,.055);
+}
+
+.dark body.br-booking-page .br-booking-card,
+.dark body.br-booking-page .br-confirmation-card {
+    box-shadow: 0 12px 34px rgba(0,0,0,.18);
+}
+
+body.br-booking-page input:not([type="checkbox"]),
+body.br-booking-page input:not([type="radio"]),
+body.br-booking-page select,
+body.br-booking-page textarea {
+    border-radius: 9px;
+    box-shadow: none;
+}
+
+body.br-booking-page button {
+    box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+    body.br-guest-page .br-guest-content {
+        grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+        gap: clamp(40px, 5vw, 72px);
+    }
+
+    body.br-guest-page .br-guest-panel {
+        justify-self: stretch;
+    }
+}
+
+@media (max-width: 1023.98px) {
+    body.br-guest-page .br-guest-shell {
+        max-width: 560px;
+    }
+
+    body.br-guest-page .br-guest-panel {
+        max-width: none;
+    }
+}
