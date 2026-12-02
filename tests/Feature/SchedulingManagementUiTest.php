@@ -120,7 +120,7 @@ test('owner can view and manage business scheduling', function (): void {
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->put(route('scheduling.business-hours.update', ['tenant' => $tenant->slug]), ['hours' => $hours])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-hours']));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -130,7 +130,7 @@ test('owner can view and manage business scheduling', function (): void {
             'ends_at' => '14:00',
             'label' => 'Lunch',
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions']));
 
     $holidayDate = CarbonImmutable::now('Africa/Cairo')->addDay()->toDateString();
     $specialWorkDate = CarbonImmutable::now('Africa/Cairo')->addDays(2)->toDateString();
@@ -141,7 +141,7 @@ test('owner can view and manage business scheduling', function (): void {
             'holiday_date' => $holidayDate,
             'reason' => 'Public holiday',
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions']));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -151,7 +151,7 @@ test('owner can view and manage business scheduling', function (): void {
             'closes_at' => '15:00',
             'reason' => 'Short day',
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions']));
 
     app(CurrentTenant::class)->set($tenant);
 
@@ -210,7 +210,7 @@ test('each staff member has a separate weekly schedule that can be edited indepe
             'staff_schedule_id' => $firstStaff->id,
             'hours' => $updatedHours,
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $firstStaff->getKey()]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $firstStaff->getKey(), 'panel' => 'staff-schedule']));
 
     app(CurrentTenant::class)->set($tenant);
     $firstMonday = StaffWorkingHour::query()
@@ -302,7 +302,7 @@ test('owner can apply one weekly schedule to multiple staff without changing ind
             'staff_ids' => [$firstStaff->id, $secondStaff->id],
             'hours' => $hours,
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug]))
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'staff-schedule']))
         ->assertSessionHas('status', __('app.scheduling_ui.bulk_staff_hours_updated', ['count' => 2]));
 
     app(CurrentTenant::class)->set($tenant);
@@ -510,7 +510,7 @@ test('owner can manage a selected staff schedule', function (): void {
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->put(route('scheduling.staff-hours.update', ['tenant' => $tenant->slug, 'staff' => $staff]), ['hours' => $hours])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id, 'panel' => 'staff-schedule']));
 
     $dayOffStart = CarbonImmutable::now('Africa/Cairo')->addDays(10)->toDateString();
     $dayOffEnd = CarbonImmutable::now('Africa/Cairo')->addDays(12)->toDateString();
@@ -523,7 +523,7 @@ test('owner can manage a selected staff schedule', function (): void {
             'ends_on' => $dayOffEnd,
             'reason' => 'Leave',
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id, 'panel' => 'staff-schedule', 'staff_exceptions' => 1]));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -532,7 +532,7 @@ test('owner can manage a selected staff schedule', function (): void {
             'starts_at' => '11:00',
             'ends_at' => '14:00',
         ])
-        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id]));
+        ->assertRedirect(route('scheduling.index', ['tenant' => $tenant->slug, 'staff' => $staff->id, 'panel' => 'staff-schedule', 'staff_exceptions' => 1]));
 
     app(CurrentTenant::class)->set($tenant);
 
@@ -671,4 +671,38 @@ test('scheduling requests reject invalid time windows', function (): void {
     app(CurrentTenant::class)->set($tenant);
 
     expect(BusinessBreak::query()->count())->toBe(0);
+});
+
+test('scheduling view restores the selected panel and staff exceptions disclosure', function (): void {
+    [$owner, $tenant] = schedulingUiWorkspace('Scheduling Panel State Workspace');
+    app(CurrentTenant::class)->set($tenant);
+
+    $staff = app(AddStaffMember::class)->handle(
+        User::factory()->create(['email' => 'schedule-panel-state@example.com']),
+        'staff',
+        ['display_name' => 'Dr. Panel State'],
+    );
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('scheduling.index', [
+            'tenant' => $tenant->slug,
+            'panel' => 'business-exceptions',
+        ]))
+        ->assertOk()
+        ->assertSee('data-schedule-tab="business-exceptions" data-active="true"', false)
+        ->assertSee('<details id="business-exceptions" data-schedule-panel="business-exceptions" open', false);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('scheduling.index', [
+            'tenant' => $tenant->slug,
+            'staff' => $staff->id,
+            'panel' => 'staff-schedule',
+            'staff_exceptions' => 1,
+        ]))
+        ->assertOk()
+        ->assertSee('data-schedule-tab="staff-schedule" data-active="true"', false)
+        ->assertSee('<details class="m-4 rounded-xl border border-slate-200 dark:border-slate-800" open>', false)
+        ->assertSee('data-bulk-staff-hours-form', false);
 });
