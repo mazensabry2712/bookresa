@@ -29,11 +29,15 @@ test('public product and company pages render in English and Arabic', function (
     $this->get(route('features'))
         ->assertOk()
         ->assertSee('Bookings, services and staff schedules in one place.')
+        ->assertSee('What your team can manage in BookResa.')
+        ->assertSee('How a booking moves from request to follow-up.')
         ->assertDontSee('br-art-dashboard', false);
     $this->get(route('solutions'))
         ->assertOk()
         ->assertSee('Online booking for clinics, salons and barbers.')
-        ->assertDontSee('br-art-calendar', false);
+        ->assertSee('What to configure before taking bookings.')
+        ->assertDontSee('br-art-calendar', false)
+        ->assertDontSee('br-industry-orbit', false);
     $this->get(route('about').'?locale=ar')
         ->assertOk()
         ->assertSee('dir="rtl"', false)
@@ -42,11 +46,15 @@ test('public product and company pages render in English and Arabic', function (
     $this->get(route('features').'?locale=ar')
         ->assertOk()
         ->assertSee('الحجوزات والخدمات وجداول الفريق في مكان واحد.')
+        ->assertSee('ما الذي يديره فريقك داخل BookResa؟')
+        ->assertSee('كيف ينتقل الحجز من الطلب إلى المتابعة؟')
         ->assertDontSee('br-art-dashboard', false);
     $this->get(route('solutions').'?locale=ar')
         ->assertOk()
         ->assertSee('حجز إلكتروني للعيادات والصالونات والحلاقين.')
-        ->assertDontSee('br-art-calendar', false);
+        ->assertSee('ما الذي تجهزه قبل استقبال الحجوزات؟')
+        ->assertDontSee('br-art-calendar', false)
+        ->assertDontSee('br-industry-orbit', false);
 });
 
 test('public pricing displays only active plans and their configured values', function (): void {
@@ -77,6 +85,7 @@ test('public pricing displays only active plans and their configured values', fu
         ->assertSee('Starter')
         ->assertSee('199.00')
         ->assertSee('200 included customers')
+        ->assertSee('Plan 01')
         ->assertSee('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
         ->assertDontSee('Hidden plan');
 
@@ -91,8 +100,15 @@ test('contact form sends a validated message to the configured support inbox', f
     Cache::forget('bookresa.platform_settings');
     Notification::fake();
 
-    $this->get(route('contact'))->assertOk()->assertSee('Send a message to the team')->assertSee('contact-message', false)
-        ->assertDontSee('br-art-conversation', false);
+    $this->get(route('contact'))
+        ->assertOk()
+        ->assertSee('Send a message to the team')
+        ->assertSee('For current BookResa customers')
+        ->assertSee('Need help with your workspace?')
+        ->assertSee('contact-message', false)
+        ->assertDontSee('br-art-conversation', false)
+        ->assertDontSee('br-contact-aside-icon', false)
+        ->assertDontSee('br-contact-aside-note', false);
     $this->post(route('contact.store'), [
         'name' => 'Alex Morgan',
         'email' => 'alex@example.test',
