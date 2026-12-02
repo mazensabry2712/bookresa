@@ -1442,6 +1442,15 @@ select:-webkit-autofill {
         white-space: nowrap;
     }
 
+    .br-calendar-event-reference {
+        overflow: hidden;
+        color: var(--br-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.55rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .br-calendar-event-status {
         display: inline-flex;
         max-width: 100%;
