@@ -36,7 +36,7 @@ class SetLocale
 
                 $locale = is_string($workspaceLocale) && in_array($workspaceLocale, $supportedLocales, true)
                     ? $workspaceLocale
-                    : $request->getPreferredLanguage($supportedLocales);
+                    : $defaultLocale;
             }
         }
 
