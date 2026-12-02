@@ -157,13 +157,11 @@
 [dir=rtl] .br-marketing-page .br-section-title{letter-spacing:0;line-height:1.42}
 .br-about-intro-copy>p{margin:0;color:var(--muted);font-size:clamp(16px,1.5vw,18px);line-height:1.9}
 .br-about-signature{display:flex;align-items:center;gap:12px;margin-top:31px;border-top:1px solid var(--line);padding-top:18px}
-.br-about-signature>span{color:var(--indigo);font-size:23px;font-weight:950;letter-spacing:-.08em}
 .br-about-signature>small{color:var(--muted);font-size:8px;font-weight:900;letter-spacing:.13em}
 .br-about-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:58px}
 .br-about-pillar{position:relative;min-height:255px;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:27px;background:var(--s);transition:transform .22s,box-shadow .22s,border-color .22s}
 .br-about-pillar:hover{transform:translateY(-5px);border-color:#6366f15c;box-shadow:0 22px 55px #121e3417}
 .br-pillar-index{color:#b94b3e;font-size:10px;font-weight:950;letter-spacing:.1em}
-.br-pillar-mark{display:grid;width:41px;height:41px;margin-top:20px;place-items:center;border:1px solid #6366f12e;border-radius:12px;background:#6366f114;color:var(--indigo);font-size:17px}
 .br-about-pillar h3{margin:20px 0 0;color:var(--ink);font-size:18px;font-weight:900;line-height:1.5}
 .br-about-pillar p{margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.85}
 .br-about-principles{background:var(--s)}
@@ -171,11 +169,10 @@
 .br-about-principles-heading{position:sticky;top:120px}
 .br-about-principles-heading .br-section-desc{max-width:390px;margin-top:17px;color:var(--muted);font-size:14px;line-height:1.9}
 .br-marketing-page .br-principles{border-top:1px solid var(--line)}
-.br-marketing-page .br-principle{grid-template-columns:35px minmax(0,1fr) 20px;align-items:start;gap:13px;padding-block:22px;border-bottom:1px solid var(--line)}
+.br-marketing-page .br-principle{grid-template-columns:35px minmax(0,1fr);align-items:start;gap:13px;padding-block:22px;border-bottom:1px solid var(--line)}
 .br-marketing-page .br-principle>b{color:#b94b3e;font-size:10px}
 .br-marketing-page .br-principle h3{color:var(--ink);font-size:15px;font-weight:900}
 .br-marketing-page .br-principle p{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.85}
-.br-marketing-page .br-principle>span{color:#a3a9b7;font-size:14px}
 .br-about-audience{background:#eeedf8}
 .dark .br-marketing-page .br-about-audience{background:#111a30}
 .br-about-audience-inner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:35px}
@@ -215,20 +212,12 @@
 .br-solutions-section{background:var(--s)}
 .br-industry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .br-industry-card{position:relative;display:flex;min-height:255px;flex-direction:column;justify-content:space-between;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:26px 29px;background:var(--p);isolation:isolate}
-.br-industry-card:before{position:absolute;z-index:-1;top:-75px;inset-inline-end:-65px;width:220px;aspect-ratio:1;border:1px solid #6366f129;border-radius:50%;box-shadow:0 0 0 25px #6366f109,0 0 0 50px #6366f106;content:""}
-.br-industry-top{display:flex;justify-content:space-between;align-items:center}
+.br-industry-top{display:flex;justify-content:flex-start;align-items:center}
 .br-industry-top>span{color:#a0a7b5;font-size:10px;font-weight:900;letter-spacing:.12em}
-.br-industry-top>b{display:grid;width:42px;height:42px;place-items:center;border:1px solid #6366f12e;border-radius:13px;background:#6366f114;color:var(--indigo);font-size:18px}
 .br-industry-card h3{margin:0;color:var(--ink);font-size:22px;font-weight:900}
 .br-industry-card strong{display:block;margin-top:8px;color:#535ec1;font-size:12px;font-weight:850}
 .dark .br-industry-card strong{color:#a4a6ff}
 .br-industry-card p{max-width:470px;margin:9px 0 0;color:var(--muted);font-size:14px;line-height:1.8}
-.br-industry-2:before{border-color:#ff7a6633;box-shadow:0 0 0 25px #ff7a660a,0 0 0 50px #ff7a6606}
-.br-industry-2 .br-industry-top>b{border-color:#ff7a6638;background:#ff7a6617;color:#e98270}
-.br-industry-3:before{border-color:#16a37a33;box-shadow:0 0 0 25px #16a37a0a,0 0 0 50px #16a37a06}
-.br-industry-3 .br-industry-top>b{border-color:#16a37a38;background:#16a37a17;color:#159c7b}
-.br-industry-4:before{border-color:#4389ca33;box-shadow:0 0 0 25px #4389ca0a,0 0 0 50px #4389ca06}
-.br-industry-4 .br-industry-top>b{border-color:#4389ca38;background:#4389ca17;color:#4389ca}
 .br-solutions-capabilities-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(40px,7vw,100px)}
 .br-solutions-capabilities-grid .br-section-title,.br-solutions-capabilities-grid .br-section-desc{max-width:550px}
 .br-solutions-capabilities-grid .br-section-desc{margin:16px 0 0;color:var(--muted);font-size:15px;line-height:1.8}
@@ -245,7 +234,6 @@
 .br-marketing-page .br-pricing-card:before{position:absolute;inset-inline:0;top:0;height:4px;background:linear-gradient(90deg,#6366f1,#9b8bf8,#ff9a83);content:""}
 .br-marketing-page .br-pricing-card:hover{transform:translateY(-5px);border-color:#6366f155;box-shadow:0 24px 55px #121e341a}
 .br-pricing-card-top{min-height:155px}
-.br-plan-symbol{display:inline-grid;width:39px;height:39px;place-items:center;border-radius:11px;background:#202d4b;color:#fff;font-size:12px;font-weight:950}
 .br-pricing-card-top>small{display:block;margin-top:19px;color:var(--indigo);font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
 .br-marketing-page .br-pricing-card h3{margin:9px 0 0;color:var(--ink);font-size:22px;font-weight:900}
 .br-pricing-card-top p{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.75}
@@ -260,7 +248,6 @@
 .br-marketing-page .br-pricing-features li:before{content:"✓";color:#159c7b;font-size:12px;font-weight:950}
 .br-marketing-page .br-pricing-card>.br-button-primary{width:100%;min-height:48px;margin-top:auto;border-radius:11px}
 .br-marketing-page .br-pricing-empty{max-width:670px;margin-inline:auto;border:1px solid var(--line);border-radius:20px;padding:55px 30px;background:var(--s);text-align:center;box-shadow:0 15px 45px #121e340d}
-.br-pricing-empty-icon{display:grid;width:54px;height:54px;margin:0 auto 18px;place-items:center;border-radius:16px;background:#efefff;color:var(--indigo);font-size:24px}
 .br-marketing-page .br-pricing-empty p{max-width:470px;margin:0 auto 23px;color:var(--muted);font-size:14px;line-height:1.9}
 
 /* Contact */
@@ -288,8 +275,6 @@
 .br-contact-aside{display:grid;gap:14px}
 .br-contact-aside-card{border:1px solid var(--line);border-radius:17px;padding:25px;background:var(--s);box-shadow:0 12px 35px #121e340a}
 .br-contact-aside-primary{background:#101b31;color:#fff}
-.br-contact-aside-icon{display:grid;width:39px;height:39px;margin-bottom:23px;place-items:center;border:1px solid #ffffff30;border-radius:11px;background:#ffffff14;color:#c6c7ff;font-size:15px}
-.br-contact-aside-card:not(.br-contact-aside-primary) .br-contact-aside-icon{border-color:#6366f12e;background:#6366f114;color:var(--indigo)}
 .br-contact-aside-primary .br-section-kicker{color:#c4c9ff}
 .br-contact-aside-card h3{margin:0;color:var(--ink);font-size:16px;font-weight:900;line-height:1.55}
 .br-contact-aside-primary h3{color:#fff}
@@ -299,9 +284,6 @@
 .br-contact-aside-primary a{color:#fff}
 .br-contact-aside-card a span{font-size:14px}
 .br-contact-unset{margin:10px 0 0;color:#bdc8d9;font-size:13px;line-height:1.8}
-.br-contact-aside-note{display:flex;align-items:center;gap:13px;padding:11px 8px}
-.br-contact-aside-note>span{color:var(--indigo);font-size:22px;font-weight:950;letter-spacing:-.1em}
-.br-contact-aside-note>p{margin:0;color:var(--muted);font-size:10px;line-height:1.75}
 .br-marketing-page .br-flash{margin-bottom:17px;border:1px solid #16a37a47;border-radius:10px;padding:13px 15px;background:#16a37a14;color:#12805f;font-size:12px}
 .br-marketing-page .br-error{margin-bottom:17px;border:1px solid #d9484133;border-radius:10px;padding:12px 14px;background:#d948410f;color:#c43d38;font-size:12px}
 
@@ -359,3 +341,61 @@
 }
 
 </style>
+
+/* Editorial numbering and neutral industry cards. */
+.br-plan-number {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--indigo);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .06em;
+}
+
+.br-marketing-page .br-pricing-card-top > small {
+    margin-top: 13px;
+}
+
+.br-industry-card {
+    min-height: 215px;
+    border-radius: 14px;
+    padding: 23px 24px;
+    background: var(--s);
+}
+
+.br-industry-top > span {
+    display: inline-flex;
+    width: 31px;
+    height: 31px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .04em;
+}
+
+.br-marketing-page .br-about-signature {
+    margin-top: 24px;
+    padding-top: 15px;
+}
+
+.br-marketing-page .br-contact-aside-card {
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+@media (max-width: 640px) {
+    .br-industry-card {
+        min-height: 0;
+        padding: 20px;
+    }
+}
