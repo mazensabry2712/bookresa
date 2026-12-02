@@ -437,6 +437,9 @@ return [
         'created' => 'Service created successfully.',
         'updated' => 'Service updated successfully.',
         'deleted' => 'Service deleted successfully.',
+        'view_only' => 'You have view-only access to the service catalog. Contact a workspace owner or manager to make changes.',
+        'create_unavailable' => 'You can update existing services. Choose Edit beside a service to manage it.',
+        'edit_unavailable' => 'You do not have permission to edit this service.',
         'delete_blocked_booking_history' => 'This service cannot be deleted because it has booking history. Deactivate it instead.'
     ],
     'staff_ui' => [
