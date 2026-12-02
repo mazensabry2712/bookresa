@@ -40,7 +40,9 @@ final class SeoController
                 Tenant::query()
                     ->where('status', TenantStatus::Active)
                     ->whereHas('profile')
-                    ->whereHas('services', fn ($query) => $query->where('is_active', true))
+                    ->whereHas('services', fn ($query) => $query
+                        ->withoutGlobalScope('tenant')
+                        ->where('is_active', true))
                     ->orderBy('id')
                     ->get(['slug', 'updated_at'])
                     ->each(function (Tenant $tenant) use ($urls, $locales, $defaultLocale): void {

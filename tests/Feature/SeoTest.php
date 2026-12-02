@@ -145,12 +145,12 @@ test('sitemap includes public marketing and active bookable pages with language 
         'status' => TenantStatus::Active,
     ]);
 
+    app(CurrentTenant::class)->set($active);
+
     $active->profile()->create([
         'name' => ['en' => 'Active Clinic', 'ar' => 'عيادة نشطة'],
         'description' => ['en' => 'An active clinic offering online appointments.', 'ar' => 'عيادة نشطة تتيح حجز المواعيد.'],
     ]);
-
-    app(CurrentTenant::class)->set($active);
 
     Service::query()->create([
         'tenant_id' => $active->id,
@@ -168,6 +168,8 @@ test('sitemap includes public marketing and active bookable pages with language 
         'slug' => 'not-ready-clinic',
         'status' => TenantStatus::Active,
     ]);
+
+    app(CurrentTenant::class)->set($notReady);
 
     $notReady->profile()->create([
         'name' => ['en' => 'Not Ready Clinic', 'ar' => 'عيادة قيد الإعداد'],
