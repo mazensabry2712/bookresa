@@ -828,17 +828,7 @@
             </div>
         </div>
 
-        <div class="br-hero-bottom">
-            <div class="br-hero-bottom-inner">
-                <span class="br-hero-bottom-label">{{ $isArabic ? 'إدارة أكثر وضوحًا من البداية للنهاية' : 'A clearer way to run the whole day' }}</span>
-                <div class="br-hero-bottom-items">
-                    <span>{{ __('app.home_ui.proof_bookings') }}</span>
-                    <span>{{ __('app.home_ui.proof_team') }}</span>
-                    <span>{{ __('app.home_ui.proof_growth') }}</span>
-                    <span>{{ __('app.home_ui.feature_billing_title') }}</span>
-                </div>
-            </div>
-        </div>
+
     </section>
 
     <section id="how-it-works" class="br-section br-workflow-section">
