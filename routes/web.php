@@ -61,9 +61,21 @@ Route::post('/contact', [PublicContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
 
-Route::get('/en/frozen-products', fn () => response('', 410)
-    ->header('X-Robots-Tag', 'noindex, nofollow'))
-    ->name('legacy.unrelated-content.gone');
+// The previous ENCAP site used localized path prefixes. BookResa uses
+// ?locale=... instead, so retire the old localized URLs permanently.
+$legacyLocalizedContentGone = static fn () => response('', 410)
+    ->header('X-Robots-Tag', 'noindex, nofollow');
+
+Route::get('/{legacyLocale}', $legacyLocalizedContentGone)
+    ->where('legacyLocale', 'en|ar|fr|ru|tr')
+    ->name('legacy.localized-home.gone');
+
+Route::get('/{legacyLocale}/{legacyPath}', $legacyLocalizedContentGone)
+    ->where([
+        'legacyLocale' => 'en|ar|fr|ru|tr',
+        'legacyPath' => '(?:farms|packing-stations|about|companies|products(?:/[^/]+)?|frozen-products|contact|export)',
+    ])
+    ->name('legacy.localized-content.gone');
 
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots.txt');
