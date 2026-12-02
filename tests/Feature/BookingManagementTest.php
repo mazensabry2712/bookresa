@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Customer\Models\Customer;
@@ -12,7 +13,6 @@ use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
-use App\Domain\Business\Models\BusinessProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,8 +88,7 @@ function managementBooking(
     string $reference = 'BR-MGMT-001',
     string $customerName = 'Customer One',
     string $phone = '01000000999',
-): Booking
-{
+): Booking {
     app(CurrentTenant::class)->set($tenant);
 
     $service = app(CreateService::class)->handle([
@@ -98,7 +97,6 @@ function managementBooking(
         'duration_minutes' => 30,
         'buffer_minutes' => 0,
     ]);
-
 
     return Booking::query()->create([
         'customer_id' => Customer::query()->create([
