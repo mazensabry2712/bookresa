@@ -88,6 +88,13 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Upload production Vite assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: bookresa-public-build
+          path: public/build/**
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Feature and unit tests
         run: php artisan test --compact
-
