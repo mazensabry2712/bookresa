@@ -353,27 +353,6 @@ body.br-home-page .br-window-subtitle {
     font-size: 10px;
 }
 
-body.br-home-page .br-window-date {
-    border-color: #e9edf4;
-    border-radius: 9px;
-    background: #fff;
-    color: #69758b;
-    font-size: 9px;
-}
-
-body.br-home-page .br-window-stat-label {
-    min-height: 25px;
-    color: #7f8ba0;
-    font-size: 9px;
-    line-height: 1.55;
-}
-
-body.br-home-page .br-window-stat-value {
-    color: #1b2740;
-    font-size: 23px;
-    font-weight: 750;
-}
-
 body.br-home-page .br-window-agenda {
     border-color: #edf0f5;
     border-radius: 12px;
@@ -1128,10 +1107,6 @@ body.br-home-page summary:focus-visible {
 
     body.br-home-page .br-window-content {
         padding: 16px 13px;
-    }
-
-    body.br-home-page .br-window-stat-value {
-        font-size: 20px;
     }
 
     body.br-home-page .br-hero-bottom-inner {
