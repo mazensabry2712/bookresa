@@ -421,6 +421,7 @@ return [
         'search' => 'Search',
         'search_placeholder' => 'Service name or description',
         'all_statuses' => 'All statuses',
+        'status' => 'Status',
         'reset' => 'Reset',
         'assigned_staff_count' => '{0} No assigned staff|{1} :count assigned staff member|[2,*] :count assigned staff members',
         'service_count' => '{0} No services|{1} :count service|[2,*] :count services',
