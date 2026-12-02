@@ -349,6 +349,13 @@ test('staff view-only access cannot open create or edit forms', function (): voi
         ->assertSee('visible-staff@example.com')
         ->assertSee(__('app.staff_ui.view_only'))
         ->assertDontSee('id="staff-form"', false);
+
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', ['tenant' => $tenant->slug, 'edit' => $targetProfile->id]))
+        ->assertOk()
+        ->assertSee('visible-staff@example.com')
+        ->assertSee(__('app.staff_ui.view_only'))
+        ->assertDontSee('id="staff-form"', false);
 });
 
 test('same user can be staff in multiple tenants without moving their profile', function (): void {
