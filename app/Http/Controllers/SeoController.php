@@ -13,7 +13,7 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml:v5',
+            'bookresa:sitemap:xml:v6',
             now()->addMinutes(10),
             function (): string {
                 $urls = collect();
@@ -26,7 +26,7 @@ final class SeoController
                     $routeNames[] = 'pricing';
                 }
 
-                $routeNames = [...$routeNames, 'solutions', 'about', 'contact'];
+                $routeNames = [...$routeNames, 'solutions', 'about', 'contact', 'faq'];
 
                 foreach ($routeNames as $routeName) {
                     $baseUrl = route($routeName);
