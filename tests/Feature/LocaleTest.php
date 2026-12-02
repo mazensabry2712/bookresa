@@ -5,9 +5,11 @@ use Illuminate\Support\Arr;
 
 uses(RefreshDatabase::class);
 
-test('the browser preferred locale is applied to web requests', function (): void {
+test('the Arabic application default takes precedence over browser language preference', function (): void {
+    config()->set('bookresa.default_locale', 'ar');
+
     $this->withHeaders([
-        'Accept-Language' => 'ar-EG,ar;q=0.9,en;q=0.8',
+        'Accept-Language' => 'en-US,en;q=0.9',
     ])->get('/')
         ->assertOk()
         ->assertSee('lang="ar"', false)
