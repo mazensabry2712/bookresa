@@ -111,6 +111,13 @@ test('dashboard presents a shareable booking link and a branded QR image downloa
         ->assertSee('canvas.toBlob((result)', false);
 });
 
+test('dashboard active staff metric has localized labels', function (): void {
+    expect(__('app.dashboard_ui.active_staff', [], 'ar'))
+        ->toBe('الموظفون النشطون')
+        ->and(__('app.dashboard_ui.active_staff', [], 'en'))
+        ->toBe('Active staff');
+});
+
 test('owner can view and update business profile', function (): void {
     [$user, $tenant] = workspaceOwner();
 
