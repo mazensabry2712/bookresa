@@ -7,6 +7,7 @@
     <meta name="robots" content="noindex,nofollow,noarchive">
     <link rel="icon" type="image/png" href="{{ asset('icondark.png') }}">
     <title>@yield('title', 'BookResa')</title>
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="br-shell relative min-h-screen overflow-x-hidden antialiased">
