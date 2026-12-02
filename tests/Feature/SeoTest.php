@@ -61,10 +61,35 @@ test('www requests redirect to the canonical BookResa host', function (): void {
         ->assertRedirect('https://bookresa.com/features?locale=ar');
 });
 
-test('obsolete content from the previous unrelated site is permanently retired', function (): void {
-    $this->get('/en/frozen-products')
-        ->assertGone()
-        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+test('legacy ENCAP localized URLs are permanently retired', function (): void {
+    $legacyPaths = [
+        '/en',
+        '/en/farms',
+        '/en/packing-stations',
+        '/en/about',
+        '/en/companies',
+        '/en/frozen-products',
+        '/en/products',
+        '/en/products/onions',
+        '/ar/contact',
+        '/ar/export',
+        '/ru/export',
+        '/fr/products',
+        '/fr/products/garlic',
+        '/fr/export',
+        '/tr/products',
+        '/tr/products/peppers',
+        '/tr/export',
+    ];
+
+    foreach ($legacyPaths as $path) {
+        $this->get($path)
+            ->assertGone()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    $this->get(route('home'))->assertOk();
+    $this->get(route('features', ['locale' => 'ar']))->assertOk();
 });
 
 test('public booking page renders reusable seo metadata and structured data', function (): void {
