@@ -16,11 +16,6 @@
     @endif
 </head>
 <body class="br-shell br-guest-page relative min-h-screen overflow-x-hidden antialiased">
-    <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div class="absolute -start-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/8 blur-3xl dark:bg-indigo-400/10"></div>
-        <div class="absolute -end-24 bottom-0 h-72 w-72 rounded-full bg-slate-400/10 blur-3xl dark:bg-slate-700/10"></div>
-    </div>
-
     <main class="br-guest-shell relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-8">
         <header class="br-guest-header flex items-center justify-between">
             <a href="{{ route('home') }}"
@@ -49,13 +44,13 @@
 
         <section class="br-guest-content my-auto grid items-center gap-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(430px,.92fr)]">
             <aside class="br-guest-aside hidden lg:flex" aria-hidden="true">
-                <span class="br-guest-aside-eyebrow">BOOKRESA / WORKSPACE</span>
-                <h2>{{ app()->getLocale() === 'ar' ? 'إدارة أكثر وضوحًا لكل موعد.' : 'A clearer way to manage every appointment.' }}</h2>
-                <p>{{ app()->getLocale() === 'ar' ? 'اجمع الحجوزات والخدمات والفريق والعملاء في مساحة عمل واحدة مصممة لسير يومك.' : 'Bring bookings, services, your team and customers together in one workspace built around your day.' }}</p>
+                <span class="br-guest-aside-eyebrow">BOOKRESA</span>
+                <h2>{{ app()->getLocale() === 'ar' ? 'نظّم الحجوزات وجداول فريقك.' : 'Manage bookings and staff schedules.' }}</h2>
+                <p>{{ app()->getLocale() === 'ar' ? 'تصل طلبات العملاء من صفحة الحجز إلى مساحة عملك، حيث تراجع الخدمات والتوافر وسجل كل عميل.' : 'Customer requests arrive through your booking page. Review services, staff availability and each customer’s booking history in your workspace.' }}</p>
                 <div class="br-guest-preview">
-                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">▦</span>{{ app()->getLocale() === 'ar' ? 'الحجوزات والمواعيد' : 'Bookings and appointments' }}</div>
-                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">◷</span>{{ app()->getLocale() === 'ar' ? 'التوافر والجداول' : 'Availability and schedules' }}</div>
-                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">◇</span>{{ app()->getLocale() === 'ar' ? 'الفريق والعملاء' : 'Your team and customers' }}</div>
+                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">01</span>{{ app()->getLocale() === 'ar' ? 'الحجوزات وحالاتها' : 'Bookings and their status' }}</div>
+                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">02</span>{{ app()->getLocale() === 'ar' ? 'الخدمات وتوافر الموظفين' : 'Services and staff availability' }}</div>
+                    <div class="br-guest-preview-row"><span class="br-guest-preview-mark">03</span>{{ app()->getLocale() === 'ar' ? 'بيانات العملاء وسجل الحجوزات' : 'Customer records and booking history' }}</div>
                 </div>
             </aside>
             <div class="br-guest-panel br-panel rounded-2xl p-6 sm:p-8">
