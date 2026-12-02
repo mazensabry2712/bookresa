@@ -1,7 +1,7 @@
 <?php
 
-use App\\Domain\\Tenant\\Models\\Tenant;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
+use App\Domain\\Tenant\\Models\\Tenant;
+use App\Domain\\Tenant\\Services\\CurrentTenant;
 
 return [
     'name' => env('BOOKRESA_NAME', 'BookResa'),
