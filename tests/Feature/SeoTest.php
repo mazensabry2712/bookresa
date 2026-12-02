@@ -30,8 +30,16 @@ test('marketing homepage identifies BookResa in English and Arabic', function ()
         ->assertSee('hreflang="x-default"', false)
         ->assertSee('"@type":"Organization"', false)
         ->assertSee('"@type":"WebSite"', false)
+        ->assertSee('"name":"BookResa"', false)
+        ->assertSee('"url":"https://bookresa.com/"', false)
+        ->assertSee('"alternateName":["Book Resa","bookresa.com"]', false)
         ->assertSee('"@type":"SoftwareApplication"', false)
         ->assertSee('Online appointment booking', false);
+
+    $this->get(route('features', ['locale' => 'en']))
+        ->assertOk()
+        ->assertDontSee('"@type":"WebSite"', false)
+        ->assertSee('"@type":"WebPage"', false);
 
     $this->get(route('home', ['locale' => 'ar']))
         ->assertOk()

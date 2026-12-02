@@ -18,7 +18,7 @@
             ])
             ->all();
         $brandName = config('bookresa.name', 'BookResa');
-        $siteUrl = route('home');
+        $siteUrl = rtrim((string) config('bookresa.seo.canonical_url', route('home')), '/').'/';
         $organizationId = $siteUrl.'#organization';
         $websiteId = $siteUrl.'#website';
         $seoTitle = $pageTitle !== '' ? $pageTitle : __('app.home_ui.meta_title');
@@ -37,14 +37,6 @@
                         '@type' => 'ImageObject',
                         'url' => asset('icondark.png'),
                     ],
-                ],
-                [
-                    '@type' => 'WebSite',
-                    '@id' => $websiteId,
-                    'url' => $siteUrl,
-                    'name' => $brandName,
-                    'publisher' => ['@id' => $organizationId],
-                    'inLanguage' => app()->getLocale(),
                 ],
                 [
                     '@type' => 'SoftwareApplication',
@@ -69,6 +61,18 @@
                 ],
             ],
         ];
+
+        if (request()->routeIs('home')) {
+            $structuredData['@graph'][] = [
+                '@type' => 'WebSite',
+                '@id' => $websiteId,
+                'url' => $siteUrl,
+                'name' => $brandName,
+                'alternateName' => ['Book Resa', 'bookresa.com'],
+                'publisher' => ['@id' => $organizationId],
+                'inLanguage' => app()->getLocale(),
+            ];
+        }
 
         $breadcrumbLabel = match (true) {
             request()->routeIs('features') => __('public.nav.product'),
