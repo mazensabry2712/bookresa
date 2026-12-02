@@ -12,6 +12,7 @@
 @elseif ($page === 'pricing')
     @section('seo_title', __('public.pricing.meta_title'))
     @section('seo_description', __('public.pricing.meta_description'))
+    @section('seo_robots', $plans->isEmpty() ? 'noindex,follow' : 'index,follow')
 @elseif ($page === 'contact')
     @section('seo_title', __('public.contact.meta_title'))
     @section('seo_description', __('public.contact.meta_description'))
