@@ -154,6 +154,44 @@ test('owner can add a staff member and assign services through workspace ui', fu
     unset($serviceB);
 });
 
+test('failed staff creation stays in the dedicated form and preserves attempted values', function (): void {
+    [$owner, $tenant] = staffWorkspaceOwner('Staff Create Validation Owner');
+    $existingUser = User::factory()->create([
+        'email' => 'already-staff@example.com',
+        'name' => 'Existing Staff',
+    ]);
+
+    app(CurrentTenant::class)->set($tenant);
+    app(AddStaffMember::class)->handle($existingUser, 'staff', [
+        'display_name' => 'Existing Staff',
+    ]);
+
+    $response = $this->followingRedirects()
+        ->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from(route('staff.index', ['tenant' => $tenant->slug, 'create' => 1]))
+        ->post(route('staff.store', ['tenant' => $tenant->slug, 'create' => 1]), [
+            '_form' => 'staff-create',
+            'email' => $existingUser->email,
+            'display_name' => 'Attempted Duplicate Staff',
+            'phone' => '01011112222',
+            'job_title' => 'Attempted title',
+            'role' => 'staff',
+            'services' => [],
+        ]);
+
+    $response->assertOk()
+        ->assertSee('id="staff-form"', false)
+        ->assertSee('value="already-staff@example.com"', false)
+        ->assertSee('value="Attempted Duplicate Staff"', false)
+        ->assertSee(__('app.staff_ui.already_staff'))
+        ->assertDontSee('id="staff-search"', false);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect(StaffProfile::query()->where('user_id', $existingUser->id)->count())->toBe(1);
+});
+
 test('staff list can search and filter by status', function (): void {
     [$owner, $tenant] = staffWorkspaceOwner();
     $activeUser = User::factory()->create(['email' => 'alpha@example.com', 'name' => 'Active Staff']);
