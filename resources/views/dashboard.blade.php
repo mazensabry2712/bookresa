@@ -152,14 +152,15 @@
                         <h4 class="font-bold text-slate-950 dark:text-white">{{ __('app.dashboard_ui.qr_code') }}</h4>
                     </div>
 
-                    <div class="mt-4 flex min-h-[17rem] items-center justify-center rounded-xl bg-white p-3 shadow-sm dark:bg-slate-950">
+                    <div class="mt-4 flex min-h-[17rem] min-w-0 items-center justify-center rounded-xl bg-white p-3 shadow-sm dark:bg-slate-950">
                         <div data-bookresa-dashboard-booking-qr
                              data-booking-url="{{ $bookingUrl }}"
                              data-business-name="{{ $businessName }}"
                              data-business-logo="{{ $bookingLogoUrl }}"
                              data-business-slug="{{ $tenant->slug }}"
                              data-locale="{{ app()->getLocale() }}"
-                             class="flex min-h-60 min-w-60 items-center justify-center"
+                             class="flex min-h-60 min-w-0 w-full max-w-[15rem] items-center justify-center"
+                             role="img"
                              aria-label="{{ __('app.dashboard_ui.qr_code') }}"></div>
                     </div>
 
@@ -201,18 +202,70 @@
                     posterHeading: @json(__('app.dashboard_ui.qr_poster_heading'))
                 };
 
-                try {
-                    new QRCode(qrBox, {
-                        text: bookingUrl,
-                        width: 240,
-                        height: 240,
-                        colorDark: '#1E2A44',
-                        colorLight: '#FFFFFF',
-                        correctLevel: QRCode.CorrectLevel.H
-                    });
-                    if (downloadButton) downloadButton.disabled = false;
-                } catch (error) {
-                    if (posterFeedback) posterFeedback.textContent = messages.qrError;
+                let renderedQrSize = 0;
+
+                const renderQrCode = () => {
+                    if (!bookingUrl || typeof QRCode === 'undefined') {
+                        if (downloadButton) downloadButton.disabled = true;
+                        if (posterFeedback) posterFeedback.textContent = messages.qrError;
+
+                        return;
+                    }
+
+                    const availableWidth = Math.floor(
+                        qrBox.getBoundingClientRect().width || qrBox.clientWidth || 240
+                    );
+                    const qrSize = Math.max(1, Math.min(240, availableWidth));
+
+                    if (qrSize === renderedQrSize) {
+                        return;
+                    }
+
+                    if (downloadButton) downloadButton.disabled = true;
+
+                    try {
+                        qrBox.replaceChildren();
+
+                        new QRCode(qrBox, {
+                            text: bookingUrl,
+                            width: qrSize,
+                            height: qrSize,
+                            colorDark: '#1E2A44',
+                            colorLight: '#FFFFFF',
+                            correctLevel: QRCode.CorrectLevel.H
+                        });
+
+                        const qrOutput = qrBox.querySelector('canvas, img');
+
+                        if (!qrOutput) {
+                            throw new Error('QR output was not created');
+                        }
+
+                        qrOutput.style.display = 'block';
+                        qrOutput.style.width = '100%';
+                        qrOutput.style.height = 'auto';
+                        qrOutput.style.maxWidth = '100%';
+
+                        renderedQrSize = qrSize;
+
+                        if (downloadButton) downloadButton.disabled = false;
+                        if (posterFeedback) posterFeedback.textContent = '';
+                    } catch (error) {
+                        qrBox.replaceChildren();
+                        renderedQrSize = 0;
+
+                        if (downloadButton) downloadButton.disabled = true;
+                        if (posterFeedback) posterFeedback.textContent = messages.qrError;
+                    }
+                };
+
+                renderQrCode();
+
+                if (typeof ResizeObserver !== 'undefined') {
+                    const qrResizeObserver = new ResizeObserver(renderQrCode);
+                    qrResizeObserver.observe(qrBox);
+                } else {
+                    window.addEventListener('resize', renderQrCode, { passive: true });
                 }
 
                 if (copyButton && urlInput && copyFeedback) {
@@ -280,7 +333,13 @@
                     canvas.width = image.naturalWidth || 240;
                     canvas.height = image.naturalHeight || 240;
                     const context = canvas.getContext('2d');
+
+                    if (!context) {
+                        throw new Error('Canvas context unavailable');
+                    }
+
                     context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
                     return canvas;
                 }
 
@@ -376,22 +435,26 @@
                         context.font = '500 18px Arial, Tahoma, sans-serif';
                         context.fillText('BOOKING QR', 600, 1400);
 
-                        canvas.toBlob((blob) => {
-                            if (!blob) {
-                                posterFeedback.textContent = messages.posterError;
-                                return;
-                            }
-                            const objectUrl = URL.createObjectURL(blob);
-                            const anchor = document.createElement('a');
-                            const safeSlug = businessSlug.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'workspace';
-                            anchor.href = objectUrl;
-                            anchor.download = 'bookresa-booking-qr-' + safeSlug + '.png';
-                            document.body.appendChild(anchor);
-                            anchor.click();
-                            anchor.remove();
-                            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-                            posterFeedback.textContent = messages.posterDownloaded;
-                        }, 'image/png');
+                        const blob = await new Promise((resolve, reject) => {
+                            canvas.toBlob((result) => {
+                                if (result) {
+                                    resolve(result);
+                                } else {
+                                    reject(new Error('Poster image could not be created'));
+                                }
+                            }, 'image/png');
+                        });
+
+                        const objectUrl = URL.createObjectURL(blob);
+                        const anchor = document.createElement('a');
+                        const safeSlug = businessSlug.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'workspace';
+                        anchor.href = objectUrl;
+                        anchor.download = 'bookresa-booking-qr-' + safeSlug + '.png';
+                        document.body.appendChild(anchor);
+                        anchor.click();
+                        anchor.remove();
+                        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+                        posterFeedback.textContent = messages.posterDownloaded;
                     } catch (error) {
                         posterFeedback.textContent = messages.posterError;
                     }
