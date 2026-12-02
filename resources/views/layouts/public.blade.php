@@ -9,6 +9,7 @@
     @php
         $pageTitle = trim((string) $__env->yieldContent('seo_title'));
         $pageDescription = trim((string) $__env->yieldContent('seo_description'));
+        $pageRobots = trim((string) $__env->yieldContent('seo_robots'));
         $pageUrl = request()->url();
         $pageCanonical = $pageUrl.'?locale='.app()->getLocale();
         $pageAlternates = collect(config('bookresa.locales', ['en', 'ar']))
@@ -110,6 +111,7 @@
         :canonical="$pageCanonical"
         :alternates="$pageAlternates"
         :og-image="asset('logo.png')"
+        :robots="$pageRobots !== '' ? $pageRobots : 'index,follow'"
         :json-ld="$structuredData"
 />
 
