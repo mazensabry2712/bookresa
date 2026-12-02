@@ -39,7 +39,7 @@ final class SeoController
 
                 Tenant::query()
                     ->where('status', TenantStatus::Active)
-                    ->whereHas('profile')
+                    ->whereHas('profile', fn ($query) => $query->withoutGlobalScope('tenant'))
                     ->whereHas('services', fn ($query) => $query
                         ->withoutGlobalScope('tenant')
                         ->where('is_active', true))
