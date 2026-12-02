@@ -60,6 +60,7 @@ Route::get('/contact', [PublicContactController::class, 'show'])->name('contact'
 Route::post('/contact', [PublicContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
+Route::view('/faq', 'public.faq')->name('faq');
 
 // The previous ENCAP site used localized path prefixes. BookResa uses
 // ?locale=... instead, so retire the old localized URLs permanently.
