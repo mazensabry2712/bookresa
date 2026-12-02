@@ -64,6 +64,10 @@ test('www requests redirect to the canonical BookResa host', function (): void {
 test('legacy ENCAP localized URLs are permanently retired', function (): void {
     $legacyPaths = [
         '/en',
+        '/ar',
+        '/fr',
+        '/ru',
+        '/tr',
         '/en/farms',
         '/en/packing-stations',
         '/en/about',
@@ -71,8 +75,11 @@ test('legacy ENCAP localized URLs are permanently retired', function (): void {
         '/en/frozen-products',
         '/en/products',
         '/en/products/onions',
+        '/ar/about',
         '/ar/contact',
         '/ar/export',
+        '/ar/frozen-products',
+        '/ar/products',
         '/ru/export',
         '/fr/products',
         '/fr/products/garlic',
