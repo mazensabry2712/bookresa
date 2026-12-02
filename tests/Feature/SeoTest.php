@@ -41,7 +41,7 @@ test('marketing homepage identifies BookResa in English and Arabic', function ()
 });
 
 test('www requests redirect to the canonical BookResa host', function (): void {
-    config()->set('app.env', 'production');
+    $this->app['env'] = 'production';
     config()->set('bookresa.seo.canonical_url', 'https://bookresa.com');
 
     $this->get('https://www.bookresa.com/features?locale=ar')
@@ -150,18 +150,18 @@ test('sitemap includes public marketing and active bookable pages with language 
         'description' => ['en' => 'An active clinic offering online appointments.', 'ar' => 'عيادة نشطة تتيح حجز المواعيد.'],
     ]);
 
-    app(CurrentTenant::class)->run($active, function () use ($active): void {
-        Service::query()->create([
-            'tenant_id' => $active->id,
-            'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
-            'description' => ['en' => 'A bookable consultation.', 'ar' => 'استشارة متاحة للحجز.'],
-            'price_minor' => 10000,
-            'currency' => 'EGP',
-            'duration_minutes' => 30,
-            'buffer_minutes' => 0,
-            'is_active' => true,
-        ]);
-    });
+    app(CurrentTenant::class)->set($active);
+
+    Service::query()->create([
+        'tenant_id' => $active->id,
+        'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
+        'description' => ['en' => 'A bookable consultation.', 'ar' => 'استشارة متاحة للحجز.'],
+        'price_minor' => 10000,
+        'currency' => 'EGP',
+        'duration_minutes' => 30,
+        'buffer_minutes' => 0,
+        'is_active' => true,
+    ]);
 
     $notReady = Tenant::query()->create([
         'business_type_id' => $type->id,
