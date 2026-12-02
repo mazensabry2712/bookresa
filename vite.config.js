@@ -13,6 +13,17 @@ export default defineConfig({
                     weights: [400, 500, 600],
                     optimizedFallbacks: false,
                 }),
+                bunny('Alexandria', {
+                    alias: 'arabic',
+                    weights: [400, 500, 600, 700, 800, 900],
+                    subsets: ['arabic', 'latin'],
+                    display: 'swap',
+                    preload: [
+                        { weight: 400 },
+                        { weight: 700 },
+                    ],
+                    optimizedFallbacks: false,
+                }),
             ],
         }),
         tailwindcss(),
