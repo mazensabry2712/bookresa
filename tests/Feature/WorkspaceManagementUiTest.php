@@ -5,8 +5,8 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Identity\Services\TenantRoleProvisioner;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Identity\Services\TenantRoleProvisioner;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\TenantPaymentAccount;
 use App\Domain\Service\Actions\CreateService;
@@ -483,7 +483,6 @@ test('service management paginates large service lists', function (): void {
         ->assertSee('Service 1');
 });
 
-
 test('staff creation assigns tenant services and duplicate submission cannot silently reactivate existing staff', function (): void {
     [$owner, $tenant] = workspaceOwner('Staff Management Owner');
 
@@ -580,7 +579,6 @@ test('staff creation rejects service assignments from another workspace before c
 
     unset($otherOwner);
 });
-
 
 test('staff updates reject foreign-workspace services without changing status or current assignments', function (): void {
     [$owner, $tenant] = workspaceOwner('Staff Update Tenant A');
