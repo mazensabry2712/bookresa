@@ -34,8 +34,17 @@ final class StaffManagementController
 
         $search = trim((string) ($validated['search'] ?? ''));
 
+        $editingStaff = null;
+
+        if ($request->filled('edit') && ($request->user()?->can('staff.manage') ?? false)) {
+            $editingStaff = StaffProfile::query()
+                ->with(['user', 'services'])
+                ->findOrFail($request->integer('edit'));
+        }
+
         return view('staff.index', [
             'tenant' => $currentTenant->get(),
+            'editingStaff' => $editingStaff,
             'staffMembers' => StaffProfile::query()
                 ->with(['user', 'services'])
                 ->when($search !== '', function ($query) use ($search): void {
