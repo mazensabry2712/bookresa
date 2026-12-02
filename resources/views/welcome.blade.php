@@ -798,7 +798,6 @@
                 <div class="br-window">
                     <div class="br-window-topbar">
                         <div class="br-window-brand"><img src="{{ asset('icondark.png') }}" alt="" width="28" height="28" class="br-window-mark-image"> BookResa <span class="br-window-caption">{{ __('app.home_ui.preview_demo_label') }}</span></div>
-                        <span class="br-window-date">{{ __('app.home_ui.preview_demo_label') }}</span>
                     </div>
                     <div class="br-window-body">
                         <div class="br-window-content br-window-schedule">
@@ -807,13 +806,11 @@
                                     <p class="br-window-title">{{ __('app.home_ui.preview_schedule_title') }}</p>
                                     <p class="br-window-subtitle">{{ __('app.home_ui.preview_schedule_subtitle') }}</p>
                                 </div>
-                                <span class="br-window-date">{{ __('app.home_ui.preview_demo_label') }}</span>
                             </div>
 
                             <div class="br-window-agenda">
                                 <div class="br-window-agenda-head">
                                     <span>{{ __('app.home_ui.preview_availability_title') }}</span>
-                                    <span>{{ __('app.home_ui.preview_demo_label') }}</span>
                                 </div>
                                 @foreach ($appointments as $appointment)
                                     <div class="br-agenda-row">
