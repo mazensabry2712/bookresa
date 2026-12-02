@@ -298,8 +298,8 @@ return [
         'payment_partial' => 'مدفوع جزئيًا',
         'payment_paid' => 'مدفوع',
         'payment_refunded' => 'مسترد',
-    'payment_processing' => 'جارٍ المعالجة',
-    'payment_cancelled' => 'ملغي',
+        'payment_processing' => 'جارٍ المعالجة',
+        'payment_cancelled' => 'ملغي',
     ],
     'booking_payment_account' => 'حساب مدفوعات الحجوزات',
     'booking_payment_account_help' => 'اربط حساب الدفع الخاص بك حتى تذهب مدفوعات عملائك إلى نشاطك وليس إلى BookResa.',
@@ -439,7 +439,7 @@ return [
         'view_only' => 'لديك صلاحية عرض قائمة الخدمات فقط. تواصل مع مالك مساحة العمل أو المدير لإجراء التغييرات.',
         'create_unavailable' => 'يمكنك تعديل الخدمات الحالية. اختر «تعديل» بجوار الخدمة لإدارة بياناتها.',
         'edit_unavailable' => 'ليست لديك صلاحية تعديل هذه الخدمة.',
-        'delete_blocked_booking_history' => 'لا يمكن حذف هذه الخدمة لوجود سجل حجوزات مرتبط بها. عطّلها بدلًا من حذفها.'
+        'delete_blocked_booking_history' => 'لا يمكن حذف هذه الخدمة لوجود سجل حجوزات مرتبط بها. عطّلها بدلًا من حذفها.',
     ],
     'staff_ui' => [
         'staff' => 'الموظفون',

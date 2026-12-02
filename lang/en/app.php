@@ -299,8 +299,8 @@ return [
         'payment_partial' => 'Partially paid',
         'payment_paid' => 'Paid',
         'payment_refunded' => 'Refunded',
-    'payment_processing' => 'Processing',
-    'payment_cancelled' => 'Cancelled',
+        'payment_processing' => 'Processing',
+        'payment_cancelled' => 'Cancelled',
     ],
     'booking_payment_account' => 'Booking payment account',
     'booking_payment_account_help' => 'Connect your own payment merchant so customer booking payments are settled to your business, not to BookResa.',
@@ -440,7 +440,7 @@ return [
         'view_only' => 'You have view-only access to the service catalog. Contact a workspace owner or manager to make changes.',
         'create_unavailable' => 'You can update existing services. Choose Edit beside a service to manage it.',
         'edit_unavailable' => 'You do not have permission to edit this service.',
-        'delete_blocked_booking_history' => 'This service cannot be deleted because it has booking history. Deactivate it instead.'
+        'delete_blocked_booking_history' => 'This service cannot be deleted because it has booking history. Deactivate it instead.',
     ],
     'staff_ui' => [
         'staff' => 'Staff',
