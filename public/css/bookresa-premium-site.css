@@ -1069,3 +1069,37 @@ body.br-booking-page .br-confirmation-card .bg-brand-indigo {
         animation-iteration-count: 1 !important;
     }
 }
+
+/* Responsive navigation: desktop navigation and mobile drawer are mutually exclusive. */
+@media (max-width: 1023.98px) {
+    body.br-public-page .br-primary-nav,
+    body.br-public-page .br-header-actions {
+        display: none !important;
+    }
+
+    body.br-public-page .br-mobile-toggle {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+    }
+
+    body.br-public-page .br-mobile-menu.hidden {
+        display: none !important;
+    }
+
+    body.br-public-page .br-mobile-menu.is-open {
+        display: block !important;
+    }
+}
+
+@media (min-width: 1024px) {
+    body.br-public-page .br-primary-nav,
+    body.br-public-page .br-header-actions {
+        display: flex !important;
+    }
+
+    body.br-public-page .br-mobile-toggle,
+    body.br-public-page .br-mobile-menu {
+        display: none !important;
+    }
+}
