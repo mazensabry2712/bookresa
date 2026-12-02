@@ -100,11 +100,12 @@ test('owner can search and filter services and see assigned staff count', functi
         ->assertOk()
         ->assertSee('id="service-form"', false)
         ->assertSee('id="service-form-title"', false)
+        ->assertSee('max-w-4xl', false)
         ->assertSee('scroll-margin-top: 5.5rem;', false)
-        ->assertSee('2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]', false)
+        ->assertDontSee('id="service-search"', false)
+        ->assertDontSee(__('app.service_ui.no_services'))
         ->assertSee('dir="ltr"', false)
-        ->assertSee(__('app.service_ui.create_service'))
-        ->assertSee(__('app.cancel'));
+        ->assertSee(__('app.service_ui.create_service'));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
