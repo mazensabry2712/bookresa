@@ -27,6 +27,7 @@ return [
     'themes' => [
         'light',
         'dark',
+        'system',
     ],
 
     'default_theme' => env('BOOKRESA_DEFAULT_THEME', 'system'),
