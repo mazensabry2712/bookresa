@@ -120,7 +120,7 @@
     @include('public.partials.styles')
     @stack('styles')
 </head>
-<body class="br-public-page min-h-screen antialiased {{ request()->routeIs('about', 'features', 'pricing', 'solutions', 'contact') ? 'br-marketing-page' : '' }}">
+<body class="br-public-page min-h-screen antialiased {{ request()->routeIs('home') ? 'br-home-page' : '' }} {{ request()->routeIs('about', 'features', 'pricing', 'solutions', 'contact') ? 'br-marketing-page' : '' }}">
     <header class="br-site-header sticky top-0 z-50">
         <div class="br-header-inner">
             <a href="{{ route('home') }}" class="br-site-brand" aria-label="BookResa">
