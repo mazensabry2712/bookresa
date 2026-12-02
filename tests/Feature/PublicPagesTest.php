@@ -20,12 +20,12 @@ afterEach(function (): void {
 });
 
 test('public product and company pages render in English and Arabic', function (): void {
-    $this->get(route('about'))->assertOk()->assertSee('About BookResa')->assertSee('A clearer way to run a business built around appointments.');
-    $this->get(route('features'))->assertOk()->assertSee('The tools around every appointment, working together.');
-    $this->get(route('solutions'))->assertOk()->assertSee('Designed for businesses where time matters.');
-    $this->get(route('about').'?locale=ar')->assertOk()->assertSee('dir="rtl"', false)->assertSee('طريقة أوضح لإدارة نشاط يعتمد على المواعيد.');
-    $this->get(route('features').'?locale=ar')->assertOk()->assertSee('كل الأدوات المرتبطة بالموعد تعمل معًا.');
-    $this->get(route('solutions').'?locale=ar')->assertOk()->assertSee('مصمم للأنشطة التي يكون فيها الوقت مهمًا.');
+    $this->get(route('about'))->assertOk()->assertSee('About BookResa')->assertSee('One system for customer bookings and staff schedules.');
+    $this->get(route('features'))->assertOk()->assertSee('Bookings, services and staff schedules in one place.');
+    $this->get(route('solutions'))->assertOk()->assertSee('Online booking for clinics, salons and barbers.');
+    $this->get(route('about').'?locale=ar')->assertOk()->assertSee('dir="rtl"', false)->assertSee('نظام واحد لإدارة حجوزات العملاء وجداول الفريق.');
+    $this->get(route('features').'?locale=ar')->assertOk()->assertSee('الحجوزات والخدمات وجداول الفريق في مكان واحد.');
+    $this->get(route('solutions').'?locale=ar')->assertOk()->assertSee('حجز إلكتروني للعيادات والصالونات والحلاقين.');
 });
 
 test('public pricing displays only active plans and their configured values', function (): void {
