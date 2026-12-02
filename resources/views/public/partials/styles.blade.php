@@ -340,7 +340,8 @@
  .br-marketing-page *,.br-marketing-page *:before,.br-marketing-page *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
 
-</style>
+
+
 
 /* Editorial numbering and neutral industry cards. */
 .br-plan-number {
@@ -399,3 +400,5 @@
         padding: 20px;
     }
 }
+
+</style>
