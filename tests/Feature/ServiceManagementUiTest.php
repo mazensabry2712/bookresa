@@ -102,9 +102,8 @@ test('owner can search and filter services and see assigned staff count', functi
         ->assertDontSee('Consultation');
 });
 
-
 test('service catalog respects view-only permissions and hides management controls', function (): void {
-    [$owner, $tenant] = serviceWorkspaceOwner();
+    [, $tenant] = serviceWorkspaceOwner();
     serviceUiService('View-only consultation');
 
     $viewer = User::factory()->create([
