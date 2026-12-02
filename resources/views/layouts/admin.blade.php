@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#1E2A44">
     <title>@yield('title', 'BookResa Admin')</title>
     <meta name="robots" content="noindex,nofollow,noarchive">
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="br-shell br-admin-shell antialiased overflow-x-hidden">
