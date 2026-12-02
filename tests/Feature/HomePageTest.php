@@ -1,6 +1,6 @@
 <?php
 
-test('public home page renders the BookResa product home', function (): void {
+test('public home page presents a product-led booking example without fabricated dashboard metrics', function (): void {
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('BookResa')
@@ -11,34 +11,44 @@ test('public home page renders the BookResa product home', function (): void {
         ->assertSee('br-features-grid', false)
         ->assertSee('br-booking-preview', false)
         ->assertSee('br-trust-list', false)
-        ->assertDontSee('app.home_ui.preview_price')
-        ->assertSee('Selected')
-        ->assertSee('Start free')
-        ->assertSee('Online appointment booking, organised around your business.')
+        ->assertSee('Accept online bookings and manage your team’s schedule in one place.')
+        ->assertSee('Illustrative example')
+        ->assertSee('Appointment schedule')
+        ->assertSee('Available times')
         ->assertSee('Customer booking')
-        ->assertSee('Set up the basics. Then get on with the day.')
-        ->assertSee('A booking system your team can actually work from.')
-        ->assertSee('Made for service businesses')
+        ->assertSee('Set up your business before taking bookings.')
+        ->assertSee('Settings that fit the way each business works.')
+        ->assertSee('Every booking has a status. Every team member has a role.')
         ->assertSee('Make booking simple from the customer side too.')
         ->assertSee('Common questions about BookResa.')
-        ->assertSee('The important controls stay where your team needs them.')
         ->assertSee('/logo.png')
         ->assertSee('/logodark.png')
         ->assertSee('lg:hidden')
         ->assertSee('sticky top-0 z-50', false)
         ->assertSee('scroll-pt-20', false)
+        ->assertDontSee('Live preview')
+        ->assertDontSee('br-window-stats', false)
+        ->assertDontSee('br-window-chart', false)
+        ->assertDontSee('br-dashboard-card', false)
+        ->assertDontSee('br-floating-card', false)
         ->assertDontSee('The PHP Framework for Web Artisans');
 });
 
-test('public home page supports Arabic navigation and copy', function (): void {
+test('public home page supports Arabic navigation and product copy', function (): void {
     $this->get(route('home').'?locale=ar')
         ->assertOk()
         ->assertSee('lang="ar"', false)
         ->assertSee('dir="rtl"', false)
-        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.')
+        ->assertSee('استقبل الحجوزات ونظّم جداول فريقك من مكان واحد.')
+        ->assertSee('مثال توضيحي')
+        ->assertSee('جدول المواعيد')
+        ->assertSee('الأوقات المتاحة')
         ->assertSee('حجز العميل')
         ->assertSee('اجعل الحجز بسيطًا من جهة العميل أيضًا.')
         ->assertSee('أهم الأسئلة عن BookResa.')
         ->assertSee('br-hero-grid', false)
-        ->assertSee('br-booking-preview', false);
+        ->assertSee('br-booking-preview', false)
+        ->assertDontSee('معاينة مباشرة')
+        ->assertDontSee('br-window-stats', false)
+        ->assertDontSee('br-dashboard-card', false);
 });
