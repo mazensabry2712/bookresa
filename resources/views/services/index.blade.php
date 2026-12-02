@@ -86,7 +86,7 @@
                 </div>
 
                 <form method="POST"
-                      action="{{ $isEditing ? route('services.update', ['tenant' => $tenant->slug, 'service' => $editingService]) : route('services.store', ['tenant' => $tenant->slug]).'?create=1' }}"
+                      action="{{ $isEditing ? route('services.update', ['tenant' => $tenant->slug, 'service' => $editingService]) : route('services.store', ['tenant' => $tenant->slug, 'create' => 1]) }}"
                       class="mt-5 space-y-5">
                     @csrf
 
