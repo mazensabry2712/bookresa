@@ -46,95 +46,9 @@
                 @endif
             </div>
 
-            <div class="br-hero-art br-hero-art-{{ $page }}" aria-hidden="true">
-                @if ($page === 'about')
-                    <div class="br-art-window br-art-journey">
-                        <div class="br-art-window-head">
-                            <span class="br-art-window-brand"><i></i><i></i><i></i></span>
-                            <span>BOOKRESA / WORKFLOW</span>
-                            <span class="br-art-window-status">● {{ app()->getLocale() === 'ar' ? 'منظّم' : 'Connected' }}</span>
-                        </div>
-                        <div class="br-art-journey-body">
-                            <div class="br-art-kicker">{{ app()->getLocale() === 'ar' ? 'رحلة الموعد' : 'THE APPOINTMENT JOURNEY' }}</div>
-                            <div class="br-art-journey-line">
-                                <span class="br-art-journey-icon">01</span>
-                                <span class="br-art-journey-copy"><strong>{{ app()->getLocale() === 'ar' ? 'اختيار الخدمة' : 'Choose a service' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'العميل يحدد ما يحتاجه' : 'The customer picks what they need' }}</small></span>
-                                <b>✓</b>
-                            </div>
-                            <div class="br-art-journey-line">
-                                <span class="br-art-journey-icon">02</span>
-                                <span class="br-art-journey-copy"><strong>{{ app()->getLocale() === 'ar' ? 'تحديد الموعد' : 'Find a time' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'الأوقات المتاحة بوضوح' : 'Availability stays clear' }}</small></span>
-                                <b>✓</b>
-                            </div>
-                            <div class="br-art-journey-line">
-                                <span class="br-art-journey-icon">03</span>
-                                <span class="br-art-journey-copy"><strong>{{ app()->getLocale() === 'ar' ? 'استعداد الفريق' : 'Team is ready' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'التفاصيل في مساحة واحدة' : 'The details stay together' }}</small></span>
-                                <b>✓</b>
-                            </div>
-                            <div class="br-art-journey-footer"><span>{{ app()->getLocale() === 'ar' ? 'من أول اختيار إلى متابعة الموعد' : 'From first choice to follow-through' }}</span><span>↗</span></div>
-                        </div>
-                    </div>
-                    <div class="br-art-floating-note"><span>✦</span><div><strong>{{ app()->getLocale() === 'ar' ? 'تجربة مترابطة' : 'One connected experience' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'للعميل والفريق' : 'For customers and teams' }}</small></div></div>
-                @elseif ($page === 'features')
-                    <div class="br-art-dashboard">
-                        <div class="br-art-dashboard-side">
-                            <span class="br-art-dashboard-logo">B.</span>
-                            <i class="is-active">▦</i><i>◷</i><i>◇</i><i>♙</i><i>⌘</i>
-                        </div>
-                        <div class="br-art-dashboard-main">
-                            <div class="br-art-dashboard-top"><span>{{ app()->getLocale() === 'ar' ? 'مساحة العمل' : 'Workspace overview' }}</span><small>● {{ app()->getLocale() === 'ar' ? 'مباشر' : 'Organised' }}</small></div>
-                            <div class="br-art-dashboard-welcome">{{ app()->getLocale() === 'ar' ? 'كل شيء في مكانه.' : 'Everything in its place.' }}</div>
-                            <div class="br-art-dashboard-sub">{{ app()->getLocale() === 'ar' ? 'نظرة واحدة على تفاصيل التشغيل' : 'A clearer view of daily operations' }}</div>
-                            <div class="br-art-mini-stats"><div><small>{{ app()->getLocale() === 'ar' ? 'الحجوزات' : 'Bookings' }}</small><b>▤</b></div><div><small>{{ app()->getLocale() === 'ar' ? 'التقويم' : 'Calendar' }}</small><b>▦</b></div><div><small>{{ app()->getLocale() === 'ar' ? 'العملاء' : 'Customers' }}</small><b>♙</b></div></div>
-                            <div class="br-art-schedule">
-                                <div class="br-art-schedule-head"><strong>{{ app()->getLocale() === 'ar' ? 'جدول اليوم' : 'Today’s schedule' }}</strong><span>{{ app()->getLocale() === 'ar' ? 'عرض اليوم' : 'Day view' }}</span></div>
-                                <div class="br-art-schedule-row"><time>09:00</time><i></i><span>{{ app()->getLocale() === 'ar' ? 'استشارة' : 'Consultation' }}</span><b>{{ app()->getLocale() === 'ar' ? 'مؤكد' : 'Confirmed' }}</b></div>
-                                <div class="br-art-schedule-row"><time>11:30</time><i></i><span>{{ app()->getLocale() === 'ar' ? 'موعد متابعة' : 'Follow-up' }}</span><b>{{ app()->getLocale() === 'ar' ? 'مؤكد' : 'Confirmed' }}</b></div>
-                                <div class="br-art-schedule-row"><time>14:00</time><i></i><span>{{ app()->getLocale() === 'ar' ? 'خدمة جديدة' : 'New service' }}</span><b>{{ app()->getLocale() === 'ar' ? 'قادم' : 'Upcoming' }}</b></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="br-art-floating-note"><span>⌘</span><div><strong>{{ app()->getLocale() === 'ar' ? 'مساحة عمل واحدة' : 'One workspace' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'حجوزات، فريق، وعملاء' : 'Bookings, team and customers' }}</small></div></div>
-                @elseif ($page === 'solutions')
-                    <div class="br-art-calendar">
-                        <div class="br-art-calendar-head"><div><small>{{ app()->getLocale() === 'ar' ? 'جدول النشاط' : 'BUSINESS CALENDAR' }}</small><strong>{{ app()->getLocale() === 'ar' ? 'أسبوع أكثر تنظيمًا' : 'A more organised week' }}</strong></div><span>↗</span></div>
-                        <div class="br-art-week"><span></span><span>{{ app()->getLocale() === 'ar' ? 'أحد' : 'SUN' }}</span><span>{{ app()->getLocale() === 'ar' ? 'إثنين' : 'MON' }}</span><span>{{ app()->getLocale() === 'ar' ? 'ثلاثاء' : 'TUE' }}</span><span>{{ app()->getLocale() === 'ar' ? 'أربعاء' : 'WED' }}</span><span>{{ app()->getLocale() === 'ar' ? 'خميس' : 'THU' }}</span></div>
-                        <div class="br-art-calendar-grid">
-                            <div class="br-art-time-labels"><span>09:00</span><span>11:00</span><span>13:00</span><span>15:00</span></div>
-                            <div class="br-art-day is-soft"><i></i><i></i><i></i></div>
-                            <div class="br-art-day"><i class="is-purple"></i><i></i><i class="is-coral"></i></div>
-                            <div class="br-art-day"><i></i><i class="is-teal"></i><i></i></div>
-                            <div class="br-art-day"><i class="is-coral"></i><i></i><i class="is-purple"></i></div>
-                            <div class="br-art-day"><i></i><i class="is-teal"></i><i></i></div>
-                        </div>
-                        <div class="br-art-calendar-foot"><span><i class="is-purple"></i>{{ app()->getLocale() === 'ar' ? 'خدمة' : 'Service' }}</span><span><i class="is-coral"></i>{{ app()->getLocale() === 'ar' ? 'متابعة' : 'Follow-up' }}</span><span><i class="is-teal"></i>{{ app()->getLocale() === 'ar' ? 'فريق' : 'Team' }}</span></div>
-                    </div>
-                    <div class="br-art-floating-note"><span>◷</span><div><strong>{{ app()->getLocale() === 'ar' ? 'كل نشاط له إيقاعه' : 'Every business has a rhythm' }}</strong><small>{{ app()->getLocale() === 'ar' ? 'جدول يتكيف مع خدماتك' : 'Schedules shaped around your services' }}</small></div></div>
-                @elseif ($page === 'pricing')
-                    <div class="br-art-plan-stack">
-                        <div class="br-art-plan-label">{{ app()->getLocale() === 'ar' ? 'خطط تناسب طريقة عملك' : 'PLANS THAT FIT YOUR WORK' }}</div>
-                        <div class="br-art-plan-card is-back"><span></span><i></i><i></i></div>
-                        <div class="br-art-plan-card is-middle"><span></span><i></i><i></i><i></i></div>
-                        <div class="br-art-plan-card is-front"><div><span>{{ app()->getLocale() === 'ar' ? 'مساحة عملك' : 'YOUR WORKSPACE' }}</span><b>BookResa</b></div><strong>{{ app()->getLocale() === 'ar' ? 'خطة واضحة. تشغيل أسهل.' : 'A clear plan. A smoother day.' }}</strong><i></i><i></i><i></i></div>
-                        <div class="br-art-plan-foot"><span>✓ {{ app()->getLocale() === 'ar' ? 'تفاصيل فوترة واضحة' : 'Clear billing details' }}</span><span>✓ {{ app()->getLocale() === 'ar' ? 'أدوات حسب الخطة' : 'Tools by plan' }}</span></div>
-                    </div>
-                @elseif ($page === 'contact')
-                    <div class="br-art-conversation">
-                        <div class="br-art-conversation-head"><span class="br-art-avatar">B</span><div><strong>BookResa</strong><small>{{ app()->getLocale() === 'ar' ? 'فريق التواصل' : 'Customer team' }}</small></div><i></i></div>
-                        <div class="br-art-message is-received">{{ app()->getLocale() === 'ar' ? 'أهلًا بك في BookResa. يسعدنا معرفة المزيد عن نشاطك.' : 'Welcome to BookResa. We would love to learn more about your business.' }}</div>
-                        <div class="br-art-message is-sent">{{ app()->getLocale() === 'ar' ? 'أريد تنظيم الحجوزات وجداول الفريق.' : 'I want to organise bookings and team schedules.' }}</div>
-                        <div class="br-art-message is-received">{{ app()->getLocale() === 'ar' ? 'رائع. أخبرنا بما تحتاجه وسنساعدك في الخطوة التالية.' : 'Absolutely. Tell us what you need and we will help with the next step.' }}</div>
-                        <div class="br-art-conversation-foot"><span>{{ app()->getLocale() === 'ar' ? 'ابدأ المحادثة برسالتك' : 'Start with your message' }}</span><b>↗</b></div>
-                    </div>
-                @endif
-            </div>
+
         </div>
-        <div class="br-hero-bottom">
-            <div class="br-container br-hero-bottom-inner">
-                <span>{{ app()->getLocale() === 'ar' ? 'BookResa يساعدك على' : 'BOOKRESA HELPS YOU' }}</span>
-                <div><span>{{ app()->getLocale() === 'ar' ? 'تنظيم الحجوزات' : 'Organise bookings' }}</span><span>{{ app()->getLocale() === 'ar' ? 'إدارة الفريق' : 'Coordinate your team' }}</span><span>{{ app()->getLocale() === 'ar' ? 'متابعة التشغيل' : 'Stay in control' }}</span></div>
-            </div>
-        </div>
+
     </section>
 
     @if ($page === 'about')
