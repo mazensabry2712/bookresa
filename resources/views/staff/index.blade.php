@@ -1,19 +1,7 @@
 @extends('layouts.dashboard')
 
-@section('title', (
-    request()->boolean('create') && (auth()->user()?->can('staff.manage') ?? false)
-        ? __('app.staff_ui.add_staff_member')
-        : (request()->filled('edit') && (auth()->user()?->can('staff.manage') ?? false)
-            ? __('app.staff_ui.edit_below')
-            : __('app.staff_ui.staff'))
-).' — '.config('app.name', 'BookResa'))
-@section('heading',
-    request()->boolean('create') && (auth()->user()?->can('staff.manage') ?? false)
-        ? __('app.staff_ui.add_staff_member')
-        : (request()->filled('edit') && (auth()->user()?->can('staff.manage') ?? false)
-            ? __('app.staff_ui.edit_below')
-            : __('app.staff_ui.staff'))
-)
+@section('title', ((request()->boolean('create') || old('_form') === 'staff-create') && (auth()->user()?->can('staff.manage') ?? false) ? __('app.staff_ui.add_staff_member') : (request()->filled('edit') && (auth()->user()?->can('staff.manage') ?? false) ? __('app.staff_ui.edit_below') : __('app.staff_ui.staff'))).' — '.config('app.name', 'BookResa'))
+@section('heading', (request()->boolean('create') || old('_form') === 'staff-create') && (auth()->user()?->can('staff.manage') ?? false) ? __('app.staff_ui.add_staff_member') : (request()->filled('edit') && (auth()->user()?->can('staff.manage') ?? false) ? __('app.staff_ui.edit_below') : __('app.staff_ui.staff'))
 
 @section('content')
     <x-onboarding-progress :current="4" />
