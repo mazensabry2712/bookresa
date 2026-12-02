@@ -110,10 +110,20 @@ test('owner can add a staff member and assign services through workspace ui', fu
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
         ->get(route('staff.index', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee('Staff members');
+        ->assertSee('Staff members')
+        ->assertSee('create=1', false)
+        ->assertDontSee('name="email"', false);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
-        ->post(route('staff.store', ['tenant' => $tenant->slug]), [
+        ->get(route('staff.index', ['tenant' => $tenant->slug, 'create' => 1]))
+        ->assertOk()
+        ->assertSee('id="staff-form"', false)
+        ->assertSee('name="email"', false)
+        ->assertDontSee('id="staff-search"', false)
+        ->assertDontSee('Staff members');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
+        ->post(route('staff.store', ['tenant' => $tenant->slug, 'create' => 1]), [
             'email' => $staffUser->email,
             'display_name' => 'Dr. Staff',
             'phone' => '01012345678',
@@ -132,6 +142,15 @@ test('owner can add a staff member and assign services through workspace ui', fu
         ->and($staff->phone)->toBe('01012345678')
         ->and($staff->services->pluck('id')->all())->toBe([$serviceA->id])
         ->and($staff->user->hasRole('staff'))->toBeTrue();
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', ['tenant' => $tenant->slug, 'edit' => $staff->id]))
+        ->assertOk()
+        ->assertSee('id="staff-form"', false)
+        ->assertSee('value="Dr. Staff"', false)
+        ->assertSee('staff@example.com')
+        ->assertDontSee('id="staff-search"', false)
+        ->assertDontSee('name="email"', false);
 
     unset($serviceB);
 });
@@ -214,6 +233,10 @@ test('staff management is tenant isolated', function (): void {
         ->get(route('staff.index', ['tenant' => $tenantB->slug]))
         ->assertOk()
         ->assertDontSee('tenant-a-staff@example.com');
+
+    $this->actingAs($ownerB)->withSession(['tenant_id' => $tenantB->id])
+        ->get(route('staff.index', ['tenant' => $tenantB->slug, 'edit' => $staffA->id]))
+        ->assertNotFound();
 
     $this->actingAs($ownerB)->withSession(['tenant_id' => $tenantB->id])
         ->put(route('staff.update', ['tenant' => $tenantB->slug, 'staff' => $staffA]), [
@@ -336,8 +359,8 @@ test('failed staff updates keep attempted values in the correct editor only', fu
     $response = $this->followingRedirects()
         ->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
-        ->from(route('staff.index', ['tenant' => $tenant->slug]))
-        ->put(route('staff.update', ['tenant' => $tenant->slug, 'staff' => $staff]), [
+        ->from(route('staff.index', ['tenant' => $tenant->slug, 'edit' => $staff->id]))
+        ->put(route('staff.update', ['tenant' => $tenant->slug, 'staff' => $staff, 'edit' => $staff->id]), [
             '_form' => 'staff-update-'.$staff->id,
             'display_name' => 'Attempted Staff Name',
             'phone' => '01000000000',
@@ -347,7 +370,10 @@ test('failed staff updates keep attempted values in the correct editor only', fu
             'services' => [$foreignService->id],
         ]);
 
-    $response->assertOk()->assertSee('value="Attempted Staff Name"', false);
+    $response->assertOk()
+        ->assertSee('value="Attempted Staff Name"', false)
+        ->assertSee('id="staff-form"', false)
+        ->assertDontSee('id="staff-search"', false);
 
     $html = $response->getContent();
     $editorMarker = strpos($html, 'value="staff-update-'.$staff->id.'"');
