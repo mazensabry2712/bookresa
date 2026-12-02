@@ -25,9 +25,9 @@
         <section class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <p class="text-sm font-semibold text-brand-indigo">{{ __('app.service_ui.workspace_operations') }}</p>
-                <h2 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
-                    {{ $isCreating ? __('app.service_ui.create_service') : __('app.service_ui.services') }}
-                </h2>
+                @unless ($isCreating)
+                    <h2 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{{ __('app.service_ui.services') }}</h2>
+                @endunless
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                     {{ $isCreating ? __('app.service_ui.form_help') : __('app.service_ui.page_help') }}
                 </p>
