@@ -876,6 +876,16 @@ return [
         'fri' => 'الجمعة',
         'sat' => 'السبت',
         'sun' => 'الأحد',
+        'mon_short' => 'إثن',
+        'tue_short' => 'ثلا',
+        'wed_short' => 'أرب',
+        'thu_short' => 'خمي',
+        'fri_short' => 'جمع',
+        'sat_short' => 'سبت',
+        'sun_short' => 'أحد',
+        'period_bookings' => ':count حجز في هذه الفترة',
+        'bookings_count' => 'حجوزات',
+        'mobile_month_hint' => 'اختر أي يوم لعرض مواعيده وتفاصيل حجوزاته.
     ],
     'customer_ui' => [
         'customers' => 'العملاء',
