@@ -92,12 +92,6 @@
             </div>
         </section>
 
-        @if (! $canManageStaff && (request()->boolean('create') || request()->filled('edit')))
-            <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300" role="status">
-                {{ __('app.staff_ui.view_only') }}
-            </div>
-        @endif
-
         @if ($showStaffForm)
             <section id="staff-form"
                      tabindex="-1"
@@ -495,12 +489,6 @@
                                 </div>
                                 <h4 class="mt-4 font-semibold text-slate-950 dark:text-white">{{ __('app.staff_ui.no_staff') }}</h4>
                                 <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.staff_ui.no_staff_help') }}</p>
-                                @can('staff.manage')
-                                    <a href="{{ route('staff.index', ['tenant' => $tenant->slug, 'create' => 1]) }}#staff-form"
-                                       class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                                        {{ __('app.staff_ui.add_staff_member') }}
-                                    </a>
-                                @endcan
                             </div>
                         </div>
                     @endforelse
