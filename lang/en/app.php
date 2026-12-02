@@ -284,6 +284,7 @@ return [
         'customers_count' => ':count customers in this workspace.',
         'additional_customers' => ':count additional customers are currently billed according to your plan.',
         'workspace' => 'Workspace',
+        'active_staff' => 'Active staff',
         'active_staff_count' => '{1} :count active staff member|[2,*] :count active staff members',
         'status_trial' => 'Trial',
         'status_active' => 'Active',
