@@ -17,7 +17,9 @@
         $isEditing = $editingService !== null;
         $canCreateService = auth()->user()?->can('services.create') ?? false;
         $canUpdateService = auth()->user()?->can('services.update') ?? false;
-        $showServiceForm = $isEditing ? $canUpdateService : $canCreateService;
+        $showServiceForm = $isEditing
+            ? $canUpdateService
+            : ($canCreateService && request()->boolean('create'));
     @endphp
 
     <div class="space-y-6">
@@ -29,13 +31,16 @@
             </div>
 
             @if ($isEditing)
-                <a href="{{ route('services.index', ['tenant' => $tenant->slug]) }}"
+                <a href="{{ $canCreateService ? route('services.index', ['tenant' => $tenant->slug, 'create' => 1]).'#service-form' : route('services.index', ['tenant' => $tenant->slug]) }}"
                    class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                     {{ $canCreateService ? __('app.service_ui.create_new') : __('app.cancel') }}
                 </a>
             @elseif ($canCreateService)
-                <a href="#service-form"
-                   class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                <a href="{{ route('services.index', ['tenant' => $tenant->slug, 'create' => 1]) }}#service-form"
+                   class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
+                    </svg>
                     {{ __('app.service_ui.new_service') }}
                 </a>
             @endif
@@ -57,13 +62,17 @@
 
         <div class="grid min-w-0 gap-6 {{ $showServiceForm ? '2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]' : 'grid-cols-1' }}">
             @if ($showServiceForm)
-            <section id="service-form" class="br-panel min-w-0 p-5 sm:p-6">
+            <section id="service-form"
+                     tabindex="-1"
+                     aria-labelledby="service-form-title"
+                     style="scroll-margin-top: 5.5rem;"
+                     class="br-panel min-w-0 p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
                             {{ $isEditing ? __('app.service_ui.editing') : __('app.service_ui.new_service') }}
                         </p>
-                        <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">
+                        <h3 id="service-form-title" class="mt-2 text-xl font-bold text-slate-950 dark:text-white">
                             {{ $isEditing ? __('app.service_ui.edit_service') : __('app.service_ui.create_service') }}
                         </h3>
                         <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.service_ui.form_help') }}</p>
@@ -77,7 +86,7 @@
                 </div>
 
                 <form method="POST"
-                      action="{{ $isEditing ? route('services.update', ['tenant' => $tenant->slug, 'service' => $editingService]) : route('services.store', ['tenant' => $tenant->slug]) }}"
+                      action="{{ $isEditing ? route('services.update', ['tenant' => $tenant->slug, 'service' => $editingService]) : route('services.store', ['tenant' => $tenant->slug]).'?create=1' }}"
                       class="mt-5 space-y-5">
                     @csrf
 
@@ -185,16 +194,14 @@
 
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <button type="submit"
-                                class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600">
+                                class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
                             {{ $isEditing ? __('app.service_ui.update_service') : __('app.service_ui.create_service') }}
                         </button>
 
-                        @if ($isEditing)
-                            <a href="{{ route('services.index', ['tenant' => $tenant->slug]) }}"
-                               class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-                                {{ __('app.cancel') }}
-                            </a>
-                        @endif
+                        <a href="{{ route('services.index', ['tenant' => $tenant->slug]) }}"
+                           class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                            {{ __('app.cancel') }}
+                        </a>
                     </div>
                 </form>
             </section>
@@ -297,8 +304,11 @@
                                 <h4 class="mt-4 font-semibold text-slate-950 dark:text-white">{{ __('app.service_ui.no_services') }}</h4>
                                 <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.service_ui.no_services_help') }}</p>
                                 @if ($canCreateService)
-                                    <a href="#service-form"
-                                       class="mt-5 inline-flex min-h-10 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                                    <a href="{{ route('services.index', ['tenant' => $tenant->slug, 'create' => 1]) }}#service-form"
+                                       class="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
+                                        </svg>
                                         {{ __('app.service_ui.create_service') }}
                                     </a>
                                 @endif
