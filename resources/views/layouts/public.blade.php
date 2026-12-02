@@ -115,6 +115,7 @@
         :json-ld="$structuredData"
 />
 
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('public.partials.styles')
     @stack('styles')
