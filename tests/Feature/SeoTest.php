@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\Cache;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    Cache::forget('bookresa:sitemap:xml:v5');
+    Cache::forget('bookresa:sitemap:xml:v6');
     $this->seed([BusinessTypeSeeder::class, ModuleSeeder::class]);
 });
 
-afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v5'));
+afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v6'));
 
 test('Arabic is the default public language while English remains selectable', function (): void {
     config()->set('app.locale', 'ar');
@@ -252,6 +252,8 @@ test('sitemap includes public marketing and active bookable pages with language 
         ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
         ->assertSee(route('home').'?locale=en', false)
         ->assertSee(route('home').'?locale=ar', false)
+        ->assertSee(route('faq').'?locale=en', false)
+        ->assertSee(route('faq').'?locale=ar', false)
         ->assertSee(route('public.booking.canonical.show', $active).'?locale=en', false)
         ->assertSee(route('public.booking.canonical.show', $active).'?locale=ar', false)
         ->assertSee('xmlns:xhtml="http://www.w3.org/1999/xhtml"', false)
