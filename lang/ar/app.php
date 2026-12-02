@@ -885,7 +885,7 @@ return [
         'sun_short' => 'أحد',
         'period_bookings' => ':count حجز في هذه الفترة',
         'bookings_count' => 'حجوزات',
-        'mobile_month_hint' => 'اختر أي يوم لعرض مواعيده وتفاصيل حجوزاته.
+        'mobile_month_hint' => 'اختر أي يوم لعرض مواعيده وتفاصيل حجوزاته.',
     ],
     'customer_ui' => [
         'customers' => 'العملاء',
