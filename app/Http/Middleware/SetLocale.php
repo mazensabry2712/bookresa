@@ -40,7 +40,7 @@ class SetLocale
             }
         }
 
-        if (! is_string($locale) || ! in_array($locale, $supportedLocales, true)) {
+        if (!is_string($locale) || ! in_array($locale, $supportedLocales, true)) {
             $locale = $defaultLocale;
         }
 
