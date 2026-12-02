@@ -125,12 +125,17 @@
             box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.28) !important;
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261202-1">
+    @if (app()->getLocale() === 'ar')
+        <link rel="preload" href="{{ asset('fonts/alexandria-arabic.woff2') }}?v=20261202-2" as="font" type="font/woff2" crossorigin>
+        <link rel="stylesheet" href="{{ asset('css/bookresa-arabic-font.css') }}?v=20261202-2">
+    @endif
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-white">
-    <main class="mx-auto min-h-screen w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-        <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+<body class="br-booking-page min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-white">
+    <main class="br-booking-main mx-auto min-h-screen w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <header class="br-booking-header mb-6 flex flex-wrap items-center justify-between gap-4">
             <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3" aria-label="BookResa">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-base font-extrabold text-white shadow-sm">B</span>
+                <span class="br-booking-brand-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-base font-extrabold text-white shadow-sm">B</span>
                 <span class="min-w-0">
                     <span class="block text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">BookResa</span>
                     <span class="block text-xs text-slate-500">{{ __('app.public_booking_ui.booking_page') }}</span>
@@ -142,7 +147,7 @@
             </div>
         </header>
 
-        <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="br-booking-card overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             @if ($profile?->cover_path)
                 <div class="h-28 overflow-hidden bg-slate-100 sm:h-40">
                     <img src="{{ Storage::disk('public')->url($profile->cover_path) }}" alt="" class="h-full w-full object-cover">
