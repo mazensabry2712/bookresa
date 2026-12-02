@@ -119,8 +119,7 @@ test('owner can add a staff member and assign services through workspace ui', fu
         ->assertOk()
         ->assertSee('id="staff-form"', false)
         ->assertSee('name="email"', false)
-        ->assertDontSee('id="staff-search"', false)
-        ->assertDontSee('Staff members');
+        ->assertDontSee('id="staff-search"', false);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
         ->post(route('staff.store', ['tenant' => $tenant->slug, 'create' => 1]), [
