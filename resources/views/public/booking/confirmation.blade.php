@@ -55,6 +55,7 @@
         og-type="website"
     />
 
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-white">
