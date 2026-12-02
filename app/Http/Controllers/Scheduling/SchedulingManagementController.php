@@ -139,7 +139,7 @@ final class SchedulingManagementController
                     : to_route('services.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.business_hours_updated'));
             }
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.business_hours_updated'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-hours'])->with('status', __('app.scheduling_ui.business_hours_updated'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -153,7 +153,7 @@ final class SchedulingManagementController
         try {
             $action->handle($request->validated());
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.break_added'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.break_added'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -167,7 +167,7 @@ final class SchedulingManagementController
         try {
             $action->handle($break);
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.break_removed'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.break_removed'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -181,7 +181,7 @@ final class SchedulingManagementController
         try {
             $action->handle($request->validated());
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.holiday_saved'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.holiday_saved'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -195,7 +195,7 @@ final class SchedulingManagementController
         try {
             $action->handle($holiday);
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.holiday_removed'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.holiday_removed'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -209,7 +209,7 @@ final class SchedulingManagementController
         try {
             $action->handle($request->validated());
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.special_hours_saved'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.special_hours_saved'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -223,7 +223,7 @@ final class SchedulingManagementController
         try {
             $action->handle($specialWorkingHour);
 
-            return to_route('scheduling.index', ['tenant' => $tenant->slug])->with('status', __('app.scheduling_ui.special_hours_removed'));
+            return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'business-exceptions'])->with('status', __('app.scheduling_ui.special_hours_removed'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -278,7 +278,7 @@ final class SchedulingManagementController
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
 
-        return to_route('scheduling.index', ['tenant' => $tenant->slug])
+        return to_route('scheduling.index', ['tenant' => $tenant->slug, 'panel' => 'staff-schedule'])
             ->with('status', __('app.scheduling_ui.bulk_staff_hours_updated', ['count' => $staffMembers->count()]));
     }
 
@@ -291,7 +291,7 @@ final class SchedulingManagementController
         try {
             $action->handle($staff, $request->validated());
 
-            return $this->staffRedirect($tenant, $staff)->with('status', __('app.scheduling_ui.staff_day_off_added'));
+            return $this->staffRedirect($tenant, $staff, true)->with('status', __('app.scheduling_ui.staff_day_off_added'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -308,7 +308,7 @@ final class SchedulingManagementController
         try {
             $action->handle($dayOff);
 
-            return $this->staffRedirect($tenant, $staff)->with('status', __('app.scheduling_ui.staff_day_off_removed'));
+            return $this->staffRedirect($tenant, $staff, true)->with('status', __('app.scheduling_ui.staff_day_off_removed'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -323,7 +323,7 @@ final class SchedulingManagementController
         try {
             $action->handle($staff, $request->validated());
 
-            return $this->staffRedirect($tenant, $staff)->with('status', __('app.scheduling_ui.staff_availability_added'));
+            return $this->staffRedirect($tenant, $staff, true)->with('status', __('app.scheduling_ui.staff_availability_added'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
@@ -340,17 +340,24 @@ final class SchedulingManagementController
         try {
             $action->handle($availability);
 
-            return $this->staffRedirect($tenant, $staff)->with('status', __('app.scheduling_ui.staff_availability_removed'));
+            return $this->staffRedirect($tenant, $staff, true)->with('status', __('app.scheduling_ui.staff_availability_removed'));
         } catch (InvalidArgumentException|LogicException $exception) {
             return back()->withErrors(['schedule' => $exception->getMessage()])->withInput();
         }
     }
 
-    private function staffRedirect(Tenant $tenant, StaffProfile $staff): RedirectResponse
+    private function staffRedirect(Tenant $tenant, StaffProfile $staff, bool $showExceptions = false): RedirectResponse
     {
-        return to_route('scheduling.index', [
+        $parameters = [
             'tenant' => $tenant->slug,
             'staff' => $staff->getKey(),
-        ]);
+            'panel' => 'staff-schedule',
+        ];
+
+        if ($showExceptions) {
+            $parameters['staff_exceptions'] = 1;
+        }
+
+        return to_route('scheduling.index', $parameters);
     }
 }
