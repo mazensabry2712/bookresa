@@ -172,7 +172,7 @@
                 <a href="{{ route('solutions', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('solutions') ? 'page' : 'false' }}">{{ __('public.nav.solutions') }}</a>
                 <a href="{{ route('about', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('about') ? 'page' : 'false' }}">{{ __('public.nav.about') }}</a>
                 <a href="{{ route('contact', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('contact') ? 'page' : 'false' }}">{{ __('public.nav.contact') }}</a>
-                <a href="{{ route('home', ['locale' => app()->getLocale()]) }}#faq">{{ __('public.nav.faq') }}</a>
+                <a href="{{ route('faq', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('faq') ? 'page' : 'false' }}">{{ __('public.nav.faq') }}</a>
             </nav>
                 <div class="br-mobile-menu-bottom">
                     <div class="flex items-center gap-2">
