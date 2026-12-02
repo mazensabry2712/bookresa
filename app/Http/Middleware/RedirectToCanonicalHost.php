@@ -10,7 +10,7 @@ final class RedirectToCanonicalHost
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! app()->isProduction()) {
+        if (!app()->isProduction()) {
             return $next($request);
         }
 
@@ -18,7 +18,7 @@ final class RedirectToCanonicalHost
         $canonicalHost = parse_url($canonicalUrl, PHP_URL_HOST);
         $canonicalScheme = parse_url($canonicalUrl, PHP_URL_SCHEME) ?: 'https';
 
-        if (! is_string($canonicalHost) || $canonicalHost === '') {
+        if (!is_string($canonicalHost) || $canonicalHost === '') {
             return $next($request);
         }
 
