@@ -10,8 +10,14 @@ use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
-beforeEach(fn () => Cache::forget('bookresa.platform_settings'));
-afterEach(fn () => Cache::forget('bookresa.platform_settings'));
+beforeEach(function (): void {
+    Cache::forget('bookresa.platform_settings');
+    Cache::forget('bookresa:sitemap:xml:v5');
+});
+afterEach(function (): void {
+    Cache::forget('bookresa.platform_settings');
+    Cache::forget('bookresa:sitemap:xml:v5');
+});
 
 test('public product and company pages render in English and Arabic', function (): void {
     $this->get(route('about'))->assertOk()->assertSee('About BookResa')->assertSee('A clearer way to run a business built around appointments.');
@@ -50,7 +56,13 @@ test('public pricing displays only active plans and their configured values', fu
         ->assertSee('Starter')
         ->assertSee('199.00')
         ->assertSee('200 included customers')
+        ->assertSee('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
         ->assertDontSee('Hidden plan');
+
+    $this->get(route('sitemap'))
+        ->assertOk()
+        ->assertSee(route('pricing').'?locale=en', false)
+        ->assertSee(route('pricing').'?locale=ar', false);
 });
 
 test('contact form sends a validated message to the configured support inbox', function (): void {
