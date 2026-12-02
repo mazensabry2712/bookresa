@@ -38,16 +38,6 @@
         __('app.home_ui.booking_step_details'),
         __('app.home_ui.booking_step_confirmation'),
     ];
-    $faqs = [
-        [__('app.home_ui.faq_q1'), __('app.home_ui.faq_a1')],
-        [__('app.home_ui.faq_q2'), __('app.home_ui.faq_a2')],
-        [__('app.home_ui.faq_q3'), __('app.home_ui.faq_a3')],
-        [__('app.home_ui.faq_q4'), __('app.home_ui.faq_a4')],
-        [__('app.home_ui.faq_q5'), __('app.home_ui.faq_a5')],
-        [__('app.home_ui.faq_q6'), __('app.home_ui.faq_a6')],
-        [__('app.home_ui.faq_q7'), __('app.home_ui.faq_a7')],
-        [__('app.home_ui.faq_q8'), __('app.home_ui.faq_a8')],
-    ];
     $trustItems = [
         __('app.home_ui.trust_auth'),
         __('app.home_ui.trust_roles'),
@@ -623,17 +613,6 @@
     .br-trust-check { width: 23px; height: 23px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(22,163,122,.10); color: #159875; font-size: 11px; font-weight: 900; }
     .br-trust-item p { color: var(--br-ink); font-size: 11px; font-weight: 800; line-height: 1.75; }
 
-    .br-faq-section { background: var(--br-paper); }
-    .br-faq-layout { display: grid; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr); gap: clamp(36px,7vw,100px); }
-    .br-faq-list { border-top: 1px solid var(--br-line); }
-    .br-faq-item { border-bottom: 1px solid var(--br-line); }
-    .br-faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; cursor: pointer; list-style: none; padding-block: 21px; color: var(--br-ink); font-size: 13px; font-weight: 900; line-height: 1.65; }
-    .br-faq-item summary::-webkit-details-marker { display: none; }
-    .br-faq-plus { width: 27px; height: 27px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--br-line); border-radius: 50%; color: var(--br-indigo); font-size: 17px; font-weight: 400; transition: transform .2s ease, background .2s ease; }
-    .br-faq-item[open] .br-faq-plus { transform: rotate(45deg); background: rgba(99,102,241,.08); }
-    .br-faq-item p { max-width: 700px; padding: 0 45px 21px 0; color: var(--br-muted); font-size: 12px; line-height: 1.95; }
-    [dir="rtl"] .br-faq-item p { padding: 0 0 21px 45px; }
-
     .br-cta-section { position: relative; overflow: hidden; padding-block: 76px; background: #101b31; color: #fff; }
     .br-cta-section::before { position: absolute; top: -280px; inset-inline-end: 5%; width: 540px; height: 540px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; box-shadow: 0 0 0 60px rgba(255,255,255,.025), 0 0 0 120px rgba(255,255,255,.018); content: ""; }
     .br-cta-inner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 35px; }
@@ -661,7 +640,6 @@
         .br-business-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
         .br-booking-grid { gap: 38px; }
         .br-trust-grid { gap: 32px; }
-        .br-faq-layout { gap: 30px; }
     }
 
     @media (max-width: 600px) {
@@ -698,8 +676,6 @@
         .br-booking-times { grid-template-columns: repeat(2,minmax(0,1fr)); }
         .br-trust-list { grid-template-columns: 1fr; }
         .br-trust-item { min-height: auto; }
-        .br-faq-item summary { padding-block: 18px; font-size: 12px; }
-        .br-faq-item p { font-size: 11px; }
         .br-cta-section { padding-block: 58px; }
         .br-cta-inner { display: grid; gap: 24px; }
         .br-cta-inner h2 { font-size: 34px; }
@@ -949,28 +925,6 @@
                         <span class="br-trust-check">✓</span>
                         <p>{{ $item }}</p>
                     </div>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
-    <section id="faq" class="br-section br-faq-section">
-        <div class="br-container br-faq-layout">
-            <div>
-                <p class="br-section-kicker">{{ __('app.home_ui.faq_eyebrow') }}</p>
-                <h2 class="br-section-title">{{ __('app.home_ui.faq_title') }}</h2>
-                <p class="br-section-description">{{ __('app.home_ui.faq_description') }}</p>
-            </div>
-
-            <div class="br-faq-list">
-                @foreach ($faqs as $faq)
-                    <details class="br-faq-item">
-                        <summary>
-                            <span>{{ $faq[0] }}</span>
-                            <span class="br-faq-plus" aria-hidden="true">+</span>
-                        </summary>
-                        <p>{{ $faq[1] }}</p>
-                    </details>
                 @endforeach
             </div>
         </div>
