@@ -26,8 +26,8 @@ return [
   'audience_text'=>'Designed for service businesses that need to coordinate customers, services, staff and time.',
   'audiences'=>['Clinics','Dental clinics','Salons','Barbers','Other appointment-based services'],
   'cta'=>'See what a more organised day can look like.','cta_text'=>'Explore the product and the workflows that bring your bookings and team together.','cta_button'=>'Explore the product',
-  'meta_title'=>'About BookResa | Appointment management built around your work',
-  'meta_description'=>'Meet BookResa, a focused booking and appointment management platform for service businesses and their teams.',
+  'meta_title'=>'About BookResa | Online Appointment Booking Software',
+  'meta_description'=>'Learn how BookResa helps clinics, dental practices, salons and barbers manage appointments, staff schedules and daily service operations.',
  ],
  'features'=>[
   'eyebrow'=>'The BookResa workspace','title'=>'The tools around every appointment, working together.',
@@ -43,8 +43,8 @@ return [
   'flow_title'=>'One appointment. A connected set of details.',
   'steps'=>[['Customer chooses','A service and an available time.'],['The team prepares','Staff, schedules and customer details stay visible.'],['The business follows through','The booking and its payment status remain easy to review.']],
   'cta'=>'Bring your booking workflow into one place.','cta_text'=>'Create a workspace and set up the essentials for your business.','cta_button'=>'Get started',
-  'meta_title'=>'BookResa Product | Bookings, scheduling, customers and team operations',
-  'meta_description'=>'Explore BookResa tools for appointment booking, availability, staff, services, customers and payment visibility.',
+  'meta_title'=>'BookResa Features | Online Booking, Calendar & Staff Management',
+  'meta_description'=>'Explore BookResa features for online appointment booking, calendar scheduling, service and staff management, customer records and payment tracking.',
  ],
  'solutions'=>[
   'eyebrow'=>'Solutions','title'=>'Designed for businesses where time matters.',
@@ -59,8 +59,8 @@ return [
   'section_text'=>'Set up the services you offer, assign the people who deliver them, define availability and let customers request appointments through your booking page.',
   'capabilities'=>['Service-based booking','Business and staff schedules','Customer records and booking history','Booking and payment status visibility'],
   'cta'=>'Your services are different. Your booking workflow can still be clear.','cta_text'=>'Explore the product or talk to the team about your setup.','cta_button'=>'Talk to BookResa',
-  'meta_title'=>'BookResa Solutions | Appointment software for service businesses',
-  'meta_description'=>'See how BookResa helps clinics, dental clinics, salons, barbers and appointment-based teams manage bookings and schedules.',
+  'meta_title'=>'BookResa for Clinics, Salons & Barbers | Appointment Software',
+  'meta_description'=>'See how clinics, dental practices, salons and barbers use BookResa to manage online bookings, team availability, services and customer appointments.',
  ],
  'pricing'=>[
   'eyebrow'=>'Straightforward plans',
@@ -75,8 +75,8 @@ return [
   'default_description'=>'A plan for organising bookings, services and the people behind them.',
   'start'=>'Create your workspace',
   'periods'=>['monthly'=>'month','3_months'=>'3 months','6_months'=>'6 months','yearly'=>'year'],
-  'meta_title'=>'BookResa Pricing | Plans for appointment and business management',
-  'meta_description'=>'Compare the active BookResa subscription plans, prices, billing periods, included customer limits and available modules.',
+  'meta_title'=>'BookResa Pricing | Appointment Booking Software Plans',
+  'meta_description'=>'Compare BookResa subscription plans, prices, billing periods and included features for your appointment booking and business management workspace.',
  ],
  'contact'=>[
   'eyebrow'=>'Contact','title'=>'Let’s talk about your booking workflow.',
@@ -92,7 +92,7 @@ return [
   'existing_title'=>'Already use BookResa?','existing_text'=>'For help with an existing workspace, sign in and open Support so your message can stay connected to your workspace.','existing_link'=>'Go to login',
   'mail_subject'=>'New website enquiry · BookResa','mail_greeting'=>'A new message was sent from the BookResa website.',
   'mail_name'=>'Name: :name','mail_email'=>'Email: :email','mail_phone'=>'Phone: :phone','mail_topic'=>'Subject: :subject','mail_message'=>'Message:',
-  'meta_title'=>'Contact BookResa | Talk to our team',
+  'meta_title'=>'Contact BookResa | Appointment Booking Software Support',
   'meta_description'=>'Contact BookResa about the product, setting up a workspace or help with your booking operations.',
  ],
 ];

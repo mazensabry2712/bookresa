@@ -12,14 +12,28 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml:v2',
+            'bookresa:sitemap:xml:v3',
             now()->addMinutes(10),
             function (): string {
                 $urls = collect();
+                $locales = array_values(config('bookresa.locales', ['en', 'ar']));
+                $defaultLocale = (string) config('bookresa.default_locale', 'en');
 
                 foreach (['home', 'features', 'pricing', 'solutions', 'about', 'contact'] as $routeName) {
-                    foreach (config('bookresa.locales', ['en', 'ar']) as $locale) {
-                        $urls->push(['loc' => route($routeName).'?locale='.$locale]);
+                    $baseUrl = route($routeName);
+                    $alternates = collect($locales)
+                        ->mapWithKeys(fn (string $locale): array => [
+                            $locale => $baseUrl.'?locale='.$locale,
+                        ])
+                        ->all();
+                    $alternates['x-default'] = $alternates[$defaultLocale]
+                        ?? collect($alternates)->first();
+
+                    foreach ($locales as $locale) {
+                        $urls->push([
+                            'loc' => $alternates[$locale],
+                            'alternates' => $alternates,
+                        ]);
                     }
                 }
 
@@ -27,15 +41,23 @@ final class SeoController
                     ->where('status', TenantStatus::Active)
                     ->orderBy('id')
                     ->get(['slug', 'updated_at'])
-                    ->each(function (Tenant $tenant) use ($urls): void {
-                        $urls->push([
-                            'loc' => route('public.booking.canonical.show', ['tenant' => $tenant->slug]).'?locale=en',
-                            'lastmod' => $tenant->updated_at?->toAtomString(),
-                        ]);
-                        $urls->push([
-                            'loc' => route('public.booking.canonical.show', ['tenant' => $tenant->slug]).'?locale=ar',
-                            'lastmod' => $tenant->updated_at?->toAtomString(),
-                        ]);
+                    ->each(function (Tenant $tenant) use ($urls, $locales, $defaultLocale): void {
+                        $baseUrl = route('public.booking.canonical.show', ['tenant' => $tenant->slug]);
+                        $alternates = collect($locales)
+                            ->mapWithKeys(fn (string $locale): array => [
+                                $locale => $baseUrl.'?locale='.$locale,
+                            ])
+                            ->all();
+                        $alternates['x-default'] = $alternates[$defaultLocale]
+                            ?? collect($alternates)->first();
+
+                        foreach ($locales as $locale) {
+                            $urls->push([
+                                'loc' => $alternates[$locale],
+                                'lastmod' => $tenant->updated_at?->toAtomString(),
+                                'alternates' => $alternates,
+                            ]);
+                        }
                     });
 
                 return view('seo.sitemap', ['urls' => $urls])->render();

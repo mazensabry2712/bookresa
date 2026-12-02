@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101B31">
+    <link rel="icon" type="image/png" href="{{ asset('icondark.png') }}">
 
     @php
         $pageTitle = trim((string) $__env->yieldContent('seo_title'));
@@ -16,25 +17,56 @@
                 'url' => $pageUrl.'?locale='.$locale,
             ])
             ->all();
+        $brandName = config('bookresa.name', 'BookResa');
+        $siteUrl = route('home');
+        $organizationId = $siteUrl.'#organization';
+        $websiteId = $siteUrl.'#website';
+        $seoTitle = $pageTitle !== '' ? $pageTitle : __('app.home_ui.meta_title');
         $seoDescription = $pageDescription !== '' ? $pageDescription : __('app.home_ui.meta_description');
+        $structuredData = [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'Organization',
+                    '@id' => $organizationId,
+                    'name' => $brandName,
+                    'url' => $siteUrl,
+                    'description' => __('app.home_ui.meta_description'),
+                    'logo' => [
+                        '@type' => 'ImageObject',
+                        'url' => asset('icondark.png'),
+                    ],
+                ],
+                [
+                    '@type' => 'WebSite',
+                    '@id' => $websiteId,
+                    'url' => $siteUrl,
+                    'name' => $brandName,
+                    'publisher' => ['@id' => $organizationId],
+                    'inLanguage' => app()->getLocale(),
+                ],
+                [
+                    '@type' => 'WebPage',
+                    '@id' => $pageCanonical.'#webpage',
+                    'url' => $pageCanonical,
+                    'name' => $seoTitle,
+                    'description' => $seoDescription,
+                    'inLanguage' => app()->getLocale(),
+                    'isPartOf' => ['@id' => $websiteId],
+                    'about' => ['@id' => $organizationId],
+                ],
+            ],
+        ];
     @endphp
 
     <x-seo
-        :title="$pageTitle !== '' ? $pageTitle : __('app.home_ui.meta_title')"
+        :title="$seoTitle"
         :description="$seoDescription"
         :canonical="$pageCanonical"
         :alternates="$pageAlternates"
         :og-image="asset('logo.png')"
-        :json-ld="[
-            '@context' => 'https://schema.org',
-            '@type' => 'SoftwareApplication',
-            'name' => config('bookresa.name', 'BookResa'),
-            'applicationCategory' => 'BusinessApplication',
-            'operatingSystem' => 'Web',
-            'description' => $seoDescription,
-            'url' => $pageCanonical,
-        ]"
-    />
+        :json-ld="$structuredData"
+/>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('public.partials.styles')

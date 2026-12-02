@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1E2A44">
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <link rel="icon" type="image/png" href="{{ asset('icondark.png') }}">
     <title>@yield('title', 'BookResa')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

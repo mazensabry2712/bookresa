@@ -16,6 +16,27 @@ beforeEach(function (): void {
     $this->seed([BusinessTypeSeeder::class, ModuleSeeder::class]);
 });
 
+test('marketing homepage identifies BookResa in English and Arabic', function (): void {
+    $this->get(route('home', ['locale' => 'en']))
+        ->assertOk()
+        ->assertSee('BookResa | Online Appointment Booking', false)
+        ->assertSee('name="application-name" content="BookResa"', false)
+        ->assertSee('property="og:site_name" content="BookResa"', false)
+        ->assertSee('name="description"', false)
+        ->assertSee('rel="canonical"', false)
+        ->assertSee('hreflang="en"', false)
+        ->assertSee('hreflang="ar"', false)
+        ->assertSee('hreflang="x-default"', false)
+        ->assertSee('"@type":"Organization"', false)
+        ->assertSee('"@type":"WebSite"', false)
+        ->assertSee('Online appointment booking', false);
+
+    $this->get(route('home', ['locale' => 'ar']))
+        ->assertOk()
+        ->assertSee('BookResa | نظام حجز المواعيد وإدارة الحجوزات', false)
+        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.', false);
+});
+
 test('public booking page renders reusable seo metadata and structured data', function (): void {
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
     $tenant = Tenant::query()->create([
@@ -40,10 +61,15 @@ test('public booking page renders reusable seo metadata and structured data', fu
         ->assertSee('property="og:type"', false)
         ->assertSee('application/ld+json', false)
         ->assertSee('https://schema.org', false)
-        ->assertSee('SEO Clinic', false);
+        ->assertSee('SEO Clinic', false)
+        ->assertSee('hreflang="x-default"', false);
 });
 
-test('private setup pages send noindex metadata', function (): void {
+test('private setup and guest authentication pages send noindex metadata', function (): void {
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('name="robots" content="noindex,nofollow,noarchive"', false);
+
     $user = User::factory()->create();
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
@@ -60,7 +86,7 @@ test('private setup pages send noindex metadata', function (): void {
         ->assertSee('name="robots" content="noindex,nofollow,noarchive"', false);
 });
 
-test('sitemap includes active public booking pages only', function (): void {
+test('sitemap includes public marketing and active booking pages with language alternates', function (): void {
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
     $active = Tenant::query()->create([
@@ -79,9 +105,14 @@ test('sitemap includes active public booking pages only', function (): void {
 
     $response->assertOk()
         ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
-        ->assertSee(route('home'), false)
+        ->assertSee(route('home').'?locale=en', false)
+        ->assertSee(route('home').'?locale=ar', false)
         ->assertSee(route('public.booking.canonical.show', $active).'?locale=en', false)
         ->assertSee(route('public.booking.canonical.show', $active).'?locale=ar', false)
+        ->assertSee('xmlns:xhtml="http://www.w3.org/1999/xhtml"', false)
+        ->assertSee('hreflang="en"', false)
+        ->assertSee('hreflang="ar"', false)
+        ->assertSee('hreflang="x-default"', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=en', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=ar', false);
 });
