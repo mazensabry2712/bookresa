@@ -385,34 +385,6 @@ body.br-home-page .br-agenda-status {
     font-size: 9px;
 }
 
-body.br-home-page .br-hero-bottom {
-    border-top: 1px solid var(--br-line);
-    background: rgba(255, 255, 255, .58);
-}
-
-.dark body.br-home-page .br-hero-bottom {
-    background: rgba(255, 255, 255, .025);
-}
-
-body.br-home-page .br-hero-bottom-inner {
-    width: min(100% - 48px, 1280px);
-    min-height: 76px;
-    gap: 25px;
-}
-
-body.br-home-page .br-hero-bottom-label {
-    color: var(--br-muted);
-    font-size: 11px;
-    font-weight: 650;
-}
-
-body.br-home-page .br-hero-bottom-items {
-    gap: 14px 27px;
-    color: var(--br-ink);
-    font-size: 12px;
-    font-weight: 600;
-}
-
 body.br-home-page .br-section {
     padding-block: clamp(76px, 8vw, 112px);
 }
@@ -1109,23 +1081,6 @@ body.br-home-page summary:focus-visible {
         padding: 16px 13px;
     }
 
-    body.br-home-page .br-hero-bottom-inner {
-        width: min(100% - 32px, 1280px);
-        display: block;
-        padding-block: 17px;
-    }
-
-    body.br-home-page .br-hero-bottom-label {
-        display: block;
-        margin-bottom: 10px;
-        font-size: 10px;
-    }
-
-    body.br-home-page .br-hero-bottom-items {
-        gap: 9px 17px;
-        font-size: 10px;
-    }
-
     body.br-home-page .br-section {
         padding-block: 60px;
     }
@@ -1415,10 +1370,6 @@ body.br-home-page .br-agenda-row {
 body.br-home-page .br-agenda-status {
     border: 1px solid rgba(21, 155, 123, .16);
     background: rgba(21, 155, 123, .055);
-}
-
-body.br-home-page .br-hero-bottom {
-    display: none !important;
 }
 
 body.br-home-page .br-workflow-card,
