@@ -70,7 +70,7 @@ test('contact form sends a validated message to the configured support inbox', f
     Cache::forget('bookresa.platform_settings');
     Notification::fake();
 
-    $this->get(route('contact'))->assertOk()->assertSee('Send us a message')->assertSee('contact-message', false);
+    $this->get(route('contact'))->assertOk()->assertSee('Send a message to the team')->assertSee('contact-message', false);
     $this->post(route('contact.store'), [
         'name' => 'Alex Morgan',
         'email' => 'alex@example.test',
