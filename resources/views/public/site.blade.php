@@ -60,14 +60,13 @@
                 </div>
                 <div class="br-about-intro-copy">
                     <p>{{ __('public.about.section_text') }}</p>
-                    <div class="br-about-signature"><span>BR.</span><small>BOOKRESA / {{ app()->getLocale() === 'ar' ? 'طريقة عمل أوضح' : 'A CLEARER WAY TO WORK' }}</small></div>
+                    <div class="br-about-signature"><small>BOOKRESA / {{ app()->getLocale() === 'ar' ? 'طريقة عمل أوضح' : 'A CLEARER WAY TO WORK' }}</small></div>
                 </div>
             </div>
             <div class="br-container br-about-pillars">
                 @foreach (__('public.about.cards') as $index => $card)
                     <article class="br-about-pillar">
                         <span class="br-pillar-index">0{{ $index + 1 }}</span>
-                        <span class="br-pillar-mark" aria-hidden="true">{{ ['↗', '◫', '✳'][$index] ?? '•' }}</span>
                         <h3>{{ $card[1] }}</h3>
                         <p>{{ $card[2] }}</p>
                     </article>
@@ -84,7 +83,7 @@
                 </div>
                 <div class="br-principles">
                     @foreach (__('public.about.principles') as $index => $item)
-                        <article class="br-principle"><b>0{{ $index + 1 }}</b><div><h3>{{ $item[0] }}</h3><p>{{ $item[1] }}</p></div><span aria-hidden="true">↗</span></article>
+                        <article class="br-principle"><b>0{{ $index + 1 }}</b><div><h3>{{ $item[0] }}</h3><p>{{ $item[1] }}</p></div></article>
                     @endforeach
                 </div>
             </div>
@@ -101,8 +100,8 @@
         <section class="br-page-section br-features-section">
             <div class="br-container">
                 <div class="br-section-head br-section-head-row">
-                    <div><p class="br-section-kicker">{{ __('public.features.eyebrow') }}</p><h2 class="br-section-title">{{ __('public.features.flow_title') }}</h2></div>
-                    <p class="br-section-desc">{{ app()->getLocale() === 'ar' ? 'أدوات التشغيل الأساسية مترابطة حتى لا تضطر إلى متابعة كل جزء في مكان مختلف.' : 'The essential parts of daily operations stay connected, so your team is not chasing details across separate tools.' }}</p>
+                    <div><p class="br-section-kicker">{{ __('public.features.eyebrow') }}</p><h2 class="br-section-title">{{ __('public.features.cards_title') }}</h2></div>
+                    <p class="br-section-desc">{{ __('public.features.cards_description') }}</p>
                 </div>
                 <div class="br-feature-grid">
                     @foreach (__('public.features.cards') as $index => $card)
@@ -127,7 +126,7 @@
 
         <section class="br-page-section br-feature-process">
             <div class="br-container">
-                <div class="br-section-head center"><p class="br-section-kicker">{{ __('public.features.eyebrow') }}</p><h2 class="br-section-title">{{ __('public.features.flow_title') }}</h2></div>
+                <div class="br-section-head center"><p class="br-section-kicker">{{ __('public.features.steps_eyebrow') }}</p><h2 class="br-section-title">{{ __('public.features.flow_title') }}</h2></div>
                 <div class="br-process-grid">
                     @foreach (__('public.features.steps') as $index => $step)
                         <article class="br-process-step"><span>0{{ $index + 1 }}</span><div><h3>{{ $step[0] }}</h3><p>{{ $step[1] }}</p></div></article>
@@ -146,9 +145,8 @@
                 <div class="br-industry-grid">
                     @foreach (__('public.solutions.industries') as $index => $item)
                         <article class="br-industry-card br-industry-{{ $index + 1 }}">
-                            <div class="br-industry-top"><span>0{{ $index + 1 }}</span><b aria-hidden="true">{{ ['✳', '＋', '✂', '◈'][$index] ?? '↗' }}</b></div>
+                            <div class="br-industry-top"><span>0{{ $index + 1 }}</span></div>
                             <div><h3>{{ $item[0] }}</h3><strong>{{ $item[1] }}</strong><p>{{ $item[2] }}</p></div>
-                            <span class="br-industry-orbit" aria-hidden="true"></span>
                         </article>
                     @endforeach
                 </div>
@@ -157,7 +155,7 @@
 
         <section class="br-page-section br-solutions-capabilities">
             <div class="br-container br-solutions-capabilities-grid">
-                <div><p class="br-section-kicker">{{ __('public.solutions.eyebrow') }}</p><h2 class="br-section-title">{{ __('public.solutions.section_title') }}</h2><p class="br-section-desc">{{ __('public.solutions.section_text') }}</p></div>
+                <div><p class="br-section-kicker">{{ __('public.solutions.eyebrow') }}</p><h2 class="br-section-title">{{ __('public.solutions.capabilities_title') }}</h2><p class="br-section-desc">{{ __('public.solutions.capabilities_text') }}</p></div>
                 <ul class="br-capabilities">@foreach (__('public.solutions.capabilities') as $item)<li><span aria-hidden="true">✓</span>{{ $item }}</li>@endforeach</ul>
             </div>
         </section>
@@ -167,17 +165,17 @@
             <div class="br-container">
                 <div class="br-section-head br-pricing-intro"><p class="br-section-kicker">{{ __('public.pricing.eyebrow') }}</p><h2 class="br-section-title">{{ app()->getLocale() === 'ar' ? 'تفاصيل الخطة واضحة قبل أن تبدأ.' : 'Know what is included before you begin.' }}</h2><p class="br-section-desc">{{ __('public.pricing.lead') }}</p></div>
                 @if ($plans->isEmpty())
-                    <div class="br-pricing-empty"><span class="br-pricing-empty-icon">◇</span><p>{{ __('public.pricing.empty') }}</p><a class="br-button-primary" href="{{ route('contact', ['locale' => app()->getLocale()]) }}">{{ __('public.pricing.contact') }} <span aria-hidden="true">↗</span></a></div>
+                    <div class="br-pricing-empty"><p>{{ __('public.pricing.empty') }}</p><a class="br-button-primary" href="{{ route('contact', ['locale' => app()->getLocale()]) }}">{{ __('public.pricing.contact') }} <span aria-hidden="true">↗</span></a></div>
                 @else
                     <div class="br-pricing-grid">
-                        @foreach ($plans as $plan)
+                        @foreach ($plans as $planIndex => $plan)
                             @php
                                 $planName = data_get($plan->name, app()->getLocale()) ?? data_get($plan->name, 'en') ?? data_get($plan->name, 'ar') ?? 'BookResa';
                                 $planDescription = data_get($plan->description, app()->getLocale()) ?? data_get($plan->description, 'en') ?? data_get($plan->description, 'ar') ?? __('public.pricing.default_description');
                                 $periodLabel = __('public.pricing.periods.'.$plan->billing_period->value);
                             @endphp
                             <article class="br-pricing-card">
-                                <div class="br-pricing-card-top"><span class="br-plan-symbol">B.</span><small>{{ __('public.pricing.eyebrow') }}</small><h3>{{ $planName }}</h3><p>{{ $planDescription }}</p></div>
+                                <div class="br-pricing-card-top"><span class="br-plan-number">{{ str_pad((string) ($planIndex + 1), 2, '0', STR_PAD_LEFT) }}</span><small>{{ __('public.pricing.plan_label') }} {{ str_pad((string) ($planIndex + 1), 2, '0', STR_PAD_LEFT) }}</small><h3>{{ $planName }}</h3><p>{{ $planDescription }}</p></div>
                                 <div class="br-price"><strong>{{ number_format($plan->price_minor / 100, 2) }}</strong><span>{{ $plan->currency }}</span></div>
                                 <p class="br-price-period">{{ __('public.pricing.per') }} {{ $periodLabel }}</p>
                                 <div class="br-plan-includes"><span>{{ __('public.pricing.modules') }}</span><ul class="br-pricing-features">
@@ -217,11 +215,10 @@
                     </form>
                 </section>
                 <aside class="br-contact-aside">
-                    <div class="br-contact-aside-card br-contact-aside-primary"><span class="br-contact-aside-icon">✉</span><p class="br-section-kicker">{{ __('public.contact.email_title') }}</p><h3>{{ __('public.contact.email_text') }}</h3>
+                    <div class="br-contact-aside-card br-contact-aside-primary"><p class="br-section-kicker">{{ __('public.contact.email_title') }}</p><h3>{{ __('public.contact.email_text') }}</h3>
                         @if ($supportEmail)<a href="mailto:{{ $supportEmail }}">{{ $supportEmail }} <span aria-hidden="true">↗</span></a>@else<p class="br-contact-unset">{{ __('public.contact.email_unset') }}</p>@endif
                     </div>
-                    <div class="br-contact-aside-card"><span class="br-contact-aside-icon">↗</span><p class="br-section-kicker">{{ __('public.contact.existing_title') }}</p><h3>{{ __('public.contact.existing_title') }}</h3><p>{{ __('public.contact.existing_text') }}</p><a href="{{ route('login') }}">{{ __('public.contact.existing_link') }} <span aria-hidden="true">↗</span></a></div>
-                    <div class="br-contact-aside-note"><span>BR.</span><p>{{ app()->getLocale() === 'ar' ? 'كل محادثة تبدأ بفهم احتياج نشاطك.' : 'Every good conversation starts by understanding your business.' }}</p></div>
+                    <div class="br-contact-aside-card"><p class="br-section-kicker">{{ __('public.contact.existing_eyebrow') }}</p><h3>{{ __('public.contact.existing_title') }}</h3><p>{{ __('public.contact.existing_text') }}</p><a href="{{ route('login') }}">{{ __('public.contact.existing_link') }} <span aria-hidden="true">↗</span></a></div>
                 </aside>
             </div>
         </section>
