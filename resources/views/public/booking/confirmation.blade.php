@@ -57,10 +57,15 @@
 
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261202-1">
+    @if (app()->getLocale() === 'ar')
+        <link rel="preload" href="{{ asset('fonts/alexandria-arabic.woff2') }}?v=20261202-2" as="font" type="font/woff2" crossorigin>
+        <link rel="stylesheet" href="{{ asset('css/bookresa-arabic-font.css') }}?v=20261202-2">
+    @endif
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-white">
-    <main class="mx-auto flex min-h-screen max-w-3xl items-center px-4 py-10 sm:px-6">
-        <section class="w-full rounded-[2rem] border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:p-10">
+<body class="br-booking-page br-booking-confirmation min-h-screen bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-white">
+    <main class="br-confirmation-main mx-auto flex min-h-screen max-w-3xl items-center px-4 py-10 sm:px-6">
+        <section class="br-confirmation-card w-full rounded-[2rem] border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:p-10">
             <div class="flex items-center justify-between gap-3">
                 <a href="{{ route('public.booking.canonical.show', $tenant->slug) }}" class="flex items-center gap-2.5">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-sm font-extrabold text-white">B</span>
