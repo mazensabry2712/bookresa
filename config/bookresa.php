@@ -20,7 +20,7 @@ return [
         'ar',
     ],
 
-    'default_locale' => env('BOOKRESA_DEFAULT_LOCALE', 'en'),
+    'default_locale' => env('BOOKRESA_DEFAULT_LOCALE', 'ar'),
 
     'fallback_locale' => env('BOOKRESA_FALLBACK_LOCALE', 'en'),
 
