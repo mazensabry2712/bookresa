@@ -21,6 +21,23 @@ beforeEach(function (): void {
 
 afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v5'));
 
+test('Arabic is the default public language while English remains selectable', function (): void {
+    config()->set('app.locale', 'ar');
+    config()->set('bookresa.default_locale', 'ar');
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('lang="ar"', false)
+        ->assertSee('dir="rtl"', false)
+        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.');
+
+    $this->get(route('home', ['locale' => 'en']))
+        ->assertOk()
+        ->assertSee('lang="en"', false)
+        ->assertSee('dir="ltr"', false)
+        ->assertSee('Online appointment booking, organised around your business.');
+});
+
 test('marketing homepage identifies BookResa in English and Arabic', function (): void {
     $this->get(route('home', ['locale' => 'en']))
         ->assertOk()
