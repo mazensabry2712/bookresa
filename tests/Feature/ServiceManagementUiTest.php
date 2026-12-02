@@ -85,11 +85,36 @@ test('owner can search and filter services and see assigned staff count', functi
         ]))
         ->assertOk()
         ->assertSee('Consultation')
-        ->assertSee('id="service-form"', false)
-        ->assertSee('2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]', false)
-        ->assertSee('dir="ltr"', false)
+        ->assertDontSee('id="service-form"', false)
+        ->assertSee('create=1#service-form', false)
+        ->assertDontSee('name="name_en"', false)
         ->assertDontSee('Follow Up')
         ->assertSee('1 assigned staff member');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('services.index', [
+            'tenant' => $tenant->slug,
+            'create' => 1,
+        ]))
+        ->assertOk()
+        ->assertSee('id="service-form"', false)
+        ->assertSee('id="service-form-title"', false)
+        ->assertSee('scroll-margin-top: 5.5rem;', false)
+        ->assertSee('2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]', false)
+        ->assertSee('dir="ltr"', false)
+        ->assertSee(__('app.service_ui.create_service'))
+        ->assertSee(__('app.cancel'));
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('services.index', [
+            'tenant' => $tenant->slug,
+            'edit' => $consultation->id,
+        ]))
+        ->assertOk()
+        ->assertSee('id="service-form"', false)
+        ->assertSee(__('app.service_ui.edit_service'));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
