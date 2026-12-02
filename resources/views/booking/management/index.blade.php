@@ -92,15 +92,15 @@
 
         <section class="br-panel p-4 sm:p-5">
             <form method="GET" class="space-y-4">
-                <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-8">
-                    <label class="lg:col-span-2">
+                <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
+                    <label class="min-w-0 sm:col-span-2 2xl:col-span-2">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.search') }}</span>
-                        <input name="search" value="{{ request('search') }}"
+                        <input type="search" name="search" value="{{ request('search') }}" autocomplete="off" enterkeyhint="search"
                                placeholder="{{ __('app.booking_ui.search_placeholder') }}"
                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.status') }}</span>
                         <select name="status" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                             <option value="">{{ __('app.booking_ui.all_statuses') }}</option>
@@ -112,7 +112,7 @@
                         </select>
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.service') }}</span>
                         <select name="service_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                             <option value="">{{ __('app.booking_ui.all_services') }}</option>
@@ -122,7 +122,7 @@
                         </select>
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.payment') }}</span>
                         <select name="payment_status" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                             <option value="">{{ __('app.booking_ui.all_payment_statuses') }}</option>
@@ -133,7 +133,7 @@
                         </select>
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.staff') }}</span>
                         <select name="staff_id" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                             <option value="">{{ __('app.booking_ui.all_staff') }}</option>
@@ -143,13 +143,13 @@
                         </select>
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.from') }}</span>
                         <input type="date" name="from_date" value="{{ request('from_date') }}"
                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                     </label>
 
-                    <label>
+                    <label class="min-w-0">
                         <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.booking_ui.to') }}</span>
                         <input type="date" name="to_date" value="{{ request('to_date') }}"
                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -169,7 +169,7 @@
         </section>
 
         <section class="br-panel overflow-hidden">
-            <div class="hidden overflow-x-auto md:block">
+            <div class="hidden overflow-x-auto 2xl:block">
                 <table class="min-w-full text-sm">
                     <thead class="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60">
                         <tr class="text-start text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
@@ -222,15 +222,15 @@
                 </table>
             </div>
 
-            <div class="divide-y divide-slate-200 md:hidden dark:divide-slate-800">
+            <div class="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 2xl:hidden">
                 @forelse ($bookings as $booking)
                     @php
                         $status = $booking->status->value;
                         $paymentStatus = $booking->payment_status->value;
                     @endphp
-                    <a href="{{ route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" class="block p-4 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
+                    <a href="{{ route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" aria-label="{{ __('app.booking_ui.view') }} {{ $booking->booking_reference }}" class="group block min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-800 dark:focus-visible:ring-offset-slate-950 sm:p-5">
                         <div class="flex items-start justify-between gap-3">
-                            <div>
+                            <div class="min-w-0 flex-1">
                                 <p class="font-mono text-xs font-bold text-slate-500">{{ $booking->booking_reference }}</p>
                                 <h3 class="mt-1 font-bold text-slate-950 dark:text-white">{{ $booking->customer?->name ?? '—' }}</h3>
                                 <p class="mt-0.5 text-xs text-slate-500">{{ $booking->customer?->phone ?? $booking->customer?->email ?? '—' }}</p>
