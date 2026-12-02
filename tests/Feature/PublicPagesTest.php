@@ -20,12 +20,33 @@ afterEach(function (): void {
 });
 
 test('public product and company pages render in English and Arabic', function (): void {
-    $this->get(route('about'))->assertOk()->assertSee('About BookResa')->assertSee('One system for customer bookings and staff schedules.');
-    $this->get(route('features'))->assertOk()->assertSee('Bookings, services and staff schedules in one place.');
-    $this->get(route('solutions'))->assertOk()->assertSee('Online booking for clinics, salons and barbers.');
-    $this->get(route('about').'?locale=ar')->assertOk()->assertSee('dir="rtl"', false)->assertSee('نظام واحد لإدارة حجوزات العملاء وجداول الفريق.');
-    $this->get(route('features').'?locale=ar')->assertOk()->assertSee('الحجوزات والخدمات وجداول الفريق في مكان واحد.');
-    $this->get(route('solutions').'?locale=ar')->assertOk()->assertSee('حجز إلكتروني للعيادات والصالونات والحلاقين.');
+    $this->get(route('about'))
+        ->assertOk()
+        ->assertSee('About BookResa')
+        ->assertSee('One system for customer bookings and staff schedules.')
+        ->assertDontSee('br-hero-art', false)
+        ->assertDontSee('br-art-floating-note', false);
+    $this->get(route('features'))
+        ->assertOk()
+        ->assertSee('Bookings, services and staff schedules in one place.')
+        ->assertDontSee('br-art-dashboard', false);
+    $this->get(route('solutions'))
+        ->assertOk()
+        ->assertSee('Online booking for clinics, salons and barbers.')
+        ->assertDontSee('br-art-calendar', false);
+    $this->get(route('about').'?locale=ar')
+        ->assertOk()
+        ->assertSee('dir="rtl"', false)
+        ->assertSee('نظام واحد لإدارة حجوزات العملاء وجداول الفريق.')
+        ->assertDontSee('br-art-window', false);
+    $this->get(route('features').'?locale=ar')
+        ->assertOk()
+        ->assertSee('الحجوزات والخدمات وجداول الفريق في مكان واحد.')
+        ->assertDontSee('br-art-dashboard', false);
+    $this->get(route('solutions').'?locale=ar')
+        ->assertOk()
+        ->assertSee('حجز إلكتروني للعيادات والصالونات والحلاقين.')
+        ->assertDontSee('br-art-calendar', false);
 });
 
 test('public pricing displays only active plans and their configured values', function (): void {
@@ -70,7 +91,8 @@ test('contact form sends a validated message to the configured support inbox', f
     Cache::forget('bookresa.platform_settings');
     Notification::fake();
 
-    $this->get(route('contact'))->assertOk()->assertSee('Send a message to the team')->assertSee('contact-message', false);
+    $this->get(route('contact'))->assertOk()->assertSee('Send a message to the team')->assertSee('contact-message', false)
+        ->assertDontSee('br-art-conversation', false);
     $this->post(route('contact.store'), [
         'name' => 'Alex Morgan',
         'email' => 'alex@example.test',
