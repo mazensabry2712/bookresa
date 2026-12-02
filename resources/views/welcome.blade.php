@@ -507,17 +507,11 @@
 
     .br-window-brand { display: flex; align-items: center; gap: 9px; font-size: 11px; font-weight: 900; color: #1a2742; }
 
-    .br-window-live { display: inline-flex; align-items: center; gap: 6px; color: #7d8797; font-size: 9px; font-weight: 800; }
-    .br-window-live::before { width: 6px; height: 6px; border-radius: 50%; background: #22b78a; content: ""; }
-
     .br-window-body { display: grid; grid-template-columns: 126px minmax(0, 1fr); min-height: 380px; }
     .br-window-content { min-width: 0; padding: 21px 19px; background: #fff; }
     .br-window-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .br-window-title { color: #1b2740; font-size: 15px; font-weight: 900; letter-spacing: -.03em; }
     .br-window-subtitle { margin-top: 4px; color: #929bad; font-size: 9px; }
-    .br-window-date { border: 1px solid #e9edf4; border-radius: 8px; padding: 7px 9px; color: #69758b; font-size: 8px; font-weight: 800; }
-    .br-window-stat-label { display: block; min-height: 24px; color: #8993a5; font-size: 8px; font-weight: 700; line-height: 1.5; }
-    .br-window-stat-value { display: block; margin-top: 5px; color: #1b2740; font-size: 21px; font-weight: 900; letter-spacing: -.06em; }
     .br-window-agenda { margin-top: 16px; overflow: hidden; border: 1px solid #edf0f5; border-radius: 11px; }
     .br-window-agenda-head { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #edf0f5; padding: 11px 13px; color: #27334c; font-size: 9px; font-weight: 900; }
     .br-window-agenda-head span:last-child { color: #8b95a7; font-weight: 700; }
@@ -526,27 +520,6 @@
     .br-agenda-time { width: 37px; flex: 0 0 auto; color: #6565e9; font-size: 9px; font-weight: 900; }
     .br-agenda-name { min-width: 0; overflow: hidden; color: #35415a; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
     .br-agenda-status { margin-inline-start: auto; flex: 0 0 auto; color: #139775; font-size: 8px; font-weight: 800; }
-
-    .br-hero-bottom {
-        position: relative;
-        border-top: 1px solid rgba(255,255,255,.10);
-        background: rgba(7, 15, 29, .24);
-    }
-
-    .br-hero-bottom-inner {
-        width: min(100% - 48px, 1280px);
-        min-height: 86px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        margin-inline: auto;
-    }
-
-    .br-hero-bottom-label { color: #8795ad; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-    .br-hero-bottom-items { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 34px; color: #d9e0eb; font-size: 12px; font-weight: 800; }
-    .br-hero-bottom-items span { display: inline-flex; align-items: center; gap: 9px; }
-    .br-hero-bottom-items span::before { width: 5px; height: 5px; border-radius: 50%; background: var(--br-coral); content: ""; }
 
     .br-section { padding-block: clamp(76px, 8vw, 112px); }
     .br-section-heading { max-width: 690px; }
@@ -709,11 +682,6 @@
         .br-window { border-radius: 16px; }
         .br-window-body { grid-template-columns: 1fr; min-height: 0; }
         .br-window-content { padding: 15px 12px; }
-        .br-window-stat-label { min-height: auto; }
-        .br-window-stat-value { font-size: 19px; }
-        .br-hero-bottom-inner { width: min(100% - 32px, 1280px); min-height: auto; display: block; padding-block: 18px; }
-        .br-hero-bottom-label { display: block; margin-bottom: 12px; font-size: 9px; }
-        .br-hero-bottom-items { gap: 10px 18px; font-size: 10px; }
         .br-section { padding-block: 65px; }
         .br-section-title { font-size: 32px; }
         .br-section-description { font-size: 13px; }
