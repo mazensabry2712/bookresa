@@ -92,6 +92,7 @@
         :robots="$services->isNotEmpty() ? 'index,follow' : 'noindex,follow'"
         :json-ld="$jsonLd"
     />
+    @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
