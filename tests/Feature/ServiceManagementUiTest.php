@@ -85,6 +85,9 @@ test('owner can search and filter services and see assigned staff count', functi
         ]))
         ->assertOk()
         ->assertSee('Consultation')
+        ->assertSee('id="service-form"', false)
+        ->assertSee('2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]', false)
+        ->assertSee('dir="ltr"', false)
         ->assertDontSee('Follow Up')
         ->assertSee('1 assigned staff member');
 
@@ -97,6 +100,37 @@ test('owner can search and filter services and see assigned staff count', functi
         ->assertOk()
         ->assertSee('Follow Up')
         ->assertDontSee('Consultation');
+});
+
+
+test('service catalog respects view-only permissions and hides management controls', function (): void {
+    [$owner, $tenant] = serviceWorkspaceOwner();
+    serviceUiService('View-only consultation');
+
+    $viewer = User::factory()->create([
+        'name' => 'Service Viewer',
+        'email' => 'service-viewer@example.com',
+    ]);
+
+    app(AddStaffMember::class)->handle($viewer, 'staff', [
+        'display_name' => 'Service Viewer',
+    ]);
+
+    setPermissionsTeamId($tenant->id);
+    $viewer->givePermissionTo('services.view');
+    setPermissionsTeamId(null);
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('services.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('View-only consultation')
+        ->assertSee(__('app.service_ui.view_only'))
+        ->assertDontSee('id="service-form"', false)
+        ->assertDontSee('href="#service-form"', false)
+        ->assertDontSee(__('app.service_ui.create_service'))
+        ->assertDontSee(__('app.service_ui.edit'))
+        ->assertDontSee(__('app.service_ui.delete'));
 });
 
 test('service list paginates large service lists', function (): void {
