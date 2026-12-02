@@ -32,7 +32,17 @@
         $templateClose = old('bulk_hours.closes_at', $defaultTemplateHours ? substr((string) data_get($defaultTemplateHours, 'closes_at'), 0, 5) : '17:00');
         $selectedBulkStaffIds = collect(old('staff_ids', []))->map(fn ($id) => (string) $id)->all();
         $businessHoursOld = old('schedule_form') === 'business';
-        $activeSchedulePanel = $openBusinessHours > 0 && $staffMembers->isNotEmpty() ? 'staff-schedule' : 'business-hours';
+        $requestedSchedulePanel = (string) $request->query('panel', '');
+        $activeSchedulePanel = match (old('schedule_form')) {
+            'business' => 'business-hours',
+            'business-exceptions' => 'business-exceptions',
+            'staff', 'bulk', 'staff-exceptions' => 'staff-schedule',
+            default => in_array($requestedSchedulePanel, ['business-hours', 'business-exceptions', 'staff-schedule'], true)
+                ? $requestedSchedulePanel
+                : ($openBusinessHours > 0 && $staffMembers->isNotEmpty() ? 'staff-schedule' : 'business-hours'),
+        };
+        $staffExceptionsOpen = old('schedule_form') === 'staff-exceptions'
+            || $request->boolean('staff_exceptions');
     @endphp
 
     <div class="space-y-6">
@@ -202,7 +212,7 @@
                 </span>
                 <svg class="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
             </summary>
-            <div class="space-y-4 border-t border-slate-200 p-4 sm:p-5 dark:border-slate-800">
+            <div class="grid gap-4 border-t border-slate-200 p-4 sm:p-5 xl:grid-cols-2 2xl:grid-cols-3 dark:border-slate-800">
             <article class="br-panel p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
@@ -218,6 +228,7 @@
                         <summary class="cursor-pointer text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.add_break') }}</summary>
 <form method="POST" action="{{ route('scheduling.breaks.store', ['tenant' => $tenant->slug]) }}" class="mt-5 space-y-3">
                         @csrf
+                        <input type="hidden" name="schedule_form" value="business-exceptions">
                         <label class="block text-xs font-semibold text-slate-500">
                             <span class="mb-1.5 block">{{ __('app.scheduling_ui.day_of_week') }}</span>
                             <select name="day_of_week" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -226,7 +237,7 @@
                                 @endforeach
                             </select>
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid gap-3 sm:grid-cols-2">
                             <label class="block text-xs font-semibold text-slate-500">
                                 <span class="mb-1.5 block">{{ __('app.scheduling_ui.starts_at') }}</span>
                                 <input type="time" name="starts_at" required value="{{ old('starts_at') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -259,6 +270,7 @@
                             @can('settings.manage')
                                 <form method="POST" action="{{ route('scheduling.breaks.destroy', ['tenant' => $tenant->slug, 'break' => $break]) }}">
                                     @csrf
+                                    <input type="hidden" name="schedule_form" value="business-exceptions">
                                     @method('DELETE')
                                     <button type="submit" class="shrink-0 text-xs font-bold text-rose-700 hover:underline dark:text-rose-300">{{ __('app.scheduling_ui.remove') }}</button>
                                 </form>
@@ -287,6 +299,7 @@
                         <summary class="cursor-pointer text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.save_holiday') }}</summary>
 <form method="POST" action="{{ route('scheduling.holidays.store', ['tenant' => $tenant->slug]) }}" class="mt-5 space-y-3">
                         @csrf
+                        <input type="hidden" name="schedule_form" value="business-exceptions">
                         <label class="block text-xs font-semibold text-slate-500">
                             <span class="mb-1.5 block">{{ __('app.scheduling_ui.holiday_date') }}</span>
                             <input type="date" name="holiday_date" required min="{{ $today }}" value="{{ old('holiday_date', $today) }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -311,6 +324,7 @@
                             @can('settings.manage')
                                 <form method="POST" action="{{ route('scheduling.holidays.destroy', ['tenant' => $tenant->slug, 'holiday' => $holiday]) }}">
                                     @csrf
+                                    <input type="hidden" name="schedule_form" value="business-exceptions">
                                     @method('DELETE')
                                     <button type="submit" class="shrink-0 text-xs font-bold text-rose-700 hover:underline dark:text-rose-300">{{ __('app.scheduling_ui.remove') }}</button>
                                 </form>
@@ -339,11 +353,12 @@
                         <summary class="cursor-pointer text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.save_special_hours') }}</summary>
 <form method="POST" action="{{ route('scheduling.special-hours.store', ['tenant' => $tenant->slug]) }}" data-special-hours-form class="mt-5 space-y-3">
                         @csrf
+                        <input type="hidden" name="schedule_form" value="business-exceptions">
                         <label class="block text-xs font-semibold text-slate-500">
                             <span class="mb-1.5 block">{{ __('app.scheduling_ui.work_date') }}</span>
                             <input type="date" name="work_date" required min="{{ $today }}" value="{{ old('work_date', $today) }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
                         </label>
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid gap-3 sm:grid-cols-2">
                             <label class="block text-xs font-semibold text-slate-500">
                                 <span class="mb-1.5 block">{{ __('app.scheduling_ui.opens') }}</span>
                                 <input data-special-time type="time" name="opens_at" value="{{ old('opens_at') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -380,6 +395,7 @@
                             @can('settings.manage')
                                 <form method="POST" action="{{ route('scheduling.special-hours.destroy', ['tenant' => $tenant->slug, 'specialWorkingHour' => $special]) }}">
                                     @csrf
+                                    <input type="hidden" name="schedule_form" value="business-exceptions">
                                     @method('DELETE')
                                     <button type="submit" class="shrink-0 text-xs font-bold text-rose-700 hover:underline dark:text-rose-300">{{ __('app.scheduling_ui.remove') }}</button>
                                 </form>
@@ -635,7 +651,7 @@
                     @endif
                 </section>
 
-                <details class="m-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                <details class="m-4 rounded-xl border border-slate-200 dark:border-slate-800" @if ($staffExceptionsOpen) open @endif>
                     <summary class="cursor-pointer px-4 py-3 text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.manage_staff_exceptions_title') }}</summary>
                     <div class="border-t border-slate-200 dark:border-slate-800">
                         <div class="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-5">
@@ -660,7 +676,7 @@
                         <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.scheduling_ui.staff_exceptions_help') }}</p>
                     </div>
 
-                    <div class="mt-7 grid gap-5 lg:grid-cols-2">
+                    <div class="mt-7 grid gap-5 xl:grid-cols-2">
                         <article class="rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
                             <div class="flex items-start justify-between gap-4">
                                 <div>
@@ -675,7 +691,8 @@
                         <summary class="cursor-pointer text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.add_day_off') }}</summary>
 <form method="POST" action="{{ route('scheduling.staff-days-off.store', ['tenant' => $tenant->slug, 'staff' => $selectedStaff]) }}" class="mt-5 space-y-3">
                                     @csrf
-                                    <div class="grid grid-cols-2 gap-3">
+                                    <input type="hidden" name="schedule_form" value="staff-exceptions">
+                                    <div class="grid gap-3 sm:grid-cols-2">
                                         <label class="block text-xs font-semibold text-slate-500">
                                             <span class="mb-1.5 block">{{ __('app.scheduling_ui.starts_on') }}</span>
                                             <input type="date" name="starts_on" required min="{{ $today }}" value="{{ old('starts_on') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -702,6 +719,7 @@
                                         @can('settings.manage')
                                             <form method="POST" action="{{ route('scheduling.staff-days-off.destroy', ['tenant' => $tenant->slug, 'staff' => $selectedStaff, 'dayOff' => $dayOff]) }}">
                                                 @csrf
+                                                <input type="hidden" name="schedule_form" value="staff-exceptions">
                                                 @method('DELETE')
                                                 <button type="submit" class="text-xs font-bold text-rose-700 hover:underline dark:text-rose-300">{{ __('app.scheduling_ui.remove') }}</button>
                                             </form>
@@ -727,11 +745,12 @@
                         <summary class="cursor-pointer text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('app.scheduling_ui.add_availability') }}</summary>
 <form method="POST" action="{{ route('scheduling.staff-availability.store', ['tenant' => $tenant->slug, 'staff' => $selectedStaff]) }}" class="mt-5 space-y-3">
                                     @csrf
+                                    <input type="hidden" name="schedule_form" value="staff-exceptions">
                                     <label class="block text-xs font-semibold text-slate-500">
                                         <span class="mb-1.5 block">{{ __('app.scheduling_ui.available_date') }}</span>
                                         <input type="date" name="available_date" required min="{{ $today }}" value="{{ old('available_date') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
                                     </label>
-                                    <div class="grid grid-cols-2 gap-3">
+                                    <div class="grid gap-3 sm:grid-cols-2">
                                         <label class="block text-xs font-semibold text-slate-500">
                                             <span class="mb-1.5 block">{{ __('app.scheduling_ui.starts_at') }}</span>
                                             <input type="time" name="starts_at" required value="{{ old('starts_at') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -757,6 +776,7 @@
                                         @can('settings.manage')
                                             <form method="POST" action="{{ route('scheduling.staff-availability.destroy', ['tenant' => $tenant->slug, 'staff' => $selectedStaff, 'availability' => $availability]) }}">
                                                 @csrf
+                                                <input type="hidden" name="schedule_form" value="staff-exceptions">
                                                 @method('DELETE')
                                                 <button type="submit" class="text-xs font-bold text-rose-700 hover:underline dark:text-rose-300">{{ __('app.scheduling_ui.remove') }}</button>
                                             </form>
