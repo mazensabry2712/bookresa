@@ -760,7 +760,7 @@
 @endpush
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-home.css') }}?v=20261202-2">
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-home.css') }}?v=20261202-3">
 @endpush
 
 @section('content')
