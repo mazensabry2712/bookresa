@@ -101,7 +101,7 @@
                 @if ($isCreating)
                     <div class="mb-6">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.staff_ui.new_member') }}</p>
-                        <h3 id="staff-form-title" class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ __('app.staff_ui.add_staff_member') }}</h3>
+                        <h3 id="staff-form-title" class="sr-only">{{ __('app.staff_ui.add_staff_member') }}</h3>
                     </div>
 
                     <form method="POST"
@@ -474,9 +474,6 @@
                                 @endcan
                             </div>
 
-                            @if (! $canManageStaff)
-                                <p class="mt-4 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-500 dark:border-slate-800">{{ __('app.staff_ui.view_only') }}</p>
-                            @endif
                         </article>
                     @empty
                         <div class="px-5 py-12">
