@@ -3,6 +3,9 @@ const locale = document.documentElement.lang;
 document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
 
 const supportedThemes = ['light', 'dark', 'system'];
+const themeMediaQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
 
 const getStoredTheme = () => {
     try {
@@ -15,15 +18,6 @@ const getStoredTheme = () => {
 const storedTheme = getStoredTheme();
 const theme = supportedThemes.includes(storedTheme ?? '') ? storedTheme : 'system';
 
-const applyTheme = (nextTheme) => {
-    const shouldUseDark =
-        nextTheme === 'dark' ||
-        (nextTheme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-    document.documentElement.classList.toggle('dark', shouldUseDark);
-    document.documentElement.dataset.theme = nextTheme;
-};
-
 const syncThemeButtons = () => {
     document.querySelectorAll('[data-bookresa-theme]').forEach((button) => {
         const active = button.dataset.bookresaTheme === document.documentElement.dataset.theme;
@@ -35,6 +29,17 @@ const syncThemeButtons = () => {
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
         button.querySelector('[data-bookresa-theme-selected]')?.classList.toggle('hidden', !active);
     });
+};
+
+const applyTheme = (nextTheme) => {
+    const selectedTheme = supportedThemes.includes(nextTheme) ? nextTheme : 'system';
+    const shouldUseDark = selectedTheme === 'dark'
+        || (selectedTheme === 'system' && themeMediaQuery?.matches === true);
+    const root = document.documentElement;
+
+    root.classList.toggle('dark', shouldUseDark);
+    root.dataset.theme = selectedTheme;
+    root.style.colorScheme = shouldUseDark ? 'dark' : 'light';
 };
 
 applyTheme(theme);
@@ -58,21 +63,50 @@ window.BookResaTheme = {
     },
 };
 
+// Delegate theme selection so every theme control uses the same project-wide handler,
+// including controls rendered after the initial page load.
+document.addEventListener('click', (event) => {
+    const target = event.target;
+    const button = target instanceof Element ? target.closest('[data-bookresa-theme]') : null;
+
+    if (!button) {
+        return;
+    }
+
+    event.preventDefault();
+    window.BookResaTheme.set(button.dataset.bookresaTheme);
+});
+
+window.addEventListener('storage', (event) => {
+    if (event.key !== 'bookresa-theme') {
+        return;
+    }
+
+    const nextTheme = supportedThemes.includes(event.newValue ?? '') ? event.newValue : 'system';
+
+    applyTheme(nextTheme);
+    syncThemeButtons();
+});
+
 const setupTheme = () => {
     syncThemeButtons();
 
-    document.querySelectorAll('[data-bookresa-theme]').forEach((button) => {
-        button.addEventListener('click', () => {
-            window.BookResaTheme.set(button.dataset.bookresaTheme);
-        });
-    });
+    if (!themeMediaQuery) {
+        return;
+    }
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    const syncSystemTheme = () => {
         if (window.BookResaTheme.current() === 'system') {
             applyTheme('system');
             syncThemeButtons();
         }
-    });
+    };
+
+    if (typeof themeMediaQuery.addEventListener === 'function') {
+        themeMediaQuery.addEventListener('change', syncSystemTheme);
+    } else if (typeof themeMediaQuery.addListener === 'function') {
+        themeMediaQuery.addListener(syncSystemTheme);
+    }
 };
 
 const setupSidebar = () => {
