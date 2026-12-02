@@ -4,9 +4,9 @@
     $isArabic = app()->getLocale() === 'ar';
     $weekdayLabels = $isArabic ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     $appointments = [
-        ['09:00', __('app.home_ui.preview_service_1'), __('app.dashboard_ui.status_confirmed')],
-        ['11:30', __('app.home_ui.preview_service_2'), __('app.dashboard_ui.status_confirmed')],
-        ['14:00', __('app.home_ui.preview_service_3'), __('app.dashboard_ui.status_confirmed')],
+        ['09:00', __('app.home_ui.preview_service_1'), __('app.home_ui.preview_available')],
+        ['11:30', __('app.home_ui.preview_service_2'), __('app.home_ui.preview_available')],
+        ['14:00', __('app.home_ui.preview_service_3'), __('app.home_ui.preview_available')],
     ];
     $features = [
         [__('app.home_ui.feature_bookings_title'), __('app.home_ui.feature_bookings_text'), 'calendar'],
@@ -921,23 +921,23 @@
             <div class="br-hero-stage" aria-label="{{ __('app.home_ui.product_preview') }}">
                 <div class="br-window">
                     <div class="br-window-topbar">
-                        <div class="br-window-brand"><img src="{{ asset('icondark.png') }}" alt="" width="28" height="28" class="br-window-mark-image"> BookResa <span class="br-window-live">{{ __('app.home_ui.preview_demo_label') }}</span></div>
-                        <span class="br-window-date">{{ __('app.dashboard_ui.today') }}</span>
+                        <div class="br-window-brand"><img src="{{ asset('icondark.png') }}" alt="" width="28" height="28" class="br-window-mark-image"> BookResa <span class="br-window-caption">{{ __('app.home_ui.preview_demo_label') }}</span></div>
+                        <span class="br-window-date">{{ __('app.home_ui.preview_demo_label') }}</span>
                     </div>
                     <div class="br-window-body">
                         <div class="br-window-content br-window-schedule">
                             <div class="br-window-title-row">
                                 <div>
                                     <p class="br-window-title">{{ __('app.home_ui.preview_schedule_title') }}</p>
-                                    <p class="br-window-subtitle">{{ __('app.dashboard_ui.today') }} · BookResa</p>
+                                    <p class="br-window-subtitle">{{ __('app.home_ui.preview_schedule_subtitle') }}</p>
                                 </div>
                                 <span class="br-window-date">{{ __('app.home_ui.preview_demo_label') }}</span>
                             </div>
 
                             <div class="br-window-agenda">
                                 <div class="br-window-agenda-head">
-                                    <span>{{ __('app.dashboard_ui.upcoming') }}</span>
-                                    <span>{{ $isArabic ? 'جدول اليوم' : 'Today’s schedule' }}</span>
+                                    <span>{{ __('app.home_ui.preview_availability_title') }}</span>
+                                    <span>{{ __('app.home_ui.preview_demo_label') }}</span>
                                 </div>
                                 @foreach ($appointments as $appointment)
                                     <div class="br-agenda-row">
