@@ -136,6 +136,10 @@ test('authorized user can open the monthly calendar', function (): void {
         ->assertSee('10:00')
         ->assertSee('Consultation')
         ->assertSee('br-direction-arrow')
+        ->assertSee('br-calendar-month-compact', false)
+        ->assertSee('br-calendar-month-desktop', false)
+        ->assertSee('data-calendar-period-bookings', false)
+        ->assertSee('mobile_month_hint')
         ->assertDontSee('href="'.route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]).'"', false);
 });
 
@@ -156,7 +160,9 @@ test('calendar day view renders the booking for its local start date', function 
         ->assertViewHas('bookingsByDate', fn ($bookingsByDate): bool => $bookingsByDate->has('2026-09-28'))
         ->assertSee('BR-CAL-DAY')
         ->assertSee('Calendar Customer')
-        ->assertSee('10:00');
+        ->assertSee('10:00')
+        ->assertSee('br-calendar-week-compact', false)
+        ->assertSee('br-calendar-week-desktop', false);
 });
 
 test('calendar week view renders bookings for local dates in the week', function (): void {
