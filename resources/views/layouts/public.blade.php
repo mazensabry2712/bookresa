@@ -81,6 +81,7 @@
             request()->routeIs('solutions') => __('public.nav.solutions'),
             request()->routeIs('about') => __('public.nav.about'),
             request()->routeIs('contact') => __('public.nav.contact'),
+            request()->routeIs('faq') => __('public.nav.faq'),
             default => null,
         };
 
@@ -125,7 +126,7 @@
     @endif
     @stack('styles')
 </head>
-<body class="br-public-page min-h-screen antialiased {{ request()->routeIs('home') ? 'br-home-page' : '' }} {{ request()->routeIs('about', 'features', 'pricing', 'solutions', 'contact') ? 'br-marketing-page' : '' }}">
+<body class="br-public-page min-h-screen antialiased {{ request()->routeIs('home') ? 'br-home-page' : '' }} {{ request()->routeIs('about', 'features', 'pricing', 'solutions', 'contact', 'faq') ? 'br-marketing-page' : '' }}">
     <header class="br-site-header sticky top-0 z-50">
         <div class="br-header-inner">
             <a href="{{ route('home') }}" class="br-site-brand" aria-label="BookResa">
@@ -140,7 +141,7 @@
                 <a href="{{ route('solutions', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('solutions') ? 'page' : 'false' }}">{{ __('public.nav.solutions') }}</a>
                 <a href="{{ route('about', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('about') ? 'page' : 'false' }}">{{ __('public.nav.about') }}</a>
                 <a href="{{ route('contact', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('contact') ? 'page' : 'false' }}">{{ __('public.nav.contact') }}</a>
-                <a href="{{ route('home', ['locale' => app()->getLocale()]) }}#faq">{{ __('public.nav.faq') }}</a>
+                <a href="{{ route('faq', ['locale' => app()->getLocale()]) }}" aria-current="{{ request()->routeIs('faq') ? 'page' : 'false' }}">{{ __('public.nav.faq') }}</a>
             </nav>
 
             <div class="br-header-actions hidden lg:flex">
@@ -212,7 +213,7 @@
                 <a href="{{ route('pricing', ['locale' => app()->getLocale()]) }}">{{ __('public.nav.pricing') }}</a>
                 <a href="{{ route('solutions', ['locale' => app()->getLocale()]) }}">{{ __('public.nav.solutions') }}</a>
                 <a href="{{ route('home') }}#how-it-works">{{ __('app.home_ui.how_it_works') }}</a>
-                <a href="{{ route('home') }}#faq">{{ __('public.nav.faq') }}</a>
+                <a href="{{ route('faq', ['locale' => app()->getLocale()]) }}">{{ __('public.nav.faq') }}</a>
             </div>
             <div class="br-footer-group">
                 <h2>{{ __('public.footer.company') }}</h2>
