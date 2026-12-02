@@ -1540,3 +1540,253 @@ body.br-home-page .br-faq-item summary {
         scroll-behavior: auto !important;
     }
 }
+
+
+/* BookResa restrained premium finish — practical, calm, product-led. */
+body.br-home-page .br-hero {
+    background: #f6f7fa;
+    color: #1e2a44;
+}
+
+.dark body.br-home-page .br-hero {
+    background: #0e1728;
+    color: #f3f6fc;
+}
+
+body.br-home-page .br-hero::before,
+body.br-home-page .br-hero::after {
+    display: none !important;
+    content: none !important;
+}
+
+body.br-home-page .br-hero-grid {
+    gap: clamp(32px, 4.5vw, 64px);
+    padding-block: clamp(56px, 6vw, 82px) 54px;
+}
+
+body.br-home-page .br-hero h1 {
+    max-width: 620px;
+    font-size: clamp(38px, 3.9vw, 58px);
+    letter-spacing: -.02em;
+    line-height: 1.2;
+}
+
+[dir="rtl"] body.br-home-page .br-hero h1 {
+    line-height: 1.42;
+    letter-spacing: 0;
+}
+
+body.br-home-page .br-window {
+    border: 1px solid #e1e6ee;
+    border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(30, 42, 68, .07);
+}
+
+.dark body.br-home-page .br-window {
+    border-color: #2a3850;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+}
+
+body.br-home-page .br-window-topbar {
+    min-height: 54px;
+    border-bottom: 1px solid #e8ecf2;
+    padding-inline: 17px;
+}
+
+body.br-home-page .br-window-content {
+    padding: clamp(18px, 2.2vw, 25px);
+}
+
+body.br-home-page .br-window-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+body.br-home-page .br-window-agenda {
+    border-radius: 10px;
+}
+
+body.br-home-page .br-agenda-row {
+    min-height: 54px;
+}
+
+body.br-home-page .br-agenda-status {
+    border-radius: 6px;
+    background: #edf7f3;
+    color: #16775d;
+    padding: 4px 8px;
+}
+
+body.br-home-page .br-workflow-card,
+body.br-home-page .br-feature-card {
+    min-height: 0;
+    border: 1px solid var(--br-line);
+    border-radius: 14px;
+    box-shadow: none;
+    transition: border-color .15s ease;
+}
+
+body.br-home-page .br-workflow-card:hover,
+body.br-home-page .br-feature-card:hover {
+    transform: none;
+    border-color: rgba(99, 102, 241, .38);
+    box-shadow: none;
+}
+
+body.br-home-page .br-workflow-number,
+body.br-home-page .br-feature-icon {
+    border-radius: 9px;
+    background: rgba(99, 102, 241, .07);
+    color: #5558d8;
+}
+
+body.br-home-page .br-business-section {
+    background: #1e2a44;
+}
+
+body.br-home-page .br-business-section::before,
+body.br-home-page .br-business-section::after {
+    display: none !important;
+    content: none !important;
+}
+
+body.br-home-page .br-business-card {
+    min-height: 190px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .035);
+    backdrop-filter: none;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+body.br-home-page .br-business-card:hover {
+    transform: none;
+    border-color: rgba(255, 255, 255, .3);
+    background: rgba(255, 255, 255, .07);
+}
+
+body.br-home-page .br-business-symbol {
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #c7ccff;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .08em;
+}
+
+body.br-home-page .br-booking-step {
+    min-height: 54px;
+    border: 0;
+    border-bottom: 1px solid var(--br-line);
+    border-radius: 0;
+    padding: 10px 0;
+    background: transparent;
+}
+
+body.br-home-page .br-booking-step-number {
+    width: 29px;
+    height: 29px;
+    border: 1px solid var(--br-line);
+    border-radius: 8px;
+    background: transparent;
+}
+
+body.br-home-page .br-booking-preview {
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+body.br-home-page .br-booking-service {
+    border-radius: 9px;
+    background: rgba(99, 102, 241, .055);
+}
+
+body.br-home-page .br-booking-day,
+body.br-home-page .br-booking-time {
+    border-radius: 8px;
+}
+
+body.br-home-page .br-booking-day.is-selected {
+    border-color: #6366f1;
+    background: #6366f1;
+}
+
+body.br-home-page .br-booking-time.is-selected {
+    border-color: rgba(99, 102, 241, .35);
+    background: rgba(99, 102, 241, .08);
+    color: #5558d8;
+}
+
+body.br-home-page .br-trust-list {
+    gap: 0;
+    border-top: 1px solid var(--br-line);
+}
+
+body.br-home-page .br-trust-item {
+    min-height: 0;
+    border: 0;
+    border-bottom: 1px solid var(--br-line);
+    border-radius: 0;
+    padding: 16px 0;
+    background: transparent;
+}
+
+body.br-home-page .br-cta-section {
+    background: #1e2a44;
+}
+
+body.br-home-page .br-cta-section::before,
+body.br-home-page .br-cta-section::after {
+    display: none !important;
+    content: none !important;
+}
+
+body.br-home-page .br-faq-item {
+    border-radius: 0;
+}
+
+body.br-home-page .br-footer-note {
+    color: #6366f1;
+}
+
+@media (max-width: 640px) {
+    body.br-home-page .br-hero-grid {
+        gap: 24px;
+        padding-block: 42px 36px;
+    }
+
+    body.br-home-page .br-hero-stage {
+        padding: 8px 0 12px;
+    }
+
+    body.br-home-page .br-window {
+        border-radius: 12px;
+    }
+
+    body.br-home-page .br-workflow-card,
+    body.br-home-page .br-feature-card {
+        border-radius: 12px;
+        padding: 20px 18px;
+    }
+
+    body.br-home-page .br-business-card {
+        min-height: 0;
+        padding: 19px;
+    }
+
+    body.br-home-page .br-booking-preview {
+        border-radius: 12px;
+        padding: 18px 15px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.br-home-page *,
+    body.br-public-page * {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+    }
+}
