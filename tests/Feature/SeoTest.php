@@ -2,6 +2,7 @@
 
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Service\Models\Service;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -29,12 +30,29 @@ test('marketing homepage identifies BookResa in English and Arabic', function ()
         ->assertSee('hreflang="x-default"', false)
         ->assertSee('"@type":"Organization"', false)
         ->assertSee('"@type":"WebSite"', false)
+        ->assertSee('"@type":"SoftwareApplication"', false)
         ->assertSee('Online appointment booking', false);
 
     $this->get(route('home', ['locale' => 'ar']))
         ->assertOk()
         ->assertSee('BookResa | نظام حجز المواعيد وإدارة الحجوزات', false)
-        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.', false);
+        ->assertSee('نظام حجز مواعيد ينظم نشاطك وفريق عملك.', false)
+        ->assertSee('نظام حجز المواعيد وإدارة الحجوزات', false);
+});
+
+test('www requests redirect to the canonical BookResa host', function (): void {
+    config()->set('app.env', 'production');
+    config()->set('bookresa.seo.canonical_url', 'https://bookresa.com');
+
+    $this->get('https://www.bookresa.com/features?locale=ar')
+        ->assertStatus(301)
+        ->assertRedirect('https://bookresa.com/features?locale=ar');
+});
+
+test('obsolete content from the previous unrelated site is permanently retired', function (): void {
+    $this->get('/en/frozen-products')
+        ->assertGone()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 });
 
 test('public booking page renders reusable seo metadata and structured data', function (): void {
@@ -53,16 +71,48 @@ test('public booking page renders reusable seo metadata and structured data', fu
         'phone' => '01000000000',
     ]);
 
+    Service::query()->create([
+        'tenant_id' => $tenant->id,
+        'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
+        'description' => ['en' => 'A bookable consultation.', 'ar' => 'استشارة متاحة للحجز.'],
+        'price_minor' => 10000,
+        'currency' => 'EGP',
+        'duration_minutes' => 30,
+        'buffer_minutes' => 0,
+        'is_active' => true,
+    ]);
+
     $this->get(route('public.booking.show', $tenant))
         ->assertOk()
         ->assertSee('<title>SEO Clinic — BookResa</title>', false)
         ->assertSee('name="description"', false)
+        ->assertSee('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
         ->assertSee('rel="canonical"', false)
         ->assertSee('property="og:type"', false)
         ->assertSee('application/ld+json', false)
         ->assertSee('https://schema.org', false)
         ->assertSee('SEO Clinic', false)
         ->assertSee('hreflang="x-default"', false);
+});
+
+test('public booking pages without an active service are noindex', function (): void {
+    $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = Tenant::query()->create([
+        'business_type_id' => $type->id,
+        'slug' => 'empty-seo-clinic',
+        'status' => TenantStatus::Active,
+    ]);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    $tenant->profile()->create([
+        'name' => ['en' => 'Empty SEO Clinic', 'ar' => 'عيادة غير مكتملة'],
+        'description' => ['en' => 'A workspace still being configured.', 'ar' => 'مساحة عمل قيد الإعداد.'],
+    ]);
+
+    $this->get(route('public.booking.show', $tenant))
+        ->assertOk()
+        ->assertSee('name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false);
 });
 
 test('private setup and guest authentication pages send noindex metadata', function (): void {
@@ -86,13 +136,42 @@ test('private setup and guest authentication pages send noindex metadata', funct
         ->assertSee('name="robots" content="noindex,nofollow,noarchive"', false);
 });
 
-test('sitemap includes public marketing and active booking pages with language alternates', function (): void {
+test('sitemap includes public marketing and active bookable pages with language alternates', function (): void {
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
     $active = Tenant::query()->create([
         'business_type_id' => $type->id,
         'slug' => 'active-clinic',
         'status' => TenantStatus::Active,
+    ]);
+
+    $active->profile()->create([
+        'name' => ['en' => 'Active Clinic', 'ar' => 'عيادة نشطة'],
+        'description' => ['en' => 'An active clinic offering online appointments.', 'ar' => 'عيادة نشطة تتيح حجز المواعيد.'],
+    ]);
+
+    app(CurrentTenant::class)->run($active, function () use ($active): void {
+        Service::query()->create([
+            'tenant_id' => $active->id,
+            'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
+            'description' => ['en' => 'A bookable consultation.', 'ar' => 'استشارة متاحة للحجز.'],
+            'price_minor' => 10000,
+            'currency' => 'EGP',
+            'duration_minutes' => 30,
+            'buffer_minutes' => 0,
+            'is_active' => true,
+        ]);
+    });
+
+    $notReady = Tenant::query()->create([
+        'business_type_id' => $type->id,
+        'slug' => 'not-ready-clinic',
+        'status' => TenantStatus::Active,
+    ]);
+
+    $notReady->profile()->create([
+        'name' => ['en' => 'Not Ready Clinic', 'ar' => 'عيادة قيد الإعداد'],
+        'description' => ['en' => 'No services configured yet.', 'ar' => 'لم تتم إضافة خدمات بعد.'],
     ]);
 
     $inactive = Tenant::query()->create([
@@ -113,6 +192,8 @@ test('sitemap includes public marketing and active booking pages with language a
         ->assertSee('hreflang="en"', false)
         ->assertSee('hreflang="ar"', false)
         ->assertSee('hreflang="x-default"', false)
+        ->assertDontSee(route('public.booking.canonical.show', $notReady).'?locale=en', false)
+        ->assertDontSee(route('public.booking.canonical.show', $notReady).'?locale=ar', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=en', false)
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=ar', false);
 });

@@ -47,6 +47,9 @@
         [__('app.home_ui.faq_q3'), __('app.home_ui.faq_a3')],
         [__('app.home_ui.faq_q4'), __('app.home_ui.faq_a4')],
         [__('app.home_ui.faq_q5'), __('app.home_ui.faq_a5')],
+        [__('app.home_ui.faq_q6'), __('app.home_ui.faq_a6')],
+        [__('app.home_ui.faq_q7'), __('app.home_ui.faq_a7')],
+        [__('app.home_ui.faq_q8'), __('app.home_ui.faq_a8')],
     ];
     $trustItems = [
         __('app.home_ui.trust_auth'),

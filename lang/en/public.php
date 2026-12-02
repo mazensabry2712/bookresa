@@ -1,7 +1,7 @@
 <?php
 
 return [
- 'nav'=>['product'=>'Product','pricing'=>'Pricing','solutions'=>'Solutions','about'=>'About','contact'=>'Contact','faq'=>'FAQs'],
+ 'nav'=>['home'=>'Home','product'=>'Product','pricing'=>'Pricing','solutions'=>'Solutions','about'=>'About','contact'=>'Contact','faq'=>'FAQs'],
  'footer'=>['product'=>'Explore BookResa','company'=>'Company','about'=>'About BookResa','contact'=>'Contact us','workspace'=>'Your workspace','rights'=>'All rights reserved.','tagline'=>'Appointments, clearly managed.'],
  'nav_pricing_placeholder'=>'',
  'about'=>[

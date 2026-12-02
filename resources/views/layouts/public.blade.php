@@ -30,6 +30,7 @@
                     '@type' => 'Organization',
                     '@id' => $organizationId,
                     'name' => $brandName,
+                    'alternateName' => 'Book Resa',
                     'url' => $siteUrl,
                     'description' => __('app.home_ui.meta_description'),
                     'logo' => [
@@ -46,6 +47,17 @@
                     'inLanguage' => app()->getLocale(),
                 ],
                 [
+                    '@type' => 'SoftwareApplication',
+                    '@id' => $siteUrl.'#software',
+                    'name' => $brandName,
+                    'alternateName' => 'Book Resa',
+                    'applicationCategory' => 'BusinessApplication',
+                    'operatingSystem' => 'Web',
+                    'url' => $siteUrl,
+                    'description' => __('app.home_ui.meta_description'),
+                    'publisher' => ['@id' => $organizationId],
+                ],
+                [
                     '@type' => 'WebPage',
                     '@id' => $pageCanonical.'#webpage',
                     'url' => $pageCanonical,
@@ -53,10 +65,39 @@
                     'description' => $seoDescription,
                     'inLanguage' => app()->getLocale(),
                     'isPartOf' => ['@id' => $websiteId],
-                    'about' => ['@id' => $organizationId],
+                    'about' => ['@id' => $siteUrl.'#software'],
                 ],
             ],
         ];
+
+        $breadcrumbLabel = match (true) {
+            request()->routeIs('features') => __('public.nav.product'),
+            request()->routeIs('pricing') => __('public.nav.pricing'),
+            request()->routeIs('solutions') => __('public.nav.solutions'),
+            request()->routeIs('about') => __('public.nav.about'),
+            request()->routeIs('contact') => __('public.nav.contact'),
+            default => null,
+        };
+
+        if ($breadcrumbLabel !== null) {
+            $structuredData['@graph'][] = [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => __('public.nav.home'),
+                        'item' => $siteUrl.'?locale='.app()->getLocale(),
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => $breadcrumbLabel,
+                        'item' => $pageCanonical,
+                    ],
+                ],
+            ];
+        }
     @endphp
 
     <x-seo

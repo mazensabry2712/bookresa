@@ -27,7 +27,7 @@
 @endif
 
 <meta name="application-name" content="{{ $brandName }}">
-<meta name="robots" content="{{ $robots }}">
+<meta name="robots" content="{{ $robots }},max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <link rel="canonical" href="{{ $canonical }}">
 
 <meta property="og:type" content="{{ $ogType }}">
@@ -41,12 +41,14 @@
 
 @if (filled($ogImage))
     <meta property="og:image" content="{{ $ogImage }}">
+    <meta property="og:image:alt" content="{{ $brandName }} logo">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $title }}">
     @if (filled($description))
         <meta name="twitter:description" content="{{ $description }}">
     @endif
     <meta name="twitter:image" content="{{ $ogImage }}">
+    <meta name="twitter:image:alt" content="{{ $brandName }} logo">
 @endif
 
 @foreach ($alternates as $alternate)

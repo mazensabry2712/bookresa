@@ -61,6 +61,10 @@ Route::post('/contact', [PublicContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
 
+Route::get('/en/frozen-products', fn () => response('', 410)
+    ->header('X-Robots-Tag', 'noindex, nofollow'))
+    ->name('legacy.unrelated-content.gone');
+
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots.txt');
 

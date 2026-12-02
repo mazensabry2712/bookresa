@@ -1,7 +1,7 @@
 <?php
 
 return [
- 'nav'=>['product'=>'المنتج','pricing'=>'الأسعار','solutions'=>'الحلول','about'=>'عن BookResa','contact'=>'تواصل معنا','faq'=>'الأسئلة الشائعة'],
+ 'nav'=>['home'=>'الرئيسية','product'=>'المنتج','pricing'=>'الأسعار','solutions'=>'الحلول','about'=>'عن BookResa','contact'=>'تواصل معنا','faq'=>'الأسئلة الشائعة'],
  'footer'=>['product'=>'اكتشف BookResa','company'=>'الشركة','about'=>'عن BookResa','contact'=>'تواصل معنا','workspace'=>'مساحة عملك','rights'=>'جميع الحقوق محفوظة.','tagline'=>'إدارة أوضح للمواعيد.'],
  'about'=>[
   'title'=>'طريقة أوضح لإدارة نشاط يعتمد على المواعيد.',

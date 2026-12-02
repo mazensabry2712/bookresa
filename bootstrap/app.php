@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTenantModuleEnabled;
 use App\Http\Middleware\EnsureTenantSubscriptionUsable;
 use App\Http\Middleware\ResolveTenant;
+use App\Http\Middleware\RedirectToCanonicalHost;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Console\Scheduling\Schedule;
@@ -91,6 +92,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('onboarding.business.create');
         });
         $middleware->web(append: [
+            RedirectToCanonicalHost::class,
             SecurityHeaders::class,
             SetLocale::class,
         ]);

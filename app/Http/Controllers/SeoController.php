@@ -12,7 +12,7 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml:v3',
+            'bookresa:sitemap:xml:v4',
             now()->addMinutes(10),
             function (): string {
                 $urls = collect();
@@ -39,6 +39,8 @@ final class SeoController
 
                 Tenant::query()
                     ->where('status', TenantStatus::Active)
+                    ->whereHas('profile')
+                    ->whereHas('services', fn ($query) => $query->where('is_active', true))
                     ->orderBy('id')
                     ->get(['slug', 'updated_at'])
                     ->each(function (Tenant $tenant) use ($urls, $locales, $defaultLocale): void {

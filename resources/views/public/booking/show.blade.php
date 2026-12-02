@@ -89,6 +89,7 @@
         :description="$businessDescription"
         :canonical="$canonicalUrl"
         :alternates="$alternates"
+        :robots="$services->isNotEmpty() ? 'index,follow' : 'noindex,follow'"
         :json-ld="$jsonLd"
     />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
