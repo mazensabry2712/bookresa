@@ -1226,7 +1226,6 @@ return [
         'cancellation_scheduled_flash' => 'تمت جدولة إلغاء الاشتراك عند حد الفوترة.',
         'reactivated' => 'تمت إعادة تفعيل إلغاء الاشتراك.',
         'change_cleared' => 'تم إلغاء تغيير الخطة المجدول.',
-    ],
         'payment_processing' => 'قيد المعالجة',
         'payment_cancelled' => 'ملغي',
         'payment_amount' => 'المبلغ',
@@ -1240,6 +1239,7 @@ return [
         'read_only_notice' => 'لديك صلاحية عرض الفوترة فقط. تواصل مع مالك مساحة العمل لإجراء تغييرات على الاشتراك.',
         'manage_permission_required' => 'يتطلب هذا الإجراء وجود عضو لديه صلاحية إدارة اشتراك مساحة العمل.',
         'free_plan_renewed' => 'تم تجديد الخطة المجانية بنجاح.',
+    ],
     'notification_ui' => [
         'notifications' => 'الإشعارات',
         'title' => 'الإشعارات',
