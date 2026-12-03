@@ -65,8 +65,8 @@
                             </span>
                         @endif
                         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
-                            <span class="break-all">{{ $customer->phone ?? '—' }}</span>
-                            <span class="break-all">{{ $customer->email ?? '—' }}</span>
+                            <span dir="ltr" class="break-all text-start">{{ $customer->phone ?? '—' }}</span>
+                            <span dir="ltr" class="break-all text-start">{{ $customer->email ?? '—' }}</span>
                         </div>
                     </div>
                 </div>
@@ -150,11 +150,11 @@
                     </label>
                     <label class="space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
-                        <input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{ old('phone', $customer->phone) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                        <input name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" value="{{ old('phone', $customer->phone) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <label class="space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.email') }}</span>
-                        <input name="email" type="email" autocomplete="email" value="{{ old('email', $customer->email) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                        <input name="email" type="email" dir="ltr" autocomplete="email" value="{{ old('email', $customer->email) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <div class="md:col-span-3 flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                         <label class="flex cursor-pointer items-start gap-3 text-sm">
@@ -171,8 +171,8 @@
             @else
                 <dl class="mt-5 grid gap-4 md:grid-cols-3">
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.name') }}</dt><dd class="mt-1 font-semibold">{{ $customer->name }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd class="mt-1 font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd class="mt-1 break-all font-semibold">{{ $customer->email ?? '—' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->email ?? '—' }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customer') }}</dd></div>
                 </dl>
             @endcan
