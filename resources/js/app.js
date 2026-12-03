@@ -402,9 +402,30 @@ const setupPreferenceDropdowns = () => {
     });
 };
 
+const setupFormConfirmations = () => {
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const message = form.dataset.confirm;
+
+        if (!message) {
+            return;
+        }
+
+        if (!window.confirm(message)) {
+            event.preventDefault();
+        }
+    }, true);
+};
+
 const setupUtilities = () => {
     setupTheme();
     setupPreferenceDropdowns();
+    setupFormConfirmations();
     setupSidebar();
     setupResponsiveAdminTables();
     setupResponsiveAdminUi();
