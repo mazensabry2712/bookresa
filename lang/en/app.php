@@ -185,7 +185,6 @@ return [
         'not_in_plan' => 'Not in plan',
         'locked_title' => 'Unlock more of BookResa',
         'locked_help' => 'These add-ons are not included in your current plan. Compare plans to make them available to your team.',
-        'no_subscription' => 'No active plan',
         'unlock_message' => 'Upgrade to a plan that includes these modules to enable them for your workspace.',
         'view_plans' => 'Explore plans',
         'no_optional_modules' => 'No optional modules are currently available.',
