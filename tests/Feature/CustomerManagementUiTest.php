@@ -59,6 +59,7 @@ test('owner can list and create customers', function (): void {
         ->assertOk()
         ->assertSee('Customers')
         ->assertSee(route('customers.create', ['tenant' => $tenant->slug]), false)
+        ->assertDontSee('#customer-form')
         ->assertDontSee('id="customer-form"', false)
         ->assertDontSee('name="name"', false);
 
