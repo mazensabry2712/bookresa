@@ -2,8 +2,13 @@
 
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Booking\Enums\BookingStatus;
+use App\Domain\Booking\Models\Booking;
 use App\Domain\Customer\Actions\CreateCustomer;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Service\Actions\CreateService;
 use App\Domain\Staff\Actions\AddStaffMember;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -302,6 +307,68 @@ test('customer overview metrics remain isolated to the active workspace', functi
             return $stats['total'] === 0
                 && $stats['vip'] === 0
                 && $stats['withBookings'] === 0;
+        });
+});
+
+test('customer spending totals remain separated by currency', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    $customer = app(CreateCustomer::class)->handle([
+        'name' => 'Multi Currency Customer',
+        'phone' => '01000000031',
+    ]);
+
+    $start = now('UTC')->addDay()->startOfHour();
+
+    foreach ([
+        ['currency' => 'EGP', 'amount' => 12000, 'refunded' => 2000, 'suffix' => 'EGP'],
+        ['currency' => 'USD', 'amount' => 5000, 'refunded' => 0, 'suffix' => 'USD'],
+    ] as $index => $paymentData) {
+        $service = app(CreateService::class)->handle([
+            'name' => [
+                'en' => 'Consultation '.$paymentData['suffix'],
+                'ar' => 'استشارة '.$paymentData['suffix'],
+            ],
+            'price_minor' => $paymentData['amount'],
+            'currency' => $paymentData['currency'],
+            'duration_minutes' => 30,
+            'buffer_minutes' => 0,
+        ]);
+
+        $booking = Booking::query()->create([
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'starts_at' => $start->copy()->addHours($index)->toDateTimeString(),
+            'ends_at' => $start->copy()->addHours($index)->addMinutes(30)->toDateTimeString(),
+            'block_ends_at' => $start->copy()->addHours($index)->addMinutes(30)->toDateTimeString(),
+            'status' => BookingStatus::Completed,
+            'payment_status' => 'paid',
+            'booking_reference' => 'BR-CUSTOMER-'.$paymentData['suffix'],
+        ]);
+
+        Payment::query()->create([
+            'tenant_id' => $tenant->id,
+            'payable_type' => $booking->getMorphClass(),
+            'payable_id' => $booking->id,
+            'reference' => 'PAY-CUSTOMER-'.$paymentData['suffix'],
+            'provider' => 'kashier',
+            'provider_reference' => 'PROVIDER-CUSTOMER-'.$paymentData['suffix'],
+            'amount_minor' => $paymentData['amount'],
+            'refunded_amount_minor' => $paymentData['refunded'],
+            'currency' => $paymentData['currency'],
+            'status' => PaymentStatus::Paid,
+        ]);
+    }
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]))
+        ->assertOk()
+        ->assertSee('100.00 EGP')
+        ->assertSee('50.00 USD')
+        ->assertViewHas('metrics', function (array $metrics): bool {
+            return $metrics['totalSpentByCurrency']->count() === 2;
         });
 });
 
