@@ -56,6 +56,12 @@
                     </div>
                     <h2 class="br-support-hero__title mt-4 break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.support_ui.title') }}</h2>
                     <p class="br-support-hero__description mt-2 max-w-2xl text-sm leading-6">{{ __('app.support_ui.page_help') }}</p>
+                    @can('support.create')
+                        <a href="#support-ticket-form" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                            {{ __('app.support_ui.open_ticket') }}
+                        </a>
+                    @endcan
                 </div>
                 <div class="br-support-hero__summary grid min-w-0 grid-cols-2 gap-3 rounded-2xl p-4 sm:min-w-[19rem] sm:p-5">
                     <div class="br-support-hero__summary-cell rounded-xl px-3 py-3">
