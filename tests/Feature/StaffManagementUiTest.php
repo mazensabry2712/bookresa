@@ -362,7 +362,8 @@ test('staff view-only access cannot open create or edit forms', function (): voi
         ->assertSee('visible-staff@example.com')
         ->assertSee(__('app.staff_ui.view_only'))
         ->assertSee(__('app.staff_ui.edit_unavailable'))
-        ->assertDontSee('id="staff-form"', false);
+        ->assertDontSee('id="staff-form"', false)
+        ->assertDontSee('/status', false);
 });
 
 test('same user can be staff in multiple tenants without moving their profile', function (): void {
@@ -517,6 +518,11 @@ test('staff overview shows tenant-scoped totals and preloads roles for staff car
         ->assertSee(__('app.staff_ui.total_members'))
         ->assertSee(__('app.staff_ui.active_members'))
         ->assertSee(__('app.staff_ui.inactive_members'))
+        ->assertSee(__('app.staff_ui.deactivate_staff'))
+        ->assertSee(__('app.staff_ui.activate_staff'))
+        ->assertSee('/staff/'.$inactive->id.'/status', false)
+        ->assertSee('sm:grid-cols-3', false)
+        ->assertSee('xl:grid-cols-2 2xl:grid-cols-3', false)
         ->assertViewHas('totalStaffCount', 2)
         ->assertViewHas('activeStaffCount', 1)
         ->assertViewHas('inactiveStaffCount', 1)
