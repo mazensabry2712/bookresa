@@ -203,6 +203,9 @@ Route::middleware(['auth', 'verified', 'tenant'])
             ->name('services.destroy');
 
         Route::middleware(['module:customers'])->prefix('customers')->group(function (): void {
+            Route::get('/create', [CustomerManagementController::class, 'create'])
+                ->middleware('permission:customers.create')
+                ->name('customers.create');
             Route::get('/', [CustomerManagementController::class, 'index'])
                 ->middleware('permission:customers.view')
                 ->name('customers.index');
