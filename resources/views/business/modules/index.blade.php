@@ -223,7 +223,7 @@
                             @endphp
 
                             @if ($isEntitled)
-                                <label class="group block min-w-0 cursor-pointer">
+                                <label class="group relative block min-w-0 cursor-pointer">
                                     <input type="checkbox"
                                            name="module_ids[]"
                                            value="{{ $module->id }}"
@@ -231,13 +231,10 @@
                                            data-bookresa-module-toggle
                                            data-saved-checked="{{ $savedEnabled ? '1' : '0' }}"
                                            class="peer sr-only">
-                                    <span class="flex h-full min-h-[9.5rem] flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand-indigo/50 hover:shadow-md peer-checked:border-brand-indigo peer-checked:bg-indigo-50/60 peer-checked:shadow-sm peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand-indigo peer-focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-indigo-500/50 dark:peer-checked:border-indigo-500 dark:peer-checked:bg-indigo-950/30 dark:peer-focus-visible:ring-offset-slate-950">
+                                    <span class="relative flex h-full min-h-[9.5rem] flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand-indigo/50 hover:shadow-md peer-checked:border-brand-indigo peer-checked:bg-indigo-50/60 peer-checked:shadow-sm peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand-indigo peer-focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-indigo-500/50 dark:peer-checked:border-indigo-500 dark:peer-checked:bg-indigo-950/30 dark:peer-focus-visible:ring-offset-slate-950">
                                         <span class="flex items-start justify-between gap-3">
-                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-indigo-50 group-hover:text-brand-indigo peer-checked:bg-brand-indigo peer-checked:text-white dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-indigo-950/60 dark:group-hover:text-indigo-200 dark:peer-checked:bg-indigo-600">
+                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-indigo-50 group-hover:text-brand-indigo dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-indigo-950/60 dark:group-hover:text-indigo-200">
                                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 12h8M12 8v8"/></svg>
-                                            </span>
-                                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-transparent transition peer-checked:border-brand-indigo peer-checked:bg-brand-indigo peer-checked:text-white dark:border-slate-700 dark:peer-checked:border-indigo-500 dark:peer-checked:bg-indigo-600" aria-hidden="true">
-                                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
                                             </span>
                                         </span>
 
@@ -250,6 +247,9 @@
                                             <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
                                             {{ __('app.module_ui.included_in_plan') }}
                                         </span>
+                                    </span>
+                                    <span class="pointer-events-none absolute end-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-brand-indigo text-white opacity-0 shadow-sm transition peer-checked:opacity-100 dark:bg-indigo-600" aria-hidden="true">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
                                     </span>
                                 </label>
                             @else
