@@ -1,15 +1,16 @@
 <?php
 
-use App\Domain\Billing\Models\Plan;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    private const SYSTEM_TRIAL_KEY = 'bookresa_14_day_trial';
+
     public function up(): void
     {
         $exists = DB::table('plans')
-            ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+            ->where('metadata->system_key', self::SYSTEM_TRIAL_KEY)
             ->exists();
 
         if ($exists) {
@@ -37,6 +38,7 @@ return new class extends Migration
             'metadata' => json_encode([
                 'system_key' => Plan::SYSTEM_TRIAL_KEY,
                 'managed_by' => 'system',
+                'created_by_migration' => '2026_12_03_000001',
             ], JSON_UNESCAPED_UNICODE),
             'created_at' => $now,
             'updated_at' => $now,
