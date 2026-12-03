@@ -13,7 +13,8 @@ final class CustomerUsagePolicy
 {
     public function __construct(
         private readonly CurrentTenant $currentTenant,
-    ) {}
+    ) {
+    }
 
     public function requiresCreationLock(): bool
     {
