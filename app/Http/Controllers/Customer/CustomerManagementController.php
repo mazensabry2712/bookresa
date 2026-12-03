@@ -99,7 +99,7 @@ final class CustomerManagementController
 
             return to_route('customers.index', ['tenant' => $tenant->slug])->with('status', __('app.customer_ui.created'));
         } catch (RuntimeException $exception) {
-            return back()->withErrors(['customer' => $exception->getMessage()])->withInput();
+            return back()->withErrors(['customer' => $this->customerErrorMessage($exception)])->withInput();
         }
     }
 
@@ -191,7 +191,17 @@ final class CustomerManagementController
 
             return to_route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer])->with('status', __('app.customer_ui.updated'));
         } catch (RuntimeException $exception) {
-            return back()->withErrors(['customer' => $exception->getMessage()])->withInput();
+            return back()->withErrors(['customer' => $this->customerErrorMessage($exception)])->withInput();
         }
     }
+    private function customerErrorMessage(RuntimeException $exception): string
+    {
+        return match ($exception->getMessage()) {
+            'A customer with this phone number already exists.' => __('app.customer_ui.duplicate_phone'),
+            'A customer with this email already exists.' => __('app.customer_ui.duplicate_email'),
+            'The included customer limit has been reached.' => __('app.customer_ui.customer_limit_reached'),
+            default => $exception->getMessage(),
+        };
+    }
+
 }
