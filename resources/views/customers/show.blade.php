@@ -29,9 +29,23 @@
         ];
 
         $usagePercent = (int) ($usagePercent ?? 0);
-        $totalSpentByCurrency = $metrics['totalSpentByCurrency']
-            ->map(fn ($payment) => number_format((int) $payment->net_amount_minor / 100, 2).' '.$payment->currency)
-            ->implode(' · ');
+        $metricCards = [
+            [__('app.customer_ui.total_bookings'), $metrics['totalBookings']],
+            [__('app.customer_ui.completed'), $metrics['completedBookings']],
+            [__('app.customer_ui.cancelled'), $metrics['cancelledBookings']],
+            [__('app.customer_ui.no_shows'), $metrics['noShows']],
+        ];
+
+        if (array_key_exists('totalSpentByCurrency', $metrics)) {
+            $totalSpentByCurrency = $metrics['totalSpentByCurrency']
+                ->map(fn ($payment) => number_format((int) $payment->net_amount_minor / 100, 2).' '.$payment->currency)
+                ->implode(' · ');
+
+            $metricCards[] = [
+                __('app.customer_ui.total_spent'),
+                $totalSpentByCurrency !== '' ? $totalSpentByCurrency : '—',
+            ];
+        }
     @endphp
 
     <div class="space-y-6">
@@ -72,14 +86,8 @@
             </div>
         </section>
 
-        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            @foreach ([
-                [__('app.customer_ui.total_bookings'), $metrics['totalBookings']],
-                [__('app.customer_ui.completed'), $metrics['completedBookings']],
-                [__('app.customer_ui.cancelled'), $metrics['cancelledBookings']],
-                [__('app.customer_ui.no_shows'), $metrics['noShows']],
-                [__('app.customer_ui.total_spent'), $totalSpentByCurrency !== '' ? $totalSpentByCurrency : '—'],
-            ] as [$label, $value])
+        <section class="grid gap-3 sm:grid-cols-2 {{ count($metricCards) === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4' }}">
+            @foreach ($metricCards as [$label, $value])
                 <article class="br-panel p-4">
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ $label }}</p>
                     <p class="mt-2 break-words text-xl font-extrabold text-slate-950 dark:text-white sm:text-2xl">{{ $value }}</p>
