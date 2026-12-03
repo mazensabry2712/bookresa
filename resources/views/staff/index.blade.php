@@ -89,6 +89,62 @@
             </div>
         </section>
 
+        @if ($editUnavailable)
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200" role="status">
+                {{ __('app.staff_ui.edit_unavailable') }}
+            </div>
+        @endif
+
+        @if (! $showStaffForm)
+            <section class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3" aria-label="{{ __('app.staff_ui.team_overview') }}">
+                <a href="{{ route('staff.index', ['tenant' => $tenant->slug]) }}"
+                   aria-current="{{ $statusFilter === '' ? 'page' : 'false' }}"
+                   class="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-indigo-900">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300" aria-hidden="true">
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="9" cy="8" r="3"/><path stroke-linecap="round" d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 15a4.5 4.5 0 0 1 3.5 4.4"/>
+                        </svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-xs font-bold text-slate-500 dark:text-slate-400">{{ __('app.staff_ui.total_members') }}</span>
+                        <span class="mt-1 block text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white" data-staff-total>{{ number_format($totalStaffCount) }}</span>
+                    </span>
+                    <span class="text-slate-300 transition group-hover:text-indigo-500 dark:text-slate-700" aria-hidden="true">↗</span>
+                </a>
+
+                <a href="{{ route('staff.index', ['tenant' => $tenant->slug, 'status' => 'active']) }}"
+                   aria-current="{{ $statusFilter === 'active' ? 'page' : 'false' }}"
+                   class="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-emerald-900">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" aria-hidden="true">
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/>
+                            <circle cx="12" cy="12" r="9"/>
+                        </svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-xs font-bold text-slate-500 dark:text-slate-400">{{ __('app.staff_ui.active_members') }}</span>
+                        <span class="mt-1 block text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white" data-staff-active>{{ number_format($activeStaffCount) }}</span>
+                    </span>
+                    <span class="text-slate-300 transition group-hover:text-emerald-600 dark:text-slate-700" aria-hidden="true">↗</span>
+                </a>
+
+                <a href="{{ route('staff.index', ['tenant' => $tenant->slug, 'status' => 'inactive']) }}"
+                   aria-current="{{ $statusFilter === 'inactive' ? 'page' : 'false' }}"
+                   class="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9 12h6"/>
+                        </svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-xs font-bold text-slate-500 dark:text-slate-400">{{ __('app.staff_ui.inactive_members') }}</span>
+                        <span class="mt-1 block text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white" data-staff-inactive>{{ number_format($inactiveStaffCount) }}</span>
+                    </span>
+                    <span class="text-slate-300 transition group-hover:text-slate-500 dark:text-slate-700" aria-hidden="true">↗</span>
+                </a>
+            </section>
+        @endif
+
         @if ($showStaffForm)
             <section id="staff-form"
                      tabindex="-1"
@@ -424,17 +480,17 @@
                     @endif
                 </div>
 
-                <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                <div class="grid min-w-0 grid-cols-1 gap-3 p-3 sm:gap-4 sm:p-4 xl:grid-cols-2 2xl:grid-cols-3">
                     @forelse ($staffMembers as $staffMember)
                         @php
                             $currentRole = $staffMember->user->getRoleNames()->first() ?? 'staff';
                             $status = $staffMember->status->value;
                         @endphp
 
-                        <article class="p-4 transition hover:bg-slate-50/70 sm:p-6 dark:hover:bg-slate-950/30">
+                        <article class="group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md sm:p-5 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-indigo-900 dark:hover:bg-slate-900">
                             <div class="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
-                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-base font-extrabold text-brand-navy dark:bg-slate-800 dark:text-indigo-300" aria-hidden="true">
+                                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 text-base font-extrabold text-white shadow-sm shadow-indigo-900/15" aria-hidden="true">
                                         {{ str($staffMember->display_name)->substr(0, 1)->upper() }}
                                     </div>
 
@@ -444,7 +500,8 @@
                                             <span class="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-300">
                                                 {{ $roleLabels[$currentRole] ?? str($currentRole)->headline() }}
                                             </span>
-                                            <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold {{ $status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300' : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300' }}">
+                                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold {{ $status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300' : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300' }}">
+                                                <span class="h-1.5 w-1.5 rounded-full {{ $status === 'active' ? 'bg-emerald-500' : 'bg-slate-400' }}" aria-hidden="true"></span>
                                                 {{ $statusLabels[$status] ?? str($status)->headline() }}
                                             </span>
                                         </div>
@@ -458,6 +515,21 @@
                                                 <span>{{ $staffMember->job_title }}</span>
                                             @endif
                                             <span>{{ trans_choice('app.staff_ui.assigned_service_count', $staffMember->services->count(), ['count' => $staffMember->services->count()]) }}</span>
+                                        </div>
+                                        <div class="mt-3 flex min-w-0 flex-wrap gap-1.5" aria-label="{{ __('app.staff_ui.assigned_services') }}">
+                                            @forelse ($staffMember->services->take(3) as $assignedService)
+                                                <span class="inline-flex max-w-full items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                    <span class="truncate">{{ $localized($assignedService->name) }}</span>
+                                                </span>
+                                            @empty
+                                                <span class="text-xs text-slate-400">{{ __('app.staff_ui.no_assigned_services') }}</span>
+                                            @endforelse
+                                            @if ($staffMember->services->count() > 3)
+                                                <span class="inline-flex items-center rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                                                      aria-label="{{ trans_choice('app.staff_ui.assigned_service_count', $staffMember->services->count(), ['count' => $staffMember->services->count()]) }}">
+                                                    +{{ $staffMember->services->count() - 3 }}
+                                                </span>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -481,8 +553,18 @@
                                         <path stroke-linecap="round" d="M5.5 20a6.5 6.5 0 0 1 13 0"/>
                                     </svg>
                                 </div>
-                                <h4 class="mt-4 font-semibold text-slate-950 dark:text-white">{{ __('app.staff_ui.no_staff') }}</h4>
-                                <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.staff_ui.no_staff_help') }}</p>
+                                <h4 class="mt-4 font-semibold text-slate-950 dark:text-white">
+                                    {{ ($search !== '' || $statusFilter !== '') ? __('app.staff_ui.no_results') : __('app.staff_ui.no_staff') }}
+                                </h4>
+                                <p class="mt-1 text-sm leading-6 text-slate-500">
+                                    {{ ($search !== '' || $statusFilter !== '') ? __('app.staff_ui.no_results_help') : __('app.staff_ui.no_staff_help') }}
+                                </p>
+                                @if ($search !== '' || $statusFilter !== '')
+                                    <a href="{{ route('staff.index', ['tenant' => $tenant->slug]) }}"
+                                       class="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                                        {{ __('app.staff_ui.reset') }}
+                                    </a>
+                                @endif
                             </div>
                         </div>
                     @endforelse
