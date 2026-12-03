@@ -48,12 +48,16 @@ final class ReportController
             ->groupBy('currency')
             ->orderBy('currency')
             ->get();
-        $currency = $revenueByCurrency->count() === 1
-            ? (string) $revenueByCurrency->first()->currency
-            : 'EGP';
-        $revenueMinor = $revenueByCurrency->count() === 1
-            ? (int) $revenueByCurrency->first()->total_minor
-            : 0;
+        $currency = match ($revenueByCurrency->count()) {
+            0 => 'EGP',
+            1 => (string) $revenueByCurrency->first()->currency,
+            default => null,
+        };
+        $revenueMinor = match ($revenueByCurrency->count()) {
+            0 => 0,
+            1 => (int) $revenueByCurrency->first()->total_minor,
+            default => null,
+        };
 
         $topServices = (clone $bookings)
             ->select('service_id', DB::raw('COUNT(*) as booking_count'))
