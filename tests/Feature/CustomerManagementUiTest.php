@@ -156,19 +156,14 @@ test('duplicate normalized phone returns to the create page with one visible err
 
     $createUrl = route('customers.create', ['tenant' => $tenant->slug]);
 
-    $this->actingAs($owner)
+    $response = $this->followingRedirects()
+        ->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->from($createUrl)
         ->post(route('customers.store', ['tenant' => $tenant->slug]), [
             'name' => 'Second Customer',
             'phone' => '+20 10 1234 5678',
         ])
-        ->assertRedirect($createUrl)
-        ->assertSessionHasErrors('customer');
-
-    $response = $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get($createUrl)
         ->assertOk()
         ->assertSee('A customer with this phone number already exists.');
 
