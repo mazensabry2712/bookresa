@@ -518,8 +518,11 @@
                                         </div>
                                         <div class="mt-3 flex min-w-0 flex-wrap gap-1.5" aria-label="{{ __('app.staff_ui.assigned_services') }}">
                                             @forelse ($staffMember->services->take(3) as $assignedService)
-                                                <span class="inline-flex max-w-full items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                <span class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                                     <span class="truncate">{{ $localized($assignedService->name) }}</span>
+                                                    @unless ($assignedService->is_active)
+                                                        <span class="shrink-0 text-[10px] font-bold text-amber-700 dark:text-amber-300">{{ __('app.staff_ui.inactive') }}</span>
+                                                    @endunless
                                                 </span>
                                             @empty
                                                 <span class="text-xs text-slate-400">{{ __('app.staff_ui.no_assigned_services') }}</span>
