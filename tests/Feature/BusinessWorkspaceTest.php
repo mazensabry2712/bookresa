@@ -378,7 +378,6 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
     ))->toBeFalse();
 });
 
-
 test('the internal trial cannot be activated through the customer checkout route', function (): void {
     $owner = User::factory()->create();
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
