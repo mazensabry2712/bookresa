@@ -30,6 +30,7 @@ uses(RefreshDatabase::class);
 afterEach(function (): void {
     setPermissionsTeamId(null);
     app(CurrentTenant::class)->clear();
+    app()->setLocale('en');
 });
 
 function reportTenant(string $slug): Tenant
@@ -251,7 +252,7 @@ test('business report renders an Arabic right-to-left empty state', function ():
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
-        ->get(route('reports.business', ['tenant' => $tenant->slug]))
+        ->get(route('reports.business', ['tenant' => $tenant->slug, 'locale' => 'ar']))
         ->assertOk()
         ->assertSee('dir="rtl"', false)
         ->assertSee(__('app.report_ui.no_data'))
