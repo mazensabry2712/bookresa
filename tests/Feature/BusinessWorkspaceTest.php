@@ -197,7 +197,7 @@ test('workspace modules are managed outside onboarding', function (): void {
     )->toBe($coreModuleIds->count());
 });
 
-test('onboarding completes through service, hours, staff, trial activation and workspace access', function (): void {
+test('onboarding automatically starts a full 14-day trial when the workspace becomes ready', function (): void {
     $owner = User::factory()->create();
     $staffUser = User::factory()->create(['email' => 'onboarding-staff@example.com']);
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
@@ -244,49 +244,12 @@ test('onboarding completes through service, hours, staff, trial activation and w
             'display_name' => 'Onboarding Staff',
             'role' => 'staff',
         ])
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
+        ->assertRedirect(route('dashboard', ['tenant' => $tenant->slug]));
 
-    expect(data_get($tenant->fresh()->settings, 'onboarding.step'))->toBe('ready')
-        ->and(data_get($tenant->fresh()->settings, 'onboarding.completed'))->toBeTrue();
+    $tenant->refresh();
 
-    foreach ([
-        route('services.index', ['tenant' => $tenant->slug]),
-        route('calendar.index', ['tenant' => $tenant->slug]),
-        route('booking.management.index', ['tenant' => $tenant->slug]),
-    ] as $protectedUrl) {
-        $this->actingAs($owner)
-            ->withSession(['tenant_id' => $tenant->id])
-            ->get($protectedUrl)
-            ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
-    }
-
-    $plan = Plan::query()->create([
-        'name' => ['en' => 'Onboarding Free Trial', 'ar' => 'التجربة المجانية للإعداد'],
-        'description' => ['en' => '14-day onboarding trial', 'ar' => 'تجربة إعداد لمدة 14 يومًا'],
-        'price_minor' => 0,
-        'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
-        'included_customer_limit' => 100,
-        'additional_customer_price_minor' => 0,
-        'trial_days' => 14,
-        'is_active' => true,
-    ]);
-
-    app(PlanCatalog::class)->forget();
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
-        ->assertOk()
-        ->assertSee('Onboarding Free Trial')
-        ->assertSee('14')
-        ->assertSee('Monthly');
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $plan]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]))
-        ->assertSessionHas('status', __('app.billing_ui.trial_active'));
+    expect(data_get($tenant->settings, 'onboarding.step'))->toBe('ready')
+        ->and(data_get($tenant->settings, 'onboarding.completed'))->toBeTrue();
 
     $subscription = Subscription::withoutGlobalScopes()
         ->where('tenant_id', $tenant->id)
@@ -294,13 +257,34 @@ test('onboarding completes through service, hours, staff, trial activation and w
 
     expect($subscription->status)->toBe(SubscriptionStatus::Trial)
         ->and($subscription->payment_status)->toBe(PaymentStatus::Pending)
+        ->and($subscription->price_minor)->toBe(0)
         ->and($subscription->isUsable())->toBeTrue()
-        ->and($subscription->end_at->greaterThan(CarbonImmutable::now()->addDays(13)))->toBeTrue();
+        ->and($subscription->end_at->equalTo($subscription->start_at->addDays(14)))->toBeTrue()
+        ->and((int) data_get($subscription->pricing_snapshot, 'trial_days'))->toBe(14)
+        ->and(data_get($subscription->pricing_snapshot, 'name.en'))->toBe('14-Day Free Trial')
+        ->and(count(data_get($subscription->pricing_snapshot, 'modules', [])))->toBe(
+            Module::query()->where('is_active', true)->count(),
+        );
+
+    $sameTrial = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+    );
+
+    expect($sameTrial?->getKey())->toBe($subscription->getKey())
+        ->and(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('dashboard', ['tenant' => $tenant->slug]))
         ->assertOk();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('14-Day Free Trial')
+        ->assertSee('14');
 
     foreach ([
         route('services.index', ['tenant' => $tenant->slug]),
@@ -312,6 +296,19 @@ test('onboarding completes through service, hours, staff, trial activation and w
             ->get($protectedUrl)
             ->assertOk();
     }
+
+    $subscription->forceFill([
+        'status' => SubscriptionStatus::Expired,
+        'end_at' => CarbonImmutable::now('UTC')->subSecond(),
+    ])->save();
+
+    $secondTrial = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+    );
+
+    expect($secondTrial)->toBeNull()
+        ->and(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
 });
 
 test('workspace booking maximum advance days can be cleared back to unlimited', function (): void {
