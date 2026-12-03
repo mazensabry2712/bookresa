@@ -31,8 +31,10 @@ final class CustomerManagementController
     ): View {
         abort_unless($currentTenant->get() !== null, 404);
 
-        $search = trim((string) $request->input('search'));
-        $vipFilter = (string) $request->input('vip', 'all');
+        $searchInput = $request->query('search');
+        $search = is_string($searchInput) ? trim($searchInput) : '';
+        $vipFilterInput = $request->query('vip', 'all');
+        $vipFilter = is_string($vipFilterInput) ? $vipFilterInput : 'all';
 
         if (! in_array($vipFilter, ['all', 'vip', 'regular'], true)) {
             $vipFilter = 'all';
