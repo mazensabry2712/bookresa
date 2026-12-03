@@ -287,6 +287,13 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
         ->assertSee('14-Day Free Trial')
         ->assertSee('14');
 
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('No payment is required during your free trial.')
+        ->assertDontSee('Continue to payment');
+
     foreach ([
         route('services.index', ['tenant' => $tenant->slug]),
         route('calendar.index', ['tenant' => $tenant->slug]),
