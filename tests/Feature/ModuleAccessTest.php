@@ -319,7 +319,7 @@ test('owner can activate the free trial after onboarding and regain core module 
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
         ->assertSee('Free Trial')
-        ->assertSee('Monthly')
+        ->assertSee(__('app.billing_ui.period_monthly'))
         ->assertSee('14');
 
     $this->actingAs($owner)
