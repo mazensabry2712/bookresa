@@ -206,6 +206,14 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
         ['name' => 'Progress Clinic'],
     );
 
+    $beforeOnboardingTrial = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+    );
+
+    expect($beforeOnboardingTrial)->toBeNull()
+        ->and(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse();
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('services.store', ['tenant' => $tenant->slug]), [
@@ -312,6 +320,23 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
         ->assertOk()
         ->assertSee('No payment is required during your free trial.')
         ->assertDontSee('Continue to payment');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscription.checkout', [
+            'tenant' => $tenant->slug,
+            'subscription' => $subscription,
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('billing');
+
+    expect(fn () => app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(\App\Domain\Billing\Services\SchedulePlanChange::class)->handle(
+            $subscription,
+            $trialPlan,
+        ),
+    ))->toThrow(RuntimeException::class);
 
     foreach ([
         route('services.index', ['tenant' => $tenant->slug]),
