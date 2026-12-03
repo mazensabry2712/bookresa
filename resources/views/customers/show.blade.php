@@ -29,6 +29,9 @@
         ];
 
         $usagePercent = (int) ($usagePercent ?? 0);
+        $totalSpentByCurrency = $metrics['totalSpentByCurrency']
+            ->map(fn ($payment) => number_format((int) $payment->net_amount_minor / 100, 2).' '.$payment->currency)
+            ->implode(' · ');
     @endphp
 
     <div class="space-y-6">
@@ -75,11 +78,11 @@
                 [__('app.customer_ui.completed'), $metrics['completedBookings']],
                 [__('app.customer_ui.cancelled'), $metrics['cancelledBookings']],
                 [__('app.customer_ui.no_shows'), $metrics['noShows']],
-                [__('app.customer_ui.total_spent'), number_format($metrics['totalSpentMinor'] / 100, 2).' '.($customer->bookings->first()?->service?->currency ?? 'EGP')],
+                [__('app.customer_ui.total_spent'), $totalSpentByCurrency !== '' ? $totalSpentByCurrency : '—'],
             ] as [$label, $value])
                 <article class="br-panel p-4">
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ $label }}</p>
-                    <p class="mt-2 text-2xl font-extrabold text-slate-950 dark:text-white">{{ $value }}</p>
+                    <p class="mt-2 break-words text-xl font-extrabold text-slate-950 dark:text-white sm:text-2xl">{{ $value }}</p>
                 </article>
             @endforeach
         </section>
