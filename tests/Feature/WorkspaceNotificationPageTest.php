@@ -194,9 +194,11 @@ test('mark all read only updates notifications for the active workspace', functi
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->getKey()])
+        ->followingRedirects()
         ->from(route('notifications.index', ['tenant' => $tenant->slug]))
         ->post(route('notifications.read-all', ['tenant' => $tenant->slug]))
-        ->assertRedirect(route('notifications.index', ['tenant' => $tenant->slug]));
+        ->assertOk()
+        ->assertSee(__('app.notification_ui.all_marked_read'));
 
     expect($currentWorkspaceNotification->fresh()->read_at)->not->toBeNull()
         ->and($otherWorkspaceNotification->fresh()->read_at)->toBeNull();
