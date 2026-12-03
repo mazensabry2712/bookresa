@@ -33,9 +33,22 @@ final class CustomerManagementController
         abort_unless($currentTenant->get() !== null, 404);
 
         $search = trim((string) $request->input('search'));
+        $vipFilter = (string) $request->input('vip', 'all');
+
+        if (! in_array($vipFilter, ['all', 'vip', 'regular'], true)) {
+            $vipFilter = 'all';
+        }
+
+        $customerStats = [
+            'total' => Customer::query()->count(),
+            'vip' => Customer::query()->where('is_vip', true)->count(),
+            'withBookings' => Customer::query()->has('bookings')->count(),
+        ];
 
         $customers = Customer::query()
             ->withCount('bookings')
+            ->when($vipFilter === 'vip', fn ($query) => $query->where('is_vip', true))
+            ->when($vipFilter === 'regular', fn ($query) => $query->where('is_vip', false))
             ->when($search !== '', function ($query) use ($search, $identity): void {
                 $normalized = $identity->normalizePhone($search);
 
@@ -60,7 +73,9 @@ final class CustomerManagementController
         return view('customers.index', [
             'tenant' => $currentTenant->get(),
             'customers' => $customers,
+            'customerStats' => $customerStats,
             'search' => $search,
+            'vipFilter' => $vipFilter,
         ]);
     }
 
@@ -84,8 +99,7 @@ final class CustomerManagementController
         CurrentTenant $currentTenant,
         CalculateSubscriptionUsage $usageCalculator,
         Request $request,
-    ): View
-    {
+    ): View {
         abort_unless($currentTenant->get() !== null, 404);
 
         $customer->loadCount('bookings');
@@ -125,6 +139,7 @@ final class CustomerManagementController
 
         if ($request->user()?->can('billing.view')) {
             $paymentHistory = Payment::query()
+                ->with('payable')
                 ->where('payable_type', (new Booking)->getMorphClass())
                 ->whereIn('payable_id', $customerBookingIds)
                 ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
