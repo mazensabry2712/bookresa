@@ -212,7 +212,6 @@ test('workspace support filters combine search status and priority and preserve 
         ->assertSee('name="priority"', false);
 });
 
-
 test('workspace support ticket creation uses a dedicated page separate from the ticket list', function (): void {
     app()->setLocale('en');
 
