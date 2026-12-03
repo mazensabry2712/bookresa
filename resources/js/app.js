@@ -191,6 +191,14 @@ const setupSidebar = () => {
             }
         });
 
+        document.querySelectorAll('details[data-user-menu][open]').forEach((menu) => {
+            const panel = menu.querySelector('[data-user-menu-panel]');
+
+            if (panel !== except) {
+                menu.open = false;
+            }
+        });
+
         document.querySelectorAll('[data-user-menu-toggle][aria-expanded="true"], [data-workspace-switcher-toggle][aria-expanded="true"]').forEach((button) => {
             const panel = button.closest('[data-user-menu], [data-workspace-switcher]')?.querySelector('[data-user-menu-panel], [data-workspace-switcher-menu]');
 
