@@ -170,6 +170,20 @@ test('customer update preserves VIP classification when the field is omitted', f
 
     expect($customer->fresh()->name)->toBe('Updated VIP Customer')
         ->and($customer->fresh()->is_vip)->toBeTrue();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->put(route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]), [
+            'name' => 'Updated Regular Customer',
+            'phone' => '01012345678',
+            'email' => null,
+            'is_vip' => '0',
+        ])
+        ->assertRedirect(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]));
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($customer->fresh()->is_vip)->toBeFalse();
 });
 
 test('customer update rejects duplicate email when no phone identity is available', function (): void {
