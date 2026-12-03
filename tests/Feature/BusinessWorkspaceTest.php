@@ -8,6 +8,7 @@ use App\Domain\Business\Actions\UpdateBusinessProfile;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Services\TenantModuleAccess;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -294,6 +295,11 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
             Module::query()->where('is_active', true)->count(),
         );
 
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): bool => app(TenantModuleAccess::class)->allows('payments'),
+    ))->toBeTrue();
+
     $sameTrial = app(CurrentTenant::class)->run(
         $tenant,
         fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
@@ -361,6 +367,11 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     expect($secondTrial)->toBeNull()
         ->and(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): bool => app(TenantModuleAccess::class)->allows('payments'),
+    ))->toBeFalse();
 });
 
 
