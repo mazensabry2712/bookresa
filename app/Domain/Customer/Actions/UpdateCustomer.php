@@ -26,6 +26,7 @@ final class UpdateCustomer
 
         $phone = $data['phone'] ?? null;
         $normalizedPhone = $this->identity->normalizePhone($phone);
+        $email = filled($data['email'] ?? null) ? strtolower(trim((string) $data['email'])) : null;
 
         if (
             $normalizedPhone !== null
@@ -37,11 +38,22 @@ final class UpdateCustomer
             throw new RuntimeException('A customer with this phone number already exists.');
         }
 
+        if (
+            $normalizedPhone === null
+            && $email !== null
+            && Customer::query()
+                ->whereRaw('LOWER(email) = ?', [$email])
+                ->where($customer->getKeyName(), '!=', $customer->getKey())
+                ->exists()
+        ) {
+            throw new RuntimeException('A customer with this email already exists.');
+        }
+
         $customer->fill([
             'normalized_phone' => $normalizedPhone,
             'name' => $data['name'],
             'phone' => $phone,
-            'email' => $data['email'] ?? null,
+            'email' => $email,
             'is_vip' => (bool) ($data['is_vip'] ?? $customer->is_vip),
         ])->save();
 
