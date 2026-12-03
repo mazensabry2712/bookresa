@@ -1,10 +1,8 @@
 <?php
 
-use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
-use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Actions\UpdateBusinessProfile;
 use App\Domain\Business\Models\BusinessProfile;
@@ -309,6 +307,24 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     expect($secondTrial)->toBeNull()
         ->and(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
+});
+
+
+test('the internal trial cannot be activated through the customer checkout route', function (): void {
+    $owner = User::factory()->create();
+    $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = app(CreateBusiness::class)->handle($owner, $type, ['name' => 'Trial Guard Clinic']);
+    $trialPlan = Plan::query()
+        ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+        ->firstOrFail();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('billing');
+
+    expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse();
 });
 
 test('workspace booking maximum advance days can be cleared back to unlimited', function (): void {
