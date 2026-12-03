@@ -23,9 +23,11 @@ final class PlanCatalog
             ->get([
                 'id',
                 'name',
+                'description',
                 'price_minor',
                 'currency',
                 'billing_period',
+                'included_customer_limit',
                 'trial_days',
             ]);
     }
