@@ -76,6 +76,7 @@ final class SubscriptionBillingController
             'usagePeriods' => $usagePeriods,
             'plans' => $plans,
             'hasUsedTrial' => $hasUsedTrial,
+            'onboardingCompleted' => (bool) data_get($tenant->settings, 'onboarding.completed', false),
         ]);
     }
 
@@ -84,8 +85,22 @@ final class SubscriptionBillingController
         Plan $plan,
         CreateSubscription $createSubscription,
         StartSubscriptionPayment $startPayment,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
         try {
+            $activeTenant = $currentTenant->get();
+
+            if (
+                $activeTenant === null
+                || (int) $activeTenant->getKey() !== (int) $tenant->getKey()
+            ) {
+                abort(404);
+            }
+
+            if (!(bool) data_get($activeTenant->settings, 'onboarding.completed', false)) {
+                throw new RuntimeException(__('app.billing_ui.trial_after_setup_help'));
+            }
+
             $subscription = $createSubscription->handle($plan);
 
             if ($subscription->status->value === 'trial') {
