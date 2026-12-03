@@ -32,19 +32,19 @@ final class NotificationController
 
         $tenantFilter = $this->tenantFilter($tenant->getKey());
 
-        $workspaceNotifications = $user->notifications()
+        $workspaceNotifications = fn () => $user->notifications()
             ->whereRaw($tenantFilter[0], $tenantFilter[1]);
 
-        $totalCount = (clone $workspaceNotifications)->count();
-        $unreadCount = (clone $workspaceNotifications)->whereNull('read_at')->count();
-        $readCount = max(0, $totalCount - $unreadCount);
+        $totalCount = $workspaceNotifications()->count();
+        $unreadCount = $workspaceNotifications()->whereNull('read_at')->count();
+        $readCount = $workspaceNotifications()->whereNotNull('read_at')->count();
 
         $requestedFilter = $request->query('filter', 'all');
         $filter = is_string($requestedFilter) && in_array($requestedFilter, ['all', 'unread', 'read'], true)
             ? $requestedFilter
             : 'all';
 
-        $notificationsQuery = clone $workspaceNotifications;
+        $notificationsQuery = $workspaceNotifications();
 
         if ($filter === 'unread') {
             $notificationsQuery->whereNull('read_at');

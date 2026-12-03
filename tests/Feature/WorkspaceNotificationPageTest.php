@@ -10,7 +10,9 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -23,7 +25,6 @@ afterEach(function (): void {
     app()->setLocale('en');
 });
 
-/** @return Tenant */
 function workspaceNotificationsTenant(string $slug): Tenant
 {
     $tenant = Tenant::query()->create([
@@ -206,7 +207,6 @@ test('mark all read only updates notifications for the active workspace', functi
     expect($currentWorkspaceNotification->fresh()->read_at)->not->toBeNull()
         ->and($otherWorkspaceNotification->fresh()->read_at)->toBeNull();
 });
-
 
 test('notification page filters unread and read records without exposing other workspaces', function (): void {
     $tenant = workspaceNotificationsTenant('notification-page-filters');
