@@ -87,20 +87,18 @@ final class SubscriptionBillingController
         StartSubscriptionPayment $startPayment,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
+        $activeTenant = $currentTenant->get();
+
+        abort_unless(
+            $activeTenant !== null && (int) $activeTenant->getKey() === (int) $tenant->getKey(),
+            404,
+        );
+
+        if (!(bool) data_get($activeTenant->settings, 'onboarding.completed', false)) {
+            return back()->withErrors(['billing' => __('app.billing_ui.trial_after_setup_help')]);
+        }
+
         try {
-            $activeTenant = $currentTenant->get();
-
-            if (
-                $activeTenant === null
-                || (int) $activeTenant->getKey() !== (int) $tenant->getKey()
-            ) {
-                abort(404);
-            }
-
-            if (!(bool) data_get($activeTenant->settings, 'onboarding.completed', false)) {
-                throw new RuntimeException(__('app.billing_ui.trial_after_setup_help'));
-            }
-
             $subscription = $createSubscription->handle($plan);
 
             if ($subscription->status->value === 'trial') {
