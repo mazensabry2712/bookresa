@@ -284,7 +284,7 @@ test('customer list shows workspace metrics and filters by VIP classification', 
 
 test('customer overview metrics remain isolated to the active workspace', function (): void {
     [$ownerA, $tenantA] = customerWorkspaceOwner('Customer Owner A');
-    [, $tenantB] = customerWorkspaceOwner('Customer Owner B');
+    [$ownerB, $tenantB] = customerWorkspaceOwner('Customer Owner B');
 
     app(CurrentTenant::class)->set($tenantA);
     app(CreateCustomer::class)->handle([
@@ -293,7 +293,7 @@ test('customer overview metrics remain isolated to the active workspace', functi
         'is_vip' => true,
     ]);
 
-    $this->actingAs($ownerA)
+    $this->actingAs($ownerB)
         ->withSession(['tenant_id' => $tenantB->id])
         ->get(route('customers.index', ['tenant' => $tenantB->slug]))
         ->assertOk()
