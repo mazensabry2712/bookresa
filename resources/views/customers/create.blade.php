@@ -17,12 +17,6 @@
             </a>
         </section>
 
-        @if ($errors->has('customer'))
-            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-                {{ $errors->first('customer') }}
-            </div>
-        @endif
-
         <section class="br-panel p-5 sm:p-7">
             <div class="flex items-start gap-3 border-b border-slate-200 pb-5 dark:border-slate-800">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-navy dark:bg-slate-800 dark:text-indigo-300" aria-hidden="true">
@@ -51,7 +45,7 @@
 
                     <label class="min-w-0 space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
-                        <input name="phone" type="tel" value="{{ old('phone') }}" inputmode="tel" autocomplete="tel"
+                        <input name="phone" type="tel" dir="ltr" value="{{ old('phone') }}" inputmode="tel" autocomplete="tel"
                                class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                         @error('phone')
                             <span class="block text-xs font-semibold text-rose-700 dark:text-rose-300">{{ $message }}</span>
@@ -60,7 +54,7 @@
 
                     <label class="min-w-0 space-y-1.5 text-sm md:col-span-2">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.email') }}</span>
-                        <input name="email" type="email" value="{{ old('email') }}" autocomplete="email"
+                        <input name="email" type="email" dir="ltr" value="{{ old('email') }}" autocomplete="email"
                                class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                         @error('email')
                             <span class="block text-xs font-semibold text-rose-700 dark:text-rose-300">{{ $message }}</span>
