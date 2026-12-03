@@ -159,22 +159,22 @@
                 $userInitials = str($userName)->trim()->explode(' ')->filter()->take(2)->map(fn ($part) => str($part)->substr(0, 1)->upper())->implode('');
             @endphp
             <div class="border-t border-slate-200 p-2 dark:border-slate-800 sm:p-3">
-                <div class="relative" data-user-menu>
-                    <button type="button"
-                            class="flex w-full items-center gap-3 rounded-xl br-surface-soft px-2.5 py-2.5 text-start transition hover:bg-white dark:hover:bg-slate-800"
-                            data-user-menu-toggle
-                            aria-expanded="false"
-                            aria-haspopup="true"
-                            title="{{ __('app.user_menu') }}">
+                <details class="relative" data-user-menu>
+                    <summary
+                        class="flex min-h-11 w-full list-none cursor-pointer select-none items-center gap-3 rounded-xl br-surface-soft px-2.5 py-2.5 text-start transition hover:bg-white dark:hover:bg-slate-800"
+                        data-user-menu-toggle
+                        aria-expanded="false"
+                        aria-controls="bookresa-user-menu-panel"
+                        title="{{ __('app.user_menu') }}">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-navy text-xs font-extrabold text-white dark:bg-indigo-500">{{ $userInitials }}</span>
                         <span class="br-sidebar-label min-w-0 flex-1">
                             <span class="block truncate text-xs font-bold text-slate-900 dark:text-white">{{ $userName }}</span>
                             <span class="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">{{ auth()->user()->email }}</span>
                         </span>
                         <svg class="br-sidebar-label h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></svg>
-                    </button>
+                    </summary>
 
-                    <div class="absolute bottom-full inset-inline-start-0 z-[80] mb-2 hidden w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    <div id="bookresa-user-menu-panel" class="absolute bottom-full inset-inline-start-0 z-[80] mb-2 hidden w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
                          data-user-menu-panel>
                         <div class="px-3 py-2">
                             <p class="truncate text-sm font-bold text-slate-900 dark:text-white">{{ $userName }}</p>
@@ -184,12 +184,20 @@
                         @can('business.view')
                             <a href="{{ route('business.profile.edit', ['tenant' => $tenant->slug]) }}" class="br-menu-item">{{ __('app.workspace_settings') }}</a>
                         @endcan
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="br-menu-item w-full text-start">{{ __('app.logout') }}</button>
-                        </form>
                     </div>
-                </div>
+                </details>
+
+                <form method="POST" action="{{ route('logout') }}" class="mt-2" data-sidebar-logout>
+                    @csrf
+                    <button type="submit"
+                            class="flex min-h-11 w-full items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5 text-start text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/80 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/60">
+                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 17l5-5-5-5M15 12H3"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>
+                        </svg>
+                        <span class="br-sidebar-label">{{ __('app.logout') }}</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
