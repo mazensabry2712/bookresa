@@ -10,6 +10,7 @@ final class PublicPricingController
     public function __invoke(): View
     {
         $plans = Plan::query()
+            ->selectable()
             ->active()
             ->with('modules')
             ->orderBy('price_minor')
