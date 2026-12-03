@@ -20,8 +20,12 @@ final class CreateSubscription
         private readonly PlanPricingSnapshot $pricingSnapshots,
     ) {}
 
-    public function handle(Plan $plan, ?CarbonImmutable $startAt = null): Subscription
+    public function handle(Plan $plan, ?CarbonImmutable $startAt = null, bool $allowSystemTrial = false): Subscription
     {
+        if ($plan->isSystemTrial() && $allowSystemTrial === false) {
+            throw new LogicException('The system trial can only be started by workspace activation.');
+        }
+
         $tenantId = $this->currentTenant->idOrFail();
 
         if ($plan->is_active === false) {
