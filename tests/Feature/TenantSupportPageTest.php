@@ -144,6 +144,10 @@ test('workspace support page lists only current workspace tickets with accurate 
         ->get(route('support.index', ['tenant' => $tenantA->slug]));
 
     $response->assertOk()
+        ->assertSee('br-support-hero', false)
+        ->assertSee('br-support-stat', false)
+        ->assertSee('br-support-ticket-card', false)
+        ->assertSee('overflow-x-auto', false)
         ->assertSee('Booking availability problem')
         ->assertSee('Invoice display question')
         ->assertDontSee($foreignTicket->subject)
@@ -269,6 +273,54 @@ test('users who can view tickets but cannot create them do not see the ticket fo
         ->get(route('support.show', ['tenant' => $tenant->slug, 'ticket' => $ticket->getKey()]))
         ->assertOk()
         ->assertDontSee('id="support-reply"', false);
+});
+
+test('workspace support ticket detail renders an accessible responsive conversation thread', function (): void {
+    app()->setLocale('en');
+
+    $tenant = tenantSupportPageTenant('support-page-premium-thread');
+    $owner = tenantSupportPageUser($tenant, 'support-page-premium-thread@example.test');
+    $ticket = tenantSupportPageTicket(
+        $tenant,
+        $owner,
+        'Premium conversation layout',
+        SupportTicketStatus::InProgress,
+        SupportTicketPriority::High,
+        'A detailed description with <script>alert(1)</script> that must remain escaped.',
+    );
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('support.show', ['tenant' => $tenant->slug, 'ticket' => $ticket->getKey()]))
+        ->assertOk()
+        ->assertSee('br-support-ticket-hero', false)
+        ->assertSee('br-support-thread', false)
+        ->assertSee('br-support-message--workspace', false)
+        ->assertSee('id="support-reply"', false)
+        ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+        ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+test('workspace reply cannot target a ticket from another workspace', function (): void {
+    $tenantA = tenantSupportPageTenant('support-page-reply-scope-a');
+    $ownerA = tenantSupportPageUser($tenantA, 'support-page-reply-scope-a@example.test');
+
+    $tenantB = tenantSupportPageTenant('support-page-reply-scope-b');
+    $ownerB = tenantSupportPageUser($tenantB, 'support-page-reply-scope-b@example.test');
+    $foreignTicket = tenantSupportPageTicket($tenantB, $ownerB, 'Private support ticket');
+
+    $this->actingAs($ownerA)
+        ->withSession(['tenant_id' => $tenantA->getKey()])
+        ->post(route('support.reply', [
+            'tenant' => $tenantA->slug,
+            'ticket' => $foreignTicket->getKey(),
+        ]), [
+            'message' => 'This reply must never reach another workspace.',
+        ])
+        ->assertNotFound();
+
+    expect($foreignTicket->messages()->count())->toBe(1)
+        ->and($foreignTicket->fresh()->status)->toBe(SupportTicketStatus::Open);
 });
 
 test('closed tickets do not accept a workspace reply', function (): void {

@@ -160,15 +160,15 @@ final class TenantSupportController
 
     public function reply(Request $request, CurrentTenant $currentTenant, Tenant $tenant, int $ticketId, AuditLogger $audit, PlatformSettings $settings): RedirectResponse
     {
+        $activeTenant = $currentTenant->get();
+        abort_unless($activeTenant !== null && $tenant->is($activeTenant), 404);
+
         $validated = $request->validate([
             'message' => ['required', 'string', 'min:2', 'max:10000'],
         ]);
 
-        $tenant = $currentTenant->get();
-        abort_unless($tenant !== null, 404);
-
         $ticket = SupportTicket::query()
-            ->where('tenant_id', $tenant->getKey())
+            ->where('tenant_id', $activeTenant->getKey())
             ->findOrFail($ticketId);
 
         if ($ticket->status === SupportTicketStatus::Closed) {
@@ -193,7 +193,7 @@ final class TenantSupportController
         });
 
         $audit->log('tenant.support_reply_sent', $ticket, [
-            'tenant_id' => (int) $tenant->getKey(),
+            'tenant_id' => (int) $activeTenant->getKey(),
             'ticket_id' => (int) $ticket->getKey(),
         ]);
         $this->notifySupportInbox($settings, $ticket, trim($validated['message']), 'reply');
