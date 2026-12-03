@@ -356,7 +356,7 @@ html[lang='ar'] {
             inset-inline-end: calc(100% + 0.5rem);
         }
 
-        .br-shell.sidebar-collapsed .br-sidebar [data-user-menu] > button {
+        .br-shell.sidebar-collapsed .br-sidebar [data-user-menu] > summary {
             justify-content: center;
             padding-inline: 0.5rem;
         }
