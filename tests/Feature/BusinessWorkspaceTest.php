@@ -235,6 +235,25 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     expect(data_get($tenant->fresh()->settings, 'onboarding.step'))->toBe('staff');
 
+    $trialPlan = Plan::query()
+        ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+        ->firstOrFail();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('Your 14-day free trial starts automatically')
+        ->assertDontSee('Select a plan');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('billing');
+
+    expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse();
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('staff.store', ['tenant' => $tenant->slug]), [
