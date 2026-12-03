@@ -125,7 +125,7 @@
             box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.28) !important;
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261204-1">
+    <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261204-2">
     @if (app()->getLocale() === 'ar')
         <link rel="preload" href="{{ asset('fonts/alexandria-arabic.woff2') }}?v=20261202-2" as="font" type="font/woff2" crossorigin>
         <link rel="stylesheet" href="{{ asset('css/bookresa-arabic-font.css') }}?v=20261202-2">
@@ -133,20 +133,6 @@
 </head>
 <body class="br-booking-page min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-white">
     <main class="br-booking-main mx-auto min-h-screen w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-        <header class="br-booking-header mb-6 flex flex-wrap items-center justify-between gap-4">
-            <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-3" aria-label="BookResa">
-                <span class="br-booking-brand-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-base font-extrabold text-white shadow-sm">B</span>
-                <span class="min-w-0">
-                    <span class="block text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">BookResa</span>
-                    <span class="block text-xs text-slate-500">{{ __('app.public_booking_ui.booking_page') }}</span>
-                </span>
-            </a>
-            <div class="flex items-center gap-2">
-                <x-locale-switcher />
-                <x-theme-toggle />
-            </div>
-        </header>
-
         <div class="br-booking-card br-booking-shell overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             @if ($profile?->cover_path)
                 <div class="h-28 overflow-hidden bg-slate-100 sm:h-40">
@@ -405,7 +391,25 @@
                     </div>
                 </form>
 
-                <footer class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <section data-booking-preferences class="br-booking-preferences" aria-label="{{ $locale === 'ar' ? 'تفضيلات صفحة الحجز' : 'Booking page preferences' }}">
+                    <div class="br-booking-preference-group">
+                        <div class="min-w-0">
+                            <p class="br-booking-preference-label">{{ __('app.language') }}</p>
+                            <p class="br-booking-preference-help">{{ $locale === 'ar' ? 'اختر لغة عرض صفحة الحجز' : 'Choose the language for this booking page' }}</p>
+                        </div>
+                        <x-locale-switcher />
+                    </div>
+
+                    <div class="br-booking-preference-group">
+                        <div class="min-w-0">
+                            <p class="br-booking-preference-label">{{ __('app.theme') }}</p>
+                            <p class="br-booking-preference-help">{{ $locale === 'ar' ? 'اختر المظهر المناسب لك' : 'Choose your preferred appearance' }}</p>
+                        </div>
+                        <x-theme-toggle />
+                    </div>
+                </section>
+
+                <footer class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                     <span>{{ __('app.public_booking_ui.powered_by') }} <a href="{{ route('home') }}" class="font-bold text-slate-700 hover:text-brand-indigo dark:text-slate-200">BookResa</a></span>
                     @if ($socialLinks->isNotEmpty())
                         <nav class="flex flex-wrap gap-x-4 gap-y-2" aria-label="{{ __('app.business_ui.public_presence') }}">
