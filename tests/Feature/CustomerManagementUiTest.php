@@ -57,7 +57,19 @@ test('owner can list and create customers', function (): void {
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('customers.index', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee('Customers');
+        ->assertSee('Customers')
+        ->assertSee(route('customers.create', ['tenant' => $tenant->slug]), false)
+        ->assertDontSee('id="customer-form"', false)
+        ->assertDontSee('name="name"', false);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.create', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('name="name"', false)
+        ->assertSee('name="phone"', false)
+        ->assertSee('name="email"', false)
+        ->assertSee(route('customers.index', ['tenant' => $tenant->slug]), false);
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -200,6 +212,11 @@ test('receptionist can view and manage customers', function (): void {
 
     $this->actingAs($receptionist)
         ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.create', ['tenant' => $tenant->slug]))
+        ->assertOk();
+
+    $this->actingAs($receptionist)
+        ->withSession(['tenant_id' => $tenant->id])
         ->post(route('customers.store', ['tenant' => $tenant->slug]), [
             'name' => 'Walk In Customer',
         ])
@@ -224,6 +241,11 @@ test('staff without customer permission is forbidden', function (): void {
     $this->actingAs($staff)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('customers.index', ['tenant' => $tenant->slug]))
+        ->assertForbidden();
+
+    $this->actingAs($staff)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.create', ['tenant' => $tenant->slug]))
         ->assertForbidden();
 
     unset($owner);
