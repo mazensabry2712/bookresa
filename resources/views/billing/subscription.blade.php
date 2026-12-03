@@ -62,6 +62,7 @@
                 $isActiveTrial = $status === 'trial' && $subscription->isUsable();
                 $isExpiredFreeTrial = $hasTrialPricing
                     && ($status === 'expired' || ($status === 'trial' && ! $subscription->isUsable()));
+                $displayStatus = $isExpiredFreeTrial ? 'expired' : $status;
                 $workspaceTimezone = (string) data_get($tenant->profile, 'timezone', 'UTC');
                 $trialDaysRemaining = $isActiveTrial
                     ? max(0, (int) now($workspaceTimezone)->startOfDay()->diffInDays(
@@ -110,8 +111,8 @@
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.current_plan') }}</p>
                         <div class="mt-2 flex flex-wrap items-center gap-3">
                             <h3 class="text-2xl font-extrabold text-slate-950 dark:text-white">{{ $planName }}</h3>
-                            <span class="rounded-full border px-2.5 py-1 text-xs font-bold {{ $statusClasses[$status] ?? $statusClasses['cancelled'] }}">
-                                {{ $statusLabels[$status] ?? str($status)->headline() }}
+                            <span class="rounded-full border px-2.5 py-1 text-xs font-bold {{ $statusClasses[$displayStatus] ?? $statusClasses['cancelled'] }}">
+                                {{ $statusLabels[$displayStatus] ?? str($displayStatus)->headline() }}
                             </span>
                         </div>
                         <p class="mt-2 text-sm text-slate-500">
@@ -123,8 +124,8 @@
 
                     <div class="rounded-2xl br-surface-soft p-4 lg:min-w-72">
                         <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.billing_ui.subscription_payment') }}</p>
-                        @if ($isActiveTrial)
-                            <p class="mt-2 text-sm font-semibold leading-6 text-emerald-700 dark:text-emerald-300">{{ __('app.billing_ui.trial_no_payment') }}</p>
+                        @if ($hasTrialPricing)
+                            <p class="mt-2 text-sm font-semibold leading-6 text-emerald-700 dark:text-emerald-300">{{ __('app.billing_ui.trial_payment_note') }}</p>
                         @else
                             <p class="mt-2 font-bold text-slate-950 dark:text-white">{{ $paymentLabels[$paymentStatus] ?? str($paymentStatus)->headline() }}</p>
                             @can('subscription.manage')
