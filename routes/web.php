@@ -146,6 +146,10 @@ Route::middleware(['auth', 'verified', 'tenant'])
             ->middleware('permission:settings.manage')
             ->name('business.modules.update');
 
+        Route::get('/support/create', [TenantSupportController::class, 'create'])
+            ->middleware('permission:support.create')
+            ->name('support.create');
+
         Route::get('/support', [TenantSupportController::class, 'index'])
             ->middleware('permission:support.view')
             ->name('support.index');
