@@ -279,6 +279,41 @@ test('customer update rejects duplicate email when no phone identity is availabl
     expect($customer->fresh()->email)->toBe('target@example.com');
 });
 
+test('customer update rejects a phone number already used by another customer', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'Existing Phone Customer',
+        'phone' => '01012345678',
+    ]);
+
+    $customer = app(CreateCustomer::class)->handle([
+        'name' => 'Customer To Update',
+        'phone' => '01087654321',
+    ]);
+
+    $customerUrl = route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($customerUrl)
+        ->put(route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]), [
+            'name' => 'Customer To Update',
+            'phone' => '+20 10 1234 5678',
+            'email' => null,
+        ])
+        ->assertRedirect($customerUrl)
+        ->assertSessionHasErrors([
+            'customer' => 'A customer with this phone number already exists.',
+        ]);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($customer->fresh()->phone)->toBe('01087654321')
+        ->and($customer->fresh()->normalized_phone)->toBe('201087654321');
+});
+
 test('duplicate normalized phone returns to the create page with one visible error', function (): void {
     [$owner, $tenant] = customerWorkspaceOwner();
     app(CurrentTenant::class)->set($tenant);
