@@ -5,7 +5,6 @@ namespace App\Domain\Billing\Services;
 use App\Domain\Billing\Enums\UsagePeriodStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\UsagePeriod;
-use App\Domain\Customer\Models\Customer;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
