@@ -319,7 +319,7 @@ test('customer spending totals remain separated by currency', function (): void 
         'phone' => '01000000031',
     ]);
 
-    $start = now('UTC')->addDay()->startOfHour();
+    $start = now('UTC')->subDays(3)->startOfHour();
 
     foreach ([
         ['currency' => 'EGP', 'amount' => 12000, 'refunded' => 2000, 'suffix' => 'EGP'],
