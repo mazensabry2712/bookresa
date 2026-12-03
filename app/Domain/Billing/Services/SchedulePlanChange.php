@@ -28,6 +28,10 @@ final class SchedulePlanChange
             throw new LogicException('Subscription must belong to the current tenant.');
         }
 
+        if ($plan->isSystemTrial()) {
+            throw new RuntimeException('The automatic workspace trial cannot be selected as a plan change.');
+        }
+
         if (! $plan->is_active) {
             throw new RuntimeException('The selected plan is not active.');
         }
