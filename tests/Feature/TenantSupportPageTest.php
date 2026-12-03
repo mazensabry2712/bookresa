@@ -241,7 +241,7 @@ test('workspace support ticket creation uses a dedicated page separate from the 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->getKey()])
         ->get(route('support.create', ['tenant' => $otherTenant->slug]))
-        ->assertNotFound();
+        ->assertForbidden();
 });
 
 test('ticket form preserves input errors and creates the initial message atomically on valid submission', function (): void {
