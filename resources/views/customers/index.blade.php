@@ -18,7 +18,7 @@
             @endcan
         </section>
 
-        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="{{ __('app.customer_ui.customers_overview') }}">
+        <section class="grid gap-3 grid-cols-1 sm:grid-cols-3" aria-label="{{ __('app.customer_ui.customers_overview') }}">
             <article class="br-panel p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
@@ -50,7 +50,7 @@
                 </div>
             </article>
 
-            <article class="br-panel p-5 sm:col-span-2 xl:col-span-1">
+            <article class="br-panel p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.customer_ui.customers_with_bookings') }}</p>
