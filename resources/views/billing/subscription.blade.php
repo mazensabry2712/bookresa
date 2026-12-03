@@ -333,11 +333,11 @@
                 <section class="br-panel p-5 sm:p-6">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.choose_plan') }}</p>
-                    <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ __('app.billing_ui.choose_plan_title') }}</h3>
-                    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.billing_ui.choose_plan_help') }}</p>
-                </div>
+                        <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ __('app.billing_ui.choose_plan_title') }}</h3>
+                        <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.billing_ui.choose_plan_help') }}</p>
+                    </div>
 
-                <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     @forelse ($plans as $plan)
                         <article class="rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
                             <h4 class="text-lg font-bold text-slate-950 dark:text-white">{{ $localized($plan->name) }}</h4>
