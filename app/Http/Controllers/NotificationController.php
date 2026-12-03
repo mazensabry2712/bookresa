@@ -13,7 +13,7 @@ use Illuminate\View\View;
 
 final class NotificationController
 {
-    public function index(CurrentTenant $currentTenant): View
+    public function index(Request $request, CurrentTenant $currentTenant): View
     {
         $tenant = $currentTenant->get();
 
@@ -32,21 +32,38 @@ final class NotificationController
 
         $tenantFilter = $this->tenantFilter($tenant->getKey());
 
-        $notifications = $user->notifications()
-            ->whereRaw($tenantFilter[0], $tenantFilter[1])
+        $workspaceNotifications = $user->notifications()
+            ->whereRaw($tenantFilter[0], $tenantFilter[1]);
+
+        $totalCount = (clone $workspaceNotifications)->count();
+        $unreadCount = (clone $workspaceNotifications)->whereNull('read_at')->count();
+        $readCount = max(0, $totalCount - $unreadCount);
+
+        $requestedFilter = $request->query('filter', 'all');
+        $filter = is_string($requestedFilter) && in_array($requestedFilter, ['all', 'unread', 'read'], true)
+            ? $requestedFilter
+            : 'all';
+
+        $notificationsQuery = clone $workspaceNotifications;
+
+        if ($filter === 'unread') {
+            $notificationsQuery->whereNull('read_at');
+        } elseif ($filter === 'read') {
+            $notificationsQuery->whereNotNull('read_at');
+        }
+
+        $notifications = $notificationsQuery
             ->latest('created_at')
             ->paginate(25)
             ->withQueryString();
 
-        $unreadCount = $user->notifications()
-            ->whereNull('read_at')
-            ->whereRaw($tenantFilter[0], $tenantFilter[1])
-            ->count();
-
         return view('notifications.index', [
             'tenant' => $tenant,
             'notifications' => $notifications,
+            'totalCount' => $totalCount,
             'unreadCount' => $unreadCount,
+            'readCount' => $readCount,
+            'filter' => $filter,
             'timezone' => $timezone,
         ]);
     }

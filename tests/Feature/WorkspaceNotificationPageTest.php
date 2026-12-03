@@ -206,3 +206,58 @@ test('mark all read only updates notifications for the active workspace', functi
     expect($currentWorkspaceNotification->fresh()->read_at)->not->toBeNull()
         ->and($otherWorkspaceNotification->fresh()->read_at)->toBeNull();
 });
+
+
+test('notification page filters unread and read records without exposing other workspaces', function (): void {
+    $tenant = workspaceNotificationsTenant('notification-page-filters');
+    $user = workspaceNotificationsUser($tenant, 'notification-page-filters@example.test');
+
+    workspaceNotificationRecord($user, $tenant, [
+        'type' => 'booking_created',
+        'title' => 'Current unread notification',
+        'message' => 'This notification still needs attention.',
+    ]);
+
+    workspaceNotificationRecord($user, $tenant, [
+        'type' => 'payment_paid',
+        'title' => 'Current read notification',
+        'message' => 'This notification was already read.',
+    ], now());
+
+    $otherTenant = workspaceNotificationsTenant('notification-page-filters-other');
+    workspaceNotificationRecord($user, $otherTenant, [
+        'type' => 'platform_broadcast',
+        'title' => 'Foreign workspace notification',
+        'message' => 'This must never appear in the current workspace.',
+    ]);
+
+    $unreadResponse = $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('notifications.index', ['tenant' => $tenant->slug, 'filter' => 'unread']))
+        ->assertOk()
+        ->assertSee('Current unread notification')
+        ->assertDontSee('Current read notification')
+        ->assertDontSee('Foreign workspace notification')
+        ->assertViewHas('filter', 'unread')
+        ->assertViewHas('totalCount', 2)
+        ->assertViewHas('unreadCount', 1)
+        ->assertViewHas('readCount', 1);
+
+    expect($unreadResponse->viewData('notifications')->total())->toBe(1);
+
+    $readResponse = $this->get(route('notifications.index', ['tenant' => $tenant->slug, 'filter' => 'read']))
+        ->assertOk()
+        ->assertSee('Current read notification')
+        ->assertDontSee('Current unread notification')
+        ->assertDontSee('Foreign workspace notification')
+        ->assertViewHas('filter', 'read');
+
+    expect($readResponse->viewData('notifications')->total())->toBe(1);
+
+    $this->get(route('notifications.index', ['tenant' => $tenant->slug, 'filter' => 'invalid']))
+        ->assertOk()
+        ->assertSee('Current unread notification')
+        ->assertSee('Current read notification')
+        ->assertDontSee('Foreign workspace notification')
+        ->assertViewHas('filter', 'all');
+});
