@@ -65,6 +65,7 @@
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.customer_ui.last_seen') }}</p>
                         <p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">{{ $customer->last_seen_at?->diffForHumans() ?? '—' }}</p>
                     </div>
+                </div>
             </div>
         </section>
 
