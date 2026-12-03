@@ -22,7 +22,9 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -179,6 +181,105 @@ test('owner can view and update business profile', function (): void {
         ->assertSee('https://example.com', false)
         ->assertSee('https://facebook.com/elnour', false)
         ->assertSee('https://instagram.com/elnour', false);
+});
+
+test('business profile validation feedback is visible after an invalid update', function (): void {
+    [$user, $tenant] = workspaceOwner();
+    $url = route('business.profile.edit', ['tenant' => $tenant->slug]);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($url)
+        ->put(route('business.profile.update', ['tenant' => $tenant->slug]), [
+            'name_en' => 'Updated Clinic',
+            'name_ar' => 'عيادة محدثة',
+            'email' => 'not-an-email',
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'en',
+            'payment_method_mode' => 'offline_only',
+            'customer_limit_policy' => 'allow_overage',
+            'minimum_notice_minutes' => 0,
+        ])
+        ->assertRedirect($url)
+        ->assertSessionHasErrors('email');
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($url)
+        ->assertOk()
+        ->assertSee(__('app.business_ui.validation_title'))
+        ->assertSee('email');
+});
+
+test('business profile media is replaced and removed without leaving stale files', function (): void {
+    Storage::fake('public');
+
+    [$user, $tenant] = workspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    $profile = $tenant->fresh('profile')->profile;
+    $oldLogoPath = 'businesses/'.$tenant->id.'/logo/existing-logo.png';
+    $oldCoverPath = 'businesses/'.$tenant->id.'/cover/existing-cover.png';
+
+    Storage::disk('public')->put($oldLogoPath, UploadedFile::fake()->image('old-logo.png')->getContent());
+    Storage::disk('public')->put($oldCoverPath, UploadedFile::fake()->image('old-cover.png')->getContent());
+
+    $profile->forceFill([
+        'logo_path' => $oldLogoPath,
+        'cover_path' => $oldCoverPath,
+    ])->save();
+
+    $url = route('business.profile.update', ['tenant' => $tenant->slug]);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->put($url, [
+            'name_en' => 'Branded Clinic',
+            'name_ar' => 'عيادة بهوية جديدة',
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'en',
+            'payment_method_mode' => 'offline_only',
+            'customer_limit_policy' => 'allow_overage',
+            'minimum_notice_minutes' => 0,
+            'logo' => UploadedFile::fake()->image('new-logo.png'),
+            'cover' => UploadedFile::fake()->image('new-cover.png'),
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedProfile = $tenant->fresh('profile')->profile;
+
+    expect($updatedProfile->logo_path)->not->toBe($oldLogoPath)
+        ->and($updatedProfile->cover_path)->not->toBe($oldCoverPath);
+
+    Storage::disk('public')->assertExists($updatedProfile->logo_path);
+    Storage::disk('public')->assertExists($updatedProfile->cover_path);
+    Storage::disk('public')->assertMissing($oldLogoPath);
+    Storage::disk('public')->assertMissing($oldCoverPath);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->put($url, [
+            'name_en' => 'Branded Clinic',
+            'name_ar' => 'عيادة بهوية جديدة',
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'en',
+            'payment_method_mode' => 'offline_only',
+            'customer_limit_policy' => 'allow_overage',
+            'minimum_notice_minutes' => 0,
+            'remove_logo' => 1,
+            'remove_cover' => 1,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $removedProfile = $tenant->fresh('profile')->profile;
+
+    expect($removedProfile->logo_path)->toBeNull()
+        ->and($removedProfile->cover_path)->toBeNull();
+
+    Storage::disk('public')->assertMissing($updatedProfile->logo_path);
+    Storage::disk('public')->assertMissing($updatedProfile->cover_path);
 });
 
 test('workspace members without business update permission see a read-only profile', function (): void {
