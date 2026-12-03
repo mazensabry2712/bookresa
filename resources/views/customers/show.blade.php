@@ -28,12 +28,11 @@
             'refunded' => __('app.customer_ui.payment_refunded'),
         ];
 
-        $usageLimit = (int) ($usageSummary?->includedCustomerLimit ?? 0);
         $usagePercent = (int) ($usagePercent ?? 0);
     @endphp
 
     <div class="space-y-6">
-        <section>
+        <section class="br-panel p-5 sm:p-6">
             <a href="{{ route('customers.index', ['tenant' => $tenant->slug]) }}" class="text-sm font-bold text-slate-500 hover:text-brand-indigo"><span class="br-direction-arrow" aria-hidden="true">←</span> {{ __('app.customer_ui.back_to_customers') }}</a>
             <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div class="flex min-w-0 items-center gap-4">
@@ -41,8 +40,14 @@
                         {{ str($customer->name)->substr(0, 1)->upper() }}
                     </div>
                     <div class="min-w-0">
-                        <h2 class="truncate text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $customer->name }}</h2>
-                        <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                        <h2 class="break-words text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $customer->name }}</h2>
+                        @if ($customer->is_vip)
+                            <span class="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                <span aria-hidden="true">★</span>
+                                {{ __('app.customer_ui.vip_customer') }}
+                            </span>
+                        @endif
+                        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
                             <span>{{ $customer->phone ?? '—' }}</span>
                             <span>{{ $customer->email ?? '—' }}</span>
                         </div>
@@ -56,10 +61,10 @@
                             {{ __('app.booking_ui.new_booking') }}
                         </a>
                     @endcan
-                    <div class="br-panel p-4">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.customer_ui.last_seen') }}</p>
-                    <p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">{{ $customer->last_seen_at?->diffForHumans() ?? '—' }}</p>
-                </div>
+                        <p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">{{ $customer->last_seen_at?->diffForHumans() ?? '—' }}</p>
+                    </div>
             </div>
         </section>
 
@@ -139,15 +144,24 @@
                         <span class="font-semibold">{{ __('app.customer_ui.email') }}</span>
                         <input name="email" type="email" value="{{ old('email', $customer->email) }}" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 dark:border-slate-700 dark:bg-slate-950">
                     </label>
-                    <div class="md:col-span-3 flex justify-end">
-                        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800">{{ __('app.customer_ui.save_changes') }}</button>
+                    <div class="md:col-span-3 flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                        <label class="flex cursor-pointer items-start gap-3 text-sm">
+                            <input type="hidden" name="is_vip" value="0">
+                            <input type="checkbox" name="is_vip" value="1" @checked(old('is_vip', $customer->is_vip)) class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-indigo focus:ring-brand-indigo dark:border-slate-600 dark:bg-slate-950">
+                            <span>
+                                <span class="block font-semibold text-slate-800 dark:text-slate-100">{{ __('app.customer_ui.vip_customer') }}</span>
+                                <span class="mt-0.5 block text-xs leading-5 text-slate-500">{{ __('app.customer_ui.vip_customer_help') }}</span>
+                            </span>
+                        </label>
+                        <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 sm:w-auto">{{ __('app.customer_ui.save_changes') }}</button>
                     </div>
                 </form>
             @else
                 <dl class="mt-5 grid gap-4 md:grid-cols-3">
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.name') }}</dt><dd class="mt-1 font-semibold">{{ $customer->name }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd class="mt-1 font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd class="mt-1 font-semibold">{{ $customer->email ?? '—' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd class="mt-1 break-all font-semibold">{{ $customer->email ?? '—' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customers') }}</dd></div>
                 </dl>
             @endcan
         </section>
@@ -164,7 +178,7 @@
                                 <p class="truncate font-bold text-slate-950 dark:text-white">{{ $serviceName($booking->service) }}</p>
                                 <p class="mt-1 text-sm text-slate-500">{{ $booking->starts_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }} · {{ $booking->staff?->display_name ?? __('app.customer_ui.auto_assigned') }}</p>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $statusLabels[$booking->status->value] ?? $booking->status->value }}</span>
                                 <span class="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $paymentLabels[$booking->payment_status->value] ?? $booking->payment_status->value }}</span>
                             </div>
