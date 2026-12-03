@@ -19,6 +19,7 @@ final class PlanAdminController
     public function index(): View
     {
         $plans = Plan::query()
+            ->selectable()
             ->with('modules')
             ->withCount([
                 'subscriptions as active_subscriptions_count' => fn ($query) => $query
@@ -33,7 +34,7 @@ final class PlanAdminController
 
         return view('admin.plans.index', [
             'plans' => $plans,
-            'activePlanCount' => Plan::query()->active()->count(),
+            'activePlanCount' => Plan::query()->selectable()->active()->count(),
         ]);
     }
 
@@ -61,6 +62,8 @@ final class PlanAdminController
 
     public function edit(Plan $plan): View
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         return view('admin.plans.edit', [
             'plan' => $plan->load('modules'),
             'modules' => Module::query()->where('is_active', true)->orderBy('id')->get(),
@@ -69,6 +72,8 @@ final class PlanAdminController
 
     public function update(Request $request, Plan $plan, UpsertPlan $upsertPlan): RedirectResponse
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         $validated = $this->validated($request);
         $upsertPlan->handle($plan, $this->toPlanData($validated), $validated['module_ids'] ?? []);
 
@@ -85,6 +90,8 @@ final class PlanAdminController
 
     public function toggle(Plan $plan, PlanCatalog $planCatalog): RedirectResponse
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         $plan->forceFill(['is_active' => ! $plan->is_active])->save();
         $planCatalog->forget();
 
