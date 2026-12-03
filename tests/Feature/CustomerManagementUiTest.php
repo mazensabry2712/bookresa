@@ -90,6 +90,7 @@ test('owner can list and create customers', function (): void {
     expect($customer->name)->toBe('Ahmed Ali')
         ->and($customer->phone)->toBe('010-1234-5678')
         ->and($customer->normalized_phone)->toBe('201012345678')
+        ->and($customer->email)->toBe('new@example.com')
         ->and($customer->is_vip)->toBeTrue();
 });
 
@@ -130,7 +131,7 @@ test('owner can update customer details without changing tenant ownership', func
         ->put(route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]), [
             'name' => 'New Name',
             'phone' => '+20 10 1234 5678',
-            'email' => 'new@example.com',
+            'email' => 'NEW@example.com',
             'is_vip' => '1',
         ])
         ->assertRedirect(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]));
@@ -143,6 +144,40 @@ test('owner can update customer details without changing tenant ownership', func
         ->and($customer->normalized_phone)->toBe('201012345678')
         ->and($customer->is_vip)->toBeTrue()
         ->and($customer->tenant_id)->toBe($tenant->id);
+});
+
+test('customer update rejects duplicate email when no phone identity is available', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'Existing Email Customer',
+        'email' => 'known@example.com',
+    ]);
+
+    $customer = app(CreateCustomer::class)->handle([
+        'name' => 'Target Customer',
+        'email' => 'target@example.com',
+    ]);
+
+    $customerUrl = route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($customerUrl)
+        ->put(route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]), [
+            'name' => 'Target Customer',
+            'phone' => null,
+            'email' => 'KNOWN@example.com',
+        ])
+        ->assertRedirect($customerUrl)
+        ->assertSessionHasErrors([
+            'customer' => 'A customer with this email already exists.',
+        ]);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($customer->fresh()->email)->toBe('target@example.com');
 });
 
 test('duplicate normalized phone returns to the create page with one visible error', function (): void {
