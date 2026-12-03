@@ -90,7 +90,7 @@ test('owner can see live customer usage without an inactive surcharge', function
         ->assertSee('4')
         ->assertSeeText('199.00 EGP')
         ->assertSee(__('app.billing_ui.usage_meter_note'))
-        ->assertSee('role="progressbar"')
+        ->assertSee('role="progressbar"', false)
         ->assertSee('grid-cols-1 sm:grid-cols-3')
         ->assertDontSee(__('app.billing_ui.usage_charge'))
         ->assertDontSee(__('app.billing_ui.estimated_total'));
@@ -162,6 +162,12 @@ test('owner can schedule cancellation and reactivate it', function (): void {
     $tenant = billingDashboardTenant('cancel-dashboard');
     $user = billingDashboardUser($tenant, 'cancel@example.com');
     $subscription = app(CreateSubscription::class)->handle(billingDashboardPlan(), CarbonImmutable::parse('2026-10-01', 'UTC'));
+
+    $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('data-confirm="'.e(__('app.billing_ui.cancel_confirm')).'"', false)
+        ->assertDontSee('onsubmit=', false);
 
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))->assertSessionHas('status');
@@ -239,7 +245,6 @@ test('active plan catalog is invalidated when a plan changes', function (): void
         ->toContain($current->id)
         ->toContain($next->id);
 });
-
 
 test('subscription overview shows payment amounts methods and all payment states', function (): void {
     $tenant = billingDashboardTenant('subscription-payment-details');
