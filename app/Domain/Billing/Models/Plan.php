@@ -5,6 +5,7 @@ namespace App\Domain\Billing\Models;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Module\Models\Module;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Plan extends Model
 {
+    public const SYSTEM_TRIAL_KEY = 'bookresa_14_day_trial';
+
     use HasFactory;
 
     protected $fillable = [
@@ -60,6 +63,19 @@ class Plan extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeSelectable(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->whereNull('metadata->system_key')
+                ->orWhere('metadata->system_key', '!=', self::SYSTEM_TRIAL_KEY);
+        });
+    }
+
+    public function isSystemTrial(): bool
+    {
+        return data_get($this->metadata, 'system_key') === self::SYSTEM_TRIAL_KEY;
     }
 
     /**
