@@ -12,7 +12,7 @@
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.customer_ui.list_help') }}</p>
             </div>
             @can('customers.create')
-                <a href="#customer-form" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 sm:w-auto">
+                <a href="{{ route('customers.create', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 sm:w-auto">
                     {{ __('app.customer_ui.add_customer') }}
                 </a>
             @endcan
@@ -66,49 +66,6 @@
                 </div>
             </article>
         </section>
-
-        @can('customers.create')
-            <section id="customer-form" class="br-panel scroll-mt-6 p-5 sm:p-6">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.customer_ui.new_record') }}</p>
-                    <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ __('app.customer_ui.add_customer') }}</h3>
-                    <p class="mt-1 text-sm leading-6 text-slate-500">{{ __('app.customer_ui.add_help') }}</p>
-                </div>
-
-                <form method="POST" action="{{ route('customers.store', ['tenant' => $tenant->slug]) }}" class="mt-5 grid gap-4 lg:grid-cols-3">
-                    @csrf
-                    <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.name') }}</span>
-                        <input name="name" type="text" value="{{ old('name') }}" required maxlength="160" autocomplete="name"
-                               class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                    </label>
-                    <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
-                        <input name="phone" type="tel" value="{{ old('phone') }}" inputmode="tel" autocomplete="tel"
-                               class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                    </label>
-                    <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.email') }}</span>
-                        <input name="email" type="email" value="{{ old('email') }}" autocomplete="email"
-                               class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                    </label>
-
-                    <div class="flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between lg:col-span-3">
-                        <label class="flex cursor-pointer items-start gap-3 text-sm">
-                            <input type="hidden" name="is_vip" value="0">
-                            <input type="checkbox" name="is_vip" value="1" @checked(old('is_vip')) class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-indigo focus:ring-brand-indigo dark:border-slate-600 dark:bg-slate-950">
-                            <span>
-                                <span class="block font-semibold text-slate-800 dark:text-slate-100">{{ __('app.customer_ui.vip_customer') }}</span>
-                                <span class="mt-0.5 block text-xs leading-5 text-slate-500">{{ __('app.customer_ui.vip_customer_help') }}</span>
-                            </span>
-                        </label>
-                        <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 sm:w-auto">
-                            {{ __('app.customer_ui.save_customer') }}
-                        </button>
-                    </div>
-                </form>
-            </section>
-        @endcan
 
         <section class="br-panel overflow-hidden">
             <div class="flex flex-col gap-4 border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-5">
