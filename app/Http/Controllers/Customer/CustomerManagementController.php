@@ -36,7 +36,7 @@ final class CustomerManagementController
         $vipFilterInput = $request->query('vip', 'all');
         $vipFilter = is_string($vipFilterInput) ? $vipFilterInput : 'all';
 
-        if (! in_array($vipFilter, ['all', 'vip', 'regular'], true)) {
+        if (!in_array($vipFilter, ['all', 'vip', 'regular'], true)) {
             $vipFilter = 'all';
         }
 
