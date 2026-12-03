@@ -1583,3 +1583,57 @@ select:-webkit-autofill {
         }
     }
 }
+
+@layer components {
+    .br-report-hero {
+        border: 1px solid #334155;
+        background:
+            radial-gradient(circle at 88% 8%, rgba(99, 102, 241, 0.2), transparent 23rem),
+            linear-gradient(125deg, #020617 0%, #0f172a 62%, #1e1b4b 100%);
+        color: #f8fafc;
+    }
+
+    .br-report-hero__eyebrow {
+        border: 1px solid rgba(226, 232, 240, 0.24);
+        background: #1e293b;
+        color: #eef2ff;
+    }
+
+    .br-report-hero__title {
+        color: #ffffff;
+    }
+
+    .br-report-hero__description {
+        color: #e2e8f0;
+    }
+
+    .br-report-period {
+        border: 1px solid #64748b;
+        background: #1e293b;
+        color: #ffffff;
+    }
+
+    .br-report-period__label,
+    .br-report-period__timezone {
+        color: #e2e8f0;
+    }
+
+    .br-report-period__dates {
+        color: #ffffff;
+    }
+
+    .br-report-period__arrow {
+        color: #c7d2fe;
+    }
+
+    .br-report-date-preview {
+        color: #334155;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.25;
+    }
+
+    .dark .br-report-date-preview {
+        color: #cbd5e1;
+    }
+}

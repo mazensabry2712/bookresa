@@ -187,6 +187,9 @@ test('business report renders responsive accessible analytics and date filters',
         ->get(route('reports.business', ['tenant' => $tenant->slug, 'from' => '2026-09-28', 'to' => '2026-09-28']))
         ->assertOk()
         ->assertSee(__('app.report_ui.selected_period'))
+        ->assertSee('br-report-hero', false)
+        ->assertSee('br-report-period', false)
+        ->assertSee('br-report-date-preview', false)
         ->assertSee(__('app.report_ui.metric_bookings_help'))
         ->assertSee('name="from"', false)
         ->assertSee('name="to"', false)
@@ -194,6 +197,24 @@ test('business report renders responsive accessible analytics and date filters',
         ->assertSee('role="progressbar"', false)
         ->assertSee('aria-valuenow="100"', false)
         ->assertSee('Consultation');
+});
+
+test('business report displays selected dates with an unambiguous day month year format', function (): void {
+    $tenant = reportTenant('report-date-format');
+    $user = reportUser($tenant, 'report-date-format@example.com');
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('reports.business', [
+            'tenant' => $tenant->slug,
+            'from' => '2026-11-04',
+            'to' => '2026-12-03',
+        ]))
+        ->assertOk()
+        ->assertSee('<time datetime="2026-11-04" dir="auto">04 November 2026</time>', false)
+        ->assertSee('<time datetime="2026-12-03" dir="auto">03 December 2026</time>', false)
+        ->assertSee('name="from" value="2026-11-04"', false)
+        ->assertSee('name="to" value="2026-12-03"', false);
 });
 
 test('business report keeps revenue totals separate when currencies differ', function (): void {

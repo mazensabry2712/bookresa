@@ -6,6 +6,12 @@
 @section('content')
     @php
         $totalBookings = max((int) $metrics['bookings'], 1);
+        $fromDisplayDate = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $fromDate)
+            ->locale(app()->getLocale())
+            ->translatedFormat('d F Y');
+        $toDisplayDate = \Carbon\CarbonImmutable::createFromFormat('!Y-m-d', $toDate)
+            ->locale(app()->getLocale())
+            ->translatedFormat('d F Y');
 
         $statusColors = [
             'pending' => 'bg-amber-400',
@@ -87,24 +93,21 @@
     @endphp
 
     <div class="space-y-6 sm:space-y-7">
-        <section class="relative isolate overflow-hidden rounded-[1.75rem] border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl sm:p-7">
-            <div class="pointer-events-none absolute -top-24 end-0 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" aria-hidden="true"></div>
-            <div class="pointer-events-none absolute -bottom-32 start-1/3 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" aria-hidden="true"></div>
-
+        <section class="br-report-hero relative isolate overflow-hidden rounded-[1.75rem] p-5 shadow-xl sm:p-7">
             <div class="relative flex min-w-0 flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
                 <div class="min-w-0 max-w-3xl">
-                    <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-indigo-100">
+                    <div class="br-report-hero__eyebrow inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
                         {{ __('app.report_ui.reports') }}
                     </div>
-                    <h2 class="mt-4 break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.report_ui.title') }}</h2>
-                    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{{ __('app.report_ui.page_help') }}</p>
+                    <h2 class="br-report-hero__title mt-4 break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.report_ui.title') }}</h2>
+                    <p class="br-report-hero__description mt-2 max-w-2xl text-sm leading-6">{{ __('app.report_ui.page_help') }}</p>
                 </div>
 
-                <div class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.07] p-4 shadow-inner backdrop-blur-sm sm:min-w-[17rem] sm:p-5">
-                    <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-300">{{ __('app.report_ui.selected_period') }}</p>
-                    <p class="mt-2 break-words text-lg font-extrabold tabular-nums sm:text-xl">{{ $fromDate }} <span class="font-medium text-indigo-200">→</span> {{ $toDate }}</p>
-                    <p class="mt-1 break-words text-xs font-medium text-slate-300">{{ $timezone }}</p>
+                <div class="br-report-period min-w-0 rounded-2xl p-4 shadow-inner sm:min-w-[17rem] sm:p-5">
+                    <p class="br-report-period__label text-[11px] font-bold uppercase tracking-[0.14em]">{{ __('app.report_ui.selected_period') }}</p>
+                    <p class="br-report-period__dates mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 break-words text-lg font-extrabold tabular-nums sm:text-xl"><time datetime="{{ $fromDate }}" dir="auto">{{ $fromDisplayDate }}</time> <span class="br-report-period__arrow font-medium" aria-hidden="true">→</span> <time datetime="{{ $toDate }}" dir="auto">{{ $toDisplayDate }}</time></p>
+                    <p class="br-report-period__timezone mt-1 break-words text-xs font-medium">{{ $timezone }}</p>
                 </div>
             </div>
         </section>
@@ -117,12 +120,12 @@
 
             <form method="GET" action="{{ route('reports.business', ['tenant' => $tenant->slug]) }}" class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
                 <label class="block min-w-0">
-                    <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.report_ui.from') }}</span>
+                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold uppercase tracking-[0.12em] text-slate-700 dark:text-slate-200">{{ __('app.report_ui.from') }}</span><time datetime="{{ $fromDate }}" dir="auto" class="br-report-date-preview">{{ $fromDisplayDate }}</time></div>
                     <input type="date" name="from" value="{{ $fromDate }}" aria-label="{{ __('app.report_ui.from') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
                 </label>
 
                 <label class="block min-w-0">
-                    <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.report_ui.to') }}</span>
+                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-bold uppercase tracking-[0.12em] text-slate-700 dark:text-slate-200">{{ __('app.report_ui.to') }}</span><time datetime="{{ $toDate }}" dir="auto" class="br-report-date-preview">{{ $toDisplayDate }}</time></div>
                     <input type="date" name="to" value="{{ $toDate }}" aria-label="{{ __('app.report_ui.to') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
                 </label>
 
