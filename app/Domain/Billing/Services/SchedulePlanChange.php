@@ -32,7 +32,7 @@ final class SchedulePlanChange
             throw new RuntimeException('The automatic workspace trial cannot be selected as a plan change.');
         }
 
-        if (! $plan->is_active) {
+        if (!$plan->is_active) {
             throw new RuntimeException('The selected plan is not active.');
         }
 
@@ -46,7 +46,7 @@ final class SchedulePlanChange
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! in_array($subscription->status, [SubscriptionStatus::Trial, SubscriptionStatus::Active], true)) {
+            if (!in_array($subscription->status, [SubscriptionStatus::Trial, SubscriptionStatus::Active], true)) {
                 throw new RuntimeException('Only an active subscription can change plans.');
             }
 
