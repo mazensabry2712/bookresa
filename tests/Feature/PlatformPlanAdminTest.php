@@ -82,6 +82,29 @@ test('platform admin can view plan listing', function (): void {
     $this->actingAs($user)->get(route('admin.plans.index'))->assertOk()->assertSee('Starter');
 });
 
+test('system trial plan is hidden from platform pricing controls and cannot be edited', function (): void {
+    $user = platformAdminUser();
+    $trialPlan = Plan::query()
+        ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+        ->firstOrFail();
+
+    $this->actingAs($user)
+        ->get(route('admin.plans.index'))
+        ->assertOk()
+        ->assertDontSee('14-Day Free Trial');
+
+    $this->actingAs($user)
+        ->get(route('admin.plans.edit', $trialPlan))
+        ->assertNotFound();
+
+    $this->actingAs($user)
+        ->patch(route('admin.plans.toggle', $trialPlan))
+        ->assertNotFound();
+
+    expect($trialPlan->fresh()->is_active)->toBeTrue()
+        ->and((int) $trialPlan->fresh()->trial_days)->toBe(14);
+});
+
 test('inactive platform admin is denied', function (): void {
     $user = User::factory()->create();
     PlatformAdmin::query()->create(['user_id' => $user->id, 'is_active' => false]);
