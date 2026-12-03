@@ -168,7 +168,7 @@
                                     {{ __('app.customer_ui.clear_filters') }}
                                 </a>
                             @elseif (auth()->user()?->can('customers.create'))
-                                <a href="#customer-form" class="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-600">
+                                <a href="{{ route('customers.create', ['tenant' => $tenant->slug]) }}" class="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-brand-indigo px-4 py-2 text-sm font-bold text-white transition hover:bg-indigo-600">
                                     {{ __('app.customer_ui.add_customer') }}
                                 </a>
                             @endif
