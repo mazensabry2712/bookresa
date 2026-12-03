@@ -47,7 +47,7 @@ final class CreateCustomer
                 throw new RuntimeException('A customer with this email already exists.');
             }
 
-            if (! $this->usagePolicy->allowsCreation()) {
+            if (!$this->usagePolicy->allowsCreation()) {
                 throw new RuntimeException('The included customer limit has been reached.');
             }
 
