@@ -194,6 +194,7 @@ final class CustomerManagementController
             return back()->withErrors(['customer' => $this->customerErrorMessage($exception)])->withInput();
         }
     }
+
     private function customerErrorMessage(RuntimeException $exception): string
     {
         return match ($exception->getMessage()) {
@@ -203,5 +204,4 @@ final class CustomerManagementController
             default => $exception->getMessage(),
         };
     }
-
 }
