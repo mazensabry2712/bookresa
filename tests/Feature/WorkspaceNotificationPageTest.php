@@ -43,9 +43,6 @@ function workspaceNotificationsTenant(string $slug): Tenant
     return $tenant;
 }
 
-/**
- * @param list<string> $permissions
- */
 function workspaceNotificationsUser(
     Tenant $tenant,
     string $email,
@@ -84,15 +81,12 @@ function workspaceNotificationsUser(
     return $user;
 }
 
-/**
- * @param array<string, mixed> $data
- */
 function workspaceNotificationRecord(
     User $user,
     Tenant $tenant,
     array $data,
-    ?\Illuminate\Support\Carbon $readAt = null,
-): \Illuminate\Database\Eloquent\Model {
+    ?Carbon $readAt = null,
+): Model {
     return $user->notifications()->create([
         'id' => (string) Str::uuid(),
         'type' => 'test.notification',

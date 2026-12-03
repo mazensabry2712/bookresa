@@ -109,7 +109,7 @@ final class NotificationController
             if (
                 $user->can('billing.view')
                 && $moduleAccess->requiresSubscription('appointments')
-                && ! $moduleAccess->hasUsableSubscription()
+                && !$moduleAccess->hasUsableSubscription()
             ) {
                 return to_route('billing.subscription', ['tenant' => $tenant->slug]);
             }
@@ -134,7 +134,7 @@ final class NotificationController
 
             if (
                 $moduleAccess->requiresSubscription('payments')
-                && ! $moduleAccess->hasUsableSubscription()
+                && !$moduleAccess->hasUsableSubscription()
             ) {
                 return to_route('billing.subscription', ['tenant' => $tenant->slug]);
             }
