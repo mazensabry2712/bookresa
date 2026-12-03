@@ -118,12 +118,12 @@
             <form method="GET" action="{{ route('reports.business', ['tenant' => $tenant->slug]) }}" class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
                 <label class="block min-w-0">
                     <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.report_ui.from') }}</span>
-                    <input type="date" name="from" value="{{ $fromDate }}" max="{{ $toDate }}" aria-label="{{ __('app.report_ui.from') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
+                    <input type="date" name="from" value="{{ $fromDate }}" aria-label="{{ __('app.report_ui.from') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
                 </label>
 
                 <label class="block min-w-0">
                     <span class="mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.report_ui.to') }}</span>
-                    <input type="date" name="to" value="{{ $toDate }}" min="{{ $fromDate }}" aria-label="{{ __('app.report_ui.to') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
+                    <input type="date" name="to" value="{{ $toDate }}" aria-label="{{ __('app.report_ui.to') }}" class="min-h-12 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-indigo-950">
                 </label>
 
                 <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 sm:col-span-2 xl:col-span-1">
