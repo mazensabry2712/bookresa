@@ -299,7 +299,7 @@ test('customer list shows workspace metrics and filters by VIP classification', 
         ->assertOk()
         ->assertSee('VIP Customer')
         ->assertDontSee('Regular Customer')
-        ->assertSee('sm:grid-cols-2 xl:grid-cols-3', false)
+        ->assertSee('grid-cols-1 sm:grid-cols-3', false)
         ->assertViewHas('vipFilter', 'vip')
         ->assertViewHas('customerStats', function (array $stats): bool {
             return $stats['total'] === 2
