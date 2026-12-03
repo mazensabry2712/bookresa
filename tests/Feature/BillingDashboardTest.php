@@ -77,7 +77,7 @@ function billingDashboardPlan(array $overrides = []): Plan
     ], $overrides));
 }
 
-test('owner can see live customer usage and estimated billing total', function (): void {
+test('owner can see live customer usage without an inactive surcharge', function (): void {
     $tenant = billingDashboardTenant('usage-dashboard');
     $user = billingDashboardUser($tenant, 'usage@example.com');
     $plan = billingDashboardPlan();
@@ -89,8 +89,10 @@ test('owner can see live customer usage and estimated billing total', function (
         ->assertOk()
         ->assertSee('4')
         ->assertSee('199.00 EGP')
-        ->assertSee('0.00 EGP')
-        ->assertSee('199.00 EGP');
+        ->assertSee(__('app.billing_ui.usage_meter_note'))
+        ->assertSee('role="progressbar"')
+        ->assertDontSee(__('app.billing_ui.usage_charge'))
+        ->assertDontSee(__('app.billing_ui.estimated_total'));
 
     expect($subscription->fresh()->isUsable())->toBeFalse();
 });
@@ -235,4 +237,108 @@ test('active plan catalog is invalidated when a plan changes', function (): void
     expect(app(PlanCatalog::class)->active()->pluck('id')->all())
         ->toContain($current->id)
         ->toContain($next->id);
+});
+
+
+test('subscription overview shows payment amounts methods and all payment states', function (): void {
+    $tenant = billingDashboardTenant('subscription-payment-details');
+    $user = billingDashboardUser($tenant, 'subscription-details@example.com');
+    $subscription = app(CreateSubscription::class)->handle(
+        billingDashboardPlan(),
+        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+    );
+
+    Payment::query()->create([
+        'tenant_id' => $tenant->id,
+        'payable_type' => $subscription->getMorphClass(),
+        'payable_id' => $subscription->id,
+        'reference' => 'SUB-PAY-PROCESSING',
+        'provider' => 'kashier',
+        'method' => 'card',
+        'amount_minor' => 19900,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'paid_at' => null,
+        'idempotency_key' => 'subscription-payment-processing',
+    ]);
+
+    Payment::query()->create([
+        'tenant_id' => $tenant->id,
+        'payable_type' => $subscription->getMorphClass(),
+        'payable_id' => $subscription->id,
+        'reference' => 'SUB-PAY-CANCELLED',
+        'provider' => 'kashier',
+        'method' => 'wallet',
+        'amount_minor' => 19900,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Cancelled,
+        'paid_at' => null,
+        'idempotency_key' => 'subscription-payment-cancelled',
+    ]);
+
+    $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('SUB-PAY-PROCESSING')
+        ->assertSee('SUB-PAY-CANCELLED')
+        ->assertSee(__('app.billing_ui.payment_processing'))
+        ->assertSee(__('app.billing_ui.payment_cancelled'))
+        ->assertSee('Kashier')
+        ->assertSee('Card')
+        ->assertSee('Wallet')
+        ->assertSee('199.00 EGP')
+        ->assertSee('bg-gradient-to-br');
+});
+
+test('billing viewers without subscription management cannot see or submit mutation actions', function (): void {
+    $tenant = billingDashboardTenant('billing-view-only');
+    $user = billingDashboardUser($tenant, 'billing-view-only@example.com');
+    $subscription = app(CreateSubscription::class)->handle(
+        billingDashboardPlan(),
+        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+    );
+
+    $role = $user->roles()->firstOrFail();
+    $role->syncPermissions(['billing.view']);
+    $user->unsetRelation('roles');
+
+    $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee(__('app.billing_ui.read_only_notice'))
+        ->assertSee(__('app.billing_ui.manage_permission_required'))
+        ->assertDontSee(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
+        ->assertDontSee(route('billing.subscription.plan', ['tenant' => $tenant->slug, 'subscription' => $subscription]));
+
+    $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        ->post(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
+        ->assertForbidden();
+
+    expect($subscription->fresh()->cancelled_at)->toBeNull();
+});
+
+test('new workspace plan cards show descriptions billing periods and included limits', function (): void {
+    $tenant = billingDashboardTenant('plan-card-details');
+    $tenant->forceFill([
+        'settings' => ['onboarding' => ['completed' => true]],
+    ])->save();
+
+    $user = billingDashboardUser($tenant, 'plan-card-details@example.com');
+    billingDashboardPlan([
+        'name' => ['en' => 'Business Plus', 'ar' => 'الأعمال بلس'],
+        'description' => [
+            'en' => 'A complete plan for growing workspaces.',
+            'ar' => 'خطة متكاملة لمساحات العمل النامية.',
+        ],
+        'included_customer_limit' => 25,
+    ]);
+
+    $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
+        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('Business Plus')
+        ->assertSee('A complete plan for growing workspaces.')
+        ->assertSee('25 customers included')
+        ->assertSee('per month')
+        ->assertSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => Plan::query()->firstOrFail()]));
 });
