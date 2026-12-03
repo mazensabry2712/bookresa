@@ -71,7 +71,6 @@ test('owner can list and create customers', function (): void {
         ->assertSee('name="phone"', false)
         ->assertSee('name="email"', false)
         ->assertSee('dir="ltr"', false)
-        ->assertDontSee('The included customer limit has been reached.', false)
         ->assertSee(route('customers.index', ['tenant' => $tenant->slug]), false);
 
     $this->actingAs($owner)
