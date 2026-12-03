@@ -255,6 +255,25 @@ html[lang='ar'] {
         display: block;
     }
 
+    [data-user-menu] > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    [data-user-menu] > summary::marker {
+        content: '';
+    }
+
+    details[data-user-menu][open] > [data-user-menu-panel] {
+        display: block;
+    }
+
+    @media (min-width: 1024px) {
+        .br-shell.sidebar-collapsed .br-sidebar [data-sidebar-logout] > button {
+            justify-content: center;
+            padding-inline: 0.5rem;
+        }
+    }
+
     .br-rtl-flip,
     .rtl-flip {
         transition: transform 160ms ease;
