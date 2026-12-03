@@ -423,3 +423,24 @@ test('customer spending totals remain separated by currency', function (): void 
             return !array_key_exists('totalSpentByCurrency', $metrics);
         });
 });
+
+
+test('customer detail page is resilient to long values on narrow screens', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    $customer = app(CreateCustomer::class)->handle([
+        'name' => 'Customer With A Long Display Name',
+        'phone' => '+20 10 1234 5678',
+        'email' => 'longcustomeraddresswithseveralparts@example.com',
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]))
+        ->assertOk()
+        ->assertSee('longcustomeraddresswithseveralparts@example.com')
+        ->assertSee('break-all', false)
+        ->assertSee('break-words', false)
+        ->assertSee('min-w-0', false);
+});
