@@ -175,6 +175,90 @@ test('user without reports permission is forbidden', function (): void {
         ->assertForbidden();
 });
 
+test('business report renders responsive accessible analytics and date filters', function (): void {
+    $tenant = reportTenant('report-responsive-ui');
+    $user = reportUser($tenant, 'report-responsive-ui@example.com');
+
+    reportBooking($tenant, 'BR-REPORT-RESPONSIVE', '2026-09-28 10:00', BookingStatus::Completed);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('reports.business', ['tenant' => $tenant->slug, 'from' => '2026-09-28', 'to' => '2026-09-28']))
+        ->assertOk()
+        ->assertSee(__('app.report_ui.selected_period'))
+        ->assertSee(__('app.report_ui.metric_bookings_help'))
+        ->assertSee('name="from"', false)
+        ->assertSee('name="to"', false)
+        ->assertSee('grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', false)
+        ->assertSee('role="progressbar"', false)
+        ->assertSee('aria-valuenow="100"', false)
+        ->assertSee('Consultation');
+});
+
+test('business report keeps revenue totals separate when currencies differ', function (): void {
+    $tenant = reportTenant('report-multiple-currencies');
+    $user = reportUser($tenant, 'report-multiple-currencies@example.com');
+    $booking = reportBooking($tenant, 'BR-REPORT-CURRENCIES', '2026-09-28 10:00', BookingStatus::Completed);
+
+    reportPayment($tenant, $booking, 10000, 'PAY-REPORT-EGP');
+
+    Payment::query()->create([
+        'tenant_id' => $tenant->id,
+        'payable_type' => $booking->getMorphClass(),
+        'payable_id' => $booking->id,
+        'reference' => 'PAY-REPORT-USD',
+        'provider' => 'kashier',
+        'amount_minor' => 5000,
+        'currency' => 'USD',
+        'status' => PaymentStatus::Paid,
+        'method' => 'card',
+        'idempotency_key' => 'PAY-REPORT-USD',
+        'paid_at' => CarbonImmutable::parse('2026-09-28 14:00', 'Africa/Cairo')->utc(),
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('reports.business', ['tenant' => $tenant->slug, 'from' => '2026-09-28', 'to' => '2026-09-28']))
+        ->assertOk()
+        ->assertViewHas('currency', null)
+        ->assertViewHas('metrics', function (array $metrics): bool {
+            return $metrics['revenueMinor'] === null
+                && $metrics['revenueByCurrency']->count() === 2;
+        })
+        ->assertSeeText('100.00 EGP')
+        ->assertSeeText('50.00 USD');
+});
+
+test('business report rejects a date range whose end precedes its start', function (): void {
+    $tenant = reportTenant('report-invalid-date-range');
+    $user = reportUser($tenant, 'report-invalid-date-range@example.com');
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('reports.business', [
+            'tenant' => $tenant->slug,
+            'from' => '2026-09-29',
+            'to' => '2026-09-28',
+        ]))
+        ->assertSessionHasErrors(['to']);
+});
+
+test('business report renders an Arabic right-to-left empty state', function (): void {
+    app()->setLocale('ar');
+
+    $tenant = reportTenant('report-arabic-empty');
+    $user = reportUser($tenant, 'report-arabic-empty@example.com');
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('reports.business', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('dir="rtl"', false)
+        ->assertSee(__('app.report_ui.no_data'))
+        ->assertSee(__('app.report_ui.date_range'))
+        ->assertSee(__('app.report_ui.metric_revenue_help'));
+});
+
 test('platform report aggregates all tenants independently', function (): void {
     $admin = User::factory()->create(['email' => 'platform-report-admin@example.com']);
     PlatformAdmin::query()->create([
