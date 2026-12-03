@@ -148,13 +148,13 @@
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.name') }}</span>
                         <input name="name" value="{{ old('name', $customer->name) }}" required maxlength="160" autocomplete="name" class="min-h-12 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
-                    <label class="space-y-1.5 text-sm">
+                    <label class="min-w-0 space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
-                        <input name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" value="{{ old('phone', $customer->phone) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                        <input name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" value="{{ old('phone', $customer->phone) }}" class="min-h-12 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
-                    <label class="space-y-1.5 text-sm">
+                    <label class="min-w-0 space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.email') }}</span>
-                        <input name="email" type="email" dir="ltr" autocomplete="email" value="{{ old('email', $customer->email) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                        <input name="email" type="email" dir="ltr" autocomplete="email" value="{{ old('email', $customer->email) }}" class="min-h-12 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <div class="md:col-span-3 flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                         <label class="flex cursor-pointer items-start gap-3 text-sm">
@@ -192,7 +192,7 @@
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="max-w-full break-words rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $statusLabels[$booking->status->value] ?? $booking->status->value }}</span>
-                                <span class="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $paymentLabels[$booking->payment_status->value] ?? $booking->payment_status->value }}</span>
+                                <span class="max-w-full break-words rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $paymentLabels[$booking->payment_status->value] ?? $booking->payment_status->value }}</span>
                             </div>
                         </div>
                         <p class="mt-2 break-all font-mono text-xs text-slate-400">{{ $booking->booking_reference }}</p>
