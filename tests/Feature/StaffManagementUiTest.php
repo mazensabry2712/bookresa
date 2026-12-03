@@ -485,7 +485,6 @@ test('failed staff updates keep attempted values in the correct editor only', fu
     unset($otherOwner);
 });
 
-
 test('staff overview shows tenant-scoped totals and preloads roles for staff cards', function (): void {
     [$owner, $tenant] = staffWorkspaceOwner('Staff Overview Owner');
 
