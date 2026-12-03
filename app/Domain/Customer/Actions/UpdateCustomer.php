@@ -38,6 +38,7 @@ final class UpdateCustomer
             'name' => $data['name'],
             'phone' => $phone,
             'email' => $data['email'] ?? null,
+            'is_vip' => (bool) ($data['is_vip'] ?? $customer->is_vip),
         ])->save();
 
         return $customer->fresh();
