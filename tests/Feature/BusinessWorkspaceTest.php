@@ -262,6 +262,9 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
         ->and(data_get($subscription->pricing_snapshot, 'name.en'))->toBe('14-Day Free Trial')
         ->and(count(data_get($subscription->pricing_snapshot, 'modules', [])))->toBe(
             Module::query()->where('is_active', true)->count(),
+        )
+        ->and($tenant->modules()->where('modules.is_active', true)->wherePivot('enabled', true)->count())->toBe(
+            Module::query()->where('is_active', true)->count(),
         );
 
     $sameTrial = app(CurrentTenant::class)->run(
