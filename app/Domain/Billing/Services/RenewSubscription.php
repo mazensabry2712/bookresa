@@ -17,7 +17,8 @@ final class RenewSubscription
         private readonly CurrentTenant $currentTenant,
         private readonly BillingCycle $billingCycle,
         private readonly PlanPricingSnapshot $pricingSnapshots,
-    ) {}
+    ) {
+    }
 
     public function handle(Subscription $subscription, ?CarbonImmutable $startAt = null): Subscription
     {
