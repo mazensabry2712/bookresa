@@ -271,7 +271,7 @@ test('customer update rejects duplicate email when no phone identity is availabl
         ])
         ->assertRedirect($customerUrl)
         ->assertSessionHasErrors([
-            'customer' => 'A customer with this email already exists.',
+            'customer' => __('app.customer_ui.duplicate_email'),
         ]);
 
     app(CurrentTenant::class)->set($tenant);
@@ -305,13 +305,39 @@ test('customer update rejects a phone number already used by another customer', 
         ])
         ->assertRedirect($customerUrl)
         ->assertSessionHasErrors([
-            'customer' => 'A customer with this phone number already exists.',
+            'customer' => __('app.customer_ui.duplicate_phone'),
         ]);
 
     app(CurrentTenant::class)->set($tenant);
 
     expect($customer->fresh()->phone)->toBe('01087654321')
         ->and($customer->fresh()->normalized_phone)->toBe('201087654321');
+});
+
+test('duplicate phone error is localized for Arabic workspaces', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'First Arabic Customer',
+        'phone' => '01012345678',
+    ]);
+
+    $createUrl = route('customers.create', ['tenant' => $tenant->slug]).'?locale=ar';
+    $storeUrl = route('customers.store', ['tenant' => $tenant->slug]).'?locale=ar';
+
+    $response = $this->followingRedirects()
+        ->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($createUrl)
+        ->post($storeUrl, [
+            'name' => 'Second Arabic Customer',
+            'phone' => '+20 10 1234 5678',
+        ])
+        ->assertOk()
+        ->assertSee('رقم الهاتف مستخدم بالفعل لدى عميل آخر.');
+
+    expect(substr_count($response->getContent(), 'رقم الهاتف مستخدم بالفعل لدى عميل آخر.'))->toBe(1);
 });
 
 test('duplicate normalized phone returns to the create page with one visible error', function (): void {
@@ -334,9 +360,9 @@ test('duplicate normalized phone returns to the create page with one visible err
             'phone' => '+20 10 1234 5678',
         ])
         ->assertOk()
-        ->assertSee('A customer with this phone number already exists.');
+        ->assertSee(__('app.customer_ui.duplicate_phone'));
 
-    expect(substr_count($response->getContent(), 'A customer with this phone number already exists.'))->toBe(1);
+    expect(substr_count($response->getContent(), __('app.customer_ui.duplicate_phone')))->toBe(1);
 });
 
 test('customers are tenant isolated for list and update', function (): void {
