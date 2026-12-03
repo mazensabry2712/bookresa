@@ -96,6 +96,17 @@ test('public pricing displays only active plans and their configured values', fu
         ->assertSee(route('pricing').'?locale=ar', false);
 });
 
+test('internal trial plan alone does not publish the pricing page in the sitemap', function (): void {
+    $this->get(route('pricing'))
+        ->assertOk()
+        ->assertSee('There are no public plans available right now.');
+
+    $this->get(route('sitemap'))
+        ->assertOk()
+        ->assertDontSee(route('pricing').'?locale=en', false)
+        ->assertDontSee(route('pricing').'?locale=ar', false);
+});
+
 test('contact form sends a validated message to the configured support inbox', function (): void {
     PlatformSetting::query()->create(['key' => 'support_email', 'value' => 'support@bookresa.test']);
     Cache::forget('bookresa.platform_settings');
