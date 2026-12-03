@@ -370,5 +370,26 @@ test('customer spending totals remain separated by currency', function (): void 
         ->assertViewHas('metrics', function (array $metrics): bool {
             return $metrics['totalSpentByCurrency']->count() === 2;
         });
+
+    app(CurrentTenant::class)->set($tenant);
+
+    $receptionist = User::factory()->create([
+        'name' => 'Customer Desk',
+        'email' => 'customer-desk@example.com',
+    ]);
+
+    app(AddStaffMember::class)->handle($receptionist, 'receptionist');
+
+    $this->actingAs($receptionist)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]))
+        ->assertOk()
+        ->assertDontSee('100.00 EGP')
+        ->assertDontSee('50.00 USD')
+        ->assertDontSee(__('app.customer_ui.total_spent'))
+        ->assertDontSee(__('app.customer_ui.payment_history'))
+        ->assertViewHas('metrics', function (array $metrics): bool {
+            return ! array_key_exists('totalSpentByCurrency', $metrics);
+        });
 });
 
