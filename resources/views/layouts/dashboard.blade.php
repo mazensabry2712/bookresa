@@ -174,7 +174,7 @@
                         <svg class="br-sidebar-label h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></svg>
                     </summary>
 
-                    <div id="bookresa-user-menu-panel" class="absolute bottom-full inset-inline-start-0 z-[80] mb-2 hidden w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    <div id="bookresa-user-menu-panel" class="absolute bottom-full inset-inline-start-0 z-[80] mb-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
                          data-user-menu-panel>
                         <div class="px-3 py-2">
                             <p class="truncate text-sm font-bold text-slate-900 dark:text-white">{{ $userName }}</p>
