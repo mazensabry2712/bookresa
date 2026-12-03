@@ -64,7 +64,7 @@
                                 {{ __('app.customer_ui.vip_customer') }}
                             </span>
                         @endif
-                        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                        <div class="mt-2 flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
                             <span dir="ltr" class="break-all text-start">{{ $customer->phone ?? '—' }}</span>
                             <span dir="ltr" class="break-all text-start">{{ $customer->email ?? '—' }}</span>
                         </div>
@@ -98,10 +98,10 @@
         @if ($upcomingBooking)
             <section class="br-panel p-5 sm:p-6">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-brand-indigo">{{ __('app.customer_ui.upcoming_booking') }}</p>
                         <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ $serviceName($upcomingBooking->service) }}</h3>
-                        <p class="mt-1 text-sm text-slate-500">{{ $upcomingBooking->starts_at->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }} · {{ $upcomingBooking->staff?->display_name ?? __('app.customer_ui.auto_assigned') }}</p>
+                        <p class="mt-1 break-words text-sm text-slate-500">{{ $upcomingBooking->starts_at->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }} · {{ $upcomingBooking->staff?->display_name ?? __('app.customer_ui.auto_assigned') }}</p>
                     </div>
                     <a href="{{ route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $upcomingBooking]) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
                         {{ __('app.customer_ui.open_booking') }}
@@ -113,7 +113,7 @@
         @if ($usageSummary)
             <section class="br-panel p-5 sm:p-6">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                    <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.customer_ui.customer_usage') }}</p>
                         <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">
                             {{ number_format($usageSummary->uniqueCustomerCount) }} / {{ number_format($usageSummary->includedCustomerLimit) }}
@@ -141,12 +141,12 @@
             </div>
 
             @can('customers.update')
-                <form method="POST" action="{{ route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]) }}" class="mt-5 grid gap-4 md:grid-cols-3">
+                <form method="POST" action="{{ route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]) }}" class="mt-5 grid min-w-0 gap-4 md:grid-cols-3">
                     @csrf
                     @method('PUT')
-                    <label class="space-y-1.5 text-sm">
+                    <label class="min-w-0 space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.name') }}</span>
-                        <input name="name" value="{{ old('name', $customer->name) }}" required maxlength="160" autocomplete="name" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                        <input name="name" value="{{ old('name', $customer->name) }}" required maxlength="160" autocomplete="name" class="min-h-12 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <label class="space-y-1.5 text-sm">
                         <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
@@ -169,11 +169,11 @@
                     </div>
                 </form>
             @else
-                <dl class="mt-5 grid gap-4 md:grid-cols-3">
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.name') }}</dt><dd class="mt-1 font-semibold">{{ $customer->name }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->email ?? '—' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customer') }}</dd></div>
+                <dl class="mt-5 grid min-w-0 gap-4 md:grid-cols-3">
+                    <div class="min-w-0"><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.name') }}</dt><dd class="mt-1 break-words font-semibold">{{ $customer->name }}</dd></div>
+                    <div class="min-w-0"><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
+                    <div class="min-w-0"><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd dir="ltr" class="mt-1 break-all text-start font-semibold">{{ $customer->email ?? '—' }}</dd></div>
+                    <div class="min-w-0"><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 break-words font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customer') }}</dd></div>
                 </dl>
             @endcan
         </section>
@@ -184,18 +184,18 @@
             </div>
             <div class="divide-y divide-slate-200 dark:divide-slate-800">
                 @forelse ($bookings as $booking)
-                    <a href="{{ route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" class="block p-5 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
+                    <a href="{{ route('booking.management.show', ['tenant' => $tenant->slug, 'booking' => $booking]) }}" class="block min-w-0 p-5 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div class="min-w-0">
                                 <p class="truncate font-bold text-slate-950 dark:text-white">{{ $serviceName($booking->service) }}</p>
-                                <p class="mt-1 text-sm text-slate-500">{{ $booking->starts_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }} · {{ $booking->staff?->display_name ?? __('app.customer_ui.auto_assigned') }}</p>
+                                <p class="mt-1 break-words text-sm text-slate-500">{{ $booking->starts_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }} · {{ $booking->staff?->display_name ?? __('app.customer_ui.auto_assigned') }}</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $statusLabels[$booking->status->value] ?? $booking->status->value }}</span>
+                                <span class="max-w-full break-words rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $statusLabels[$booking->status->value] ?? $booking->status->value }}</span>
                                 <span class="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300">{{ $paymentLabels[$booking->payment_status->value] ?? $booking->payment_status->value }}</span>
                             </div>
                         </div>
-                        <p class="mt-2 font-mono text-xs text-slate-400">{{ $booking->booking_reference }}</p>
+                        <p class="mt-2 break-all font-mono text-xs text-slate-400">{{ $booking->booking_reference }}</p>
                     </a>
                 @empty
                     <div class="px-5 py-12 text-center text-sm text-slate-500">{{ __('app.customer_ui.no_booking_history') }}</div>
@@ -218,10 +218,10 @@
                         @forelse ($paymentHistory as $payment)
                             @php $paymentBooking = $payment->payable; @endphp
                             <div class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                    <p class="font-mono text-xs font-bold text-slate-400">{{ $payment->reference }}</p>
-                                    <p class="mt-1 font-semibold text-slate-950 dark:text-white">{{ $paymentBooking?->booking_reference ?? '—' }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $payment->paid_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') ?? $payment->created_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }}</p>
+                                <div class="min-w-0">
+                                    <p class="break-all font-mono text-xs font-bold text-slate-400">{{ $payment->reference }}</p>
+                                    <p class="mt-1 break-all font-semibold text-slate-950 dark:text-white">{{ $paymentBooking?->booking_reference ?? '—' }}</p>
+                                    <p class="mt-1 break-words text-xs text-slate-500">{{ $payment->paid_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') ?? $payment->created_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }}</p>
                                 </div>
                                 <div class="text-start sm:text-end">
                                     <p class="font-bold text-slate-950 dark:text-white">{{ number_format($payment->amount_minor / 100, 2) }} {{ $payment->currency }}</p>
