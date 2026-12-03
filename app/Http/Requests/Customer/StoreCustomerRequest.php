@@ -21,10 +21,6 @@ class StoreCustomerRequest extends FormRequest
             'email' => is_string($input['email'] ?? null) ? (trim($input['email']) ?: null) : ($input['email'] ?? null),
         ];
 
-        if (array_key_exists('is_vip', $input)) {
-            $normalized['is_vip'] = $this->boolean('is_vip');
-        }
-
         $this->merge($normalized);
     }
 
