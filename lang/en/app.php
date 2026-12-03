@@ -1025,7 +1025,7 @@ return [
         'created' => 'Created',
         'last_activity' => 'Last activity',
         'no_tickets' => 'No support tickets yet',
-        'no_tickets_help' => 'Create a ticket using the form above when you need help from BookResa support.',
+        'no_tickets_help' => 'Choose Open a ticket to send a request to BookResa support. You can follow every reply from this page.',
         'no_filtered_tickets' => 'No matching tickets',
         'no_filtered_tickets_help' => 'Try changing the search, status, or priority.',
         'fix_form_errors' => 'Please review the following:',
