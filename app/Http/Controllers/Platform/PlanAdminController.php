@@ -92,7 +92,7 @@ final class PlanAdminController
     {
         abort_if($plan->isSystemTrial(), 404);
 
-        $plan->forceFill(['is_active' => ! $plan->is_active])->save();
+        $plan->forceFill(['is_active' => !$plan->is_active])->save();
         $planCatalog->forget();
 
         app(AuditLogger::class)->log(
