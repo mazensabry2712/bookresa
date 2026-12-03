@@ -86,6 +86,10 @@ test('public business page is available without authentication', function (): vo
         ->assertSee('br-booking-steps', false)
         ->assertSee('br-booking-availability-panel', false)
         ->assertSee('br-booking-summary', false)
+        ->assertSee('data-booking-preferences', false)
+        ->assertSee('data-bookresa-language-switcher', false)
+        ->assertSee('data-bookresa-theme-switcher', false)
+        ->assertDontSee('br-booking-brand-mark', false)
         ->assertSee('paymentMethodInputs.forEach((input) => input.addEventListener', false);
 });
 
