@@ -53,7 +53,7 @@ final class StaffManagementController
         return view('staff.index', [
             'tenant' => $tenant,
             'editingStaff' => $editingStaff,
-            'editUnavailable' => $request->filled('edit') && ! $canManageStaff,
+            'editUnavailable' => $request->filled('edit') && !$canManageStaff,
             'totalStaffCount' => (int) $staffCounts->sum(),
             'activeStaffCount' => (int) $staffCounts->get('active', 0),
             'inactiveStaffCount' => (int) $staffCounts->get('inactive', 0),
