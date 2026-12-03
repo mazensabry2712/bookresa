@@ -151,12 +151,12 @@ final class UpdateBusinessProfile
             throw $exception;
         }
 
-        foreach ([$originalLogoPath, $originalCoverPath] as $originalPath) {
-            $replacementPath = $originalPath === $originalLogoPath ? $logoPath : $coverPath;
+        if ($originalLogoPath !== null && $originalLogoPath !== $logoPath) {
+            $disk->delete($originalLogoPath);
+        }
 
-            if ($originalPath !== null && $originalPath !== $replacementPath) {
-                $disk->delete($originalPath);
-            }
+        if ($originalCoverPath !== null && $originalCoverPath !== $coverPath) {
+            $disk->delete($originalCoverPath);
         }
 
         return $updatedProfile;
