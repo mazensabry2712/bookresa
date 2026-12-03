@@ -294,7 +294,7 @@ test('receptionist cannot access or manage staff', function (): void {
     $receptionist = User::factory()->create(['email' => 'receptionist@example.com']);
 
     app(CurrentTenant::class)->set($tenant);
-    app(AddStaffMember::class)->handle($receptionist, 'receptionist');
+    $receptionistProfile = app(AddStaffMember::class)->handle($receptionist, 'receptionist');
 
     $this->actingAs($receptionist)->withSession(['tenant_id' => $tenant->id])
         ->get(route('staff.index', ['tenant' => $tenant->slug]))
@@ -304,6 +304,12 @@ test('receptionist cannot access or manage staff', function (): void {
         ->post(route('staff.store', ['tenant' => $tenant->slug]), [
             'email' => User::factory()->create()->email,
             'role' => 'staff',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($receptionist)->withSession(['tenant_id' => $tenant->id])
+        ->patch(route('staff.status', ['tenant' => $tenant->slug, 'staff' => $receptionistProfile]), [
+            'status' => 'inactive',
         ])
         ->assertForbidden();
 
@@ -493,6 +499,14 @@ test('staff overview shows tenant-scoped totals and preloads roles for staff car
         'display_name' => 'Overview Inactive',
     ]);
     $inactive->forceFill(['status' => 'inactive'])->save();
+
+    [, $otherTenant] = staffWorkspaceOwner('Other Staff Overview Owner');
+    $otherTenantUser = User::factory()->create(['email' => 'overview-other@example.com']);
+    app(CurrentTenant::class)->set($otherTenant);
+    app(AddStaffMember::class)->handle($otherTenantUser, 'staff', [
+        'display_name' => 'Other Tenant Staff',
+    ]);
+    app(CurrentTenant::class)->set($tenant);
 
     $response = $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
