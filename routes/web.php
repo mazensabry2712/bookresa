@@ -454,6 +454,10 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::patch('/plans/{plan}/toggle', [PlanAdminController::class, 'toggle'])->name('plans.toggle');
     });
 
+Route::middleware(['auth', 'verified', 'platform'])
+    ->get('/public/admin', fn () => redirect()->route('admin.dashboard'))
+    ->name('admin.public-alias');
+
 Route::middleware(['auth', 'verified'])->post('/impersonation/stop', [PlatformImpersonationController::class, 'stop'])
     ->name('platform.impersonation.stop');
 

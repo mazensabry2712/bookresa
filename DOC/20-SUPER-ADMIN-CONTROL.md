@@ -206,3 +206,18 @@ The platform control plane now also provides:
 - Global Module Catalog control, with core-module protection and optional-module global activation control.
 
 Platform administrator access changes are restricted to a user with the super_admin role. Other platform administrator roles can manage the capabilities assigned to their operational scope without changing the platform administrator hierarchy.
+
+
+## Unified command center integration — 2026-12-04
+
+The platform dashboard now brings the existing operational domains into one read surface without duplicating their workflows:
+
+- The monthly booking commission policy is shown with its enable state, free allowance and rate; allocation counts distinguish bookings within the allowance, beyond the allowance and actually eligible under the saved snapshot.
+- Online commission reconciliation, cash commission receivables/remittances, workspace payout reservations and externally marked-paid payouts are summarized independently and grouped by currency.
+- Cash receivables are derived from cash actually retained after refunds and net remittances. Any post-refund workspace credit remains visible instead of being silently netted against a different payout stream.
+- Subscription revenue and online booking collections remain separate currency-grouped views.
+- Active, suspended, expired and trial workspaces, trials ending soon, support backlog, failed payments and connected payment accounts are visible alongside Workspace 360 and recent security activity.
+- The system-managed 14-day trial appears in the Super Admin plan catalog as read-only information. It is started after onboarding completion by the existing StartWorkspaceTrial action; it is not exposed as an ordinary selectable/editable plan.
+- The legacy `/public/admin` address redirects to the canonical `/admin` console after platform authentication and authorization.
+
+The command center does not initiate external transfers or replace the finance ledger, payment provider verification, support conversations, audit console or health checks. Sensitive financial breakdowns remain visible only to platform roles with finance-view permission; write-ledger shortcuts require finance-manage permission.

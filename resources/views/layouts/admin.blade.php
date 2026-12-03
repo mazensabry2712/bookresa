@@ -73,10 +73,12 @@
                     @endforeach
 
                     <p class="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('platform.customer_intelligence') }}</p>
+                    @if (auth()->user()?->platformAdmin?->hasPlatformPermission('customers.view'))
                     <a href="{{ route('admin.customers.index') }}" data-active="{{ request()->routeIs('admin.customers.*') ? 'true' : 'false' }}" class="br-nav-link">
                         <span class="h-2 w-2 shrink-0 rounded-full bg-amber-300 dark:bg-amber-600" aria-hidden="true"></span>
                         <span>{{ __('platform.all_customers') }}</span>
                     </a>
+                    @endif
 
                     <a href="{{ route('home') }}" data-active="false" class="br-nav-link">
                         <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 10.5 12 4l8 6.5M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg></span>

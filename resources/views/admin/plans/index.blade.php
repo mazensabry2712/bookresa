@@ -14,6 +14,31 @@
         <a href="{{ route('admin.plans.create') }}" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">{{ __('Create plan') }}</a>
     </div>
 
+    @if ($systemTrialPlan)
+        <section class="overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-cyan-50 p-5 shadow-sm dark:border-indigo-900/70 dark:from-indigo-950/40 dark:via-slate-900 dark:to-cyan-950/30 sm:p-6">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-200">{{ __('System managed') }}</span>
+                        <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">{{ $systemTrialPlan->is_active ? __('Active') : __('Inactive') }}</span>
+                    </div>
+                    <h2 class="mt-3 text-lg font-extrabold">{{ data_get($systemTrialPlan->name, app()->getLocale()) ?? data_get($systemTrialPlan->name, 'en') }}</h2>
+                    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('The full platform trial is started automatically after a workspace completes setup. It is limited to one trial per workspace and is not a customer-selectable paid plan.') }}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3 sm:min-w-64">
+                    <div class="rounded-xl border border-white/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                        <p class="text-xs font-semibold text-slate-500">{{ __('Trial duration') }}</p>
+                        <p class="mt-1 text-xl font-black">{{ number_format($systemTrialPlan->trial_days) }} {{ __('days') }}</p>
+                    </div>
+                    <div class="rounded-xl border border-white/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                        <p class="text-xs font-semibold text-slate-500">{{ __('Price') }}</p>
+                        <p class="mt-1 text-xl font-black">{{ number_format($systemTrialPlan->price_minor / 100, 2) }} {{ $systemTrialPlan->currency }}</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    @endif
+
     <div class="grid gap-4 md:grid-cols-2">
         <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ __('Plans') }}</p>

@@ -35,6 +35,9 @@ final class PlanAdminController
         return view('admin.plans.index', [
             'plans' => $plans,
             'activePlanCount' => Plan::query()->selectable()->active()->count(),
+            'systemTrialPlan' => Plan::query()
+                ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+                ->first(),
         ]);
     }
 
