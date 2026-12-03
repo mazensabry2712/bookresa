@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Module\Models\Module;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -19,10 +20,16 @@ final class StartWorkspaceTrial
 
     public function handle(?CarbonImmutable $startAt = null): ?Subscription
     {
-        $tenantId = $this->currentTenant->idOrFail();
+        $tenant = $this->currentTenant->get();
+
+        if ($tenant === null || !(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
+            return null;
+        }
+
+        $tenantId = $tenant->getKey();
         $startAt ??= CarbonImmutable::now('UTC');
 
-        return DB::transaction(function () use ($tenantId, $startAt): ?Subscription {
+        return DB::transaction(function () use ($tenant, $tenantId, $startAt): ?Subscription {
             DB::table('tenants')
                 ->where('id', $tenantId)
                 ->lockForUpdate()
@@ -83,6 +90,7 @@ final class StartWorkspaceTrial
                 ->all();
 
             $plan->modules()->sync(array_fill_keys($moduleIds, []));
+            $tenant->modules()->syncWithoutDetaching(array_fill_keys($moduleIds, ['enabled' => true]));
 
             return $this->createSubscription->handle($plan, $startAt, true);
         });
