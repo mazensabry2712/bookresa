@@ -1,9 +1,9 @@
 <?php
 
-use App\Domain\Business\Actions\CreateBusiness;
-use App\Domain\Business\Models\BusinessType;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
+use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Models\BusinessType;
 use App\Domain\Customer\Actions\CreateCustomer;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Payment\Enums\PaymentStatus;
@@ -392,4 +392,3 @@ test('customer spending totals remain separated by currency', function (): void 
             return ! array_key_exists('totalSpentByCurrency', $metrics);
         });
 });
-
