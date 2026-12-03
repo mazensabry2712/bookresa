@@ -145,6 +145,9 @@ test('workspace support page lists only current workspace tickets with accurate 
 
     $response->assertOk()
         ->assertSee('br-support-hero', false)
+        ->assertSee('href="'.route('support.create', ['tenant' => $tenantA->slug]).'"', false)
+        ->assertDontSee('id="support-ticket-form"', false)
+        ->assertDontSee('name="subject"', false)
         ->assertSee('br-support-stat', false)
         ->assertSee('br-support-ticket-card', false)
         ->assertSee('overflow-x-auto', false)
@@ -209,6 +212,38 @@ test('workspace support filters combine search status and priority and preserve 
         ->assertSee('name="priority"', false);
 });
 
+
+test('workspace support ticket creation uses a dedicated page separate from the ticket list', function (): void {
+    app()->setLocale('en');
+
+    $tenant = tenantSupportPageTenant('support-page-dedicated-create');
+    $owner = tenantSupportPageUser($tenant, 'support-page-dedicated-create@example.test');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('support.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('href="'.route('support.create', ['tenant' => $tenant->slug]).'"', false)
+        ->assertDontSee('id="support-ticket-form"', false)
+        ->assertDontSee('name="subject"', false);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('support.create', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('id="support-ticket-form"', false)
+        ->assertSee('name="subject"', false)
+        ->assertSee('name="priority"', false)
+        ->assertSee('name="message"', false);
+
+    $otherTenant = tenantSupportPageTenant('support-page-dedicated-create-other');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('support.create', ['tenant' => $otherTenant->slug]))
+        ->assertNotFound();
+});
+
 test('ticket form preserves input errors and creates the initial message atomically on valid submission', function (): void {
     app()->setLocale('en');
     Notification::fake();
@@ -219,13 +254,13 @@ test('ticket form preserves input errors and creates the initial message atomica
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->getKey()])
-        ->from(route('support.index', ['tenant' => $tenant->slug]))
+        ->from(route('support.create', ['tenant' => $tenant->slug]))
         ->post(route('support.store', ['tenant' => $tenant->slug]), [
             'subject' => 'bad',
             'message' => 'tiny',
             'priority' => 'invalid',
         ])
-        ->assertRedirect(route('support.index', ['tenant' => $tenant->slug]))
+        ->assertRedirect(route('support.create', ['tenant' => $tenant->slug]))
         ->assertSessionHasErrors(['subject', 'message', 'priority']);
 
     expect(SupportTicket::query()->where('tenant_id', $tenant->getKey())->count())->toBe(0)
@@ -267,6 +302,11 @@ test('users who can view tickets but cannot create them do not see the ticket fo
         ->assertSee('Existing support request')
         ->assertDontSee('name="subject"', false)
         ->assertDontSee('support.store');
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('support.create', ['tenant' => $tenant->slug]))
+        ->assertForbidden();
 
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])
