@@ -91,6 +91,16 @@ final class TenantSupportController
         ]);
     }
 
+    public function create(CurrentTenant $currentTenant, Tenant $tenant): View
+    {
+        $activeTenant = $currentTenant->get();
+        abort_unless($activeTenant !== null && $tenant->is($activeTenant), 404);
+
+        return view('support.create', [
+            'tenant' => $activeTenant,
+        ]);
+    }
+
     public function store(Request $request, CurrentTenant $currentTenant, AuditLogger $audit, PlatformSettings $settings): RedirectResponse
     {
         $tenant = $currentTenant->get();
