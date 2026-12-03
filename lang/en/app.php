@@ -1227,7 +1227,6 @@ return [
         'cancellation_scheduled_flash' => 'Subscription cancellation scheduled for the billing boundary.',
         'reactivated' => 'Subscription cancellation was reactivated.',
         'change_cleared' => 'Scheduled plan change cleared.',
-    ],
         'payment_processing' => 'Processing',
         'payment_cancelled' => 'Cancelled',
         'payment_amount' => 'Amount',
@@ -1241,6 +1240,7 @@ return [
         'read_only_notice' => 'You have read-only access to billing. Contact a workspace owner to make subscription changes.',
         'manage_permission_required' => 'A workspace member with subscription management access is required to make this change.',
         'free_plan_renewed' => 'The free plan was renewed successfully.',
+    ],
     'notification_ui' => [
         'notifications' => 'Notifications',
         'title' => 'Notifications',
