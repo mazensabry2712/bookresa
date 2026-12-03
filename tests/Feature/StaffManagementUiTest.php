@@ -355,6 +355,7 @@ test('staff view-only access cannot open create or edit forms', function (): voi
         ->assertOk()
         ->assertSee('visible-staff@example.com')
         ->assertSee(__('app.staff_ui.view_only'))
+        ->assertSee(__('app.staff_ui.edit_unavailable'))
         ->assertDontSee('id="staff-form"', false);
 });
 
@@ -420,7 +421,7 @@ test('staff management paginates large staff lists', function (): void {
         ->get(route('staff.index', ['tenant' => $tenant->slug]))
         ->assertOk()
         ->assertSee('Pagination Staff 21')
-        ->assertDontSee('<p class="text-base font-semibold">Pagination Staff 1</p>', false);
+        ->assertDontSee('>Pagination Staff 1<', false);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->id])
         ->get(route('staff.index', ['tenant' => $tenant->slug, 'page' => 2]))
@@ -475,4 +476,100 @@ test('failed staff updates keep attempted values in the correct editor only', fu
         ->and($staff->fresh()->status->value)->toBe('active');
 
     unset($otherOwner);
+});
+
+
+test('staff overview shows tenant-scoped totals and preloads roles for staff cards', function (): void {
+    [$owner, $tenant] = staffWorkspaceOwner('Staff Overview Owner');
+
+    $activeUser = User::factory()->create(['email' => 'overview-active@example.com']);
+    $inactiveUser = User::factory()->create(['email' => 'overview-inactive@example.com']);
+
+    app(CurrentTenant::class)->set($tenant);
+    app(AddStaffMember::class)->handle($activeUser, 'manager', [
+        'display_name' => 'Overview Active',
+    ]);
+    $inactive = app(AddStaffMember::class)->handle($inactiveUser, 'staff', [
+        'display_name' => 'Overview Inactive',
+    ]);
+    $inactive->forceFill(['status' => 'inactive'])->save();
+
+    $response = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', ['tenant' => $tenant->slug]));
+
+    $response->assertOk()
+        ->assertSee(__('app.staff_ui.team_overview'))
+        ->assertSee(__('app.staff_ui.total_members'))
+        ->assertSee(__('app.staff_ui.active_members'))
+        ->assertSee(__('app.staff_ui.inactive_members'))
+        ->assertViewHas('totalStaffCount', 2)
+        ->assertViewHas('activeStaffCount', 1)
+        ->assertViewHas('inactiveStaffCount', 1)
+        ->assertViewHas('staffMembers', function ($staffMembers): bool {
+            $first = $staffMembers->first();
+
+            return $first instanceof StaffProfile
+                && $first->relationLoaded('user')
+                && $first->user->relationLoaded('roles')
+                && $first->relationLoaded('services');
+        });
+});
+
+test('staff status endpoint synchronizes the profile and workspace membership', function (): void {
+    [$owner, $tenant] = staffWorkspaceOwner('Staff Status Owner');
+    $staffUser = User::factory()->create(['email' => 'status-target@example.com']);
+
+    app(CurrentTenant::class)->set($tenant);
+    $staff = app(AddStaffMember::class)->handle($staffUser, 'staff', [
+        'display_name' => 'Status Target',
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->patch(route('staff.status', ['tenant' => $tenant->slug, 'staff' => $staff]), [
+            'status' => 'inactive',
+        ])
+        ->assertRedirect();
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($staff->fresh()->status->value)->toBe('inactive')
+        ->and(TenantMembership::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $staffUser->id)
+            ->value('status'))
+        ->toBe(MembershipStatus::Suspended);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->patch(route('staff.status', ['tenant' => $tenant->slug, 'staff' => $staff]), [
+            'status' => 'active',
+        ])
+        ->assertRedirect();
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($staff->fresh()->status->value)->toBe('active')
+        ->and(TenantMembership::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('user_id', $staffUser->id)
+            ->value('status'))
+        ->toBe(MembershipStatus::Active);
+});
+
+test('staff search shows a dedicated empty state with a reset action', function (): void {
+    [$owner, $tenant] = staffWorkspaceOwner('Staff Empty Search Owner');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('staff.index', [
+            'tenant' => $tenant->slug,
+            'search' => 'not-a-real-staff-member',
+        ]))
+        ->assertOk()
+        ->assertSee(__('app.staff_ui.no_results'))
+        ->assertSee(__('app.staff_ui.no_results_help'))
+        ->assertSee(__('app.staff_ui.reset'))
+        ->assertDontSee(__('app.staff_ui.no_staff'));
 });
