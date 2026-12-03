@@ -17,6 +17,7 @@ final class PlanCatalog
     public function active(): Collection
     {
         return Plan::query()
+            ->selectable()
             ->active()
             ->orderBy('price_minor')
             ->get([
