@@ -147,6 +147,31 @@ test('owner can update customer details without changing tenant ownership', func
         ->and($customer->tenant_id)->toBe($tenant->id);
 });
 
+test('customer update preserves VIP classification when the field is omitted', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    $customer = app(CreateCustomer::class)->handle([
+        'name' => 'VIP Customer',
+        'phone' => '01012345678',
+        'is_vip' => true,
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->put(route('customers.update', ['tenant' => $tenant->slug, 'customer' => $customer]), [
+            'name' => 'Updated VIP Customer',
+            'phone' => '01012345678',
+            'email' => null,
+        ])
+        ->assertRedirect(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]));
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect($customer->fresh()->name)->toBe('Updated VIP Customer')
+        ->and($customer->fresh()->is_vip)->toBeTrue();
+});
+
 test('customer update rejects duplicate email when no phone identity is available', function (): void {
     [$owner, $tenant] = customerWorkspaceOwner();
     app(CurrentTenant::class)->set($tenant);
