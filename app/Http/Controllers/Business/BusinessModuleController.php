@@ -47,6 +47,7 @@ final class BusinessModuleController
                 ->orderBy('id')
                 ->get(),
             'entitledModuleKeys' => $entitledModuleKeys,
+            'subscription' => $subscription,
             'hasSubscription' => $subscription !== null,
         ]);
     }
@@ -100,7 +101,7 @@ final class BusinessModuleController
 
         if ($unavailable->isNotEmpty()) {
             throw ValidationException::withMessages([
-                'module_ids' => __('Some selected modules are not included in the current subscription plan.'),
+                'module_ids' => __('app.module_ui.unavailable_selection'),
             ]);
         }
 
