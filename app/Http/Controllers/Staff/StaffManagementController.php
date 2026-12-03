@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Staff;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\StartWorkspaceTrial;
 use App\Domain\Scheduling\Models\BusinessWorkingHour;
 use App\Domain\Service\Actions\SyncServiceAssignments;
 use App\Domain\Service\Models\Service;
@@ -78,6 +79,7 @@ final class StaffManagementController
         AddStaffMember $addStaffMember,
         SyncServiceAssignments $syncServiceAssignments,
         CurrentTenant $currentTenant,
+        StartWorkspaceTrial $startWorkspaceTrial,
     ): RedirectResponse {
         $data = $request->validated();
         $user = User::query()->where('email', $data['email'])->firstOrFail();
@@ -122,6 +124,7 @@ final class StaffManagementController
                     data_set($settings, 'onboarding.step', 'ready');
                     data_set($settings, 'onboarding.completed', true);
                     $tenant->forceFill(['settings' => $settings])->save();
+                    $startWorkspaceTrial->handle();
 
                     $subscription = Subscription::query()
                         ->whereIn('status', [
