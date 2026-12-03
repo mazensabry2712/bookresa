@@ -112,15 +112,18 @@ final class CustomerManagementController
             'completedBookings' => (int) $customer->bookings()->where('status', BookingStatus::Completed)->count(),
             'cancelledBookings' => (int) $customer->bookings()->where('status', BookingStatus::Cancelled)->count(),
             'noShows' => (int) $customer->bookings()->where('status', BookingStatus::NoShow)->count(),
-            'totalSpentByCurrency' => Payment::query()
+        ];
+
+        if ($request->user()?->can('billing.view')) {
+            $metrics['totalSpentByCurrency'] = Payment::query()
                 ->where('payable_type', (new Booking)->getMorphClass())
                 ->whereIn('payable_id', $customerBookingIds)
                 ->where('status', PaymentStatus::Paid)
                 ->selectRaw('currency, SUM(amount_minor - refunded_amount_minor) as net_amount_minor')
                 ->groupBy('currency')
                 ->orderBy('currency')
-                ->get(),
-        ];
+                ->get();
+        }
 
         $subscription = Subscription::query()
             ->whereIn('status', [SubscriptionStatus::Trial->value, SubscriptionStatus::Active->value])
