@@ -190,7 +190,7 @@ test('business report renders responsive accessible analytics and date filters',
         ->assertSee(__('app.report_ui.metric_bookings_help'))
         ->assertSee('name="from"', false)
         ->assertSee('name="to"', false)
-        ->assertSee('grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', false)
+        ->assertSee('grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3', false)
         ->assertSee('role="progressbar"', false)
         ->assertSee('aria-valuenow="100"', false)
         ->assertSee('Consultation');
