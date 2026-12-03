@@ -17,6 +17,7 @@ class StoreCustomerRequest extends FormRequest
             'name' => trim((string) $this->input('name')),
             'phone' => trim((string) $this->input('phone')) ?: null,
             'email' => trim((string) $this->input('email')) ?: null,
+            'is_vip' => $this->boolean('is_vip'),
         ]);
     }
 
@@ -26,6 +27,7 @@ class StoreCustomerRequest extends FormRequest
             'name' => ['required', 'string', 'max:160'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:254'],
+            'is_vip' => ['boolean'],
         ];
     }
 }
