@@ -422,7 +422,84 @@ const setupFormConfirmations = () => {
     }, true);
 };
 
+const setupBusinessProfileControls = () => {
+    document.querySelectorAll('[data-bookresa-file-input]').forEach((input) => {
+        if (!(input instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const target = document.getElementById(input.dataset.fileNameTarget ?? '');
+
+        if (!target) {
+            return;
+        }
+
+        const noFileText = input.dataset.noFileText ?? '';
+
+        const updateFileName = () => {
+            target.textContent = input.files?.[0]?.name ?? noFileText;
+        };
+
+        input.addEventListener('change', updateFileName);
+        updateFileName();
+    });
+
+    document.querySelectorAll('[data-bookresa-copy-booking-url]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const scope = button.closest('section');
+            const input = scope?.querySelector('[data-bookresa-booking-url]');
+            const feedback = scope?.querySelector('[data-bookresa-copy-feedback]');
+
+            if (!(input instanceof HTMLInputElement) || !(feedback instanceof HTMLElement)) {
+                return;
+            }
+
+            let copied = false;
+
+            if (navigator.clipboard?.writeText && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(input.value);
+                    copied = true;
+                } catch {
+                    copied = false;
+                }
+            }
+
+            if (!copied) {
+                input.focus();
+                input.select();
+                input.setSelectionRange(0, input.value.length);
+
+                try {
+                    copied = document.execCommand('copy');
+                } catch {
+                    copied = false;
+                }
+            }
+
+            feedback.textContent = copied
+                ? (button.dataset.copySuccessText ?? '')
+                : (button.dataset.copyFallbackText ?? '');
+        });
+    });
+
+    document.querySelectorAll('form[data-business-profile-editable="true"]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const button = form.querySelector('[data-bookresa-profile-save]');
+
+            if (!(button instanceof HTMLButtonElement) || button.disabled) {
+                return;
+            }
+
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.textContent = button.dataset.savingText ?? button.textContent;
+        });
+    });
+};
+
 const setupUtilities = () => {
+    setupBusinessProfileControls();
     setupTheme();
     setupPreferenceDropdowns();
     setupFormConfirmations();
