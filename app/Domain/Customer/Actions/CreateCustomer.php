@@ -59,6 +59,7 @@ final class CreateCustomer
                 'name' => $data['name'],
                 'phone' => $phone,
                 'email' => $normalizedEmail,
+                'is_vip' => (bool) ($data['is_vip'] ?? false),
                 'first_seen_at' => $now,
                 'last_seen_at' => $now,
             ]);
