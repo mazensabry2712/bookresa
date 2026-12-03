@@ -140,7 +140,16 @@
             </div>
         </section>
 
-        <section class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3 sm:gap-4" aria-label="{{ __('app.notification_ui.activity_overview') }}">
+        @if (session('status'))
+            <div role="status" class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/>
+                </svg>
+                {{ session('status') }}
+            </div>
+        @endif
+
+        <section class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 sm:gap-4" aria-label="{{ __('app.notification_ui.activity_overview') }}">
             <article class="br-panel flex items-center gap-3 p-4 sm:p-5">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/45 dark:text-indigo-300" aria-hidden="true">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
