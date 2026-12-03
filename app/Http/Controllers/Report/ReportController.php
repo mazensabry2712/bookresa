@@ -77,7 +77,7 @@ final class ReportController
             'metrics' => [
                 'bookings' => (int) $statusCounts->sum(),
                 'customers' => $customers,
-                'revenueMinor' => (int) $revenueMinor,
+                'revenueMinor' => $revenueMinor,
                 'revenueByCurrency' => $revenueByCurrency,
                 'cancellations' => (int) $statusCounts->get(BookingStatus::Cancelled->value, 0),
                 'noShows' => (int) $statusCounts->get(BookingStatus::NoShow->value, 0),
