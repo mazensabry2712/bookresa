@@ -317,9 +317,22 @@
                 </section>
             @endif
         @else
-            <section class="br-panel p-5 sm:p-6">
-                <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.choose_plan') }}</p>
+            @if (! $onboardingCompleted)
+                <section class="rounded-2xl border border-indigo-200 bg-indigo-50/80 p-5 dark:border-indigo-900/70 dark:bg-indigo-950/25" role="status">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-indigo dark:bg-slate-900" aria-hidden="true">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-indigo-950 dark:text-indigo-100">{{ __('app.billing_ui.trial') }}</h3>
+                            <p class="mt-1 text-sm leading-6 text-indigo-900 dark:text-indigo-200">{{ __('app.billing_ui.trial_after_setup_help') }}</p>
+                        </div>
+                    </div>
+                </section>
+            @else
+                <section class="br-panel p-5 sm:p-6">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.choose_plan') }}</p>
                     <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ __('app.billing_ui.choose_plan_title') }}</h3>
                     <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.billing_ui.choose_plan_help') }}</p>
                 </div>
@@ -343,8 +356,9 @@
                     @empty
                         <div class="md:col-span-2 xl:col-span-3 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">{{ $hasUsedTrial ? __('app.billing_ui.no_eligible_plans') : __('app.billing_ui.no_plans') }}</div>
                     @endforelse
-                </div>
-            </section>
+                    </div>
+                </section>
+            @endif
         @endif
     </div>
 @endsection
