@@ -13,12 +13,19 @@ class StoreCustomerRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'name' => trim((string) $this->input('name')),
-            'phone' => trim((string) $this->input('phone')) ?: null,
-            'email' => trim((string) $this->input('email')) ?: null,
-            'is_vip' => $this->boolean('is_vip'),
-        ]);
+        $input = $this->all();
+
+        $normalized = [
+            'name' => is_string($input['name'] ?? null) ? trim($input['name']) : ($input['name'] ?? null),
+            'phone' => is_string($input['phone'] ?? null) ? (trim($input['phone']) ?: null) : ($input['phone'] ?? null),
+            'email' => is_string($input['email'] ?? null) ? (trim($input['email']) ?: null) : ($input['email'] ?? null),
+        ];
+
+        if (array_key_exists('is_vip', $input)) {
+            $normalized['is_vip'] = $this->boolean('is_vip');
+        }
+
+        $this->merge($normalized);
     }
 
     public function rules(): array
