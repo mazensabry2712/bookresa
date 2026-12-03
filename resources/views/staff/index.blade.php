@@ -545,7 +545,7 @@
 
                         </article>
                     @empty
-                        <div class="px-5 py-12">
+                        <div class="col-span-full px-5 py-12">
                             <div class="mx-auto max-w-md text-center">
                                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-navy dark:bg-slate-800 dark:text-indigo-300" aria-hidden="true">
                                     <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
