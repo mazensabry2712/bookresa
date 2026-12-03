@@ -200,12 +200,15 @@ test('workspace module update always keeps core modules enabled when optional se
 
     $url = route('business.modules.update', ['tenant' => $tenant->slug]);
 
+    $indexUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
+        ->from($indexUrl)
         ->put($url, [
             'module_ids' => [],
         ])
-        ->assertRedirect(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertRedirect($indexUrl)
         ->assertSessionHasNoErrors();
 
     $coreModuleIds = Module::query()
