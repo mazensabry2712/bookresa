@@ -914,6 +914,8 @@ return [
         'vip_customers_help' => 'Customers marked for priority care.',
         'customers_with_bookings' => 'Customers with bookings',
         'customers_with_bookings_help' => 'Customer profiles with at least one booking.',
+        'regular_customers' => 'Regular customers',
+        'regular_customer' => 'Regular customer',
         'vip_customer' => 'VIP customer',
         'vip_customer_help' => 'Mark this customer for priority attention.',
         'customer_type' => 'Customer type',
