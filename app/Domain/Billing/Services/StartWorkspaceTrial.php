@@ -15,7 +15,8 @@ final class StartWorkspaceTrial
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly CreateSubscription $createSubscription,
-    ) {}
+    ) {
+    }
 
     public function handle(?CarbonImmutable $startAt = null): ?Subscription
     {
