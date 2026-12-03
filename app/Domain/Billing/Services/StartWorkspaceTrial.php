@@ -84,7 +84,7 @@ final class StartWorkspaceTrial
 
             $plan->modules()->sync(array_fill_keys($moduleIds, []));
 
-            return $this->createSubscription->handle($plan, $startAt);
+            return $this->createSubscription->handle($plan, $startAt, true);
         });
     }
 }
