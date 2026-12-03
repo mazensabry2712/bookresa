@@ -293,7 +293,7 @@
                                 </form>
                             @else
                                 <p class="mt-2 text-sm leading-6 text-slate-500">{{ __('app.billing_ui.cancellation_help') }}</p>
-                                <form method="POST" action="{{ route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-4" onsubmit="return confirm(@json(__('app.billing_ui.cancel_confirm')))">
+                                <form method="POST" action="{{ route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-4" data-confirm="{{ __('app.billing_ui.cancel_confirm') }}">
                                     @csrf
                                     <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{{ __('app.billing_ui.cancel_at_period_end') }}</button>
                                 </form>
