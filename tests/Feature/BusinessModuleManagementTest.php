@@ -105,7 +105,8 @@ test('workspace modules page shows core modules and every optional module when n
         ->assertSeeText('Branches')
         ->assertSeeText(__('app.module_ui.not_in_plan'))
         ->assertSee('data-bookresa-modules-page', false)
-        ->assertSee('sm:grid-cols-2 xl:grid-cols-3', false);
+        ->assertSee('sm:grid-cols-2', false)
+        ->assertSee('xl:grid-cols-3', false);
 });
 
 test('workspace page keeps locked add-ons visible beside included add-ons and saves the selected modules', function (): void {
