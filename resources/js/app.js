@@ -498,8 +498,98 @@ const setupBusinessProfileControls = () => {
     });
 };
 
+const setupBusinessModulesControls = () => {
+    document.querySelectorAll('[data-bookresa-modules-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const toggles = Array.from(form.querySelectorAll('[data-bookresa-module-toggle]'))
+            .filter((input) => input instanceof HTMLInputElement);
+        const countTarget = form.querySelector('[data-bookresa-modules-count]');
+        const statusTarget = form.querySelector('[data-bookresa-modules-status]');
+        const resetButton = form.querySelector('[data-bookresa-modules-reset]');
+        const saveButton = form.querySelector('[data-bookresa-modules-save]');
+        let submitting = false;
+
+        if (toggles.length === 0) {
+            return;
+        }
+
+        const hasChanges = () => toggles.some((input) => (
+            input.checked !== (input.dataset.savedChecked === '1')
+        ));
+
+        const update = () => {
+            const selectedCount = toggles.filter((input) => input.checked).length;
+            const changed = hasChanges();
+
+            if (countTarget instanceof HTMLElement) {
+                const template = countTarget.dataset.selectedTemplate ?? '';
+                countTarget.textContent = template.replace('__COUNT__', String(selectedCount));
+            }
+
+            if (statusTarget instanceof HTMLElement) {
+                statusTarget.textContent = changed
+                    ? (statusTarget.dataset.dirtyText ?? '')
+                    : (statusTarget.dataset.cleanText ?? '');
+            }
+
+            if (resetButton instanceof HTMLButtonElement) {
+                resetButton.classList.toggle('hidden', !changed);
+                resetButton.disabled = submitting;
+            }
+
+            if (saveButton instanceof HTMLButtonElement) {
+                saveButton.disabled = !changed || submitting;
+                saveButton.setAttribute('aria-disabled', saveButton.disabled ? 'true' : 'false');
+            }
+        };
+
+        toggles.forEach((input) => input.addEventListener('change', update));
+
+        resetButton?.addEventListener('click', () => {
+            if (submitting) {
+                return;
+            }
+
+            toggles.forEach((input) => {
+                input.checked = input.dataset.savedChecked === '1';
+            });
+
+            update();
+        });
+
+        form.addEventListener('submit', (event) => {
+            if (submitting) {
+                return;
+            }
+
+            if (!hasChanges()) {
+                event.preventDefault();
+                return;
+            }
+
+            submitting = true;
+
+            if (saveButton instanceof HTMLButtonElement) {
+                saveButton.disabled = true;
+                saveButton.setAttribute('aria-busy', 'true');
+                saveButton.textContent = saveButton.dataset.savingText ?? saveButton.textContent;
+            }
+
+            if (resetButton instanceof HTMLButtonElement) {
+                resetButton.disabled = true;
+            }
+        });
+
+        update();
+    });
+};
+
 const setupUtilities = () => {
     setupBusinessProfileControls();
+    setupBusinessModulesControls();
     setupTheme();
     setupPreferenceDropdowns();
     setupFormConfirmations();
