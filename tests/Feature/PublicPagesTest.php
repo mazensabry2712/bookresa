@@ -87,7 +87,8 @@ test('public pricing displays only active plans and their configured values', fu
         ->assertSee('200 included customers')
         ->assertSee('Plan 01')
         ->assertSee('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
-        ->assertDontSee('Hidden plan');
+        ->assertDontSee('Hidden plan')
+        ->assertDontSee('14-Day Free Trial');
 
     $this->get(route('sitemap'))
         ->assertOk()
