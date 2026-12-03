@@ -91,6 +91,7 @@ test('owner can see live customer usage without an inactive surcharge', function
         ->assertSee('199.00 EGP')
         ->assertSee(__('app.billing_ui.usage_meter_note'))
         ->assertSee('role="progressbar"')
+        ->assertSee('grid-cols-1 sm:grid-cols-3')
         ->assertDontSee(__('app.billing_ui.usage_charge'))
         ->assertDontSee(__('app.billing_ui.estimated_total'));
 
@@ -324,7 +325,7 @@ test('new workspace plan cards show descriptions billing periods and included li
     ])->save();
 
     $user = billingDashboardUser($tenant, 'plan-card-details@example.com');
-    billingDashboardPlan([
+    $plan = billingDashboardPlan([
         'name' => ['en' => 'Business Plus', 'ar' => 'الأعمال بلس'],
         'description' => [
             'en' => 'A complete plan for growing workspaces.',
@@ -338,7 +339,7 @@ test('new workspace plan cards show descriptions billing periods and included li
         ->assertOk()
         ->assertSee('Business Plus')
         ->assertSee('A complete plan for growing workspaces.')
-        ->assertSee('25 customers included')
+        ->assertSeeText('25 customers included')
         ->assertSee('per month')
         ->assertSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => Plan::query()->firstOrFail()]));
 });
