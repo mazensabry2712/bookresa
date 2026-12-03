@@ -22,7 +22,7 @@ final class SeoController
 
                 $routeNames = ['home', 'features'];
 
-                if (Plan::query()->active()->exists()) {
+                if (Plan::query()->selectable()->active()->exists()) {
                     $routeNames[] = 'pricing';
                 }
 
