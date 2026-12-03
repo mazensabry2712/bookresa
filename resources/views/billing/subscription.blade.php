@@ -132,54 +132,79 @@
                 </section>
             @endif
 
-            <section class="br-panel p-5 sm:p-6">
-                <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.current_plan') }}</p>
-                        <div class="mt-2 flex flex-wrap items-center gap-3">
-                            <h3 class="text-2xl font-extrabold text-slate-950 dark:text-white">{{ $planName }}</h3>
+            <section class="relative isolate overflow-hidden rounded-[1.75rem] border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl sm:p-7">
+                <div class="pointer-events-none absolute -top-24 end-0 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl" aria-hidden="true"></div>
+                <div class="pointer-events-none absolute -bottom-28 start-1/3 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" aria-hidden="true"></div>
+
+                <div class="relative grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.72fr)] xl:items-end">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-200">{{ __('app.billing_ui.current_plan') }}</p>
                             <span class="rounded-full border px-2.5 py-1 text-xs font-bold {{ $statusClasses[$displayStatus] ?? $statusClasses['cancelled'] }}">
                                 {{ $statusLabels[$displayStatus] ?? str($displayStatus)->headline() }}
                             </span>
                         </div>
-                        <p class="mt-2 text-sm text-slate-500">
-                            {{ number_format($subscription->price_minor / 100, 2) }} {{ $subscription->currency }}
-                            · {{ $subscription->start_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y') }}
-                            — {{ $subscription->end_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y') }}
-                        </p>
+
+                        <h3 class="mt-3 break-words text-3xl font-extrabold tracking-tight sm:text-4xl">{{ $planName }}</h3>
+                        @php
+                            $planDescription = $localized(data_get($subscription->pricing_snapshot, 'description') ?? $subscription->plan?->description);
+                        @endphp
+                        @if ($planDescription !== '—')
+                            <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">{{ $planDescription }}</p>
+                        @endif
+
+                        <div class="mt-5 flex min-w-0 flex-wrap gap-2 text-xs font-semibold text-slate-200">
+                            <span class="inline-flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                <svg class="h-4 w-4 shrink-0 text-indigo-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z"/>
+                                </svg>
+                                <span>{{ $formatBillingDate($subscription->start_at) }} — {{ $formatBillingDate($subscription->end_at) }}</span>
+                            </span>
+                            <span class="inline-flex min-h-9 items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                                {{ $billingPeriodLabels[$subscription->billing_period->value] ?? str($subscription->billing_period->value)->replace('_', ' ')->title() }}
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="rounded-2xl br-surface-soft p-4 lg:min-w-72">
-                        <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.billing_ui.subscription_payment') }}</p>
+                    <div class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.07] p-5 shadow-inner backdrop-blur-sm sm:p-6">
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-300">{{ __('app.billing_ui.subscription_payment') }}</p>
                         @if ($hasTrialPricing)
-                            <p class="mt-2 text-sm font-semibold leading-6 text-emerald-700 dark:text-emerald-300">{{ __('app.billing_ui.trial_payment_note') }}</p>
+                            <p class="mt-3 text-sm font-semibold leading-6 text-emerald-200">{{ __('app.billing_ui.trial_payment_note') }}</p>
                         @else
-                            <p class="mt-2 font-bold text-slate-950 dark:text-white">{{ $paymentLabels[$paymentStatus] ?? str($paymentStatus)->headline() }}</p>
-                            @can('subscription.manage')
-                                @if ($status === 'active' && $paymentStatus !== 'paid')
-                                    <form method="POST" action="{{ route('billing.subscription.checkout', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-3">
-                                        @csrf
-                                        <button type="submit" class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-600">
-                                            {{ __('app.billing_ui.continue_payment') }}
-                                        </button>
-                                    </form>
-                                @endif
-                            @endcan
+                            <div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                <span class="text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{{ number_format($subscription->price_minor / 100, 2) }}</span>
+                                <span class="text-sm font-semibold text-slate-300">{{ $subscription->currency }} / {{ $billingPeriodLabels[$subscription->billing_period->value] ?? str($subscription->billing_period->value)->replace('_', ' ')->title() }}</span>
+                            </div>
+                            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                                <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold {{ $paymentStatusClasses[$paymentStatus] ?? $paymentStatusClasses['pending'] }}">
+                                    {{ $paymentLabels[$paymentStatus] ?? str($paymentStatus)->headline() }}
+                                </span>
+                                @can('subscription.manage')
+                                    @if ($status === 'active' && $paymentStatus !== 'paid')
+                                        <form method="POST" action="{{ route('billing.subscription.checkout', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="w-full sm:w-auto">
+                                            @csrf
+                                            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:-translate-y-0.5 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:w-auto">
+                                                {{ __('app.billing_ui.continue_payment') }}
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endcan
+                            </div>
                         @endif
                     </div>
                 </div>
 
                 @if ($subscription->cancelled_at)
-                    <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/25 dark:text-amber-200">
-                        {{ __('app.billing_ui.cancellation_scheduled', ['date' => $subscription->cancelled_at->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y')]) }}
+                    <div class="relative mt-5 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
+                        {{ __('app.billing_ui.cancellation_scheduled', ['date' => $formatBillingDate($subscription->cancelled_at)]) }}
                     </div>
                 @endif
 
                 @if ($subscription->nextPlan)
-                    <div class="mt-3 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:border-indigo-900/70 dark:bg-indigo-950/25 dark:text-indigo-200">
+                    <div class="relative mt-3 rounded-xl border border-indigo-300/25 bg-indigo-400/10 px-4 py-3 text-sm leading-6 text-indigo-100">
                         {{ __('app.billing_ui.next_plan', [
                             'plan' => $localized($subscription->nextPlan->name),
-                            'date' => $subscription->plan_change_effective_at?->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y'),
+                            'date' => $formatBillingDate($subscription->plan_change_effective_at),
                         ]) }}
                     </div>
                 @endif
