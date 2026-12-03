@@ -16,7 +16,8 @@ final class CreateCustomer
         private readonly CurrentTenant $currentTenant,
         private readonly CustomerIdentity $identity,
         private readonly CustomerUsagePolicy $usagePolicy,
-    ) {}
+    ) {
+    }
 
     public function handle(array $data): Customer
     {
