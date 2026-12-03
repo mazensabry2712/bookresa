@@ -22,10 +22,28 @@
 
         $paymentLabels = [
             'pending' => __('app.billing_ui.payment_pending'),
+            'processing' => __('app.billing_ui.payment_processing'),
             'paid' => __('app.billing_ui.payment_paid'),
             'failed' => __('app.billing_ui.payment_failed'),
+            'cancelled' => __('app.billing_ui.payment_cancelled'),
             'refunded' => __('app.billing_ui.payment_refunded'),
             'expired' => __('app.billing_ui.payment_expired'),
+        ];
+
+        $paymentStatusClasses = [
+            'pending' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200',
+            'processing' => 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900/70 dark:bg-indigo-950/30 dark:text-indigo-200',
+            'paid' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-300',
+            'failed' => 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-200',
+            'cancelled' => 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+            'refunded' => 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        ];
+
+        $billingPeriodLabels = [
+            'monthly' => __('app.billing_ui.period_monthly'),
+            '3_months' => __('app.billing_ui.period_three_months'),
+            '6_months' => __('app.billing_ui.period_six_months'),
+            'yearly' => __('app.billing_ui.period_yearly'),
         ];
 
         $statusClasses = [
@@ -50,6 +68,12 @@
             </div>
         </section>
 
+        @cannot('subscription.manage')
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300" role="status">
+                {{ __('app.billing_ui.read_only_notice') }}
+            </div>
+        @endcannot
+
         @if ($subscription)
             @php
                 $planName = data_get($subscription->pricing_snapshot, 'name.'.app()->getLocale())
@@ -64,6 +88,9 @@
                     && ($status === 'expired' || ($status === 'trial' && ! $subscription->isUsable()));
                 $displayStatus = $isExpiredFreeTrial ? 'expired' : $status;
                 $workspaceTimezone = (string) data_get($tenant->profile, 'timezone', 'UTC');
+                $formatBillingDate = static fn ($date): string => $date?->setTimezone($workspaceTimezone)
+                    ->locale(app()->getLocale())
+                    ->translatedFormat('d M Y') ?? '—';
                 $trialDaysRemaining = $isActiveTrial
                     ? max(0, (int) now($workspaceTimezone)->startOfDay()->diffInDays(
                         $subscription->end_at->setTimezone($workspaceTimezone)->startOfDay(),
