@@ -88,7 +88,7 @@ test('owner can see live customer usage without an inactive surcharge', function
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
         ->assertSee('4')
-        ->assertSee('199.00 EGP')
+        ->assertSeeText('199.00 EGP')
         ->assertSee(__('app.billing_ui.usage_meter_note'))
         ->assertSee('role="progressbar"')
         ->assertSee('grid-cols-1 sm:grid-cols-3')
