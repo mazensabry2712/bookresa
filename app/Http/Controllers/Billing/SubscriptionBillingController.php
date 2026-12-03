@@ -94,7 +94,10 @@ final class SubscriptionBillingController
             404,
         );
 
-        if (!(bool) data_get($activeTenant->settings, 'onboarding.completed', false)) {
+        if (
+            $plan->isSystemTrial()
+            && !(bool) data_get($activeTenant->settings, 'onboarding.completed', false)
+        ) {
             return back()->withErrors(['billing' => __('app.billing_ui.trial_after_setup_help')]);
         }
 
