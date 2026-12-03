@@ -389,6 +389,6 @@ test('customer spending totals remain separated by currency', function (): void 
         ->assertDontSee(__('app.customer_ui.total_spent'))
         ->assertDontSee(__('app.customer_ui.payment_history'))
         ->assertViewHas('metrics', function (array $metrics): bool {
-            return ! array_key_exists('totalSpentByCurrency', $metrics);
+            return !array_key_exists('totalSpentByCurrency', $metrics);
         });
 });
