@@ -376,4 +376,3 @@ test('workspace replies reopen resolved tickets and notify the configured suppor
 
     Notification::assertSentOnDemand(TenantSupportActivityNotification::class);
 });
-

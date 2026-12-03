@@ -72,7 +72,7 @@ final class TenantSupportController
 
         try {
             CarbonImmutable::now($timezone);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $timezone = (string) (config('app.timezone') ?: 'UTC');
         }
 
@@ -147,7 +147,7 @@ final class TenantSupportController
 
         try {
             CarbonImmutable::now($timezone);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $timezone = (string) (config('app.timezone') ?: 'UTC');
         }
 
