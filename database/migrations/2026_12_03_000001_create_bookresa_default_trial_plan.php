@@ -36,7 +36,7 @@ return new class extends Migration
             'trial_days' => 14,
             'is_active' => true,
             'metadata' => json_encode([
-                'system_key' => Plan::SYSTEM_TRIAL_KEY,
+                'system_key' => self::SYSTEM_TRIAL_KEY,
                 'managed_by' => 'system',
                 'created_by_migration' => '2026_12_03_000001',
             ], JSON_UNESCAPED_UNICODE),
@@ -48,7 +48,8 @@ return new class extends Migration
     public function down(): void
     {
         $planId = DB::table('plans')
-            ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+            ->where('metadata->system_key', self::SYSTEM_TRIAL_KEY)
+            ->where('metadata->created_by_migration', '2026_12_03_000001')
             ->value('id');
 
         if ($planId === null) {
