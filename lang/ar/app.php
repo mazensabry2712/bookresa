@@ -913,6 +913,8 @@ return [
         'vip_customers_help' => 'العملاء المحددون للحصول على أولوية في المتابعة.',
         'customers_with_bookings' => 'عملاء لديهم حجوزات',
         'customers_with_bookings_help' => 'ملفات العملاء التي لديها حجز واحد على الأقل.',
+        'regular_customers' => 'العملاء العاديون',
+        'regular_customer' => 'عميل عادي',
         'vip_customer' => 'عميل مميز',
         'vip_customer_help' => 'حدد هذا العميل لمنحه أولوية في المتابعة.',
         'customer_type' => 'نوع العميل',
