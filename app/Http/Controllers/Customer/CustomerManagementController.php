@@ -80,6 +80,15 @@ final class CustomerManagementController
         ]);
     }
 
+    public function create(CurrentTenant $currentTenant): View
+    {
+        abort_unless($currentTenant->get() !== null, 404);
+
+        return view('customers.create', [
+            'tenant' => $currentTenant->get(),
+        ]);
+    }
+
     public function store(
         StoreCustomerRequest $request,
         Tenant $tenant,
