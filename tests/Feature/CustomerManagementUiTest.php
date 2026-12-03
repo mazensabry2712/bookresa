@@ -90,7 +90,7 @@ test('owner can list and create customers', function (): void {
     expect($customer->name)->toBe('Ahmed Ali')
         ->and($customer->phone)->toBe('010-1234-5678')
         ->and($customer->normalized_phone)->toBe('201012345678')
-        ->and($customer->email)->toBe('new@example.com')
+        ->and($customer->email)->toBe('ahmed@example.com')
         ->and($customer->is_vip)->toBeTrue();
 });
 
@@ -142,6 +142,7 @@ test('owner can update customer details without changing tenant ownership', func
     expect($customer->name)->toBe('New Name')
         ->and($customer->phone)->toBe('+20 10 1234 5678')
         ->and($customer->normalized_phone)->toBe('201012345678')
+        ->and($customer->email)->toBe('new@example.com')
         ->and($customer->is_vip)->toBeTrue()
         ->and($customer->tenant_id)->toBe($tenant->id);
 });
