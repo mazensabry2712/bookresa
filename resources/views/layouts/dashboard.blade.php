@@ -163,7 +163,6 @@
                     <summary
                         class="flex min-h-11 w-full list-none cursor-pointer select-none items-center gap-3 rounded-xl br-surface-soft px-2.5 py-2.5 text-start transition hover:bg-white dark:hover:bg-slate-800"
                         data-user-menu-toggle
-                        aria-expanded="false"
                         aria-controls="bookresa-user-menu-panel"
                         title="{{ __('app.user_menu') }}">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-navy text-xs font-extrabold text-white dark:bg-indigo-500">{{ $userInitials }}</span>
