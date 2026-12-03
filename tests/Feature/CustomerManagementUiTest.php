@@ -424,7 +424,6 @@ test('customer spending totals remain separated by currency', function (): void 
         });
 });
 
-
 test('customer detail page is resilient to long values on narrow screens', function (): void {
     [$owner, $tenant] = customerWorkspaceOwner();
     app(CurrentTenant::class)->set($tenant);
