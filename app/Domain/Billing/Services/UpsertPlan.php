@@ -40,7 +40,7 @@ final class UpsertPlan
         }
 
         $plan = DB::transaction(function () use ($plan, $data, $moduleIds, $price, $included, $extra, $currency, $period): Plan {
-            $plan ??= new Plan();
+            $plan ??= new Plan;
 
             $plan->forceFill([
                 'name' => $data['name'],
