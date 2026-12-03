@@ -12,8 +12,7 @@ final class UpsertPlan
 {
     /**
      * @param array<string, mixed> $data
-     *
-     * @phpstan-param array<int, int> $moduleIds
+     * @param array<int, int>    $moduleIds
      */
     public function handle(?Plan $plan, array $data, array $moduleIds = []): Plan
     {
