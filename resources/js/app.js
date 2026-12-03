@@ -537,6 +537,7 @@ const setupBusinessModulesControls = () => {
 
             if (resetButton instanceof HTMLButtonElement) {
                 resetButton.classList.toggle('hidden', !changed);
+                resetButton.classList.toggle('inline-flex', changed);
                 resetButton.disabled = submitting;
             }
 
