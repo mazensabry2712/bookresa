@@ -146,7 +146,7 @@ test('owner can update customer details without changing tenant ownership', func
         ->and($customer->tenant_id)->toBe($tenant->id);
 });
 
-test('duplicate normalized phone is rejected within the tenant', function (): void {
+test('duplicate normalized phone returns to the create page with one visible error', function (): void {
     [$owner, $tenant] = customerWorkspaceOwner();
     app(CurrentTenant::class)->set($tenant);
 
@@ -155,13 +155,25 @@ test('duplicate normalized phone is rejected within the tenant', function (): vo
         'phone' => '01012345678',
     ]);
 
+    $createUrl = route('customers.create', ['tenant' => $tenant->slug]);
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
+        ->from($createUrl)
         ->post(route('customers.store', ['tenant' => $tenant->slug]), [
             'name' => 'Second Customer',
             'phone' => '+20 10 1234 5678',
         ])
+        ->assertRedirect($createUrl)
         ->assertSessionHasErrors('customer');
+
+    $response = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($createUrl)
+        ->assertOk()
+        ->assertSee('A customer with this phone number already exists.');
+
+    expect(substr_count($response->getContent(), 'A customer with this phone number already exists.'))->toBe(1);
 });
 
 test('customers are tenant isolated for list and update', function (): void {
