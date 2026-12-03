@@ -26,7 +26,8 @@ final class StaffManagementController
 {
     public function index(Request $request, CurrentTenant $currentTenant): View
     {
-        abort_unless($currentTenant->get() !== null, 404);
+        $tenant = $currentTenant->get();
+        abort_unless($tenant !== null, 404);
 
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -35,19 +36,29 @@ final class StaffManagementController
 
         $search = trim((string) ($validated['search'] ?? ''));
 
+        $canManageStaff = $request->user()?->can('staff.manage') ?? false;
         $editingStaff = null;
 
-        if ($request->filled('edit') && ($request->user()?->can('staff.manage') ?? false)) {
+        if ($request->filled('edit') && $canManageStaff) {
             $editingStaff = StaffProfile::query()
-                ->with(['user', 'services'])
+                ->with(['user.roles', 'services'])
                 ->findOrFail($request->integer('edit'));
         }
 
+        $staffCounts = StaffProfile::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
         return view('staff.index', [
-            'tenant' => $currentTenant->get(),
+            'tenant' => $tenant,
             'editingStaff' => $editingStaff,
+            'editUnavailable' => $request->filled('edit') && ! $canManageStaff,
+            'totalStaffCount' => (int) $staffCounts->sum(),
+            'activeStaffCount' => (int) $staffCounts->get('active', 0),
+            'inactiveStaffCount' => (int) $staffCounts->get('inactive', 0),
             'staffMembers' => StaffProfile::query()
-                ->with(['user', 'services'])
+                ->with(['user.roles', 'services'])
                 ->when($search !== '', function ($query) use ($search): void {
                     $query->where(function ($query) use ($search): void {
                         $like = '%'.$search.'%';
