@@ -1183,6 +1183,7 @@ return [
         'no_plans' => 'No active plans are available right now.',
         'trial_active' => 'Your trial subscription is active.',
         'trial_no_payment' => 'No payment is required during your free trial. Your workspace access remains active until the trial end date.',
+        'trial_after_setup_help' => 'Your 14-day free trial starts automatically as soon as you finish setting up your workspace. Complete the setup steps first; no payment details are needed to begin the trial.',
         'trial_expired_title' => 'Your free trial has ended.',
         'trial_expired_help' => 'Choose an eligible paid plan to continue. If none is listed, contact your platform administrator to enable a paid plan.',
         'no_eligible_plans' => 'No eligible plans are available for this workspace. Ask your platform administrator to enable a paid plan.',
