@@ -162,7 +162,7 @@
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.name') }}</dt><dd class="mt-1 font-semibold">{{ $customer->name }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.phone') }}</dt><dd class="mt-1 font-semibold">{{ $customer->phone ?? '—' }}</dd></div>
                     <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.email') }}</dt><dd class="mt-1 break-all font-semibold">{{ $customer->email ?? '—' }}</dd></div>
-                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customers') }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.customer_ui.customer_type') }}</dt><dd class="mt-1 font-semibold">{{ $customer->is_vip ? __('app.customer_ui.vip_customer') : __('app.customer_ui.regular_customer') }}</dd></div>
                 </dl>
             @endcan
         </section>
