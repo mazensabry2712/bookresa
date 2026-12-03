@@ -57,12 +57,21 @@
                     ?? $localized($subscription->plan?->name);
                 $status = $subscription->status->value;
                 $paymentStatus = $subscription->payment_status->value;
-                $isExpiredFreeTrial = $status === 'expired'
-                    && (int) $subscription->price_minor === 0
+                $hasTrialPricing = (int) $subscription->price_minor === 0
                     && (int) data_get($subscription->pricing_snapshot, 'trial_days', 0) > 0;
+                $isActiveTrial = $status === 'trial' && $subscription->isUsable();
+                $isExpiredFreeTrial = $hasTrialPricing
+                    && ($status === 'expired' || ($status === 'trial' && ! $subscription->isUsable()));
+                $workspaceTimezone = (string) data_get($tenant->profile, 'timezone', 'UTC');
+                $trialDaysRemaining = $isActiveTrial
+                    ? max(0, (int) now($workspaceTimezone)->startOfDay()->diffInDays(
+                        $subscription->end_at->setTimezone($workspaceTimezone)->startOfDay(),
+                        false,
+                    ))
+                    : null;
             @endphp
 
-            @if ($status === 'expired')
+            @if ($status === 'expired' || $isExpiredFreeTrial)
                 <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/70 dark:bg-amber-950/30">
                     <p class="text-xs font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">{{ __('app.billing_ui.subscription_expired') }}</p>
                     <h3 class="mt-2 text-lg font-bold text-amber-950 dark:text-amber-100">{{ $isExpiredFreeTrial ? __('app.billing_ui.trial_expired_title') : __('app.billing_ui.renew_title') }}</h3>
@@ -77,6 +86,21 @@
                             </form>
                         @endif
                     @endcan
+                </section>
+            @endif
+
+            @if ($isActiveTrial)
+                <section class="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 dark:border-emerald-900/70 dark:bg-emerald-950/25" role="status">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{{ __('app.billing_ui.trial') }}</p>
+                            <h3 class="mt-1 text-lg font-bold text-emerald-950 dark:text-emerald-100">{{ __('app.billing_ui.trial_active') }}</h3>
+                            <p class="mt-1 text-sm leading-6 text-emerald-800 dark:text-emerald-200">{{ __('app.billing_ui.trial_no_payment') }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-xl bg-white/80 px-3 py-2 text-sm font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                            {{ trans_choice('app.dashboard_ui.subscription_days_left', $trialDaysRemaining, ['count' => $trialDaysRemaining]) }}
+                        </span>
+                    </div>
                 </section>
             @endif
 
@@ -99,17 +123,21 @@
 
                     <div class="rounded-2xl br-surface-soft p-4 lg:min-w-72">
                         <p class="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">{{ __('app.billing_ui.subscription_payment') }}</p>
-                        <p class="mt-2 font-bold text-slate-950 dark:text-white">{{ $paymentLabels[$paymentStatus] ?? str($paymentStatus)->headline() }}</p>
-                        @can('subscription.manage')
-                            @if (in_array($status, ['active', 'trial'], true) && $paymentStatus !== 'paid')
-                                <form method="POST" action="{{ route('billing.subscription.checkout', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-3">
-                                    @csrf
-                                    <button type="submit" class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-600">
-                                        {{ __('app.billing_ui.continue_payment') }}
-                                    </button>
-                                </form>
-                            @endif
-                        @endcan
+                        @if ($isActiveTrial)
+                            <p class="mt-2 text-sm font-semibold leading-6 text-emerald-700 dark:text-emerald-300">{{ __('app.billing_ui.trial_no_payment') }}</p>
+                        @else
+                            <p class="mt-2 font-bold text-slate-950 dark:text-white">{{ $paymentLabels[$paymentStatus] ?? str($paymentStatus)->headline() }}</p>
+                            @can('subscription.manage')
+                                @if ($status === 'active' && $paymentStatus !== 'paid')
+                                    <form method="POST" action="{{ route('billing.subscription.checkout', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-3">
+                                        @csrf
+                                        <button type="submit" class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-600">
+                                            {{ __('app.billing_ui.continue_payment') }}
+                                        </button>
+                                    </form>
+                                @endif
+                            @endcan
+                        @endif
                     </div>
                 </div>
 
@@ -161,7 +189,7 @@
                 </section>
             @endif
 
-            @if (in_array($status, ['trial', 'active'], true))
+            @if ($isActiveTrial || $status === 'active')
                 <div class="grid gap-5 lg:grid-cols-2">
                     <section class="br-panel p-5 sm:p-6">
                         <div>
@@ -258,7 +286,7 @@
                 </div>
             </section>
 
-            @if (in_array($status, ['expired', 'cancelled'], true))
+            @if ($isExpiredFreeTrial || in_array($status, ['expired', 'cancelled'], true))
                 <section class="br-panel p-5 sm:p-6">
                     <div>
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.choose_plan') }}</p>
