@@ -94,6 +94,65 @@ test('owner can list and create customers', function (): void {
         ->and($customer->is_vip)->toBeTrue();
 });
 
+test('customer create rejects invalid VIP values instead of coercing them to regular', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    $createUrl = route('customers.create', ['tenant' => $tenant->slug]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($createUrl)
+        ->post(route('customers.store', ['tenant' => $tenant->slug]), [
+            'name' => 'Invalid VIP Input Customer',
+            'is_vip' => 'yes-maybe',
+        ])
+        ->assertRedirect($createUrl)
+        ->assertSessionHasErrors('is_vip');
+
+    app(CurrentTenant::class)->set($tenant);
+
+    expect(Customer::query()->where('name', 'Invalid VIP Input Customer')->exists())->toBeFalse();
+});
+
+test('customer search matches name, email and normalized Egyptian phone', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'Searchable Name Customer',
+        'phone' => '01012345678',
+        'email' => 'searchable@example.com',
+    ]);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'Unrelated Customer',
+        'phone' => '01099999999',
+        'email' => 'unrelated@example.com',
+    ]);
+
+    $searchUrl = route('customers.index', ['tenant' => $tenant->slug]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($searchUrl.'?search=Searchable%20Name')
+        ->assertOk()
+        ->assertSee('Searchable Name Customer')
+        ->assertDontSee('Unrelated Customer');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($searchUrl.'?search=searchable%40example.com')
+        ->assertOk()
+        ->assertSee('Searchable Name Customer')
+        ->assertDontSee('Unrelated Customer');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($searchUrl.'?search=%2B20%2010%201234%205678')
+        ->assertOk()
+        ->assertSee('Searchable Name Customer')
+        ->assertDontSee('Unrelated Customer');
+});
+
 test('owner can start a booking with an existing customer prefilled', function (): void {
     [$owner, $tenant] = customerWorkspaceOwner();
     app(CurrentTenant::class)->set($tenant);
