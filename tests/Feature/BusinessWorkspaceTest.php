@@ -3,6 +3,8 @@
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\SchedulePlanChange;
+use App\Domain\Billing\Services\StartWorkspaceTrial;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Actions\UpdateBusinessProfile;
 use App\Domain\Business\Models\BusinessProfile;
@@ -209,7 +211,7 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     $beforeOnboardingTrial = app(CurrentTenant::class)->run(
         $tenant,
-        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+        fn (): ?Subscription => app(StartWorkspaceTrial::class)->handle(),
     );
 
     expect($beforeOnboardingTrial)->toBeNull()
@@ -302,7 +304,7 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     $sameTrial = app(CurrentTenant::class)->run(
         $tenant,
-        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+        fn (): ?Subscription => app(StartWorkspaceTrial::class)->handle(),
     );
 
     expect($sameTrial?->getKey())->toBe($subscription->getKey())
@@ -338,7 +340,7 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
 
     expect(fn () => app(CurrentTenant::class)->run(
         $tenant,
-        fn () => app(\App\Domain\Billing\Services\SchedulePlanChange::class)->handle(
+        fn () => app(SchedulePlanChange::class)->handle(
             $subscription,
             $trialPlan,
         ),
@@ -355,14 +357,16 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
             ->assertOk();
     }
 
-    $subscription->forceFill([
-        'status' => SubscriptionStatus::Expired,
-        'end_at' => CarbonImmutable::now('UTC')->subSecond(),
-    ])->save();
+    app(CurrentTenant::class)->run($tenant, function () use ($subscription): void {
+        $subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'end_at' => CarbonImmutable::now('UTC')->subSecond(),
+        ])->save();
+    });
 
     $secondTrial = app(CurrentTenant::class)->run(
         $tenant,
-        fn (): ?Subscription => app(\App\Domain\Billing\Services\StartWorkspaceTrial::class)->handle(),
+        fn (): ?Subscription => app(StartWorkspaceTrial::class)->handle(),
     );
 
     expect($secondTrial)->toBeNull()
