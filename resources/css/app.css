@@ -250,8 +250,14 @@ html[lang='ar'] {
         background: var(--br-surface-soft);
     }
 
+    [data-user-menu-panel],
+    [data-workspace-switcher-menu] {
+        display: none;
+    }
+
     [data-user-menu-panel].is-open,
-    [data-workspace-switcher-menu].is-open {
+    [data-workspace-switcher-menu].is-open,
+    details[data-user-menu][open] > [data-user-menu-panel] {
         display: block;
     }
 
@@ -261,10 +267,6 @@ html[lang='ar'] {
 
     [data-user-menu] > summary::marker {
         content: '';
-    }
-
-    details[data-user-menu][open] > [data-user-menu-panel] {
-        display: block;
     }
 
     @media (min-width: 1024px) {
