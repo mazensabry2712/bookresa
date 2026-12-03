@@ -65,8 +65,8 @@
                             </span>
                         @endif
                         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
-                            <span>{{ $customer->phone ?? '—' }}</span>
-                            <span>{{ $customer->email ?? '—' }}</span>
+                            <span class="break-all">{{ $customer->phone ?? '—' }}</span>
+                            <span class="break-all">{{ $customer->email ?? '—' }}</span>
                         </div>
                     </div>
                 </div>
@@ -145,16 +145,16 @@
                     @csrf
                     @method('PUT')
                     <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold">{{ __('app.customer_ui.name') }}</span>
-                        <input name="name" value="{{ old('name', $customer->name) }}" required maxlength="160" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 dark:border-slate-700 dark:bg-slate-950">
+                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.name') }}</span>
+                        <input name="name" value="{{ old('name', $customer->name) }}" required maxlength="160" autocomplete="name" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold">{{ __('app.customer_ui.phone') }}</span>
-                        <input name="phone" type="tel" value="{{ old('phone', $customer->phone) }}" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 dark:border-slate-700 dark:bg-slate-950">
+                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.phone') }}</span>
+                        <input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{ old('phone', $customer->phone) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <label class="space-y-1.5 text-sm">
-                        <span class="font-semibold">{{ __('app.customer_ui.email') }}</span>
-                        <input name="email" type="email" value="{{ old('email', $customer->email) }}" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 dark:border-slate-700 dark:bg-slate-950">
+                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.customer_ui.email') }}</span>
+                        <input name="email" type="email" autocomplete="email" value="{{ old('email', $customer->email) }}" class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-950 outline-none transition focus:border-brand-indigo focus:ring-2 focus:ring-brand-indigo/15 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     </label>
                     <div class="md:col-span-3 flex flex-col gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                         <label class="flex cursor-pointer items-start gap-3 text-sm">
