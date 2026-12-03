@@ -534,15 +534,31 @@
                                     </div>
                                 </div>
 
-                                @can('staff.manage')
-                                    <a href="{{ route('staff.index', ['tenant' => $tenant->slug, 'edit' => $staffMember->id]) }}#staff-form"
-                                       aria-label="{{ __('app.staff_ui.edit_below') }}: {{ $staffMember->display_name }}"
-                                       class="inline-flex min-h-10 w-full shrink-0 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 sm:w-auto">
-                                        {{ __('app.staff_ui.edit_below') }}
-                                    </a>
-                                @endcan
                             </div>
 
+                            @can('staff.manage')
+                                <div class="mt-4 flex min-w-0 flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+                                    <a href="{{ route('staff.index', ['tenant' => $tenant->slug, 'edit' => $staffMember->id]) }}#staff-form"
+                                       aria-label="{{ __('app.staff_ui.edit_below') }}: {{ $staffMember->display_name }}"
+                                       class="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-900 dark:hover:bg-indigo-950/30 dark:hover:text-indigo-200 sm:flex-1">
+                                        {{ __('app.staff_ui.edit_below') }}
+                                    </a>
+
+                                    <form method="POST"
+                                          action="{{ route('staff.status', ['tenant' => $tenant->slug, 'staff' => $staffMember]) }}"
+                                          class="w-full sm:w-auto"
+                                          onsubmit="return confirm(@json($status === 'active' ? __('app.staff_ui.deactivate_confirm', ['name' => $staffMember->display_name]) : __('app.staff_ui.activate_confirm', ['name' => $staffMember->display_name])))">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="{{ $status === 'active' ? 'inactive' : 'active' }}">
+                                        <button type="submit"
+                                                aria-label="{{ $status === 'active' ? __('app.staff_ui.deactivate_staff') : __('app.staff_ui.activate_staff') }}: {{ $staffMember->display_name }}"
+                                                class="inline-flex min-h-10 w-full items-center justify-center rounded-xl border px-4 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 {{ $status === 'active' ? 'border-rose-200 text-rose-700 hover:bg-rose-50 focus-visible:ring-rose-500 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 focus-visible:ring-emerald-500 dark:border-emerald-900 dark:text-emerald-300 dark:hover:bg-emerald-950/30' }} sm:w-auto">
+                                            {{ $status === 'active' ? __('app.staff_ui.deactivate_staff') : __('app.staff_ui.activate_staff') }}
+                                        </button>
+                                    </form>
+                                </div>
+                            @endcan
                         </article>
                     @empty
                         <div class="col-span-full px-5 py-12">
