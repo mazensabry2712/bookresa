@@ -60,6 +60,7 @@ test('owner can list and create customers', function (): void {
             'name' => 'Ahmed Ali',
             'phone' => '010-1234-5678',
             'email' => 'ahmed@example.com',
+            'is_vip' => '1',
         ])
         ->assertRedirect(route('customers.index', ['tenant' => $tenant->slug]));
 
@@ -69,7 +70,8 @@ test('owner can list and create customers', function (): void {
 
     expect($customer->name)->toBe('Ahmed Ali')
         ->and($customer->phone)->toBe('010-1234-5678')
-        ->and($customer->normalized_phone)->toBe('201012345678');
+        ->and($customer->normalized_phone)->toBe('201012345678')
+        ->and($customer->is_vip)->toBeTrue();
 });
 
 test('owner can start a booking with an existing customer prefilled', function (): void {
@@ -110,6 +112,7 @@ test('owner can update customer details without changing tenant ownership', func
             'name' => 'New Name',
             'phone' => '+20 10 1234 5678',
             'email' => 'new@example.com',
+            'is_vip' => '1',
         ])
         ->assertRedirect(route('customers.show', ['tenant' => $tenant->slug, 'customer' => $customer]));
 
@@ -119,6 +122,7 @@ test('owner can update customer details without changing tenant ownership', func
     expect($customer->name)->toBe('New Name')
         ->and($customer->phone)->toBe('+20 10 1234 5678')
         ->and($customer->normalized_phone)->toBe('201012345678')
+        ->and($customer->is_vip)->toBeTrue()
         ->and($customer->tenant_id)->toBe($tenant->id);
 });
 
@@ -237,3 +241,67 @@ test('customer management paginates large lists', function (): void {
                 && $customers->total() === 21;
         });
 });
+
+test('customer list shows workspace metrics and filters by VIP classification', function (): void {
+    [$owner, $tenant] = customerWorkspaceOwner();
+    app(CurrentTenant::class)->set($tenant);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'VIP Customer',
+        'phone' => '01000000011',
+        'is_vip' => true,
+    ]);
+
+    app(CreateCustomer::class)->handle([
+        'name' => 'Regular Customer',
+        'phone' => '01000000012',
+    ]);
+
+    $vipResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.index', ['tenant' => $tenant->slug, 'vip' => 'vip']))
+        ->assertOk()
+        ->assertSee('VIP Customer')
+        ->assertDontSee('Regular Customer')
+        ->assertSee('sm:grid-cols-2 xl:grid-cols-3', false)
+        ->assertViewHas('vipFilter', 'vip')
+        ->assertViewHas('customerStats', function (array $stats): bool {
+            return $stats['total'] === 2
+                && $stats['vip'] === 1
+                && $stats['withBookings'] === 0;
+        });
+
+    $regularResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('customers.index', ['tenant' => $tenant->slug, 'vip' => 'regular']))
+        ->assertOk()
+        ->assertSee('Regular Customer')
+        ->assertDontSee('VIP Customer')
+        ->assertViewHas('vipFilter', 'regular');
+
+    unset($vipResponse, $regularResponse);
+});
+
+test('customer overview metrics remain isolated to the active workspace', function (): void {
+    [$ownerA, $tenantA] = customerWorkspaceOwner('Customer Owner A');
+    [, $tenantB] = customerWorkspaceOwner('Customer Owner B');
+
+    app(CurrentTenant::class)->set($tenantA);
+    app(CreateCustomer::class)->handle([
+        'name' => 'Private Workspace Customer',
+        'phone' => '01000000021',
+        'is_vip' => true,
+    ]);
+
+    $this->actingAs($ownerA)
+        ->withSession(['tenant_id' => $tenantB->id])
+        ->get(route('customers.index', ['tenant' => $tenantB->slug]))
+        ->assertOk()
+        ->assertDontSee('Private Workspace Customer')
+        ->assertViewHas('customerStats', function (array $stats): bool {
+            return $stats['total'] === 0
+                && $stats['vip'] === 0
+                && $stats['withBookings'] === 0;
+        });
+});
+
