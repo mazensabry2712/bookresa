@@ -31,7 +31,7 @@ final class ReactivateSubscription
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! $subscription->status->isUsable() || $subscription->cancelled_at === null) {
+            if (!$subscription->status->isUsable() || $subscription->cancelled_at === null) {
                 throw new RuntimeException('Only a scheduled cancellation can be reactivated.');
             }
 
