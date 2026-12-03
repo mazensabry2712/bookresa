@@ -315,6 +315,51 @@ test('billing notification command warns the workspace owner about expiry', func
     Notification::assertSentTo($owner, SubscriptionExpiryNotification::class);
 });
 
+test('billing notification command explains when the free trial is about to end', function (): void {
+    Notification::fake();
+
+    $tenant = notificationTenant('notify-trial-expiry');
+    $owner = notificationUser($tenant, 'owner-trial-expiry@example.com');
+
+    $plan = Plan::query()->create([
+        'name' => ['en' => '14-Day Free Trial', 'ar' => 'تجربة مجانية لمدة 14 يومًا'],
+        'price_minor' => 0,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 14,
+        'is_active' => true,
+    ]);
+
+    Subscription::query()->create([
+        'tenant_id' => $tenant->id,
+        'plan_id' => $plan->id,
+        'start_at' => CarbonImmutable::now('UTC')->subDays(14)->addHours(12),
+        'end_at' => CarbonImmutable::now('UTC')->addHours(12),
+        'status' => SubscriptionStatus::Trial,
+        'payment_status' => PaymentStatus::Pending,
+        'price_minor' => 0,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'pricing_snapshot' => [
+            'name' => ['en' => '14-Day Free Trial', 'ar' => 'تجربة مجانية لمدة 14 يومًا'],
+            'trial_days' => 14,
+        ],
+    ]);
+
+    expect(Artisan::call('bookresa:send-billing-notifications'))->toBe(0);
+
+    Notification::assertSentTo($owner, SubscriptionExpiryNotification::class, function (SubscriptionExpiryNotification $notification) use ($owner): bool {
+        $payload = $notification->toArray($owner);
+
+        return $payload['title']['en'] === 'Your free trial ends soon'
+            && str_contains($payload['message']['en'], 'Choose a plan');
+    });
+});
+
 test('billing notification command warns at customer usage threshold', function (): void {
     Notification::fake();
 
