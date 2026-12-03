@@ -341,5 +341,5 @@ test('new workspace plan cards show descriptions billing periods and included li
         ->assertSee('A complete plan for growing workspaces.')
         ->assertSeeText('25 customers included')
         ->assertSee('per month')
-        ->assertSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => Plan::query()->firstOrFail()]));
+        ->assertSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $plan]));
 });
