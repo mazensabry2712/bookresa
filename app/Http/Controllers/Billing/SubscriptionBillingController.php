@@ -46,7 +46,11 @@ final class SubscriptionBillingController
                 'id',
                 'reference',
                 'provider',
+                'method',
+                'amount_minor',
+                'currency',
                 'status',
+                'paid_at',
                 'created_at',
             ]) ?? collect();
         $hasUsedTrial = Subscription::withoutGlobalScopes()
