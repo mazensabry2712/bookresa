@@ -9,6 +9,7 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -30,6 +31,7 @@ afterEach(function (): void {
     setPermissionsTeamId(null);
 });
 
+/** @return array{0: User, 1: Tenant} */
 function premiumBusinessModuleWorkspace(string $name = 'Modules Workspace'): array
 {
     $owner = User::factory()->create([
@@ -52,7 +54,7 @@ function premiumBusinessModuleWorkspace(string $name = 'Modules Workspace'): arr
 /**
  * @param  array<int, Module>  $modules
  */
-function premiumBusinessModuleSubscription($tenant, array $modules): Subscription
+function premiumBusinessModuleSubscription(Tenant $tenant, array $modules): Subscription
 {
     $plan = Plan::query()->create([
         'name' => ['en' => 'Business Plus', 'ar' => 'بيزنس بلس'],
