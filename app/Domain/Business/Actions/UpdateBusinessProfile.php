@@ -44,7 +44,7 @@ final class UpdateBusinessProfile
             ?? 'both'
         );
 
-        if (! in_array($paymentMethodMode, ['offline_only', 'online_only', 'both'], true)) {
+        if (!in_array($paymentMethodMode, ['offline_only', 'online_only', 'both'], true)) {
             $paymentMethodMode = 'both';
         }
 
@@ -65,7 +65,7 @@ final class UpdateBusinessProfile
             if (($data['logo'] ?? null) instanceof UploadedFile) {
                 $storedLogoPath = $data['logo']->store('businesses/'.$tenantId.'/logo', 'public');
 
-                if (! is_string($storedLogoPath) || $storedLogoPath === '') {
+                if (!is_string($storedLogoPath) || $storedLogoPath === '') {
                     throw new RuntimeException('The business logo could not be stored.');
                 }
 
@@ -78,7 +78,7 @@ final class UpdateBusinessProfile
             if (($data['cover'] ?? null) instanceof UploadedFile) {
                 $storedCoverPath = $data['cover']->store('businesses/'.$tenantId.'/cover', 'public');
 
-                if (! is_string($storedCoverPath) || $storedCoverPath === '') {
+                if (!is_string($storedCoverPath) || $storedCoverPath === '') {
                     throw new RuntimeException('The business cover image could not be stored.');
                 }
 
