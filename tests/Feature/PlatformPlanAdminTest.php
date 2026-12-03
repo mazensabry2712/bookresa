@@ -2,6 +2,7 @@
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Models\Plan;
+use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
@@ -101,8 +102,30 @@ test('system trial plan is hidden from platform pricing controls and cannot be e
         ->patch(route('admin.plans.toggle', $trialPlan))
         ->assertNotFound();
 
+    $this->actingAs($user)
+        ->put(route('admin.plans.update', $trialPlan), [
+            'name' => ['en' => 'Hijacked', 'ar' => 'خطة معدلة'],
+            'description' => ['en' => 'Changed'],
+            'price' => '0.00',
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'included_customer_limit' => 1,
+            'trial_days' => 365,
+            'is_active' => true,
+        ])
+        ->assertNotFound();
+
     expect($trialPlan->fresh()->is_active)->toBeTrue()
         ->and((int) $trialPlan->fresh()->trial_days)->toBe(14);
+});
+
+test('the selectable billing catalog never returns the automatic trial plan', function (): void {
+    $trialPlan = Plan::query()
+        ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+        ->firstOrFail();
+
+    expect(app(PlanCatalog::class)->active()->pluck('id')->all())
+        ->not->toContain($trialPlan->getKey());
 });
 
 test('inactive platform admin is denied', function (): void {
