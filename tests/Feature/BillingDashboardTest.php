@@ -91,7 +91,7 @@ test('owner can see live customer usage without an inactive surcharge', function
         ->assertSeeText('199.00 EGP')
         ->assertSee(__('app.billing_ui.usage_meter_note'))
         ->assertSee('role="progressbar"', false)
-        ->assertSee('grid-cols-1 sm:grid-cols-3')
+        ->assertSee('grid-cols-1 gap-3 sm:grid-cols-3')
         ->assertDontSee(__('app.billing_ui.usage_charge'))
         ->assertDontSee(__('app.billing_ui.estimated_total'));
 
