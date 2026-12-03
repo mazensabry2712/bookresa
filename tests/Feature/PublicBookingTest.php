@@ -81,6 +81,11 @@ test('public business page is available without authentication', function (): vo
         ->assertSee('name="payment_method" value="cash"', false)
         ->assertSee('name="payment_method" value="online"', false)
         ->assertSee('data-summary-payment-method', false)
+        ->assertSee('br-booking-shell', false)
+        ->assertSee('br-booking-business', false)
+        ->assertSee('br-booking-steps', false)
+        ->assertSee('br-booking-availability-panel', false)
+        ->assertSee('br-booking-summary', false)
         ->assertSee('paymentMethodInputs.forEach((input) => input.addEventListener', false);
 });
 
