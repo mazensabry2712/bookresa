@@ -372,6 +372,12 @@ test('the internal trial cannot be activated through the customer checkout route
         ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
         ->firstOrFail();
 
+    $settings = $tenant->settings ?? [];
+    data_set($settings, 'onboarding.completed', true);
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $settings): void {
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]))
