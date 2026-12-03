@@ -19,7 +19,6 @@ use App\Http\Requests\Customer\StoreCustomerRequest;
 use App\Http\Requests\Customer\UpdateCustomerRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use RuntimeException;
 
@@ -111,11 +110,14 @@ final class CustomerManagementController
             'completedBookings' => (int) $customer->bookings()->where('status', BookingStatus::Completed)->count(),
             'cancelledBookings' => (int) $customer->bookings()->where('status', BookingStatus::Cancelled)->count(),
             'noShows' => (int) $customer->bookings()->where('status', BookingStatus::NoShow)->count(),
-            'totalSpentMinor' => (int) Payment::query()
+            'totalSpentByCurrency' => Payment::query()
                 ->where('payable_type', (new Booking)->getMorphClass())
                 ->whereIn('payable_id', $customerBookingIds)
                 ->where('status', PaymentStatus::Paid)
-                ->sum(DB::raw('amount_minor - refunded_amount_minor')),
+                ->selectRaw('currency, SUM(amount_minor - refunded_amount_minor) as net_amount_minor')
+                ->groupBy('currency')
+                ->orderBy('currency')
+                ->get(),
         ];
 
         $subscription = Subscription::query()
