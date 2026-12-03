@@ -45,7 +45,7 @@
         </svg>
     </button>
 
-    <div class="absolute inset-inline-start-0 top-full z-[70] mt-2 hidden w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    <div class="absolute inset-inline-start-0 top-full z-[70] mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
          data-workspace-switcher-menu>
         <div class="px-3 pb-2 pt-1">
             <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.switch_workspace') }}</p>
