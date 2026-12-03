@@ -272,9 +272,11 @@
                                             <option value="{{ $plan->id }}">{{ $localized($plan->name) }} — {{ number_format($plan->price_minor / 100, 2) }} {{ $plan->currency }}</option>
                                         @endforeach
                                     </select>
-                                    <button type="submit" class="rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">{{ __('app.billing_ui.schedule_change') }}</button>
+                                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2">{{ __('app.billing_ui.schedule_change') }}</button>
                                 </form>
                             @endif
+                        @else
+                            <p class="mt-4 rounded-xl br-surface-soft px-4 py-3 text-sm leading-6 text-slate-500">{{ __('app.billing_ui.manage_permission_required') }}</p>
                         @endcan
                     </section>
 
@@ -293,9 +295,11 @@
                                 <p class="mt-2 text-sm leading-6 text-slate-500">{{ __('app.billing_ui.cancellation_help') }}</p>
                                 <form method="POST" action="{{ route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]) }}" class="mt-4" onsubmit="return confirm(@json(__('app.billing_ui.cancel_confirm')))">
                                     @csrf
-                                    <button type="submit" class="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{{ __('app.billing_ui.cancel_at_period_end') }}</button>
+                                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30">{{ __('app.billing_ui.cancel_at_period_end') }}</button>
                                 </form>
                             @endif
+                        @else
+                            <p class="mt-4 rounded-xl br-surface-soft px-4 py-3 text-sm leading-6 text-slate-500">{{ __('app.billing_ui.manage_permission_required') }}</p>
                         @endcan
                     </section>
                 </div>
@@ -310,7 +314,7 @@
                         @foreach ($usagePeriods as $period)
                             <div class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p class="font-semibold">{{ $period->period_start->format('d M Y') }} — {{ $period->period_end->format('d M Y') }}</p>
+                                    <p class="font-semibold">{{ $formatBillingDate($period->period_start) }} — {{ $formatBillingDate($period->period_end) }}</p>
                                     <p class="mt-1 text-xs text-slate-500">{{ number_format($period->unique_customer_count) }} {{ __('app.billing_ui.customers') }} · {{ number_format($period->additional_customer_count) }} {{ __('app.billing_ui.additional') }}</p>
                                 </div>
                                 <p class="font-bold">{{ number_format($period->total_charge_minor / 100, 2) }} {{ $period->currency }}</p>
@@ -321,22 +325,48 @@
             @endif
 
             <section class="br-panel overflow-hidden">
-                <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                    <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.billing_ui.payment_history') }}</h3>
+                <div class="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.billing_ui.payment_history') }}</h3>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('app.billing_ui.payment_history_help') }}</p>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-400">{{ number_format($payments->count()) }}</span>
                 </div>
                 <div class="divide-y divide-slate-200 dark:divide-slate-800">
                     @forelse ($payments as $payment)
-                        <div class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <p class="font-mono text-sm font-bold">{{ $payment->reference }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ str($payment->provider)->headline() }} · {{ $payment->created_at->setTimezone(data_get($tenant->profile, 'timezone', 'UTC'))->format('d M Y, H:i') }}</p>
+                        @php
+                            $paymentStatusValue = $payment->status->value;
+                            $paymentDate = $payment->paid_at ?? $payment->created_at;
+                            $paymentMethod = $payment->method
+                                ? str($payment->method)->headline()
+                                : str($payment->provider)->headline();
+                        @endphp
+                        <article class="grid min-w-0 gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                            <div class="min-w-0">
+                                <p class="break-all font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{{ $payment->reference }}</p>
+                                <div class="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                                    <span>{{ str($payment->provider)->headline() }}</span>
+                                    <span>{{ $paymentMethod }}</span>
+                                    <span>{{ $formatBillingDate($paymentDate) }}</span>
+                                </div>
                             </div>
-                            <div class="text-start sm:text-end">
-                                <p class="font-bold">{{ $paymentLabels[$payment->status->value] ?? $payment->status->value }}</p>
+                            <div class="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
+                                <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold {{ $paymentStatusClasses[$paymentStatusValue] ?? $paymentStatusClasses['pending'] }}">
+                                    {{ $paymentLabels[$paymentStatusValue] ?? str($paymentStatusValue)->headline() }}
+                                </span>
+                                <div class="text-start sm:text-end">
+                                    <p class="text-[11px] font-semibold text-slate-400">{{ __('app.billing_ui.payment_amount') }}</p>
+                                    <p class="mt-0.5 whitespace-nowrap text-sm font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($payment->amount_minor / 100, 2) }} {{ $payment->currency }}</p>
+                                </div>
                             </div>
-                        </div>
+                        </article>
                     @empty
-                        <div class="px-5 py-10 text-center text-sm text-slate-500">{{ __('app.billing_ui.no_subscription_payments') }}</div>
+                        <div class="px-5 py-12 text-center">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800" aria-hidden="true">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M6 3v4m12-4v4M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Zm3 7h8m-8 4h5"/></svg>
+                            </span>
+                            <p class="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">{{ __('app.billing_ui.no_subscription_payments') }}</p>
+                        </div>
                     @endforelse
                 </div>
             </section>
