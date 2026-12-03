@@ -25,7 +25,7 @@ final class UpsertPlan
             throw new RuntimeException('Plan monetary values and customer limits cannot be negative.');
         }
 
-        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+        if (!preg_match('/^[A-Z]{3}$/', $currency)) {
             throw new RuntimeException('Plan currency must be a 3-letter ISO code.');
         }
 
@@ -35,7 +35,7 @@ final class UpsertPlan
             throw new RuntimeException('Plan billing period is invalid.');
         }
 
-        if (! is_array($data['name'] ?? null) || blank($data['name']['en'] ?? null)) {
+        if (!is_array($data['name'] ?? null) || blank($data['name']['en'] ?? null)) {
             throw new RuntimeException('Plan English name is required.');
         }
 
