@@ -126,10 +126,10 @@
 
                         <div class="mt-4 min-h-12 space-y-1.5 text-sm text-slate-500 dark:text-slate-400">
                             @if ($customer->phone)
-                                <p class="break-all">{{ $customer->phone }}</p>
+                                <p dir="ltr" class="break-all text-start">{{ $customer->phone }}</p>
                             @endif
                             @if ($customer->email)
-                                <p class="break-all">{{ $customer->email }}</p>
+                                <p dir="ltr" class="break-all text-start">{{ $customer->email }}</p>
                             @endif
                             @if (! $customer->phone && ! $customer->email)
                                 <p class="italic">{{ __('app.customer_ui.no_contact_details') }}</p>
