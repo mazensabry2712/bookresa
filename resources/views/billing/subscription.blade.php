@@ -213,32 +213,34 @@
             @if ($usageSummary)
                 <section class="br-panel p-5 sm:p-6">
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
+                        <div class="min-w-0">
                             <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.usage') }}</p>
-                            <h3 class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ number_format($usageSummary->uniqueCustomerCount) }} / {{ number_format($usageSummary->includedCustomerLimit) }}</h3>
-                            <p class="mt-1 text-sm text-slate-500">{{ __('app.billing_ui.usage_help') }}</p>
+                            <h3 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">{{ number_format($usageSummary->uniqueCustomerCount) }} <span class="text-base font-semibold text-slate-400">/ {{ number_format($usageSummary->includedCustomerLimit) }} {{ __('app.billing_ui.customers') }}</span></h3>
+                            <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.billing_ui.usage_help') }}</p>
                         </div>
-                        <p class="text-2xl font-extrabold text-slate-950 dark:text-white">{{ $usagePercent }}%</p>
+                        <p class="text-3xl font-extrabold tabular-nums text-brand-indigo dark:text-indigo-300">{{ $usagePercent }}%</p>
                     </div>
 
-                    <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                        <div class="h-full rounded-full bg-brand-indigo" style="width: {{ $usagePercent }}%"></div>
+                    <div class="mt-5 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-label="{{ __('app.billing_ui.usage') }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $usagePercent }}">
+                        <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-[width] duration-500" style="width: {{ $usagePercent }}%"></div>
                     </div>
 
-                    <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        @foreach ([
-                            [__('app.billing_ui.customers'), number_format($usageSummary->uniqueCustomerCount)],
-                            [__('app.billing_ui.included'), number_format($usageSummary->includedCustomerLimit)],
-                            [__('app.billing_ui.additional'), number_format($usageSummary->additionalCustomerCount)],
-                            [__('app.billing_ui.usage_charge'), number_format($usageSummary->usageChargeMinor / 100, 2).' '.$usageSummary->currency],
-                            [__('app.billing_ui.estimated_total'), number_format($usageSummary->totalChargeMinor / 100, 2).' '.$usageSummary->currency],
-                        ] as [$label, $value])
-                            <div class="rounded-xl br-surface-soft p-4">
-                                <p class="text-xs font-semibold text-slate-400">{{ $label }}</p>
-                                <p class="mt-1.5 text-lg font-extrabold text-slate-950 dark:text-white">{{ $value }}</p>
-                            </div>
-                        @endforeach
+                    <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <article class="min-w-0 rounded-2xl br-surface-soft p-4">
+                            <p class="text-xs font-bold text-slate-400">{{ __('app.billing_ui.customers') }}</p>
+                            <p class="mt-2 break-words text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($usageSummary->uniqueCustomerCount) }}</p>
+                        </article>
+                        <article class="min-w-0 rounded-2xl br-surface-soft p-4">
+                            <p class="text-xs font-bold text-slate-400">{{ __('app.billing_ui.included_customer_limit') }}</p>
+                            <p class="mt-2 break-words text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($usageSummary->includedCustomerLimit) }}</p>
+                        </article>
+                        <article class="min-w-0 rounded-2xl br-surface-soft p-4">
+                            <p class="text-xs font-bold text-slate-400">{{ __('app.billing_ui.additional') }}</p>
+                            <p class="mt-2 break-words text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($usageSummary->additionalCustomerCount) }}</p>
+                        </article>
                     </div>
+
+                    <p class="mt-4 text-xs leading-5 text-slate-500">{{ __('app.billing_ui.usage_meter_note') }}</p>
                 </section>
             @endif
 
