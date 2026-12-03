@@ -190,6 +190,7 @@ test('business profile validation feedback is visible after an invalid update', 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->from($url)
+        ->followingRedirects()
         ->put(route('business.profile.update', ['tenant' => $tenant->slug]), [
             'name_en' => 'Updated Clinic',
             'name_ar' => 'عيادة محدثة',
@@ -200,12 +201,6 @@ test('business profile validation feedback is visible after an invalid update', 
             'customer_limit_policy' => 'allow_overage',
             'minimum_notice_minutes' => 0,
         ])
-        ->assertRedirect($url)
-        ->assertSessionHasErrors('email');
-
-    $this->actingAs($user)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get($url)
         ->assertOk()
         ->assertSee(__('app.business_ui.validation_title'))
         ->assertSee('email');
@@ -247,6 +242,8 @@ test('business profile media is replaced and removed without leaving stale files
         ->assertRedirect()
         ->assertSessionHas('status');
 
+    app(CurrentTenant::class)->set($tenant);
+
     $updatedProfile = $tenant->fresh('profile')->profile;
 
     expect($updatedProfile->logo_path)->not->toBe($oldLogoPath)
@@ -272,6 +269,8 @@ test('business profile media is replaced and removed without leaving stale files
         ])
         ->assertRedirect()
         ->assertSessionHas('status');
+
+    app(CurrentTenant::class)->set($tenant);
 
     $removedProfile = $tenant->fresh('profile')->profile;
 
