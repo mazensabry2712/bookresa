@@ -9,6 +9,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 final class PlatformFinanceController
@@ -83,51 +84,57 @@ final class PlatformFinanceController
         int $subscriptionId,
         AuditLogger $audit,
     ): RedirectResponse {
-        $subscription = Subscription::withoutGlobalScopes()->findOrFail($subscriptionId);
-        $from = $subscription->status;
-        $metadata = $subscription->metadata ?? [];
+        $next = DB::transaction(function () use ($subscriptionId, $audit): ?SubscriptionStatus {
+            $subscription = Subscription::withoutGlobalScopes()
+                ->lockForUpdate()
+                ->findOrFail($subscriptionId);
+            $from = $subscription->status;
+            $metadata = $subscription->metadata ?? [];
 
-        if (in_array($from, [SubscriptionStatus::Trial, SubscriptionStatus::Active], true)) {
-            $next = SubscriptionStatus::Suspended;
-            $metadata['platform_suspended_from_status'] = $from->value;
-        } elseif ($from === SubscriptionStatus::Suspended) {
-            $previousStatus = (string) data_get($metadata, 'platform_suspended_from_status', '');
+            if (in_array($from, [SubscriptionStatus::Trial, SubscriptionStatus::Active], true)) {
+                $next = SubscriptionStatus::Suspended;
+                $metadata['platform_suspended_from_status'] = $from->value;
+            } elseif ($from === SubscriptionStatus::Suspended) {
+                $previousStatus = (string) data_get($metadata, 'platform_suspended_from_status', '');
 
-            $next = in_array($previousStatus, [
-                SubscriptionStatus::Trial->value,
-                SubscriptionStatus::Active->value,
-            ], true)
-                ? SubscriptionStatus::from($previousStatus)
-                : SubscriptionStatus::Active;
+                $next = in_array($previousStatus, [
+                    SubscriptionStatus::Trial->value,
+                    SubscriptionStatus::Active->value,
+                ], true)
+                    ? SubscriptionStatus::from($previousStatus)
+                    : SubscriptionStatus::Active;
 
-            unset($metadata['platform_suspended_from_status']);
-        } else {
-            $next = null;
-        }
+                unset($metadata['platform_suspended_from_status']);
+            } else {
+                return null;
+            }
+
+            Subscription::withoutEvents(
+                fn (): bool => $subscription->forceFill([
+                    'status' => $next,
+                    'metadata' => $metadata,
+                ])->save(),
+            );
+
+            $audit->log(
+                $next === SubscriptionStatus::Suspended
+                    ? 'platform.subscription_suspended'
+                    : 'platform.subscription_activated',
+                $subscription,
+                [
+                    'subscription_id' => (int) $subscription->getKey(),
+                    'tenant_id' => (int) $subscription->tenant_id,
+                    'from_status' => $from->value,
+                    'status' => $next->value,
+                ],
+            );
+
+            return $next;
+        });
 
         if ($next === null) {
             return back()->withErrors(['subscription' => __('Only active, trial or suspended subscriptions can be toggled by platform admin.')]);
         }
-
-        Subscription::withoutEvents(
-            fn (): bool => $subscription->forceFill([
-                'status' => $next,
-                'metadata' => $metadata,
-            ])->save(),
-        );
-
-        $audit->log(
-            $next === SubscriptionStatus::Suspended
-                ? 'platform.subscription_suspended'
-                : 'platform.subscription_activated',
-            $subscription,
-            [
-                'subscription_id' => (int) $subscription->getKey(),
-                'tenant_id' => (int) $subscription->tenant_id,
-                'from_status' => $from->value,
-                'status' => $next->value,
-            ],
-        );
 
         return back()->with('status', $next === SubscriptionStatus::Suspended
             ? __('Subscription suspended successfully.')

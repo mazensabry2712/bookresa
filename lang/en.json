@@ -595,5 +595,10 @@
     "Yearly": "Yearly",
     "Read only": "Read only",
     "No subscriptions match your filters.": "No subscriptions match your filters.",
-    "Try another business name or status, or clear the filters.": "Try another business name or status, or clear the filters."
+    "Try another business name or status, or clear the filters.": "Try another business name or status, or clear the filters.",
+    "Plan": "Plan",
+    "Payment completed": "Payment completed",
+    "Subscription suspended successfully.": "Subscription suspended successfully.",
+    "Subscription activated successfully.": "Subscription activated successfully.",
+    "Only active, trial or suspended subscriptions can be toggled by platform admin.": "Only active, trial or suspended subscriptions can be toggled by platform admin."
 }

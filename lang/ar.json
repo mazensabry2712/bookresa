@@ -595,5 +595,10 @@
     "Yearly": "سنويًا",
     "Read only": "عرض فقط",
     "No subscriptions match your filters.": "لا توجد اشتراكات تطابق عوامل التصفية.",
-    "Try another business name or status, or clear the filters.": "جرّب اسم منشأة أو حالة مختلفة، أو امسح عوامل التصفية."
+    "Try another business name or status, or clear the filters.": "جرّب اسم منشأة أو حالة مختلفة، أو امسح عوامل التصفية.",
+    "Plan": "الخطة",
+    "Payment completed": "تم السداد",
+    "Subscription suspended successfully.": "تم إيقاف الاشتراك بنجاح.",
+    "Subscription activated successfully.": "تم تفعيل الاشتراك بنجاح.",
+    "Only active, trial or suspended subscriptions can be toggled by platform admin.": "يمكن لمسؤول المنصة تغيير حالة الاشتراكات النشطة أو التجريبية أو الموقوفة فقط."
 }

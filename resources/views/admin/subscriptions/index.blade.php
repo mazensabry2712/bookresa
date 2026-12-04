@@ -144,6 +144,9 @@
                             'refunded', 'cancelled' => 'is-neutral',
                             default => 'is-neutral',
                         };
+                        $paymentLabel = $paymentValue === 'paid'
+                            ? __('Payment completed')
+                            : __(str($paymentValue)->headline()->toString());
                         $periodLabel = match ($subscription->billing_period?->value) {
                             'monthly' => __('Monthly'),
                             '3_months' => __('Every 3 months'),
@@ -176,7 +179,7 @@
                             </div>
                             <div class="br-subscriptions-badges">
                                 <span class="br-subscriptions-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
-                                <span class="br-subscriptions-badge {{ $paymentClass }}">{{ __(str($paymentValue)->headline()->toString()) }}</span>
+                                <span class="br-subscriptions-badge {{ $paymentClass }}">{{ $paymentLabel }}</span>
                             </div>
                         </div>
 
@@ -195,11 +198,11 @@
                         <dl class="br-subscriptions-details">
                             <div>
                                 <dt>{{ __('Subscription started') }}</dt>
-                                <dd>{{ $subscription->start_at?->format('d M Y') ?? '—' }}</dd>
+                                <dd>{{ $subscription->start_at?->locale(app()->getLocale())->translatedFormat('d M Y') ?? '—' }}</dd>
                             </div>
                             <div>
                                 <dt>{{ __('Subscription ends') }}</dt>
-                                <dd>{{ $subscription->end_at?->format('d M Y') ?? __('Never expires') }}</dd>
+                                <dd>{{ $subscription->end_at?->locale(app()->getLocale())->translatedFormat('d M Y') ?? __('Never expires') }}</dd>
                             </div>
                             <div>
                                 <dt>{{ __('Included customers') }}</dt>

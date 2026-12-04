@@ -159,6 +159,68 @@ test('unknown subscription status is ignored without breaking the directory', fu
         ->assertViewHas('activeStatus', '');
 });
 
+test('finance managers can suspend and restore an active subscription', function (): void {
+    $admin = subscriptionDirectoryAdmin();
+    $subscription = subscriptionDirectoryRecord('Active Cedar Clinic', 'cedar@example.test');
+    $toggleUrl = route('admin.subscriptions.toggle-status', $subscription);
+
+    $this->actingAs($admin)
+        ->patch($toggleUrl)
+        ->assertRedirect()
+        ->assertSessionHas('status', __('Subscription suspended successfully.'));
+
+    $subscription = Subscription::withoutGlobalScopes()->findOrFail($subscription->getKey());
+
+    expect($subscription->status)->toBe(SubscriptionStatus::Suspended)
+        ->and(data_get($subscription->metadata, 'platform_suspended_from_status'))->toBe('active');
+
+    $this->actingAs($admin)
+        ->patch($toggleUrl)
+        ->assertRedirect()
+        ->assertSessionHas('status', __('Subscription activated successfully.'));
+
+    $subscription = Subscription::withoutGlobalScopes()->findOrFail($subscription->getKey());
+
+    expect($subscription->status)->toBe(SubscriptionStatus::Active)
+        ->and(data_get($subscription->metadata, 'platform_suspended_from_status'))->toBeNull();
+});
+
+test('platform reactivation restores the original trial state', function (): void {
+    $admin = subscriptionDirectoryAdmin();
+    $subscription = subscriptionDirectoryRecord(
+        'Trial Nile Clinic',
+        'trial@example.test',
+        SubscriptionStatus::Trial,
+    );
+    $toggleUrl = route('admin.subscriptions.toggle-status', $subscription);
+
+    $this->actingAs($admin)->patch($toggleUrl)->assertRedirect();
+    $this->actingAs($admin)->patch($toggleUrl)->assertRedirect();
+
+    $subscription = Subscription::withoutGlobalScopes()->findOrFail($subscription->getKey());
+
+    expect($subscription->status)->toBe(SubscriptionStatus::Trial)
+        ->and(data_get($subscription->metadata, 'platform_suspended_from_status'))->toBeNull();
+});
+
+test('ended subscriptions cannot be reactivated through the platform toggle', function (): void {
+    $admin = subscriptionDirectoryAdmin();
+    $subscription = subscriptionDirectoryRecord(
+        'Expired Delta Clinic',
+        'expired@example.test',
+        SubscriptionStatus::Expired,
+    );
+
+    $this->actingAs($admin)
+        ->from(route('admin.subscriptions.index'))
+        ->patch(route('admin.subscriptions.toggle-status', $subscription))
+        ->assertRedirect(route('admin.subscriptions.index'))
+        ->assertSessionHasErrors('subscription');
+
+    expect(Subscription::withoutGlobalScopes()->findOrFail($subscription->getKey())->status)
+        ->toBe(SubscriptionStatus::Expired);
+});
+
 test('finance viewers can review subscriptions but cannot change subscription status', function (): void {
     $viewer = subscriptionDirectoryAdmin('viewer');
     $subscription = subscriptionDirectoryRecord('Read Only Dental', 'readonly@example.test');
