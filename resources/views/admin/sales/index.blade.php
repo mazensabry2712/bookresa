@@ -358,7 +358,7 @@
                                         <option value="">{{ __('sales.choose_workspace') }}</option>
                                         @foreach ($availableWorkspaces as $workspace)
                                             <option value="{{ $workspace->id }}">
-                                                {{ data_get($workspace->profile?->name, 'en') ?: data_get($workspace->profile?->name, 'ar') ?: $workspace->slug }}
+                                                {{ data_get($workspaceProfiles->get($workspace->getKey()), 'name.en') ?: data_get($workspaceProfiles->get($workspace->getKey()), 'name.ar') ?: $workspace->slug }}
                                                 ({{ $workspace->slug }})
                                             </option>
                                         @endforeach

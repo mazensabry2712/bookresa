@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommission;
@@ -12,7 +13,6 @@ use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Support\AuditLogger;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -130,12 +130,14 @@ final class PlatformSalesController
                     ->whereIn('payments.status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                     ->whereNotNull('payments.paid_at');
             })
-            ->with([
-                'profile' => fn (Builder $profileQuery) => $profileQuery->withoutGlobalScopes(),
-            ])
             ->latest('id')
             ->limit(100)
             ->get();
+
+        $workspaceProfiles = BusinessProfile::withoutGlobalScopes()
+            ->whereIn('tenant_id', $availableWorkspaces->modelKeys())
+            ->get(['id', 'tenant_id', 'name'])
+            ->keyBy('tenant_id');
 
         return view('admin.sales.index', [
             'canManageSales' => $canManageSales,
@@ -152,6 +154,7 @@ final class PlatformSalesController
             'commissions' => $commissions,
             'currencySummaries' => $currencySummaries,
             'availableWorkspaces' => $availableWorkspaces,
+            'workspaceProfiles' => $workspaceProfiles,
             'stats' => [
                 'active_representatives' => $canManageSales ? SalesRepresentative::query()->where('status', 'active')->count() : 0,
                 'total_leads' => $canManageSales ? SalesLead::query()->count() : 0,

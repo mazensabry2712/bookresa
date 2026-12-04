@@ -80,7 +80,7 @@ final class CaptureSalesReferral
                 ->where('tenant_id', $tenant->getKey())
                 ->first();
             $email = Str::lower(trim((string) ($profile?->email ?: $user->email)));
-            $phone = trim((string) ($profile?->phone ?? ''));
+            $phone = trim((string) ($profile->phone ?? ''));
             $matchingLeads = collect();
 
             if ($email !== '' || $phone !== '') {
@@ -117,7 +117,7 @@ final class CaptureSalesReferral
                 return $contact->fresh();
             }
 
-            $profileName = $profile?->name ?? [];
+            $profileName = $profile->name ?? [];
             $businessName = (string) (
                 data_get($profileName, 'en')
                 ?: data_get($profileName, 'ar')
