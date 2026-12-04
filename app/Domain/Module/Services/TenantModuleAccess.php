@@ -12,7 +12,8 @@ final class TenantModuleAccess
 {
     public function __construct(
         private readonly CurrentTenant $currentTenant,
-    ) {}
+    ) {
+    }
 
     public function allows(string $moduleKey): bool
     {
@@ -39,7 +40,7 @@ final class TenantModuleAccess
         $isCore = in_array($moduleKey, config('bookresa.modules.core', []), true);
 
         if ($module === null) {
-            if (! $isCore) {
+            if (!$isCore) {
                 return false;
             }
 
@@ -50,7 +51,7 @@ final class TenantModuleAccess
             return $this->usableSubscriptionExists($tenantId);
         }
 
-        if (! $module->is_active) {
+        if (!$module->is_active) {
             return false;
         }
 
@@ -116,7 +117,7 @@ final class TenantModuleAccess
             return $isCore;
         }
 
-        if (! $module->is_active) {
+        if (!$module->is_active) {
             return false;
         }
 
@@ -149,5 +150,4 @@ final class TenantModuleAccess
             ->get()
             ->contains(fn (Subscription $subscription): bool => $subscription->isUsable());
     }
-
 }
