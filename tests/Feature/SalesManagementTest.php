@@ -562,6 +562,81 @@ test('sales commission is limited to the first payment and up to six renewals in
         ->and(SalesCommission::query()->where('payment_id', Payment::withoutGlobalScopes()->where('reference', 'PAY-LIMIT-RENEW-7')->value('id'))->exists())->toBeFalse();
 });
 
+test('partial refund received before commission synchronization earns only on the net collected amount', function (): void {
+    config(['sales.first_payment_rate_basis_points' => 2500]);
+
+    $representative = salesManagementRepresentative('BR-EARLY-REFUND');
+    $tenant = salesManagementWorkspace('sales-early-refund-workspace', 'early-refund@example.test');
+    $owner = User::factory()->create(['email' => 'early-refund@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-EARLY-REFUND');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill([
+            'status' => PaymentStatus::Paid,
+            'paid_at' => CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
+            'refunded_amount_minor' => 5000,
+        ])->save();
+    });
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    expect($commission->base_amount_minor)->toBe(15000)
+        ->and($commission->amount_minor)->toBe(3750)
+        ->and($commission->status)->toBe('pending')
+        ->and(SalesCommission::query()->count())->toBe(1);
+});
+
+test('manual sales lead cannot be attached to a workspace with unrelated contact details', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $representative = salesManagementRepresentative('BR-MISMATCHED-LEAD');
+    $tenant = salesManagementWorkspace('sales-mismatched-workspace', 'workspace-owner@example.test');
+
+    $lead = SalesLead::query()->create([
+        'representative_id' => $representative->getKey(),
+        'business_name' => 'Cairo Studio',
+        'email' => 'different-contact@example.test',
+        'phone' => '01099999999',
+        'source' => 'field_visit',
+        'status' => 'new',
+    ]);
+
+    $this->actingAs($salesAdmin)
+        ->from(route('admin.sales.index'))
+        ->patch(route('admin.sales.leads.workspace', $lead), [
+            'tenant_id' => $tenant->getKey(),
+        ])
+        ->assertRedirect(route('admin.sales.index'))
+        ->assertSessionHasErrors('tenant_id');
+
+    expect($lead->fresh()->tenant_id)->toBeNull();
+});
+
+test('manual lead can be attached when its Egyptian contact phone matches the workspace profile', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $representative = salesManagementRepresentative('BR-MATCHED-PHONE');
+    $tenant = salesManagementWorkspace('sales-matched-phone-workspace', 'different-email@example.test');
+
+    $lead = SalesLead::query()->create([
+        'representative_id' => $representative->getKey(),
+        'business_name' => 'Cairo Studio',
+        'email' => 'other-contact@example.test',
+        'phone' => '+20 100 000 0000',
+        'source' => 'field_visit',
+        'status' => 'new',
+    ]);
+
+    $this->actingAs($salesAdmin)
+        ->patch(route('admin.sales.leads.workspace', $lead), [
+            'tenant_id' => $tenant->getKey(),
+        ])
+        ->assertRedirect();
+
+    expect($lead->fresh()->tenant_id)->toBe($tenant->getKey())
+        ->and($lead->fresh()->status)->toBe('qualified');
+});
+
 test('sales CRM prevents duplicate lead contact details', function (): void {
     $salesAdmin = salesManagementAdmin('sales_admin');
     $representative = salesManagementRepresentative('BR-DUPLICATE-LEAD');

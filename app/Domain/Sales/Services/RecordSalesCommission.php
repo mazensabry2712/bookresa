@@ -49,15 +49,27 @@ final class RecordSalesCommission
                 ->lockForUpdate()
                 ->first();
 
+            if ($commission !== null) {
+                if (
+                    $lockedPayment->status === PaymentStatus::Refunded
+                    || (int) $lockedPayment->refunded_amount_minor > 0
+                ) {
+                    $this->reconcileRefund($commission, $lockedPayment);
+                }
+
+                return;
+            }
+
+            $netCollectedMinor = max(
+                (int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor,
+                0,
+            );
+
             if (
                 $lockedPayment->status === PaymentStatus::Refunded
-                || (int) $lockedPayment->refunded_amount_minor > 0
+                || $netCollectedMinor === 0
             ) {
-                if ($commission !== null) {
-                    $this->reconcileRefund($commission, $lockedPayment);
-                } else {
-                    $this->reconcileUncommissionedRefund($lockedPayment);
-                }
+                $this->reconcileUncommissionedRefund($lockedPayment);
 
                 return;
             }
@@ -65,7 +77,6 @@ final class RecordSalesCommission
             if (
                 $lockedPayment->status !== PaymentStatus::Paid
                 || $lockedPayment->paid_at === null
-                || $commission !== null
             ) {
                 return;
             }
@@ -114,10 +125,7 @@ final class RecordSalesCommission
                 $rate = (int) config('sales.renewal_rate_basis_points', 1000);
             }
 
-            $baseAmount = max(
-                (int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor,
-                0,
-            );
+            $baseAmount = $netCollectedMinor;
             $commissionAmount = intdiv(($baseAmount * $rate) + 5000, 10000);
 
             if ($type === 'acquisition') {

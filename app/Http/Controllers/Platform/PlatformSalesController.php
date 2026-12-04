@@ -85,7 +85,19 @@ final class PlatformSalesController
             ->withQueryString();
 
         $commissions = SalesCommission::query()
-            ->with(['representative', 'payment'])
+            ->with([
+                'representative',
+                'payment' => fn ($query) => $query->withoutGlobalScopes()->select([
+                    'id',
+                    'tenant_id',
+                    'reference',
+                    'status',
+                    'amount_minor',
+                    'refunded_amount_minor',
+                    'currency',
+                    'paid_at',
+                ]),
+            ])
             ->when($canManageSales, fn ($query) => $query->with('lead'))
             ->when($commissionStatus !== '', fn ($query) => $query->where('status', $commissionStatus))
             ->when($commissionSearch !== '', function ($query) use ($commissionSearch): void {
@@ -374,6 +386,12 @@ final class PlatformSalesController
                 ->exists();
             abort_if($hasPriorCollectedPayment, 422);
 
+            if (!$this->leadContactMatchesWorkspace($lockedLead, $tenant)) {
+                throw ValidationException::withMessages([
+                    'tenant_id' => __('sales.workspace_contact_mismatch'),
+                ]);
+            }
+
             $trial = Subscription::withoutGlobalScopes()
                 ->where('tenant_id', $tenant->getKey())
                 ->where('status', SubscriptionStatus::Trial->value)
@@ -460,6 +478,47 @@ final class PlatformSalesController
         }, 3);
 
         return back()->with('status', __('sales.commission_marked_paid'));
+    }
+
+    private function leadContactMatchesWorkspace(SalesLead $lead, Tenant $tenant): bool
+    {
+        $profile = BusinessProfile::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->first();
+
+        $leadEmail = Str::lower(trim((string) $lead->email));
+
+        if ($leadEmail !== '') {
+            $profileEmail = Str::lower(trim((string) ($profile?->email ?? '')));
+
+            if ($profileEmail === $leadEmail) {
+                return true;
+            }
+
+            if ($tenant->users()->whereRaw('LOWER(users.email) = ?', [$leadEmail])->exists()) {
+                return true;
+            }
+        }
+
+        $leadPhone = $this->normalizeSalesPhone((string) $lead->phone);
+        $profilePhone = $this->normalizeSalesPhone((string) ($profile?->phone ?? ''));
+
+        return $leadPhone !== '' && $profilePhone !== '' && $leadPhone === $profilePhone;
+    }
+
+    private function normalizeSalesPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (str_starts_with($digits, '0020')) {
+            return '0'.substr($digits, 4);
+        }
+
+        if (str_starts_with($digits, '20') && strlen($digits) === 12) {
+            return '0'.substr($digits, 2);
+        }
+
+        return $digits;
     }
 
     private function authorizeSalesView(): void
