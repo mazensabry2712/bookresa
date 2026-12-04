@@ -101,7 +101,7 @@ final class ReportController
             SubscriptionStatus::Active->value,
         ];
 
-        $subscriptionRevenueByCurrency = Payment::withoutGlobalScopes()
+        $subscriptionRevenueByCurrency = DB::table('payments')
             ->where('payable_type', (new Subscription)->getMorphClass())
             ->where('status', PaymentStatus::Paid)
             ->whereNotNull('paid_at')
@@ -111,7 +111,7 @@ final class ReportController
             ->orderBy('currency')
             ->get();
 
-        $bookingRevenueByCurrency = Payment::withoutGlobalScopes()
+        $bookingRevenueByCurrency = DB::table('payments')
             ->where('payable_type', (new Booking)->getMorphClass())
             ->where('status', PaymentStatus::Paid)
             ->whereNotNull('paid_at')
@@ -121,7 +121,7 @@ final class ReportController
             ->orderBy('currency')
             ->get();
 
-        $usageRevenueByCurrency = UsagePeriod::withoutGlobalScopes()
+        $usageRevenueByCurrency = DB::table('usage_periods')
             ->where('status', UsagePeriodStatus::Paid->value)
             ->whereBetween('period_start', [$startUtc, $endUtc])
             ->selectRaw('currency, SUM(usage_charge_minor) as total_minor, COUNT(*) as period_count')
@@ -129,7 +129,7 @@ final class ReportController
             ->orderBy('currency')
             ->get();
 
-        $outstandingUsageChargesByCurrency = UsagePeriod::withoutGlobalScopes()
+        $outstandingUsageChargesByCurrency = DB::table('usage_periods')
             ->whereIn('status', [
                 UsagePeriodStatus::Open->value,
                 UsagePeriodStatus::Invoiced->value,
