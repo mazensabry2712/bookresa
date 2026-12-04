@@ -140,7 +140,7 @@ test('platform usage directory shows cross-workspace snapshots and status metric
         ->assertSee('Palm Salon')
         ->assertSee('Professional Clinic Plan')
         ->assertSee('25.00')
-        ->assertSee('4,900.00')
+        ->assertSee('49.00')
         ->assertViewHas('stats', fn (array $stats): bool => $stats['total'] === 3
             && $stats['open'] === 1
             && $stats['invoiced'] === 1

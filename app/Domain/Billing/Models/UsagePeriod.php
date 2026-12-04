@@ -48,16 +48,25 @@ class UsagePeriod extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Tenant, $this>
+     */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
     }
 
+    /**
+     * @return BelongsTo<Subscription, $this>
+     */
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(Subscription::class);
     }
 
+    /**
+     * @return HasMany<UsageCharge, $this>
+     */
     public function charges(): HasMany
     {
         return $this->hasMany(UsageCharge::class);
