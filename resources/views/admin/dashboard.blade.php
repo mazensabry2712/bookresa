@@ -12,6 +12,12 @@
             || $platformAdmin?->hasPlatformPermission('finance.manage') === true;
         $canManageFinance = $platformAdmin?->hasPlatformPermission('finance.manage') === true;
         $canManageSettings = $platformAdmin?->hasPlatformPermission('settings.manage') === true;
+        $canViewWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.view') === true;
+        $canViewReports = $platformAdmin?->hasPlatformPermission('reports.view') === true;
+        $canViewHealth = $platformAdmin?->hasPlatformPermission('health.view') === true;
+        $canViewAudit = $platformAdmin?->hasPlatformPermission('audit.view') === true;
+        $canViewSubscriptions = $platformAdmin?->hasPlatformPermission('finance.view') === true;
+        $canViewPayments = $platformAdmin?->hasPlatformPermission('finance.view') === true;
         $canViewUsers = $platformAdmin?->hasPlatformPermission('users.view') === true;
         $canViewCustomers = $platformAdmin?->hasPlatformPermission('customers.view') === true;
         $canCreateWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.create') === true;
@@ -37,8 +43,12 @@
                     @if ($canCreateWorkspaces)
                         <a href="{{ route('admin.businesses.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-slate-100">{{ __('Create workspace') }}</a>
                     @endif
-                    <a href="{{ route('admin.reports.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('Platform reports') }}</a>
-                    <a href="{{ route('admin.health.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('System health') }}</a>
+                    @if ($canViewReports)
+                        <a href="{{ route('admin.reports.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('Platform reports') }}</a>
+                    @endif
+                    @if ($canViewHealth)
+                        <a href="{{ route('admin.health.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">{{ __('System health') }}</a>
+                    @endif
                 </div>
             </div>
 
@@ -64,10 +74,10 @@
 
         <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ([
-                [__('Total workspaces'), $metrics['businesses'], __('platform.workspaces'), 'admin.businesses.index'],
+                [__('Total workspaces'), $metrics['businesses'], __('platform.workspaces'), $canViewWorkspaces ? 'admin.businesses.index' : null],
                 [__('Total users'), $metrics['users'], __('Platform accounts'), $canViewUsers ? 'admin.users.index' : null],
                 [__('Total customers'), $metrics['customers'], __('platform.customer_intelligence'), $canViewCustomers ? 'admin.customers.index' : null],
-                [__('Total bookings'), $metrics['bookings'], __('Booking operations'), 'admin.reports.index'],
+                [__('Total bookings'), $metrics['bookings'], __('Booking operations'), $canViewReports ? 'admin.reports.index' : null],
             ] as [$label, $value, $hint, $target])
                 @if ($target)
                 <a href="{{ route($target) }}" class="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-800">
@@ -102,7 +112,9 @@
                     <div><p class="text-2xl font-bold text-amber-600">{{ number_format($metrics['trialBusinesses']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('On trial') }}</p></div>
                     <div><p class="text-2xl font-bold text-slate-700 dark:text-slate-200">{{ number_format($metrics['expiredBusinesses']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('Expired') }}</p></div>
                 </div>
-                <a href="{{ route('admin.businesses.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Manage workspaces') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @if ($canViewWorkspaces)
+                    <a href="{{ route('admin.businesses.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Manage workspaces') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @endif
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -116,7 +128,9 @@
                     <div><p class="text-2xl font-bold text-amber-600">{{ number_format($metrics['trialsEndingSoon']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('Trials ending in 7 days') }}</p></div>
                     <div><p class="text-2xl font-bold text-rose-600">{{ number_format($metrics['failedPayments']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('Failed payments') }}</p></div>
                 </div>
-                <a href="{{ route('admin.subscriptions.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Review subscriptions') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @if ($canViewSubscriptions)
+                    <a href="{{ route('admin.subscriptions.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Review subscriptions') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @endif
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -130,7 +144,9 @@
                     <div><p class="text-2xl font-bold">{{ number_format($metrics['bookings30d']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('Bookings · 30d') }}</p></div>
                     <div><p class="text-2xl font-bold">{{ number_format($metrics['connectedPaymentAccounts']) }}</p><p class="mt-1 text-xs text-slate-500">{{ __('Connected payment accounts') }}</p></div>
                 </div>
-                <a href="{{ route('admin.audit.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open activity log') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @if ($canViewAudit)
+                    <a href="{{ route('admin.audit.index') }}" class="mt-5 inline-flex text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open activity log') }} <span class="ms-1" aria-hidden="true">→</span></a>
+                @endif
             </article>
         </section>
 
@@ -146,7 +162,9 @@
                     </div>
                     <p class="mt-1 text-sm text-slate-500">{{ __('Booking allowance and commission snapshots for the current business-local calendar month.') }} · {{ $currentMonthLabel }}</p>
                 </div>
-                <a href="{{ route('admin.settings.index') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('Manage commission policy') }}</a>
+                @if ($canManageSettings)
+                    <a href="{{ route('admin.settings.index') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{{ __('Manage commission policy') }}</a>
+                @endif
             </div>
 
             <div class="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5 sm:px-6">
@@ -283,7 +301,9 @@
                     @endforelse
                 </div>
                 <div class="border-t border-slate-200 px-5 py-3 dark:border-slate-800">
-                    <a href="{{ route('admin.subscriptions.index') }}" class="text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Review subscriptions') }} →</a>
+                    @if ($canViewSubscriptions)
+                        <a href="{{ route('admin.subscriptions.index') }}" class="text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Review subscriptions') }} →</a>
+                    @endif
                 </div>
             </article>
 
@@ -293,7 +313,9 @@
                         <h3 class="font-bold">{{ __('Subscription revenue by currency') }}</h3>
                         <p class="mt-1 text-xs text-slate-500">{{ __('Net of recorded refunds. No cross-currency conversion is applied.') }}</p>
                     </div>
-                    <a href="{{ route('admin.payments.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Payments') }}</a>
+                    @if ($canViewPayments)
+                        <a href="{{ route('admin.payments.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Payments') }}</a>
+                    @endif
                 </div>
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
                     @forelse ($subscriptionRevenueByCurrency as $row)
@@ -306,7 +328,9 @@
             <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                     <div><h3 class="font-bold">{{ __('Online booking collections by currency') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Paid customer payments less provider-confirmed refunds.') }}</p></div>
-                    <a href="{{ route('admin.reports.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Reports') }}</a>
+                    @if ($canViewReports)
+                        <a href="{{ route('admin.reports.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Reports') }}</a>
+                    @endif
                 </div>
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
                     @forelse ($bookingRevenueByCurrency as $row)
@@ -320,6 +344,7 @@
 
         @endif
 
+        @if ($canViewWorkspaces)
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                 <div><h3 class="font-bold">{{ __('Workspace 360') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Latest workspaces with their live operational footprint.') }}</p></div>
@@ -348,7 +373,9 @@
                 </table>
             </div>
         </section>
+        @endif
 
+        @if ($canViewAudit)
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
                 <div><h3 class="font-bold">{{ __('Recent security and platform activity') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Sensitive actions and operational changes from the audit trail.') }}</p></div>
@@ -365,5 +392,6 @@
                 @endforelse
             </div>
         </section>
+        @endif
     </div>
 @endsection

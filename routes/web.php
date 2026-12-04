@@ -455,7 +455,10 @@ Route::middleware(['auth', 'verified', 'platform'])
     });
 
 Route::middleware(['auth', 'verified', 'platform'])
-    ->get('/public/admin', fn () => redirect()->route('admin.dashboard'))
+    ->get('/public/admin', fn (Request $request): RedirectResponse => redirect()->route(
+        'admin.dashboard',
+        $request->only('locale'),
+    ))
     ->name('admin.public-alias');
 
 Route::middleware(['auth', 'verified'])->post('/impersonation/stop', [PlatformImpersonationController::class, 'stop'])

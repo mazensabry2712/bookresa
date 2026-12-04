@@ -50,12 +50,78 @@ test('platform command center integrates booking policy, monthly allocation and 
         ->assertViewHas('payoutsByCurrency', fn ($rows): bool => $rows->isEmpty());
 });
 
-test('legacy public admin url redirects to the authenticated platform command center', function (): void {
+test('legacy public admin url redirects to the authenticated platform command center and preserves locale', function (): void {
     $admin = controlCenterSuperAdmin();
 
     $this->actingAs($admin)
+        ->get('/public/admin?locale=ar')
+        ->assertRedirect(route('admin.dashboard', ['locale' => 'ar']))
+        ->assertSessionHas('locale', 'ar');
+});
+
+test('legacy public admin url rejects guests, regular accounts and inactive platform admins', function (): void {
+    $this->get('/public/admin')->assertRedirect(route('login'));
+
+    $regularUser = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    $this->actingAs($regularUser)
         ->get('/public/admin')
-        ->assertRedirect(route('admin.dashboard'));
+        ->assertForbidden();
+
+    $inactiveAdmin = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    PlatformAdmin::query()->create([
+        'user_id' => $inactiveAdmin->getKey(),
+        'is_active' => false,
+        'role' => 'super_admin',
+        'permissions' => [],
+    ]);
+
+    $this->actingAs($inactiveAdmin)
+        ->get('/public/admin')
+        ->assertForbidden();
+});
+
+test('dashboard navigation hides destinations not granted by each platform role', function (): void {
+    $operationsAdmin = controlCenterSuperAdmin();
+    $operationsAdmin->platformAdmin()->update(['role' => 'operations_admin']);
+
+    $this->actingAs($operationsAdmin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertDontSee('href="'.route('admin.subscriptions.index').'"', false)
+        ->assertDontSee('href="'.route('admin.settings.index').'"', false);
+
+    $viewer = controlCenterSuperAdmin();
+    $viewer->platformAdmin()->update(['role' => 'viewer']);
+
+    $this->actingAs($viewer)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('href="'.route('admin.subscriptions.index').'"', false)
+        ->assertDontSee('href="'.route('admin.settings.index').'"', false);
+});
+
+test('restricted dashboard viewers do not receive workspace or audit detail links and sections', function (): void {
+    $admin = controlCenterSuperAdmin();
+    $admin->platformAdmin()->update([
+        'role' => 'restricted_viewer',
+        'permissions' => ['dashboard.view'],
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertDontSee('href="'.route('admin.businesses.index').'"', false)
+        ->assertDontSee('href="'.route('admin.audit.index').'"', false)
+        ->assertDontSee('Workspace 360')
+        ->assertDontSee('Recent security and platform activity')
+        ->assertDontSee('href="'.route('admin.reports.index').'"', false)
+        ->assertDontSee('href="'.route('admin.health.index').'"', false);
 });
 
 test('system managed 14 day workspace trial is visible in the plan catalog without an edit action', function (): void {
