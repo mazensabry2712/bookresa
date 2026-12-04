@@ -3,12 +3,14 @@
 use App\Console\Commands\ExpirePendingBookingPaymentsCommand;
 use App\Console\Commands\ExpireSubscriptionsCommand;
 use App\Console\Commands\GenerateUsagePeriodsCommand;
+use App\Console\Commands\ProvisionBookResaDemoWorkspace;
 use App\Console\Commands\SendBillingNotifications;
 use App\Console\Commands\SendBookingReminders;
 use App\Console\Commands\SetPlatformAdminCommand;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
+use App\Http\Middleware\EnsureDemoWorkspaceReadOnly;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTenantModuleEnabled;
 use App\Http\Middleware\EnsureTenantSubscriptionUsable;
@@ -29,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ExpireSubscriptionsCommand::class,
         ExpirePendingBookingPaymentsCommand::class,
         GenerateUsagePeriodsCommand::class,
+        ProvisionBookResaDemoWorkspace::class,
         SetPlatformAdminCommand::class,
         SendBookingReminders::class,
         SendBillingNotifications::class,
@@ -99,6 +102,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,
+            'demo.readonly' => EnsureDemoWorkspaceReadOnly::class,
             'platform' => EnsurePlatformAdmin::class,
             'permission' => PermissionMiddleware::class,
             'module' => EnsureTenantModuleEnabled::class,

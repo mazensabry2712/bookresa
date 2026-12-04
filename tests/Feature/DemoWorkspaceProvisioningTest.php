@@ -110,6 +110,11 @@ test('it provisions a separate public demo workspace with sample data and a read
 
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('notifications.read-all', ['tenant' => $tenant->slug]))
+        ->assertForbidden();
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('services.store', ['tenant' => $tenant->slug]), [
             'name_en' => 'Unauthorized service',
             'name_ar' => 'خدمة غير مصرح بها',

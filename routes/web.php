@@ -139,7 +139,7 @@ Route::middleware(['auth', 'verified'])->get('/dashboard/{legacyPath}', function
     return redirect()->to($url);
 })->where('legacyPath', '.*')->name('dashboard.legacy.path');
 
-Route::middleware(['auth', 'verified', 'tenant'])
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
     ->prefix('workspace/{tenant:slug}/dashboard')
     ->group(function (): void {
         Route::get('/', [DashboardController::class, 'index'])
@@ -305,7 +305,7 @@ Route::middleware(['auth', 'verified', 'tenant'])
         });
     });
 
-Route::middleware(['auth', 'verified', 'tenant', 'module:appointments', 'permission:bookings.view'])
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:appointments', 'permission:bookings.view'])
     ->prefix('workspace/{tenant:slug}/dashboard/bookings')
     ->group(function (): void {
         Route::get('/', [BookingManagementController::class, 'index'])
@@ -337,17 +337,17 @@ Route::middleware(['auth', 'verified', 'tenant', 'module:appointments', 'permiss
             ->name('booking.management.cash-movements.store');
     });
 
-Route::middleware(['auth', 'verified', 'tenant', 'module:calendar', 'permission:calendar.view'])
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:calendar', 'permission:calendar.view'])
     ->get('/workspace/{tenant:slug}/dashboard/calendar', [CalendarController::class, 'index'])
     ->name('calendar.index');
 
-Route::middleware(['auth', 'verified', 'tenant'])->group(function (): void {
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])->group(function (): void {
     Route::get('/workspace/{tenant:slug}/dashboard/payments', [PaymentManagementController::class, 'index'])
         ->middleware(['module:payments', 'permission:billing.view'])
         ->name('payments.index');
 });
 
-Route::middleware(['auth', 'verified', 'tenant'])->prefix('workspace/{tenant:slug}/dashboard/billing')->group(function (): void {
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])->prefix('workspace/{tenant:slug}/dashboard/billing')->group(function (): void {
     Route::get('/subscription', [SubscriptionBillingController::class, 'index'])
         ->middleware('permission:billing.view')
         ->name('billing.subscription');
