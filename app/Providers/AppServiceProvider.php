@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Payment\Contracts\PaymentGateway;
+use App\Domain\Payment\Models\Payment;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Infrastructure\Payments\Kashier\KashierGateway;
 use App\Models\User;
+use App\Observers\SalesPaymentObserver;
+use App\Observers\SalesSubscriptionObserver;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -32,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Payment::observe(SalesPaymentObserver::class);
+        Subscription::observe(SalesSubscriptionObserver::class);
         Event::listen(Login::class, function (Login $event): void {
             if (! $event->user instanceof User) {
                 return;

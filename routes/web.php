@@ -32,6 +32,8 @@ use App\Http\Controllers\Platform\PlatformModuleController;
 use App\Http\Controllers\Platform\PlatformPaymentController;
 use App\Http\Controllers\Platform\PlatformSecurityController;
 use App\Http\Controllers\Platform\PlatformSettingsController;
+use App\Http\Controllers\Platform\PlatformSalesController;
+use App\Http\Controllers\SalesReferralController;
 use App\Http\Controllers\Platform\PlatformUserController;
 use App\Http\Controllers\Platform\PlatformUserOperationsController;
 use App\Http\Controllers\Platform\SupportTicketController;
@@ -61,6 +63,10 @@ Route::post('/contact', [PublicContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
 Route::view('/faq', 'public.faq')->name('faq');
+Route::get('/r/{code}', SalesReferralController::class)
+    ->where('code', '[A-Za-z0-9-]{6,24}')
+    ->middleware('throttle:30,1')
+    ->name('sales.referral');
 
 // The previous ENCAP site used localized path prefixes. BookResa uses
 // ?locale=... instead, so retire the old localized URLs permanently.
@@ -425,6 +431,14 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::post('/commissions/payouts', [PlatformCommissionController::class, 'storePayout'])->name('commissions.payouts.store');
         Route::post('/commissions/cash-remittances/{allocation}', [PlatformCommissionController::class, 'storeCashRemittance'])
             ->name('commissions.cash-remittances.store');
+        Route::get('/sales', [PlatformSalesController::class, 'index'])->name('sales.index');
+        Route::post('/sales/representatives', [PlatformSalesController::class, 'storeRepresentative'])->name('sales.representatives.store');
+        Route::patch('/sales/representatives/{representative}/status', [PlatformSalesController::class, 'updateRepresentativeStatus'])->name('sales.representatives.status');
+        Route::patch('/sales/representatives/{representative}/level', [PlatformSalesController::class, 'updateRepresentativeLevel'])->name('sales.representatives.level');
+        Route::post('/sales/leads', [PlatformSalesController::class, 'storeLead'])->name('sales.leads.store');
+        Route::patch('/sales/leads/{lead}/status', [PlatformSalesController::class, 'updateLeadStatus'])->name('sales.leads.status');
+        Route::patch('/sales/leads/{lead}/workspace', [PlatformSalesController::class, 'attachWorkspace'])->name('sales.leads.workspace');
+        Route::patch('/sales/commissions/{commission}/paid', [PlatformSalesController::class, 'markCommissionPaid'])->name('sales.commissions.paid');
         Route::patch('/commissions/payouts/{payout}/paid', [PlatformCommissionController::class, 'markPayoutPaid'])->name('commissions.payouts.paid');
         Route::patch('/commissions/payouts/{payout}/cancel', [PlatformCommissionController::class, 'cancelPayout'])->name('commissions.payouts.cancel');
         Route::get('/payments/{paymentId}', [PlatformPaymentController::class, 'show'])->name('payments.show');

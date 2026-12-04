@@ -1,0 +1,584 @@
+<?php
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Models\Plan;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Sales\Models\SalesCommission;
+use App\Domain\Sales\Models\SalesLead;
+use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Services\CaptureSalesReferral;
+use App\Domain\Sales\Services\RecordSalesCommission;
+use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Platform\Models\PlatformAdmin;
+use App\Domain\Tenant\Enums\TenantStatus;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+afterEach(function (): void {
+    app(CurrentTenant::class)->clear();
+});
+
+function salesManagementAdmin(string $role = 'sales_admin'): User
+{
+    $user = User::factory()->create();
+
+    PlatformAdmin::query()->create([
+        'user_id' => $user->getKey(),
+        'is_active' => true,
+        'role' => $role,
+        'permissions' => [],
+    ]);
+
+    return $user;
+}
+
+function salesManagementWorkspace(string $slug, string $email): Tenant
+{
+    $tenant = Tenant::query()->create([
+        'slug' => $slug,
+        'status' => TenantStatus::Active,
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $email): void {
+        BusinessProfile::query()->create([
+            'tenant_id' => $tenant->getKey(),
+            'name' => ['en' => 'Sales Test Clinic', 'ar' => 'عيادة اختبار المبيعات'],
+            'email' => $email,
+            'phone' => '01000000000',
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+        ]);
+    });
+
+    return $tenant;
+}
+
+function salesManagementRepresentative(string $code = 'BR-SALES-0001'): SalesRepresentative
+{
+    return SalesRepresentative::query()->create([
+        'name' => 'Test Sales Representative',
+        'email' => 'sales-rep-'.strtolower(str_replace('-', '', $code)).'@example.test',
+        'phone' => '01111111111',
+        'referral_code' => $code,
+        'level' => 'trainee',
+        'status' => 'active',
+    ]);
+}
+
+function salesManagementSubscription(Tenant $tenant): Subscription
+{
+    $plan = Plan::query()->create([
+        'name' => ['en' => 'Starter', 'ar' => 'المبتدئة'],
+        'description' => ['en' => 'Starter subscription'],
+        'price_minor' => 20000,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 0,
+        'is_active' => true,
+    ]);
+
+    return app(CurrentTenant::class)->run($tenant, fn (): Subscription => Subscription::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'plan_id' => $plan->getKey(),
+        'start_at' => CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        'end_at' => CarbonImmutable::parse('2027-01-01 00:00:00', 'UTC'),
+        'status' => SubscriptionStatus::Active,
+        'payment_status' => PaymentStatus::Pending,
+        'price_minor' => 20000,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'pricing_snapshot' => ['trial_days' => 0, 'modules' => []],
+        'metadata' => [],
+    ]));
+}
+
+function salesManagementCharge(
+    Tenant $tenant,
+    Subscription $subscription,
+    string $reference,
+    int $amountMinor = 20000,
+): Payment {
+    return app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'payable_type' => $subscription->getMorphClass(),
+        'payable_id' => $subscription->getKey(),
+        'reference' => $reference,
+        'provider' => 'test',
+        'provider_reference' => 'provider-'.$reference,
+        'amount_minor' => $amountMinor,
+        'refunded_amount_minor' => 0,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'metadata' => [],
+    ]));
+}
+
+function salesManagementCollect(Payment $payment, CarbonImmutable $paidAt): Payment
+{
+    return app(CurrentTenant::class)->run(
+        $payment->tenant,
+        function () use ($payment, $paidAt): Payment {
+            $payment->forceFill([
+                'status' => PaymentStatus::Paid,
+                'paid_at' => $paidAt,
+            ])->save();
+
+            return $payment->fresh();
+        },
+    );
+}
+
+test('sales admin can access the sales workspace while read only platform users cannot', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+
+    $this->withoutVite();
+
+    $this->actingAs($salesAdmin)
+        ->get(route('admin.sales.index'))
+        ->assertOk()
+        ->assertSee(__('sales.title'))
+        ->assertSee('platform-sales.css', false)
+        ->assertSee(__('sales.referral_link'));
+
+    $viewer = salesManagementAdmin('viewer');
+
+    $this->actingAs($viewer)
+        ->get(route('admin.sales.index'))
+        ->assertForbidden();
+});
+
+test('representative referral link is rate limited route and stores first click in session', function (): void {
+    $representative = salesManagementRepresentative('BR-FIRST-CLICK');
+
+    $this->get(route('sales.referral', ['code' => $representative->referral_code]))
+        ->assertRedirect('/register')
+        ->assertSessionHas('bookresa_sales_referral_code', $representative->referral_code);
+
+    $otherRepresentative = salesManagementRepresentative('BR-SECOND-CLICK');
+
+    $this->get(route('sales.referral', ['code' => $otherRepresentative->referral_code]))
+        ->assertRedirect('/register')
+        ->assertSessionHas('bookresa_sales_referral_code', $representative->referral_code);
+});
+
+test('referral captures a new workspace only once and never claims a previously collected subscriber', function (): void {
+    $representative = salesManagementRepresentative('BR-ATTRIBUTION');
+    $tenant = salesManagementWorkspace('sales-attributed-workspace', 'attributed@example.test');
+    $owner = User::factory()->create(['email' => 'attributed@example.test']);
+
+    $lead = app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    expect($lead)->toBeInstanceOf(SalesLead::class)
+        ->and($lead->representative_id)->toBe($representative->getKey())
+        ->and($lead->tenant_id)->toBe($tenant->getKey())
+        ->and($lead->source)->toBe('referral_link');
+
+    expect(app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner))
+        ->toBeNull()
+        ->and(SalesLead::query()->where('tenant_id', $tenant->getKey())->count())->toBe(1);
+
+    $paidTenant = salesManagementWorkspace('sales-existing-subscriber', 'existing@example.test');
+    $paidOwner = User::factory()->create(['email' => 'existing@example.test']);
+    $subscription = salesManagementSubscription($paidTenant);
+    $payment = salesManagementCharge($paidTenant, $subscription, 'PAY-EXISTING-SUBSCRIBER');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-02 12:00:00', 'UTC'));
+
+    expect(app(CaptureSalesReferral::class)->capture($representative->referral_code, $paidTenant, $paidOwner))
+        ->toBeNull()
+        ->and(SalesLead::query()->where('tenant_id', $paidTenant->getKey())->exists())->toBeFalse();
+});
+
+test('newly collected subscription payment earns acquisition and renewal commission exactly once', function (): void {
+    config([
+        'sales.first_payment_rate_basis_points' => 2500,
+        'sales.renewal_rate_basis_points' => 1000,
+    ]);
+    $representative = salesManagementRepresentative('BR-COMMISSION');
+    $tenant = salesManagementWorkspace('sales-commission-workspace', 'commission@example.test');
+    $owner = User::factory()->create(['email' => 'commission@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+
+    $firstPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-FIRST');
+    salesManagementCollect($firstPayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    $firstCommission = SalesCommission::query()->where('payment_id', $firstPayment->getKey())->firstOrFail();
+
+    expect($firstCommission->commission_type)->toBe('acquisition')
+        ->and($firstCommission->rate_basis_points)->toBe(2500)
+        ->and($firstCommission->base_amount_minor)->toBe(20000)
+        ->and($firstCommission->amount_minor)->toBe(5000)
+        ->and($firstCommission->status)->toBe('pending');
+
+    app(RecordSalesCommission::class)->sync($firstPayment);
+    expect(SalesCommission::query()->where('payment_id', $firstPayment->getKey())->count())->toBe(1);
+
+    $renewalPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-RENEWAL');
+    salesManagementCollect($renewalPayment, CarbonImmutable::parse('2027-01-04 10:00:00', 'UTC'));
+
+    $renewalCommission = SalesCommission::query()->where('payment_id', $renewalPayment->getKey())->firstOrFail();
+
+    expect($renewalCommission->commission_type)->toBe('renewal')
+        ->and($renewalCommission->rate_basis_points)->toBe(1000)
+        ->and($renewalCommission->amount_minor)->toBe(2000)
+        ->and(SalesCommission::query()->count())->toBe(2)
+        ->and(SalesLead::query()->where('tenant_id', $tenant->getKey())->value('status'))->toBe('converted');
+});
+
+test('partial and full subscription refunds reconcile unpaid sales commission', function (): void {
+    config(['sales.first_payment_rate_basis_points' => 2500]);
+    $representative = salesManagementRepresentative('BR-REFUND');
+    $tenant = salesManagementWorkspace('sales-refund-workspace', 'refund@example.test');
+    $owner = User::factory()->create(['email' => 'refund@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-REFUND');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill(['refunded_amount_minor' => 5000])->save();
+    });
+
+    $commission->refresh();
+    expect($commission->base_amount_minor)->toBe(15000)
+        ->and($commission->amount_minor)->toBe(3750)
+        ->and($commission->status)->toBe('pending');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill([
+            'status' => PaymentStatus::Refunded,
+            'refunded_amount_minor' => 20000,
+        ])->save();
+    });
+
+    $commission->refresh();
+    expect($commission->base_amount_minor)->toBe(0)
+        ->and($commission->amount_minor)->toBe(0)
+        ->and($commission->status)->toBe('void')
+        ->and(SalesLead::query()->where('tenant_id', $tenant->getKey())->value('status'))->toBe('qualified');
+});
+
+test('refund after commission payout leaves an auditable finance review marker', function (): void {
+    config(['sales.first_payment_rate_basis_points' => 2500]);
+    $representative = salesManagementRepresentative('BR-PAID-REFUND');
+    $tenant = salesManagementWorkspace('sales-paid-refund-workspace', 'paid-refund@example.test');
+    $owner = User::factory()->create(['email' => 'paid-refund@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-PAID-REFUND');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+    $commission->forceFill([
+        'status' => 'paid',
+        'payout_reference' => 'BANK-TRANSFER-001',
+        'paid_at' => now(),
+    ])->save();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill([
+            'status' => PaymentStatus::Refunded,
+            'refunded_amount_minor' => 20000,
+        ])->save();
+    });
+
+    $commission->refresh();
+    expect($commission->status)->toBe('paid')
+        ->and(data_get($commission->metadata, 'post_payout_refund_reviews.0.refunded_amount_minor'))->toBe(20000)
+        ->and(data_get($commission->metadata, 'post_payout_refund_reviews.0.revised_commission_minor'))->toBe(0);
+});
+
+test('trial and non subscription payments never create sales commission', function (): void {
+    $representative = salesManagementRepresentative('BR-TRIAL');
+    $tenant = salesManagementWorkspace('sales-trial-workspace', 'trial@example.test');
+    $owner = User::factory()->create(['email' => 'trial@example.test']);
+    $lead = app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $plan = Plan::query()->create([
+        'name' => ['en' => 'Trial', 'ar' => 'تجربة'],
+        'price_minor' => 0,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 14,
+        'is_active' => true,
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $plan): void {
+        Subscription::query()->create([
+            'tenant_id' => $tenant->getKey(),
+            'plan_id' => $plan->getKey(),
+            'start_at' => now(),
+            'end_at' => now()->addDays(14),
+            'status' => SubscriptionStatus::Trial,
+            'payment_status' => PaymentStatus::Pending,
+            'price_minor' => 0,
+            'currency' => 'EGP',
+            'billing_period' => PlanBillingPeriod::Monthly,
+            'included_customer_limit' => 100000,
+            'additional_customer_price_minor' => 0,
+            'pricing_snapshot' => ['trial_days' => 14],
+            'metadata' => [],
+        ]);
+    });
+
+    expect($lead->fresh()->status)->toBe('trial')
+        ->and(SalesCommission::query()->count())->toBe(0);
+});
+
+
+test('zero commission rates pause accrual while collected subscription payments still convert the lead', function (): void {
+    config([
+        'sales.first_payment_rate_basis_points' => 0,
+        'sales.renewal_rate_basis_points' => 0,
+    ]);
+    $representative = salesManagementRepresentative('BR-NO-RATE');
+    $tenant = salesManagementWorkspace('sales-no-rate-workspace', 'no-rate@example.test');
+    $owner = User::factory()->create(['email' => 'no-rate@example.test']);
+    $lead = app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-NO-RATE');
+
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    expect(config('sales.first_payment_rate_basis_points'))->toBe(0)
+        ->and(SalesCommission::query()->count())->toBe(0)
+        ->and($lead?->fresh()->status)->toBe('converted');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill([
+            'status' => PaymentStatus::Refunded,
+            'refunded_amount_minor' => 20000,
+        ])->save();
+    });
+
+    expect($lead?->fresh()->status)->toBe('qualified');
+});
+
+test('existing workspaces outside the attribution window cannot be assigned to a representative', function (): void {
+    $representative = salesManagementRepresentative('BR-OLD-WORKSPACE');
+    $tenant = salesManagementWorkspace('sales-old-workspace', 'old-workspace@example.test');
+    $tenant->forceFill(['created_at' => now('UTC')->subDays(15)])->save();
+    $owner = User::factory()->create(['email' => 'old-workspace@example.test']);
+
+    expect(app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner))
+        ->toBeNull()
+        ->and(SalesLead::query()->where('tenant_id', $tenant->getKey())->exists())->toBeFalse();
+});
+
+test('sales team can manage leads but only finance can record commission payouts', function (): void {
+    config(['sales.first_payment_rate_basis_points' => 2500]);
+
+    $representative = salesManagementRepresentative('BR-ROLE-SPLIT');
+    $tenant = salesManagementWorkspace('sales-role-split-workspace', 'role-split@example.test');
+    $owner = User::factory()->create(['email' => 'role-split@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-ROLE-SPLIT');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $financeAdmin = salesManagementAdmin('finance_admin');
+
+    $this->actingAs($salesAdmin)
+        ->patch(route('admin.sales.commissions.paid', $commission), [
+            'payout_reference' => 'BANK-SALES-ROLE-001',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($financeAdmin)
+        ->patch(route('admin.sales.commissions.paid', $commission), [
+            'payout_reference' => 'BANK-SALES-ROLE-001',
+        ])
+        ->assertRedirect();
+
+    expect($commission->fresh()->status)->toBe('paid')
+        ->and($commission->fresh()->payout_reference)->toBe('BANK-SALES-ROLE-001');
+});
+
+
+test('refunding an acquisition charge does not undo conversion when another subscription charge remains collected', function (): void {
+    config([
+        'sales.first_payment_rate_basis_points' => 2500,
+        'sales.renewal_rate_basis_points' => 1000,
+    ]);
+
+    $representative = salesManagementRepresentative('BR-RENEWAL-RETAIN');
+    $tenant = salesManagementWorkspace('sales-renewal-retain-workspace', 'renewal-retain@example.test');
+    $owner = User::factory()->create(['email' => 'renewal-retain@example.test']);
+    $lead = app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+
+    $first = salesManagementCharge($tenant, $subscription, 'PAY-SALES-RETAIN-FIRST');
+    salesManagementCollect($first, CarbonImmutable::parse('2026-12-01 10:00:00', 'UTC'));
+    $renewal = salesManagementCharge($tenant, $subscription, 'PAY-SALES-RETAIN-RENEW');
+    salesManagementCollect($renewal, CarbonImmutable::parse('2027-01-01 10:00:00', 'UTC'));
+
+    app(CurrentTenant::class)->run($tenant, function () use ($first): void {
+        $first->forceFill([
+            'status' => PaymentStatus::Refunded,
+            'refunded_amount_minor' => 20000,
+        ])->save();
+    });
+
+    expect($lead?->fresh()->status)->toBe('converted')
+        ->and(SalesCommission::query()->where('payment_id', $first->getKey())->value('status'))->toBe('void')
+        ->and(SalesCommission::query()->where('payment_id', $renewal->getKey())->value('status'))->toBe('pending');
+});
+
+
+test('the approved commission policy defaults to 25 percent acquisition and 10 percent renewals', function (): void {
+    expect(config('sales.first_payment_rate_basis_points'))->toBe(2500)
+        ->and(config('sales.renewal_rate_basis_points'))->toBe(1000)
+        ->and(config('sales.renewal_limit'))->toBe(6)
+        ->and(config('sales.renewal_window_months'))->toBe(6);
+});
+
+test('a trial lead moves to the ended state when its trial subscription expires', function (): void {
+    $representative = salesManagementRepresentative('BR-TRIAL-END');
+    $tenant = salesManagementWorkspace('sales-trial-ended-workspace', 'trial-ended@example.test');
+    $owner = User::factory()->create(['email' => 'trial-ended@example.test']);
+    $lead = app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    $plan = Plan::query()->create([
+        'name' => ['en' => 'Trial', 'ar' => 'تجربة'],
+        'price_minor' => 0,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 14,
+        'is_active' => true,
+    ]);
+
+    $trial = app(CurrentTenant::class)->run($tenant, fn (): Subscription => Subscription::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'plan_id' => $plan->getKey(),
+        'start_at' => CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        'end_at' => CarbonImmutable::parse('2026-12-15 00:00:00', 'UTC'),
+        'status' => SubscriptionStatus::Trial,
+        'payment_status' => PaymentStatus::Pending,
+        'price_minor' => 0,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'included_customer_limit' => 100000,
+        'additional_customer_price_minor' => 0,
+        'pricing_snapshot' => ['trial_days' => 14],
+        'metadata' => [],
+    ]));
+
+    expect($lead?->fresh()->status)->toBe('trial');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($trial): void {
+        $trial->forceFill(['status' => SubscriptionStatus::Expired])->save();
+    });
+
+    expect($lead?->fresh()->status)->toBe('trial_expired');
+});
+
+test('sales admin can promote representatives and team leaders with active members cannot be demoted', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $leader = salesManagementRepresentative('BR-TEAM-LEADER');
+    $member = salesManagementRepresentative('BR-TEAM-MEMBER');
+    $leader->forceFill(['level' => 'team_leader'])->save();
+    $member->forceFill(['manager_id' => $leader->getKey()])->save();
+
+    $this->actingAs($salesAdmin)
+        ->patch(route('admin.sales.representatives.level', $member), [
+            'level' => 'senior',
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('sales_representatives', [
+        'id' => $member->getKey(),
+        'level' => 'senior',
+    ]);
+
+    $this->patch(route('admin.sales.representatives.level', $leader), [
+        'level' => 'senior',
+    ])->assertUnprocessable();
+
+    $this->patch(route('admin.sales.representatives.level', $leader), [
+        'level' => 'team_leader',
+    ])->assertRedirect();
+});
+
+test('sales commission is limited to the first payment and up to six renewals in six months', function (): void {
+    config([
+        'sales.first_payment_rate_basis_points' => 2500,
+        'sales.renewal_rate_basis_points' => 1000,
+    ]);
+
+    $representative = salesManagementRepresentative('BR-RENEWAL-LIMIT');
+    $tenant = salesManagementWorkspace('sales-renewal-limit-workspace', 'renewal-limit@example.test');
+    $owner = User::factory()->create(['email' => 'renewal-limit@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+
+    $charges = [
+        ['PAY-LIMIT-FIRST', '2026-12-04 10:00:00'],
+        ['PAY-LIMIT-RENEW-1', '2026-12-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-2', '2027-01-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-3', '2027-02-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-4', '2027-03-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-5', '2027-04-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-6', '2027-05-10 10:00:00'],
+        ['PAY-LIMIT-RENEW-7', '2027-06-05 10:00:00'],
+    ];
+
+    foreach ($charges as [$reference, $paidAt]) {
+        $payment = salesManagementCharge($tenant, $subscription, $reference);
+        salesManagementCollect($payment, CarbonImmutable::parse($paidAt, 'UTC'));
+    }
+
+    expect(SalesCommission::query()->count())->toBe(7)
+        ->and(SalesCommission::query()->where('commission_type', 'acquisition')->count())->toBe(1)
+        ->and(SalesCommission::query()->where('commission_type', 'renewal')->count())->toBe(6)
+        ->and(SalesCommission::query()->where('payment_id', Payment::withoutGlobalScopes()->where('reference', 'PAY-LIMIT-RENEW-7')->value('id'))->exists())->toBeFalse();
+});
+
+
+test('sales CRM prevents duplicate lead contact details', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $representative = salesManagementRepresentative('BR-DUPLICATE-LEAD');
+
+    $payload = [
+        'representative_id' => $representative->getKey(),
+        'business_name' => 'Cairo Studio',
+        'contact_name' => 'Studio Owner',
+        'email' => 'studio-owner@example.test',
+        'phone' => '01012345678',
+        'business_type' => 'salon',
+        'source' => 'field_visit',
+    ];
+
+    $this->actingAs($salesAdmin)
+        ->from(route('admin.sales.index'))
+        ->post(route('admin.sales.leads.store'), $payload)
+        ->assertRedirect(route('admin.sales.index', ['section' => 'leads']));
+
+    $this->from(route('admin.sales.index'))
+        ->post(route('admin.sales.leads.store'), array_merge($payload, [
+            'business_name' => 'Duplicate Studio Record',
+        ]))
+        ->assertSessionHasErrors('email');
+
+    expect(SalesLead::query()->count())->toBe(1);
+});

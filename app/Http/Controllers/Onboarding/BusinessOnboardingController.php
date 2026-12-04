@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Onboarding;
 
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Sales\Services\CaptureSalesReferral;
 use App\Http\Requests\Onboarding\StoreBusinessRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
@@ -34,6 +35,7 @@ class BusinessOnboardingController
     public function store(
         StoreBusinessRequest $request,
         CreateBusiness $createBusiness,
+        CaptureSalesReferral $captureSalesReferral,
     ): RedirectResponse {
         $businessType = BusinessType::query()
             ->where('is_active', true)
@@ -44,6 +46,13 @@ class BusinessOnboardingController
             $businessType,
             $request->validated(),
         );
+
+        try {
+            $captureSalesReferral->captureFromSession($request, $tenant, $request->user());
+        } catch (\Throwable $exception) {
+            report($exception);
+            $request->session()->forget('bookresa_sales_referral_code');
+        }
 
         $request->session()->put('tenant_id', $tenant->getKey());
 

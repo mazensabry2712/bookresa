@@ -29,6 +29,9 @@
     @if (request()->routeIs('admin.commissions.*'))
         <link rel="stylesheet" href="{{ asset('css/platform-commissions.css') }}?v=20261204-1">
     @endif
+    @if (request()->routeIs('admin.sales.*'))
+        <link rel="stylesheet" href="{{ asset('css/platform-sales.css') }}?v=20261204-1">
+    @endif
 </head>
 <body class="br-shell br-admin-shell antialiased overflow-x-hidden">
     <div class="br-drawer-backdrop lg:hidden" data-bookresa-sidebar-backdrop aria-hidden="true"></div>
@@ -70,6 +73,7 @@
                             ['route' => 'admin.payments.index', 'label' => __('app.payments'), 'permission' => 'finance.view'],
                             ['route' => 'admin.usage.index', 'label' => __('app.usage'), 'permission' => 'finance.view'],
                             ['route' => 'admin.commissions.index', 'label' => __('Booking commissions & settlements'), 'permission' => 'finance.manage'],
+                            ['route' => 'admin.sales.index', 'label' => __('sales.navigation'), 'permission' => 'sales.view'],
                             ['route' => 'admin.reports.index', 'label' => __('app.reports'), 'permission' => 'reports.view'],
                             ['route' => 'admin.support.index', 'label' => __('app.support'), 'permission' => 'support.view'],
                             ['route' => 'admin.settings.index', 'label' => __('app.settings'), 'permission' => 'settings.manage'],
