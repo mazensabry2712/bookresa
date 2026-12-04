@@ -506,5 +506,9 @@
     "Security actions": "إجراءات الأمان",
     "Manage protection": "إدارة الحماية",
     "You can replace your recovery codes if they may have been exposed.": "يمكنك استبدال رموز الاسترداد إذا كنت تشك في احتمال اطلاع شخص آخر عليها.",
-    "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in.": "حسابك محمي بالمصادقة الثنائية. سيُطلب رمز من تطبيق المصادقة بعد كلمة المرور عند تسجيل الدخول."
+    "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in.": "حسابك محمي بالمصادقة الثنائية. سيُطلب رمز من تطبيق المصادقة بعد كلمة المرور عند تسجيل الدخول.",
+    "Account recovery": "استرداد الحساب",
+    "Two-factor authentication QR code": "رمز QR للمصادقة الثنائية",
+    "Why enable two-factor authentication": "لماذا تفعّل المصادقة الثنائية؟",
+    "Unable to copy. Select the codes and copy them manually.": "تعذّر النسخ تلقائيًا. حدّد الرموز وانسخها يدويًا."
 }

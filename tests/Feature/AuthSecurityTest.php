@@ -150,6 +150,9 @@ test('platform administrators can enroll and confirm two factor authentication a
     $this->withSession(['auth.password_confirmed_at' => now()->unix()])
         ->get(route('admin.two-factor.index'))
         ->assertOk()
+        ->assertSee('platform-two-factor.css?v=20261204-1', false)
+        ->assertSee(__('Not enabled'))
+        ->assertSee(__('Why enable two-factor authentication'))
         ->assertSee(__('Enable two-factor authentication'));
 
     $this->post(route('two-factor.enable'))->assertRedirect();

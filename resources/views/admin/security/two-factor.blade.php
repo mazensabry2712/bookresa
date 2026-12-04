@@ -85,7 +85,7 @@
                             <h3 id="recovery-codes-title">{{ __('Recovery codes') }}</h3>
                             <p>{{ __('Save these recovery codes in a secure place. Each code can only be used once.') }}</p>
                         </div>
-                        <span class="br-two-factor-count">{{ count($recoveryCodes) }} {{ __('codes') }}</span>
+                        <span class="br-two-factor-count">{{ count($recoveryCodes) }}</span>
                     </div>
 
                     <div class="br-two-factor-recovery-list" data-bookresa-recovery-codes>
@@ -99,7 +99,7 @@
                                 class="br-two-factor-button br-two-factor-button--secondary"
                                 data-bookresa-copy-recovery-codes
                                 data-copy-success="{{ __('Recovery codes copied') }}"
-                                data-copy-failure="{{ __('Copy failed') }}">
+                                data-copy-failure="{{ __('Unable to copy. Select the codes and copy them manually.') }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <rect x="8" y="8" width="12" height="12" rx="2"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
@@ -260,7 +260,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
                         </svg>
                     </div>
-                    <h3>{{ __('Your account is protected') }}</h3>
+                    <h3>{{ __('Why enable two-factor authentication') }}</h3>
                     <p>{{ __('Use an authenticator app to generate a fresh six-digit code when you sign in.') }}</p>
                     <p class="br-two-factor-footnote">{{ __('Two-factor authentication is available for platform administrator accounts and is not automatically required for every account.') }}</p>
                 </aside>

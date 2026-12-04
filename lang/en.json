@@ -506,5 +506,9 @@
     "Security actions": "Security actions",
     "Manage protection": "Manage protection",
     "You can replace your recovery codes if they may have been exposed.": "You can replace your recovery codes if they may have been exposed.",
-    "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in.": "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in."
+    "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in.": "Your account is protected by two-factor authentication. An authenticator code is required after your password when you sign in.",
+    "Account recovery": "Account recovery",
+    "Two-factor authentication QR code": "Two-factor authentication QR code",
+    "Why enable two-factor authentication": "Why enable two-factor authentication",
+    "Unable to copy. Select the codes and copy them manually.": "Unable to copy. Select the codes and copy them manually."
 }
