@@ -142,12 +142,16 @@ final class ReportController
 
         $platformRevenueTotals = [];
 
-        foreach ([$subscriptionRevenueByCurrency, $usageRevenueByCurrency] as $revenueRows) {
-            foreach ($revenueRows as $row) {
-                $currency = strtoupper((string) $row->currency);
-                $platformRevenueTotals[$currency] = ($platformRevenueTotals[$currency] ?? 0)
-                    + (int) $row->total_minor;
-            }
+        foreach ($subscriptionRevenueByCurrency as $row) {
+            $currency = strtoupper((string) $row->currency);
+            $platformRevenueTotals[$currency] = ($platformRevenueTotals[$currency] ?? 0)
+                + (int) $row->total_minor;
+        }
+
+        foreach ($usageRevenueByCurrency as $row) {
+            $currency = strtoupper((string) $row->currency);
+            $platformRevenueTotals[$currency] = ($platformRevenueTotals[$currency] ?? 0)
+                + (int) $row->total_minor;
         }
 
         $platformRevenueByCurrency = collect($platformRevenueTotals)
