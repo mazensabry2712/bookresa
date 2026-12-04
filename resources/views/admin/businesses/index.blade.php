@@ -119,6 +119,9 @@
                     @php
                         $isArchived = $business->deleted_at !== null;
                         $isActive = $business->status === \App\Domain\Tenant\Enums\TenantStatus::Active;
+                        $workspaceOwner = $business->memberships->first()?->user;
+                        $canImpersonateOwner = $canImpersonateWorkspaces
+                            && $workspaceOwner?->email_verified_at !== null;
                         $statusClass = $isArchived ? 'is-archived' : ($isActive ? 'is-active' : 'is-suspended');
                         $statusLabel = $isArchived ? __('Archived') : ($isActive ? __('Active') : __('Suspended'));
                         $businessTypeName = data_get($business->businessType?->name, app()->getLocale())
@@ -198,7 +201,7 @@
                                     @endif
                                 </div>
 
-                                @if ($canViewCustomerData || $canManageWorkspaceModules || ($canImpersonateWorkspaces && $workspaceOwner) || $canUpdateWorkspaces || $canDeleteWorkspaces)
+                                @if ($canViewCustomerData || $canManageWorkspaceModules || $canImpersonateOwner || $canUpdateWorkspaces || $canDeleteWorkspaces)
                                 <details class="br-businesses-more">
                                     <summary>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -218,7 +221,7 @@
                                                 {{ __('platform.customer_intelligence') }}
                                             </a>
                                         @endif
-                                        @if ($canImpersonateWorkspaces && $workspaceOwner)
+                                        @if ($canImpersonateOwner)
                                             <form method="POST"
                                                   action="{{ route('admin.businesses.impersonate', [$business, $workspaceOwner]) }}"
                                                   onsubmit="return confirm(@js(__('You will enter this workspace as its primary owner. Continue?')))">

@@ -365,7 +365,7 @@ final class PlatformBusinessController
 
         if ($membership === null) {
             $makePrimary = (bool) ($data['is_primary'] ?? false)
-                || ! $tenant->memberships()->withoutGlobalScopes()->where('is_primary', true)->exists();
+                || $tenant->memberships()->withoutGlobalScopes()->where('is_primary', true)->exists() === false;
 
             if ($makePrimary) {
                 $tenant->memberships()

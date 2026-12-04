@@ -122,7 +122,6 @@ test('non platform admin cannot use workspace control mutations', function (): v
         ->assertForbidden();
 });
 
-
 test('platform admin can browse the responsive workspace directory and search business records', function (): void {
     $admin = workspaceControlAdmin();
     $owner = User::factory()->create();
@@ -160,7 +159,6 @@ test('platform admin can browse the responsive workspace directory and search bu
         ->assertSee(__('Restore'))
         ->assertViewHas('businesses', fn ($businesses): bool => $businesses->total() === 1);
 });
-
 
 test('workspace directory hides actions outside the platform administrator permissions', function (): void {
     $admin = workspaceControlAdmin();
