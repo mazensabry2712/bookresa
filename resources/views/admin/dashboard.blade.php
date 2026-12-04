@@ -33,7 +33,7 @@
                     <h2 class="mt-4 text-3xl font-black tracking-tight sm:text-4xl">{{ __('Your platform. One control center.') }}</h2>
                     <p class="mt-3 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">{{ __('A unified view of workspaces, subscriptions, bookings, customer activity, finance, settlements and platform operations.') }}</p>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="br-admin-actions flex flex-wrap gap-2">
                     @if ($canCreateWorkspaces)
                         <a href="{{ route('admin.businesses.create') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-slate-100">{{ __('Create workspace') }}</a>
                     @endif
@@ -182,7 +182,7 @@
                     <p class="mt-1 text-xs text-slate-500">{{ __('Money is intentionally kept separate by currency.') }}</p>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm">
+                    <table class="br-data-table min-w-full text-sm">
                         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-950/60">
                             <tr><th class="px-5 py-3 text-start">{{ __('Currency') }}</th><th class="px-5 py-3 text-start">{{ __('Bookings') }}</th><th class="px-5 py-3 text-start">{{ __('Eligible') }}</th><th class="px-5 py-3 text-end">{{ __('Saved commission cap') }}</th></tr>
                         </thead>

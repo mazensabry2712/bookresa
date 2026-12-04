@@ -83,7 +83,7 @@ test('platform admin can view plan listing', function (): void {
     $this->actingAs($user)->get(route('admin.plans.index'))->assertOk()->assertSee('Starter');
 });
 
-test('system trial plan is hidden from platform pricing controls and cannot be edited', function (): void {
+test('system trial plan is clearly shown as read only and cannot be edited', function (): void {
     $user = platformAdminUser();
     $trialPlan = Plan::query()
         ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
@@ -92,7 +92,9 @@ test('system trial plan is hidden from platform pricing controls and cannot be e
     $this->actingAs($user)
         ->get(route('admin.plans.index'))
         ->assertOk()
-        ->assertDontSee('14-Day Free Trial');
+        ->assertSee('14-Day Free Trial')
+        ->assertSee('System managed')
+        ->assertDontSee(route('admin.plans.edit', $trialPlan));
 
     $this->actingAs($user)
         ->get(route('admin.plans.edit', $trialPlan))

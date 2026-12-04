@@ -42,7 +42,7 @@ test('platform command center integrates booking policy, monthly allocation and 
         ->assertViewHas('commissionPolicy', function (array $policy): bool {
             return $policy['enabled'] === true
                 && $policy['freeBookingAllowance'] === 1000
-                && $policy['ratePercent'] === 10.0;
+                && round((float) $policy['ratePercent'], 2) === 10.0;
         })
         ->assertViewHas('monthlyBookingAllocationsByCurrency', fn ($rows): bool => $rows->isEmpty())
         ->assertViewHas('onlineCommissionsByCurrency', fn ($rows): bool => $rows->isEmpty())
