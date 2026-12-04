@@ -4,15 +4,15 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
+use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Sales\Models\SalesCommission;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Sales\Services\CaptureSalesReferral;
 use App\Domain\Sales\Services\RecordSalesCommission;
-use App\Domain\Business\Models\BusinessProfile;
-use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -342,7 +342,6 @@ test('trial and non subscription payments never create sales commission', functi
         ->and(SalesCommission::query()->count())->toBe(0);
 });
 
-
 test('zero commission rates pause accrual while collected subscription payments still convert the lead', function (): void {
     config([
         'sales.first_payment_rate_basis_points' => 0,
@@ -424,7 +423,6 @@ test('sales team can manage leads but only finance can record commission payouts
         ->assertDontSee('Sales Test Clinic');
 });
 
-
 test('refunding an acquisition charge does not undo conversion when another subscription charge remains collected', function (): void {
     config([
         'sales.first_payment_rate_basis_points' => 2500,
@@ -453,7 +451,6 @@ test('refunding an acquisition charge does not undo conversion when another subs
         ->and(SalesCommission::query()->where('payment_id', $first->getKey())->value('status'))->toBe('void')
         ->and(SalesCommission::query()->where('payment_id', $renewal->getKey())->value('status'))->toBe('pending');
 });
-
 
 test('the approved commission policy defaults to 25 percent acquisition and 10 percent renewals', function (): void {
     expect(config('sales.first_payment_rate_basis_points'))->toBe(2500)
@@ -564,7 +561,6 @@ test('sales commission is limited to the first payment and up to six renewals in
         ->and(SalesCommission::query()->where('commission_type', 'renewal')->count())->toBe(6)
         ->and(SalesCommission::query()->where('payment_id', Payment::withoutGlobalScopes()->where('reference', 'PAY-LIMIT-RENEW-7')->value('id'))->exists())->toBeFalse();
 });
-
 
 test('sales CRM prevents duplicate lead contact details', function (): void {
     $salesAdmin = salesManagementAdmin('sales_admin');
