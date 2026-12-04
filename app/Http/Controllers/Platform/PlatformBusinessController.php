@@ -44,7 +44,12 @@ final class PlatformBusinessController
             ->with([
                 'profile' => fn ($query) => $query->withoutGlobalScopes(),
                 'businessType',
-                ])
+                'memberships' => fn ($query) => $query
+                    ->withoutGlobalScopes()
+                    ->where('is_primary', true)
+                    ->where('status', MembershipStatus::Active)
+                    ->with('user'),
+            ])
             ->withCount([
                 'memberships' => fn ($query) => $query->withoutGlobalScopes(),
                 'services' => fn ($query) => $query->withoutGlobalScopes(),

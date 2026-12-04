@@ -8,6 +8,13 @@
         $archivedView = request()->boolean('archived');
         $searchTerm = trim((string) request('search'));
         $searchQuery = $searchTerm !== '' ? ['search' => $searchTerm] : [];
+        $platformAdmin = auth()->user()?->platformAdmin;
+        $canCreateWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.create') === true;
+        $canUpdateWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.update') === true;
+        $canDeleteWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.delete') === true;
+        $canViewCustomerData = $platformAdmin?->hasPlatformPermission('customers.view') === true;
+        $canManageWorkspaceModules = $platformAdmin?->hasPlatformPermission('workspaces.modules') === true;
+        $canImpersonateWorkspaces = $platformAdmin?->hasPlatformPermission('workspaces.impersonate') === true;
         $workspaceName = static fn ($business): string => (string) (
             data_get($business->profile?->name, app()->getLocale())
             ?: $business->slug
@@ -36,12 +43,14 @@
                     <span class="br-businesses-total__number">{{ number_format($businesses->total()) }}</span>
                     <span class="br-businesses-total__label">{{ __('Workspaces in this view') }}</span>
                 </div>
-                <a href="{{ route('admin.businesses.create') }}" class="br-businesses-primary-action">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                        <path stroke-linecap="round" d="M12 5v14M5 12h14"/>
-                    </svg>
-                    <span>{{ __('platform.create_workspace') }}</span>
-                </a>
+                @if ($canCreateWorkspaces)
+                    <a href="{{ route('admin.businesses.create') }}" class="br-businesses-primary-action">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <path stroke-linecap="round" d="M12 5v14M5 12h14"/>
+                        </svg>
+                        <span>{{ __('platform.create_workspace') }}</span>
+                    </a>
+                @endif
             </div>
         </section>
 
@@ -158,16 +167,18 @@
 
                         <div class="br-businesses-card__actions">
                             @if ($isArchived)
-                                <form method="POST" action="{{ route('admin.businesses.restore', $business->id) }}" class="br-businesses-restore-form">
-                                    @csrf
-                                    <button type="submit" class="br-businesses-button br-businesses-button--restore">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12a8.25 8.25 0 1 0 2.42-5.83L3.75 8.5m0-4.75V8.5H8.5"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5v4.75l3 1.75"/>
-                                        </svg>
-                                        {{ __('Restore') }}
-                                    </button>
-                                </form>
+                                @if ($canUpdateWorkspaces)
+                                    <form method="POST" action="{{ route('admin.businesses.restore', $business->id) }}" class="br-businesses-restore-form">
+                                        @csrf
+                                        <button type="submit" class="br-businesses-button br-businesses-button--restore">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12a8.25 8.25 0 1 0 2.42-5.83L3.75 8.5m0-4.75V8.5H8.5"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5v4.75l3 1.75"/>
+                                            </svg>
+                                            {{ __('Restore') }}
+                                        </button>
+                                    </form>
+                                @endif
                             @else
                                 <div class="br-businesses-card__primary-actions">
                                     <a href="{{ route('admin.businesses.show', $business) }}" class="br-businesses-button br-businesses-button--primary">
@@ -177,14 +188,17 @@
                                         </svg>
                                         {{ __('app.workspace_overview') }}
                                     </a>
-                                    <a href="{{ route('admin.businesses.edit', $business) }}" class="br-businesses-button br-businesses-button--secondary">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="m14.5 5.5 4 4M4 20l4.25-.8L19 8.45a2.12 2.12 0 0 0-3-3L5.25 16.2 4 20Z"/>
-                                        </svg>
-                                        {{ __('Edit') }}
-                                    </a>
+                                    @if ($canUpdateWorkspaces)
+                                        <a href="{{ route('admin.businesses.edit', $business) }}" class="br-businesses-button br-businesses-button--secondary">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="m14.5 5.5 4 4M4 20l4.25-.8L19 8.45a2.12 2.12 0 0 0-3-3L5.25 16.2 4 20Z"/>
+                                            </svg>
+                                            {{ __('Edit') }}
+                                        </a>
+                                    @endif
                                 </div>
 
+                                @if ($canViewCustomerData || $canManageWorkspaceModules || ($canImpersonateWorkspaces && $workspaceOwner) || $canUpdateWorkspaces || $canDeleteWorkspaces)
                                 <details class="br-businesses-more">
                                     <summary>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -199,31 +213,45 @@
                                     </summary>
 
                                     <div class="br-businesses-more__items">
-                                        <a href="{{ route('admin.customers.index', ['tenant_id' => $business->id]) }}">
-                                            {{ __('platform.customer_intelligence') }}
-                                        </a>
-                                        <a href="{{ route('dashboard', ['tenant' => $business->slug]) }}">
-                                            {{ __('app.open_workspace') }}
-                                        </a>
-                                        <a href="{{ route('admin.businesses.modules.index', $business) }}">
-                                            {{ __('Modules') }}
-                                        </a>
-                                        <form method="POST" action="{{ route('admin.businesses.toggle-status', $business) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="{{ $isActive ? 'is-warning' : 'is-positive' }}">
-                                                {{ $isActive ? __('Suspend') : __('Activate') }}
-                                            </button>
-                                        </form>
-                                        <form method="POST"
-                                              action="{{ route('admin.businesses.destroy', $business) }}"
-                                              onsubmit="return confirm(@js(__('platform.delete_workspace_confirm')))">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="is-danger">{{ __('Archive workspace') }}</button>
-                                        </form>
+                                        @if ($canViewCustomerData)
+                                            <a href="{{ route('admin.customers.index', ['tenant_id' => $business->id]) }}">
+                                                {{ __('platform.customer_intelligence') }}
+                                            </a>
+                                        @endif
+                                        @if ($canImpersonateWorkspaces && $workspaceOwner)
+                                            <form method="POST"
+                                                  action="{{ route('admin.businesses.impersonate', [$business, $workspaceOwner]) }}"
+                                                  onsubmit="return confirm(@js(__('You will enter this workspace as its primary owner. Continue?')))">
+                                                @csrf
+                                                <button type="submit">{{ __('app.open_workspace') }}</button>
+                                            </form>
+                                        @endif
+                                        @if ($canManageWorkspaceModules)
+                                            <a href="{{ route('admin.businesses.modules.index', $business) }}">
+                                                {{ __('Modules') }}
+                                            </a>
+                                        @endif
+                                        @if ($canUpdateWorkspaces)
+                                            <form method="POST" action="{{ route('admin.businesses.toggle-status', $business) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="{{ $isActive ? 'is-warning' : 'is-positive' }}">
+                                                    {{ $isActive ? __('Suspend') : __('Activate') }}
+                                                </button>
+                                            </form>
+                                        @endif
+                                        @if ($canDeleteWorkspaces)
+                                            <form method="POST"
+                                                  action="{{ route('admin.businesses.destroy', $business) }}"
+                                                  onsubmit="return confirm(@js(__('platform.delete_workspace_confirm')))">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="is-danger">{{ __('Archive workspace') }}</button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </details>
+                                @endif
                             @endif
                         </div>
                     </article>
@@ -253,7 +281,7 @@
                     <a href="{{ route('admin.businesses.index', $archivedView ? ['archived' => 1] : []) }}" class="br-businesses-empty__link">
                         {{ __('Clear filters') }}
                     </a>
-                @elseif (! $archivedView)
+                @elseif (! $archivedView && $canCreateWorkspaces)
                     <a href="{{ route('admin.businesses.create') }}" class="br-businesses-empty__link">
                         {{ __('platform.create_workspace') }}
                     </a>

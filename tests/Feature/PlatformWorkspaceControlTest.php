@@ -160,3 +160,31 @@ test('platform admin can browse the responsive workspace directory and search bu
         ->assertSee(__('Restore'))
         ->assertViewHas('businesses', fn ($businesses): bool => $businesses->total() === 1);
 });
+
+
+test('workspace directory hides actions outside the platform administrator permissions', function (): void {
+    $admin = workspaceControlAdmin();
+    $admin->platformAdmin()->update(['role' => 'finance_admin']);
+    $owner = User::factory()->create();
+
+    $tenant = app(CreateBusiness::class)->handle(
+        $owner,
+        BusinessType::query()->where('slug', 'clinic')->firstOrFail(),
+        [
+            'name' => 'Finance Directory Clinic',
+            'slug' => 'finance-directory-clinic',
+        ],
+    );
+
+    $this->actingAs($admin)
+        ->get(route('admin.businesses.index'))
+        ->assertOk()
+        ->assertSee(route('admin.businesses.show', $tenant), false)
+        ->assertDontSee(route('admin.businesses.create'), false)
+        ->assertDontSee(route('admin.businesses.edit', $tenant), false)
+        ->assertDontSee(route('admin.businesses.modules.index', $tenant), false)
+        ->assertDontSee(route('admin.customers.index', ['tenant_id' => $tenant->id]), false)
+        ->assertDontSee(route('admin.businesses.impersonate', [$tenant, $owner]), false)
+        ->assertDontSee(route('admin.businesses.toggle-status', $tenant), false)
+        ->assertDontSee(route('admin.businesses.destroy', $tenant), false);
+});
