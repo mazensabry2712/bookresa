@@ -256,9 +256,7 @@ final class PlatformFinanceController
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($matches) use ($search): void {
                     if (ctype_digit($search)) {
-                        $matches
-                            ->where('id', (int) $search)
-                            ->orWhere('subscription_id', (int) $search);
+                        $matches->where('id', (int) $search);
                     }
 
                     $matches
