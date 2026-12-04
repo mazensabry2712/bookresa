@@ -274,6 +274,7 @@
                 <label class="br-sales-field">
                     <span>{{ __('sales.phone') }}</span>
                     <input name="phone" type="tel" maxlength="40" value="{{ old('phone') }}">
+                    @error('phone') <small>{{ $message }}</small> @enderror
                 </label>
                 <label class="br-sales-field">
                     <span>{{ __('sales.business_type') }}</span>
