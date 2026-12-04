@@ -560,5 +560,9 @@
     "Disable platform access": "تعطيل صلاحية المنصة",
     "Grant platform access": "منح صلاحية المنصة",
     "No users match this search or filter.": "لا يوجد مستخدمون يطابقون البحث أو التصفية المحددة.",
-    "Your own platform admin access is protected": "صلاحية إشرافك على المنصة محمية ولا يمكن تعطيلها من حسابك الحالي"
+    "Your own platform admin access is protected": "صلاحية إشرافك على المنصة محمية ولا يمكن تعطيلها من حسابك الحالي",
+    "Platform control": "إدارة المنصة",
+    "User account overview": "نظرة عامة على حسابات المستخدمين",
+    "Platform role": "دور المنصة",
+    "Owner": "المالك"
 }
