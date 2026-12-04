@@ -79,8 +79,11 @@ final class CaptureSalesReferral
 
     public function captureFromSession(Request $request, Tenant $tenant, User $user): void
     {
-        $code = $request->cookie(self::REFERRAL_COOKIE_NAME)
-            ?? $request->session()->get(self::REFERRAL_SESSION_KEY);
+        $code = $request->cookie(self::REFERRAL_COOKIE_NAME);
+
+        if (!is_string($code) || trim($code) === '') {
+            $code = $request->session()->get(self::REFERRAL_SESSION_KEY);
+        }
 
         if (!is_string($code) || trim($code) === '') {
             return;

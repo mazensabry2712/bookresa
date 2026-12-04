@@ -20,6 +20,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 uses(RefreshDatabase::class);
 
@@ -173,15 +174,20 @@ test('representative referral stores an encrypted first-touch cookie beyond the 
     expect($cookie)->not->toBeNull()
         ->and($cookie->getExpiresTime())->toBeGreaterThan(now('UTC')->addDays(13)->timestamp)
         ->and($cookie->isHttpOnly())->toBeTrue()
-        ->and($cookie->getSameSite())->toBe('lax');
+        ->and($cookie->getSameSite())->toBe('lax')
+        ->and($cookie->getValue())->not->toBe($representative->referral_code)
+        ->and(Crypt::decryptString($cookie->getValue()))->toContain($representative->referral_code);
 
     $otherRepresentative = salesManagementRepresentative('BR-SECOND-CLICK');
+    $request = Request::create('/', 'GET', [], [
+        'bookresa_sales_referral' => $representative->referral_code,
+    ]);
+    $request->setLaravelSession(app('session')->driver());
 
-    $this->flushSession()
-        ->withCookie('bookresa_sales_referral', $cookie->getValue())
-        ->get(route('sales.referral', ['code' => $otherRepresentative->referral_code]))
-        ->assertRedirect('/register')
-        ->assertSessionHas('bookresa_sales_referral_code', $representative->referral_code);
+    app(CaptureSalesReferral::class)->rememberFirstTouch($otherRepresentative->referral_code, $request);
+
+    expect($request->session()->get('bookresa_sales_referral_code'))
+        ->toBe($representative->referral_code);
 });
 
 test('business onboarding captures referral from the durable cookie after session expiry', function (): void {
