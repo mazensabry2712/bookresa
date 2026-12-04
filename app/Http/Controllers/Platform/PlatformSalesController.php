@@ -100,16 +100,19 @@ final class PlatformSalesController
             ])
             ->when($canManageSales, fn ($query) => $query->with('lead'))
             ->when($commissionStatus !== '', fn ($query) => $query->where('status', $commissionStatus))
-            ->when($commissionSearch !== '', function ($query) use ($commissionSearch): void {
+            ->when($commissionSearch !== '', function ($query) use ($commissionSearch, $canManageSales): void {
                 $like = '%'.$commissionSearch.'%';
-                $query->where(function ($matches) use ($like): void {
+                $query->where(function ($matches) use ($like, $canManageSales): void {
                     $matches
                         ->where('currency', 'like', $like)
                         ->orWhere('commission_type', 'like', $like)
                         ->orWhere('payout_reference', 'like', $like)
                         ->orWhereHas('representative', fn ($rep) => $rep->where('name', 'like', $like))
-                        ->orWhereHas('lead', fn ($lead) => $lead->where('business_name', 'like', $like))
                         ->orWhereHas('payment', fn ($payment) => $payment->where('reference', 'like', $like));
+
+                    if ($canManageSales) {
+                        $matches->orWhereHas('lead', fn ($lead) => $lead->where('business_name', 'like', $like));
+                    }
                 });
             })
             ->latest('earned_at')
@@ -489,7 +492,7 @@ final class PlatformSalesController
         $leadEmail = Str::lower(trim((string) $lead->email));
 
         if ($leadEmail !== '') {
-            $profileEmail = Str::lower(trim((string) ($profile?->email ?? '')));
+            $profileEmail = Str::lower(trim((string) ($profile->email ?? '')));
 
             if ($profileEmail === $leadEmail) {
                 return true;
@@ -501,7 +504,7 @@ final class PlatformSalesController
         }
 
         $leadPhone = $this->normalizeSalesPhone((string) $lead->phone);
-        $profilePhone = $this->normalizeSalesPhone((string) ($profile?->phone ?? ''));
+        $profilePhone = $this->normalizeSalesPhone((string) ($profile->phone ?? ''));
 
         return $leadPhone !== '' && $profilePhone !== '' && $leadPhone === $profilePhone;
     }
