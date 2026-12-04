@@ -17,6 +17,21 @@ final class TenantModuleAccess
     public function allows(string $moduleKey): bool
     {
         $tenantId = $this->currentTenant->idOrFail();
+        $tenant = $this->currentTenant->get();
+
+        if ((bool) data_get($tenant?->settings, 'demo.enabled', false)) {
+            $demoModule = Module::query()
+                ->where('key', $moduleKey)
+                ->where('is_active', true)
+                ->first();
+
+            return $demoModule !== null && TenantModule::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('module_id', $demoModule->getKey())
+                ->where('enabled', true)
+                ->exists();
+        }
+
         $module = Module::query()
             ->where('key', $moduleKey)
             ->first();
@@ -88,6 +103,7 @@ final class TenantModuleAccess
 
         if (
             $tenant === null
+            || (bool) data_get($tenant->settings, 'demo.enabled', false)
             || !(bool) data_get($tenant->settings, 'onboarding.completed', false)
         ) {
             return false;

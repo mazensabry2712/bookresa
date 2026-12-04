@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
@@ -48,6 +49,10 @@ test('it provisions a separate public demo workspace with sample data and a read
 
     $originalPasswordHash = $viewer->password;
 
+    $subscriptionCount = Subscription::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->count();
+
     $counts = app(CurrentTenant::class)->run($tenant, fn (): array => [
         'services' => Service::query()->count(),
         'staff' => StaffProfile::query()->count(),
@@ -61,6 +66,7 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->and(data_get($tenant->settings, 'onboarding.completed'))->toBeTrue()
         ->and($profile->timezone)->toBe('Africa/Cairo')
         ->and($profile->locale)->toBe('ar')
+        ->and($subscriptionCount)->toBe(0)
         ->and($counts['services'])->toBe(5)
         ->and($counts['staff'])->toBe(2)
         ->and($counts['customers'])->toBe(4)
