@@ -161,6 +161,22 @@ test('sales admin can access the sales workspace while read only platform users 
         ->assertForbidden();
 });
 
+test('sales referral copy controls support clipboard fallback and accessible feedback', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    salesManagementRepresentative('BR-COPY-LINK');
+
+    $this->withoutVite()
+        ->actingAs($salesAdmin)
+        ->get(route('admin.sales.index'))
+        ->assertOk()
+        ->assertSee('data-copy-success-text', false)
+        ->assertSee('data-copy-failure-text', false)
+        ->assertSee('aria-live="polite"', false)
+        ->assertSee("document.execCommand('copy')", false)
+        ->assertSee(__('sales.copied'))
+        ->assertSee(__('sales.copy_failed'));
+});
+
 test('representative referral stores an encrypted first-touch cookie beyond the default session lifetime', function (): void {
     $representative = salesManagementRepresentative('BR-FIRST-CLICK');
 
@@ -706,6 +722,13 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
             'business_name' => 'Duplicate Studio Record',
         ]))
         ->assertSessionHasErrors('email');
+
+    $this->from(route('admin.sales.index'))
+        ->post(route('admin.sales.leads.store'), array_merge($payload, [
+            'business_name' => 'Phone Duplicate Studio',
+            'email' => 'different-owner@example.test',
+        ]))
+        ->assertSessionHasErrors('phone');
 
     expect(SalesLead::query()->count())->toBe(1);
 });

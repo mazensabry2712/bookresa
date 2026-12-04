@@ -209,7 +209,7 @@
                             <td>
                                 <div class="br-sales-referral">
                                     <code>{{ $representative->referral_code }}</code>
-                                    <button type="button" class="br-sales-copy" data-copy="{{ url('/r/'.$representative->referral_code) }}">{{ __('sales.copy_link') }}</button>
+                                    <button type="button" class="br-sales-copy" data-copy="{{ url('/r/'.$representative->referral_code) }}" data-copy-success-text="{{ __('sales.copied') }}" data-copy-failure-text="{{ __('sales.copy_failed') }}" aria-live="polite">{{ __('sales.copy_link') }}</button>
                                 </div>
                             </td>
                             <td>{{ number_format($representative->leads_count) }}</td>
@@ -504,19 +504,66 @@
 </div>
 
 <script>
-    document.querySelectorAll('[data-copy]').forEach((button) => {
-        button.addEventListener('click', async () => {
-            const value = button.getAttribute('data-copy');
-            if (!value || !navigator.clipboard) return;
-            try {
-                await navigator.clipboard.writeText(value);
-                const previous = button.textContent;
-                button.textContent = @json(__('sales.copied'));
-                window.setTimeout(() => { button.textContent = previous; }, 1600);
-            } catch (error) {
-                button.textContent = value;
+    const salesCopyButtons = document.querySelectorAll('[data-copy]');
+
+    if (salesCopyButtons.length > 0) {
+        const copySalesReferralLink = async (value) => {
+            if (navigator.clipboard?.writeText && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(value);
+
+                    return true;
+                } catch {}
             }
+
+            const fallback = document.createElement('textarea');
+            fallback.value = value;
+            fallback.setAttribute('readonly', '');
+            fallback.setAttribute('aria-hidden', 'true');
+            fallback.style.position = 'fixed';
+            fallback.style.insetInlineStart = '-9999px';
+            fallback.style.top = '0';
+            document.body.append(fallback);
+            fallback.select();
+            fallback.setSelectionRange(0, fallback.value.length);
+
+            try {
+                return document.execCommand('copy');
+            } catch {
+                return false;
+            } finally {
+                fallback.remove();
+            }
+        };
+
+        document.addEventListener('click', async (event) => {
+            const target = event.target;
+            const button = target instanceof Element ? target.closest('[data-copy]') : null;
+
+            if (!(button instanceof HTMLButtonElement) || button.getAttribute('aria-busy') === 'true') {
+                return;
+            }
+
+            const value = button.dataset.copy;
+
+            if (!value) {
+                return;
+            }
+
+            const previous = button.textContent ?? '';
+            button.setAttribute('aria-busy', 'true');
+
+            const copied = await copySalesReferralLink(value);
+
+            button.removeAttribute('aria-busy');
+            button.textContent = copied
+                ? button.dataset.copySuccessText ?? previous
+                : button.dataset.copyFailureText ?? previous;
+
+            window.setTimeout(() => {
+                button.textContent = previous;
+            }, 1600);
         });
-    });
+    }
 </script>
 @endsection

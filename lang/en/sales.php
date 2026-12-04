@@ -33,6 +33,7 @@ return [
     'referral_link' => 'Referral link',
     'copy_link' => 'Copy link',
     'copied' => 'Copied',
+    'copy_failed' => 'Could not copy. Please try again.',
     'active' => 'Active',
     'inactive' => 'Inactive',
     'activate' => 'Activate',

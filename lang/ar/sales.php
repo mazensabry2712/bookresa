@@ -33,6 +33,7 @@ return [
     'referral_link' => 'رابط الإحالة',
     'copy_link' => 'نسخ الرابط',
     'copied' => 'تم النسخ',
+    'copy_failed' => 'تعذر النسخ. حاول مرة أخرى.',
     'active' => 'نشط',
     'inactive' => 'موقوف',
     'activate' => 'تفعيل',

@@ -294,24 +294,18 @@ final class PlatformSalesController
             ? trim((string) $validated['phone'])
             : null;
 
-        if ($email !== null || $phone !== null) {
-            $duplicateLeadExists = SalesLead::query()
-                ->where(function ($query) use ($email, $phone): void {
-                    if ($email !== null) {
-                        $query->orWhereRaw('LOWER(email) = ?', [$email]);
-                    }
+        $duplicateContactErrors = [];
 
-                    if ($phone !== null) {
-                        $query->orWhere('phone', $phone);
-                    }
-                })
-                ->exists();
+        if ($email !== null && SalesLead::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            $duplicateContactErrors['email'] = __('sales.duplicate_lead');
+        }
 
-            if ($duplicateLeadExists) {
-                throw ValidationException::withMessages([
-                    'email' => __('sales.duplicate_lead'),
-                ]);
-            }
+        if ($phone !== null && SalesLead::query()->where('phone', $phone)->exists()) {
+            $duplicateContactErrors['phone'] = __('sales.duplicate_lead');
+        }
+
+        if ($duplicateContactErrors !== []) {
+            throw ValidationException::withMessages($duplicateContactErrors);
         }
 
         $lead = SalesLead::query()->create([
