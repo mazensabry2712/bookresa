@@ -488,7 +488,7 @@ Route::middleware(['auth', 'verified', 'platform'])
         $request->only('locale', 'search', 'status', 'page'),
     ))
     ->name('admin.public-subscriptions-alias');
- 
+
 Route::middleware(['auth', 'verified', 'platform'])
     ->get('/public/admin/payments', fn (Request $request): RedirectResponse => redirect()->route(
         'admin.payments.index',

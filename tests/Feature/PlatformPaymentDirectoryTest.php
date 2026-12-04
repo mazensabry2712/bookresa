@@ -67,7 +67,7 @@ function platformPaymentsRecord(
     ): Payment {
         return Payment::query()->create([
             'payable_type' => $subscription
-                ? (new Subscription())->getMorphClass()
+                ? (new Subscription)->getMorphClass()
                 : 'App\\Domain\\Booking\\Models\\Booking',
             'payable_id' => 1,
             'reference' => $reference,
