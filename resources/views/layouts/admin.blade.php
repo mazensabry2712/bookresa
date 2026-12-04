@@ -23,6 +23,9 @@
     @if (request()->routeIs('admin.payments.*'))
         <link rel="stylesheet" href="{{ asset('css/platform-payments.css') }}?v=20261204-1">
     @endif
+    @if (request()->routeIs('admin.usage.index'))
+        <link rel="stylesheet" href="{{ asset('css/platform-usage.css') }}?v=20261204-1">
+    @endif
 </head>
 <body class="br-shell br-admin-shell antialiased overflow-x-hidden">
     <div class="br-drawer-backdrop lg:hidden" data-bookresa-sidebar-backdrop aria-hidden="true"></div>

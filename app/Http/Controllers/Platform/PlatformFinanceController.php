@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Enums\UsagePeriodStatus;
 use App\Domain\Billing\Models\UsagePeriod;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -230,15 +231,82 @@ final class PlatformFinanceController
 
     public function usage(Request $request): View
     {
-        $status = trim((string) $request->input('status'));
+        $status = trim((string) $request->query('status', ''));
+
+        if ($status !== '' && UsagePeriodStatus::tryFrom($status) === null) {
+            $status = '';
+        }
+
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $usagePeriodQuery = UsagePeriod::withoutGlobalScopes();
+
+        $statusCounts = (clone $usagePeriodQuery)
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $usagePeriods = $usagePeriodQuery
+            ->with([
+                'tenant' => fn ($query) => $query->withTrashed(),
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+                'subscription' => fn ($query) => $query->withoutGlobalScopes(),
+                'subscription.plan',
+            ])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($matches) use ($search): void {
+                    if (ctype_digit($search)) {
+                        $matches
+                            ->where('id', (int) $search)
+                            ->orWhere('subscription_id', (int) $search);
+                    }
+
+                    $matches
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($search): void {
+                            $tenantQuery->withTrashed()
+                                ->where(function ($tenantMatches) use ($search): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', '%'.$search.'%')
+                                        ->orWhereHas('profile', function ($profileQuery) use ($search): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($search): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', '%'.$search.'%')
+                                                        ->orWhere('name->ar', 'like', '%'.$search.'%')
+                                                        ->orWhere('email', 'like', '%'.$search.'%')
+                                                        ->orWhere('phone', 'like', '%'.$search.'%');
+                                                });
+                                        });
+                                });
+                        })
+                        ->orWhereHas('subscription', function ($subscriptionQuery) use ($search): void {
+                            $subscriptionQuery->withoutGlobalScopes()
+                                ->whereHas('plan', function ($planQuery) use ($search): void {
+                                    $planQuery->where('name->en', 'like', '%'.$search.'%')
+                                        ->orWhere('name->ar', 'like', '%'.$search.'%');
+                                });
+                        });
+                });
+            })
+            ->orderByDesc('period_end')
+            ->orderByDesc('id')
+            ->paginate(12)
+            ->withQueryString();
 
         return view('admin.usage.index', [
-            'usagePeriods' => UsagePeriod::withoutGlobalScopes()
-                ->with(['tenant.profile', 'subscription.plan'])
-                ->when($status !== '', fn ($query) => $query->where('status', $status))
-                ->latest('id')
-                ->paginate(20)
-                ->withQueryString(),
+            'usagePeriods' => $usagePeriods,
+            'search' => $search,
+            'activeStatus' => $status,
+            'stats' => [
+                'total' => (int) $statusCounts->sum(),
+                'open' => (int) $statusCounts->get(UsagePeriodStatus::Open->value, 0),
+                'invoiced' => (int) $statusCounts->get(UsagePeriodStatus::Invoiced->value, 0),
+                'paid' => (int) $statusCounts->get(UsagePeriodStatus::Paid->value, 0),
+                'void' => (int) $statusCounts->get(UsagePeriodStatus::Void->value, 0),
+                'aboveLimit' => (int) (clone $usagePeriodQuery)
+                    ->where('additional_customer_count', '>', 0)
+                    ->count(),
+            ],
         ]);
     }
 }
