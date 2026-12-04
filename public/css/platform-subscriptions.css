@@ -976,7 +976,7 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .br-subscriptions-search__select {
+    .br-subscriptions-select {
         flex-basis: 100%;
     }
 

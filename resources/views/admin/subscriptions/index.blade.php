@@ -78,7 +78,7 @@
                         <option value="">{{ __('All statuses') }}</option>
                         @foreach (\App\Domain\Billing\Enums\SubscriptionStatus::cases() as $statusOption)
                             <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>
-                                {{ __(str($statusOption->value)->headline()) }}
+                                {{ __(str($statusOption->value)->headline()->toString()) }}
                             </option>
                         @endforeach
                     </select>
@@ -175,8 +175,8 @@
                                 </div>
                             </div>
                             <div class="br-subscriptions-badges">
-                                <span class="br-subscriptions-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()) }}</span>
-                                <span class="br-subscriptions-badge {{ $paymentClass }}">{{ __(str($paymentValue)->headline()) }}</span>
+                                <span class="br-subscriptions-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
+                                <span class="br-subscriptions-badge {{ $paymentClass }}">{{ __(str($paymentValue)->headline()->toString()) }}</span>
                             </div>
                         </div>
 
@@ -233,7 +233,7 @@
                             @elseif (! $canManageSubscriptions && $canToggleStatus)
                                 <span class="br-subscriptions-action-hint">{{ __('Read only') }}</span>
                             @else
-                                <span class="br-subscriptions-action-hint">{{ __(str($statusValue)->headline()) }}</span>
+                                <span class="br-subscriptions-action-hint">{{ __(str($statusValue)->headline()->toString()) }}</span>
                             @endif
                         </div>
                     </article>
