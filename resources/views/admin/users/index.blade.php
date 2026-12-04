@@ -209,7 +209,9 @@
                     </a>
 
                     @if ($canManagePlatformAdmins)
-                        @if (! $user->platformAdmin?->is_active && ! $user->email_verified_at)
+                        @if ($user->platformAdmin?->is_active && (int) $user->getKey() === (int) auth()->id())
+                            <span class="br-users-action-note">{{ __('Your own platform admin access is protected') }}</span>
+                        @elseif (! $user->platformAdmin?->is_active && ! $user->email_verified_at)
                             <span class="br-users-action-note">{{ __('Verify email before granting platform access') }}</span>
                         @else
                             <form method="POST" action="{{ route('admin.users.platform-admin-toggle', $user) }}">

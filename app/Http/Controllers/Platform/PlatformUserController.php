@@ -63,14 +63,18 @@ final class PlatformUserController
         ];
 
         $platformAdmin = $request->user()?->platformAdmin;
+        $canManageUsers = $platformAdmin instanceof PlatformAdmin
+            && $platformAdmin->hasPlatformPermission('users.manage');
+        $canManagePlatformAdmins = $platformAdmin instanceof PlatformAdmin
+            && $platformAdmin->role === 'super_admin'
+            && $platformAdmin->hasPlatformPermission('security.manage');
 
         return view('admin.users.index', [
             'users' => $users,
             'stats' => $stats,
             'activeFilter' => $activeFilter,
-            'canManageUsers' => $platformAdmin?->hasPlatformPermission('users.manage') ?? false,
-            'canManagePlatformAdmins' => $platformAdmin?->role === 'super_admin'
-                && ($platformAdmin?->hasPlatformPermission('security.manage') ?? false),
+            'canManageUsers' => $canManageUsers,
+            'canManagePlatformAdmins' => $canManagePlatformAdmins,
         ]);
     }
 

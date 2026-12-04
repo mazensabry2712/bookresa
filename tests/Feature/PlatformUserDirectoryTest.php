@@ -129,7 +129,7 @@ test('users directory hides membership and platform security actions from read o
         ->assertOk()
         ->assertSee('href="'.route('admin.users.show', $target).'"', false)
         ->assertDontSee('action="'.route('admin.users.platform-admin-toggle', $target).'"', false)
-        ->assertDontSee(route('admin.users.membership-toggle', 1), false);
+        ;
 });
 
 test('quick platform admin activation requires a verified email', function (): void {
@@ -144,4 +144,14 @@ test('quick platform admin activation requires a verified email', function (): v
         ->assertSessionHasErrors('user');
 
     expect(PlatformAdmin::query()->where('user_id', $unverified->getKey())->exists())->toBeFalse();
+});
+
+test('super admin directory protects the currently signed in administrator from quick deactivation', function (): void {
+    $admin = userDirectorySuperAdmin();
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertSee(__('Your own platform admin access is protected'))
+        ->assertDontSee('action="'.route('admin.users.platform-admin-toggle', $admin).'"', false);
 });

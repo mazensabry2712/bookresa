@@ -559,5 +559,6 @@
     "Verify email before granting platform access": "Verify email before granting platform access",
     "Disable platform access": "Disable platform access",
     "Grant platform access": "Grant platform access",
-    "No users match this search or filter.": "No users match this search or filter."
+    "No users match this search or filter.": "No users match this search or filter.",
+    "Your own platform admin access is protected": "Your own platform admin access is protected"
 }
