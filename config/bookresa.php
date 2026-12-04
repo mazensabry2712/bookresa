@@ -178,6 +178,16 @@ return [
                 'notifications.view',
                 'support.view',
             ],
+            'demo_viewer' => [
+                'business.view',
+                'services.view',
+                'staff.view',
+                'customers.view',
+                'bookings.view',
+                'calendar.view',
+                'reports.view',
+                'notifications.view',
+            ],
         ],
     ],
 
