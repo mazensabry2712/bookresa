@@ -424,8 +424,8 @@
         <form method="GET" action="{{ route('admin.sales.index') }}" class="br-sales-filter">
             <input type="hidden" name="section" value="commissions">
             <label class="br-sales-filter__search">
-                <span class="sr-only">{{ __('sales.search_commissions') }}</span>
-                <input type="search" name="commission_search" value="{{ $commissionSearch }}" placeholder="{{ __('sales.search_commissions') }}">
+                <span class="sr-only">{{ $canManageSales ? __('sales.search_commissions') : __('sales.search_commissions_finance') }}</span>
+                <input type="search" name="commission_search" value="{{ $commissionSearch }}" placeholder="{{ $canManageSales ? __('sales.search_commissions') : __('sales.search_commissions_finance') }}">
             </label>
             <select name="commission_status" aria-label="{{ __('sales.all_commission_statuses') }}">
                 <option value="">{{ __('sales.all_commission_statuses') }}</option>
@@ -450,7 +450,7 @@
                         <th>{{ __('sales.rate') }}</th>
                         <th>{{ __('sales.commission') }}</th>
                         <th>{{ __('sales.earned_at') }}</th>
-                        <th>{{ __('sales.pending') }}</th>
+                        <th>{{ __('sales.payout_status') }}</th>
                     </tr>
                 </thead>
                 <tbody>

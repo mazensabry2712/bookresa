@@ -108,7 +108,7 @@ final class PlatformSalesController
                         ->orWhere('commission_type', 'like', $like)
                         ->orWhere('payout_reference', 'like', $like)
                         ->orWhereHas('representative', fn ($rep) => $rep->where('name', 'like', $like))
-                        ->orWhereHas('payment', fn ($payment) => $payment->where('reference', 'like', $like));
+                        ->orWhereHas('payment', fn ($payment) => $payment->withoutGlobalScopes()->where('reference', 'like', $like));
 
                     if ($canManageSales) {
                         $matches->orWhereHas('lead', fn ($lead) => $lead->where('business_name', 'like', $like));

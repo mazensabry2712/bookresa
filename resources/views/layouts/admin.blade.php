@@ -30,7 +30,7 @@
         <link rel="stylesheet" href="{{ asset('css/platform-commissions.css') }}?v=20261204-1">
     @endif
     @if (request()->routeIs('admin.sales.*'))
-        <link rel="stylesheet" href="{{ asset('css/platform-sales.css') }}?v=20261204-1">
+        <link rel="stylesheet" href="{{ asset('css/platform-sales.css') }}?v=20261204-2">
     @endif
 </head>
 <body class="br-shell br-admin-shell antialiased overflow-x-hidden">

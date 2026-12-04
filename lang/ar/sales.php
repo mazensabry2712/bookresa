@@ -109,4 +109,6 @@ return [
     'trial_not_paid' => 'التجربة المجانية لا تستحق عمولة مبيعات.',
     'workspace_reference' => 'مساحة عمل رقم :id',
     'workspace_contact_mismatch' => 'بيانات التواصل المسجلة للعميل لا تطابق البريد الإلكتروني أو الهاتف الخاص بمساحة العمل.',
+    'search_commissions_finance' => 'ابحث باسم المندوب أو مرجع الدفع',
+    'payout_status' => 'حالة الصرف',
 ];

@@ -2,3 +2,5 @@
 
 .br-sales-badge--trial_expired{border-color:#ead8bd;background:#fff8ed;color:#93652e}.dark .br-sales-badge--trial_expired{border-color:#6f542d;background:#3e311e;color:#f0cd8e}.br-sales-level-form{display:flex;align-items:center;gap:6px;min-width:150px}.br-sales-level-form select{max-width:150px;min-width:0;border:1px solid var(--sales-line);border-radius:8px;background:var(--sales-card);padding:7px;color:var(--sales-ink);font-size:10px}
 @media(max-width:520px){.br-sales-level-form{align-items:stretch;flex-direction:column}.br-sales-level-form select{max-width:none}}
+.br-sales-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #82a8d8;outline-offset:3px}
+.dark .br-sales-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline-color:#a7c9f7}

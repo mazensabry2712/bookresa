@@ -109,4 +109,6 @@ return [
     'trial_not_paid' => 'Free trials do not earn sales commission.',
     'workspace_reference' => 'Workspace #:id',
     'workspace_contact_mismatch' => 'The lead contact details do not match the workspace email address or phone number.',
+    'search_commissions_finance' => 'Search by representative or payment reference',
+    'payout_status' => 'Payout status',
 ];
