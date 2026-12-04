@@ -4,73 +4,169 @@
 @section('heading', __('Payments'))
 
 @section('content')
-    <div class="space-y-6">
-        <div>
-            <p class="text-sm text-slate-500">{{ __('Platform finance') }}</p>
-            <h2 class="mt-1 text-2xl font-bold tracking-tight">{{ __('Payments') }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ __('Review gateway activity and payment status across all workspaces.') }}</p>
-        </div>
-
-        <form method="GET" class="grid gap-3 sm:grid-cols-3">
-            <select name="status" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                <option value="">{{ __('All statuses') }}</option>
-                @foreach (\App\Domain\Payment\Enums\PaymentStatus::cases() as $status)
-                    <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ str($status->value)->headline() }}</option>
-                @endforeach
-            </select>
-            <select name="provider" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                <option value="">{{ __('All providers') }}</option>
-                @foreach ($providers as $provider)
-                    <option value="{{ $provider }}" @selected(request('provider') === $provider)>{{ $provider }}</option>
-                @endforeach
-            </select>
-            <button class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">{{ __('Filter') }}</button>
-        </form>
-
-        <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800">
-                        <tr>
-                            <th class="px-5 py-3 text-start">{{ __('Business') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Reference') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Flow') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Provider') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Amount') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Status') }}</th>
-                            <th class="px-5 py-3 text-start">{{ __('Paid at') }}</th><th class="px-5 py-3 text-end">{{ __('Actions') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                        @forelse ($payments as $payment)
-                            <tr>
-                                <td class="px-5 py-4">{{ data_get($payment->tenant?->profile?->name, app()->getLocale()) ?? $payment->tenant?->slug ?? '—' }}</td>
-                                <td class="px-5 py-4">
-                                    <p class="font-semibold">{{ $payment->reference }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $payment->provider_reference ?: '—' }}</p>
-                                </td>
-                                <td class="px-5 py-4">
-                                    @if ($payment->payable_type === \App\Domain\Billing\Models\Subscription::class)
-                                        <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200">BookResa subscription</span>
-                                    @else
-                                        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">Workspace booking</span>
-                                    @endif
-                                </td>
-                                <td class="px-5 py-4 text-slate-500">{{ $payment->provider }}</td>
-                                <td class="px-5 py-4 font-semibold">{{ number_format($payment->amount_minor / 100, 2) }} {{ $payment->currency }}</td>
-                                <td class="px-5 py-4"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold dark:bg-slate-800">{{ str($payment->status->value)->headline() }}</span></td>
-                                <td class="px-5 py-4 text-slate-500">{{ $payment->paid_at?->format('Y-m-d H:i') ?? '—' }}</td>
-                                <td class="px-5 py-4 text-end"><a href="{{ route('admin.payments.show', $payment->id) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">{{ __('Manage') }}</a></td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="8" class="px-5 py-10 text-center text-sm text-slate-500">{{ __('No payments found.') }}</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+<div class="br-payments-page">
+    <section class="br-payments-hero" aria-labelledby="br-payments-title">
+        <div class="br-payments-hero__main">
+            <span class="br-payments-hero__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="14.5" rx="2.3"/><path stroke-linecap="round" d="M3.5 9.5h17M7 15h3m3 0h4"/></svg>
+            </span>
+            <div class="br-payments-hero__copy">
+                <p class="br-payments-eyebrow">{{ __('Platform finance') }}</p>
+                <h2 id="br-payments-title" class="br-payments-title">{{ __('Payments') }}</h2>
+                <p class="br-payments-description">{{ __('Review payment activity, provider references and transaction outcomes across every workspace.') }}</p>
             </div>
-            @if ($payments->hasPages())
-                <div class="border-t border-slate-200 px-5 py-4 dark:border-slate-800">{{ $payments->links() }}</div>
+        </div>
+        <div class="br-payments-hero__total">
+            <span>{{ __('Total payments') }}</span>
+            <strong>{{ number_format($stats['total']) }}</strong>
+            <small>{{ __('Across all workspaces') }}</small>
+        </div>
+    </section>
+
+    <section class="br-payments-stats" aria-label="{{ __('Payment overview') }}">
+        @foreach ([['total','Total payments','indigo'],['paid','Paid','green'],['pending','Awaiting payment','amber'],['failed','Failed','rose'],['refunded','Refunded','violet'],['cancelled','Cancelled','slate']] as [$key,$label,$tone])
+            <article class="br-payments-stat br-payments-stat--{{ $tone }}">
+                <span class="br-payments-stat__icon" aria-hidden="true">
+                    @if ($key === 'paid')
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.2 4.2L19 7"/></svg>
+                    @elseif ($key === 'pending')
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" d="M12 7v5l3.3 2"/></svg>
+                    @elseif ($key === 'failed' || $key === 'cancelled')
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="m8 8 8 8m0-8-8 8"/></svg>
+                    @elseif ($key === 'refunded')
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h12l-3-3m5 11H7l3 3"/></svg>
+                    @else
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path stroke-linecap="round" d="M7 9h10M7 13h6"/></svg>
+                    @endif
+                </span>
+                <div><strong>{{ number_format($stats[$key]) }}</strong><span>{{ __($label) }}</span></div>
+            </article>
+        @endforeach
+    </section>
+
+    <section class="br-payments-toolbar" aria-label="{{ __('Search and filters') }}">
+        <form method="GET" action="{{ route('admin.payments.index') }}" class="br-payments-search" role="search">
+            <label class="br-payments-search__field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path stroke-linecap="round" d="m16 16 4.5 4.5"/></svg>
+                <span class="sr-only">{{ __('Search payments') }}</span>
+                <input type="search" name="search" value="{{ $search }}" maxlength="100" placeholder="{{ __('Search by payment reference, provider reference, workspace, email or phone') }}" autocomplete="off">
+            </label>
+            <label class="br-payments-select">
+                <span class="sr-only">{{ __('Filter by status') }}</span>
+                <select name="status" aria-label="{{ __('Filter by status') }}">
+                    <option value="">{{ __('All statuses') }}</option>
+                    @foreach (\App\Domain\Payment\Enums\PaymentStatus::cases() as $statusOption)
+                        <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>{{ __(str($statusOption->value)->headline()->toString()) }}</option>
+                    @endforeach
+                </select>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></svg>
+            </label>
+            <label class="br-payments-select">
+                <span class="sr-only">{{ __('Filter by provider') }}</span>
+                <select name="provider" aria-label="{{ __('Filter by provider') }}">
+                    <option value="">{{ __('All providers') }}</option>
+                    @foreach ($providers as $providerOption)
+                        <option value="{{ $providerOption }}" @selected($activeProvider === $providerOption)>{{ str($providerOption)->headline()->toString() }}</option>
+                    @endforeach
+                </select>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></svg>
+            </label>
+            <button type="submit" class="br-payments-search__submit">{{ __('Filter') }}</button>
+            @if ($search !== '' || $activeStatus !== '' || $activeProvider !== '')
+                <a href="{{ route('admin.payments.index', request()->query('locale') ? ['locale' => request()->query('locale')] : []) }}" class="br-payments-search__clear">{{ __('Clear filters') }}</a>
+            @endif
+        </form>
+    </section>
+
+    @unless ($canManagePayments)
+        <div class="br-payments-readonly" role="note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <span>{{ __('Your role can review payment records but cannot verify or refund payments.') }}</span>
+        </div>
+    @endunless
+
+    <div class="br-payments-results-heading">
+        <div>
+            <h3>{{ __('Payment activity') }}</h3>
+            <p>{{ number_format($payments->total()) }} {{ __('payments in this view') }}
+                @if ($search !== '') <span class="br-payments-results-query">· {{ __('Matching') }} “{{ $search }}”</span> @endif
+            </p>
+        </div>
+        <span class="br-payments-page-count">{{ __('Page') }} {{ $payments->currentPage() }} / {{ max(1, $payments->lastPage()) }}</span>
+    </div>
+
+    @if ($payments->count() > 0)
+        <section class="br-payments-grid" aria-label="{{ __('Payment activity') }}">
+            @foreach ($payments as $payment)
+                @php
+                    $businessName = data_get($payment->tenant?->profile?->name, app()->getLocale())
+                        ?? data_get($payment->tenant?->profile?->name, 'en')
+                        ?? data_get($payment->tenant?->profile?->name, 'ar')
+                        ?? $payment->tenant?->slug
+                        ?? __('Workspace unavailable');
+                    $statusValue = $payment->status->value;
+                    $statusClass = match ($statusValue) {
+                        'paid' => 'is-paid',
+                        'pending', 'processing' => 'is-pending',
+                        'failed' => 'is-failed',
+                        'refunded' => 'is-refunded',
+                        default => 'is-neutral',
+                    };
+                    $isSubscriptionPayment = $payment->payable_type === (new \App\Domain\Billing\Models\Subscription())->getMorphClass();
+                @endphp
+                <article class="br-payments-card">
+                    <div class="br-payments-card__top">
+                        <div class="br-payments-business">
+                            <span class="br-payments-business__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim((string) $businessName), 0, 1)) }}</span>
+                            <div class="br-payments-business__copy">
+                                <h4>{{ $businessName }}</h4>
+                                <span class="br-payments-business__slug">{{ $payment->tenant?->slug ?? __('Workspace unavailable') }}</span>
+                                @if ($payment->tenant?->profile?->email)
+                                    <span class="br-payments-business__email">{{ $payment->tenant->profile->email }}</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="br-payments-badges">
+                            <span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
+                            <span class="br-payments-flow {{ $isSubscriptionPayment ? 'is-subscription' : 'is-booking' }}">{{ $isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking') }}</span>
+                        </div>
+                    </div>
+
+                    <div class="br-payments-amount">
+                        <div><span>{{ __('Amount') }}</span><strong>{{ number_format((int) $payment->amount_minor / 100, 2) }} <small>{{ $payment->currency }}</small></strong></div>
+                        @if ((int) $payment->refunded_amount_minor > 0)
+                            <div class="br-payments-refund"><span>{{ __('Refunded') }}</span><strong>{{ number_format((int) $payment->refunded_amount_minor / 100, 2) }} {{ $payment->currency }}</strong></div>
+                        @endif
+                    </div>
+
+                    <dl class="br-payments-details">
+                        <div><dt>{{ __('Payment reference') }}</dt><dd class="br-payments-mono">{{ $payment->reference }}</dd></div>
+                        <div><dt>{{ __('Provider') }}</dt><dd>{{ str($payment->provider)->headline()->toString() }}</dd></div>
+                        <div><dt>{{ __('Provider reference') }}</dt><dd class="br-payments-mono">{{ $payment->provider_reference ?: '—' }}</dd></div>
+                        <div><dt>{{ __('Method') }}</dt><dd>{{ $payment->method ? str($payment->method)->headline()->toString() : __('Not available') }}</dd></div>
+                        <div><dt>{{ __('Created at') }}</dt><dd>{{ $payment->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
+                        <div><dt>{{ __('Paid at') }}</dt><dd>{{ $payment->paid_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
+                    </dl>
+
+                    <div class="br-payments-card__footer">
+                        <span class="br-payments-record">{{ __('Payment') }} #{{ $payment->getKey() }}</span>
+                        <a href="{{ route('admin.payments.show', $payment->id) }}" class="br-payments-action">{{ __('Manage payment') }}</a>
+                    </div>
+                </article>
+            @endforeach
+        </section>
+        @if ($payments->hasPages())
+            <nav class="br-payments-pagination" aria-label="{{ __('Pagination') }}">{{ $payments->links() }}</nav>
+        @endif
+    @else
+        <section class="br-payments-empty">
+            <span class="br-payments-empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path stroke-linecap="round" d="M7 9h10M7 13h6"/></svg></span>
+            <h3>{{ __('No payments match your filters.') }}</h3>
+            <p>{{ __('Try a different reference, workspace, provider or status, or clear filters.') }}</p>
+            @if ($search !== '' || $activeStatus !== '' || $activeProvider !== '')
+                <a href="{{ route('admin.payments.index', request()->query('locale') ? ['locale' => request()->query('locale')] : []) }}" class="br-payments-empty__clear">{{ __('Clear filters') }}</a>
             @endif
         </section>
-    </div>
+    @endif
+</div>
 @endsection

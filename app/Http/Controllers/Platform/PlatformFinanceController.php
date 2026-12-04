@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Platform;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\UsagePeriod;
+use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
@@ -143,22 +144,87 @@ final class PlatformFinanceController
 
     public function payments(Request $request): View
     {
-        $status = trim((string) $request->input('status'));
-        $provider = trim((string) $request->input('provider'));
+        $status = trim((string) $request->query('status', ''));
+        if ($status !== '' && PaymentStatus::tryFrom($status) === null) {
+            $status = '';
+        }
+
+        $providers = Payment::withoutGlobalScopes()
+            ->whereNotNull('provider')
+            ->distinct()
+            ->orderBy('provider')
+            ->pluck('provider');
+
+        $provider = mb_substr(trim((string) $request->query('provider', '')), 0, 32);
+        if ($provider !== '' && !$providers->contains($provider)) {
+            $provider = '';
+        }
+
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $paymentQuery = Payment::withoutGlobalScopes();
+
+        $statusCounts = (clone $paymentQuery)
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $payments = $paymentQuery
+            ->with([
+                'tenant' => fn ($query) => $query->withTrashed(),
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+            ])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($provider !== '', fn ($query) => $query->where('provider', $provider))
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($matches) use ($search): void {
+                    $matches
+                        ->where('reference', 'like', '%'.$search.'%')
+                        ->orWhere('provider_reference', 'like', '%'.$search.'%')
+                        ->orWhere('provider', 'like', '%'.$search.'%')
+                        ->orWhere('method', 'like', '%'.$search.'%')
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($search): void {
+                            $tenantQuery->withTrashed()
+                                ->where(function ($tenantMatches) use ($search): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', '%'.$search.'%')
+                                        ->orWhereHas('profile', function ($profileQuery) use ($search): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($search): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', '%'.$search.'%')
+                                                        ->orWhere('name->ar', 'like', '%'.$search.'%')
+                                                        ->orWhere('email', 'like', '%'.$search.'%')
+                                                        ->orWhere('phone', 'like', '%'.$search.'%');
+                                                });
+                                        });
+                                });
+                        });
+                });
+            })
+            ->latest('id')
+            ->paginate(16)
+            ->withQueryString();
+
+        $platformAdmin = $request->user()?->platformAdmin;
 
         return view('admin.payments.index', [
-            'payments' => Payment::withoutGlobalScopes()
-                ->with('tenant.profile')
-                ->when($status !== '', fn ($query) => $query->where('status', $status))
-                ->when($provider !== '', fn ($query) => $query->where('provider', $provider))
-                ->latest('id')
-                ->paginate(20)
-                ->withQueryString(),
-            'providers' => Payment::withoutGlobalScopes()
-                ->whereNotNull('provider')
-                ->distinct()
-                ->orderBy('provider')
-                ->pluck('provider'),
+            'payments' => $payments,
+            'search' => $search,
+            'activeStatus' => $status,
+            'activeProvider' => $provider,
+            'providers' => $providers,
+            'canManagePayments' => $platformAdmin?->hasPlatformPermission('finance.manage') ?? false,
+            'stats' => [
+                'total' => (int) $statusCounts->sum(),
+                'paid' => (int) $statusCounts->get(PaymentStatus::Paid->value, 0),
+                'pending' => (int) (
+                    $statusCounts->get(PaymentStatus::Pending->value, 0)
+                    + $statusCounts->get(PaymentStatus::Processing->value, 0)
+                ),
+                'failed' => (int) $statusCounts->get(PaymentStatus::Failed->value, 0),
+                'refunded' => (int) $statusCounts->get(PaymentStatus::Refunded->value, 0),
+                'cancelled' => (int) $statusCounts->get(PaymentStatus::Cancelled->value, 0),
+            ],
         ]);
     }
 

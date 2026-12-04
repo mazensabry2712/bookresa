@@ -20,11 +20,15 @@ final class PlatformPaymentController
     public function show(int $paymentId): View
     {
         $payment = Payment::withoutGlobalScopes()
-            ->with(['tenant.profile', 'payable'])
+            ->with([
+                'tenant' => fn ($query) => $query->withTrashed(),
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+            ])
             ->findOrFail($paymentId);
 
         return view('admin.payments.show', [
             'payment' => $payment,
+            'canManagePayments' => request()->user()?->platformAdmin?->hasPlatformPermission('finance.manage') ?? false,
         ]);
     }
 
