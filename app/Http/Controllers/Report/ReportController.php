@@ -101,25 +101,62 @@ final class ReportController
             SubscriptionStatus::Active->value,
         ];
 
-        $subscriptionRevenueMinor = Payment::withoutGlobalScopes()
+        $subscriptionRevenueByCurrency = Payment::withoutGlobalScopes()
             ->where('payable_type', (new Subscription)->getMorphClass())
             ->where('status', PaymentStatus::Paid)
             ->whereNotNull('paid_at')
             ->whereBetween('paid_at', [$startUtc, $endUtc])
-            ->sum(DB::raw('amount_minor - refunded_amount_minor'));
+            ->selectRaw('currency, SUM(amount_minor - refunded_amount_minor) as total_minor, COUNT(*) as payment_count')
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->get();
 
-        $usageRevenueMinor = UsagePeriod::withoutGlobalScopes()
+        $bookingRevenueByCurrency = Payment::withoutGlobalScopes()
+            ->where('payable_type', (new Booking)->getMorphClass())
+            ->where('status', PaymentStatus::Paid)
+            ->whereNotNull('paid_at')
+            ->whereBetween('paid_at', [$startUtc, $endUtc])
+            ->selectRaw('currency, SUM(amount_minor - refunded_amount_minor) as total_minor, COUNT(*) as payment_count')
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->get();
+
+        $usageRevenueByCurrency = UsagePeriod::withoutGlobalScopes()
             ->where('status', UsagePeriodStatus::Paid->value)
             ->whereBetween('period_start', [$startUtc, $endUtc])
-            ->sum('usage_charge_minor');
+            ->selectRaw('currency, SUM(usage_charge_minor) as total_minor, COUNT(*) as period_count')
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->get();
 
-        $outstandingUsageChargesMinor = UsagePeriod::withoutGlobalScopes()
+        $outstandingUsageChargesByCurrency = UsagePeriod::withoutGlobalScopes()
             ->whereIn('status', [
                 UsagePeriodStatus::Open->value,
                 UsagePeriodStatus::Invoiced->value,
             ])
             ->whereBetween('period_start', [$startUtc, $endUtc])
-            ->sum('usage_charge_minor');
+            ->selectRaw('currency, SUM(usage_charge_minor) as total_minor, COUNT(*) as period_count')
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->get();
+
+        $platformRevenueTotals = [];
+
+        foreach ([$subscriptionRevenueByCurrency, $usageRevenueByCurrency] as $revenueRows) {
+            foreach ($revenueRows as $row) {
+                $currency = strtoupper((string) $row->currency);
+                $platformRevenueTotals[$currency] = ($platformRevenueTotals[$currency] ?? 0)
+                    + (int) $row->total_minor;
+            }
+        }
+
+        $platformRevenueByCurrency = collect($platformRevenueTotals)
+            ->map(fn (int $total, string $currency): object => (object) [
+                'currency' => $currency,
+                'total_minor' => $total,
+            ])
+            ->sortBy('currency')
+            ->values();
 
         $bookings = Booking::withoutGlobalScopes()
             ->whereBetween('starts_at', [$startUtc, $endUtc])
@@ -150,11 +187,12 @@ final class ReportController
                     ->whereIn('subscriptions.status', $activeSubscriptionStatuses)
                     ->count(),
                 'overLimitBusinesses' => $overLimitBusinesses,
-                'subscriptionRevenueMinor' => (int) $subscriptionRevenueMinor,
-                'usageRevenueMinor' => (int) $usageRevenueMinor,
-                'outstandingUsageChargesMinor' => (int) $outstandingUsageChargesMinor,
-                'platformRevenueMinor' => (int) $subscriptionRevenueMinor + (int) $usageRevenueMinor,
             ],
+            'subscriptionRevenueByCurrency' => $subscriptionRevenueByCurrency,
+            'bookingRevenueByCurrency' => $bookingRevenueByCurrency,
+            'usageRevenueByCurrency' => $usageRevenueByCurrency,
+            'outstandingUsageChargesByCurrency' => $outstandingUsageChargesByCurrency,
+            'platformRevenueByCurrency' => $platformRevenueByCurrency,
         ]);
     }
 

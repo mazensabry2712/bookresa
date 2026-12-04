@@ -353,6 +353,19 @@ test('platform report aggregates all tenants independently', function (): void {
         'paid_at' => CarbonImmutable::parse('2026-09-28 13:00', 'UTC'),
     ]);
 
+    Payment::query()->create([
+        'tenant_id' => $tenantA->id,
+        'payable_type' => $subscription->getMorphClass(),
+        'payable_id' => $subscription->id,
+        'reference' => 'PAY-PLATFORM-SUB-USD',
+        'provider' => 'kashier',
+        'amount_minor' => 25000,
+        'currency' => 'USD',
+        'status' => PaymentStatus::Paid,
+        'idempotency_key' => 'platform-sub-payment-usd',
+        'paid_at' => CarbonImmutable::parse('2026-09-28 14:00', 'UTC'),
+    ]);
+
     $tenantB = reportTenant('platform-report-b');
     reportBooking($tenantB, 'BR-PLATFORM-B', '2026-09-28 11:00', BookingStatus::Cancelled);
 
@@ -365,11 +378,20 @@ test('platform report aggregates all tenants independently', function (): void {
             return $metrics['businesses'] === 2
                 && $metrics['bookings'] === 2
                 && $metrics['subscriptionsStarted'] === 1
-                && $metrics['subscriptionRevenueMinor'] === 99900
-                && $metrics['usageRevenueMinor'] === 0
-                && $metrics['outstandingUsageChargesMinor'] === 12500
-                && $metrics['platformRevenueMinor'] === 99900;
-        });
+                && $metrics['overLimitBusinesses'] === 1;
+        })
+        ->assertViewHas('subscriptionRevenueByCurrency', fn ($rows): bool => $rows->count() === 2
+            && (int) $rows->firstWhere('currency', 'EGP')->total_minor === 99900
+            && (int) $rows->firstWhere('currency', 'USD')->total_minor === 25000)
+        ->assertViewHas('bookingRevenueByCurrency', fn ($rows): bool => $rows->count() === 1
+            && (int) $rows->first()->total_minor === 100000)
+        ->assertViewHas('usageRevenueByCurrency', fn ($rows): bool => $rows->isEmpty())
+        ->assertViewHas('outstandingUsageChargesByCurrency', fn ($rows): bool => $rows->count() === 1
+            && $rows->first()->currency === 'EGP'
+            && (int) $rows->first()->total_minor === 12500)
+        ->assertViewHas('platformRevenueByCurrency', fn ($rows): bool => $rows->count() === 2
+            && (int) $rows->firstWhere('currency', 'EGP')->total_minor === 99900
+            && (int) $rows->firstWhere('currency', 'USD')->total_minor === 25000);
 });
 
 test('non platform admin cannot access platform reports', function (): void {
