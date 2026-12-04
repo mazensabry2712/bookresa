@@ -174,6 +174,7 @@ return [
         'admin.dashboard' => 'dashboard.view',
         'admin.public-alias' => 'dashboard.view',
         'admin.public-two-factor-alias' => 'dashboard.view',
+        'admin.public-businesses-alias' => 'workspaces.view',
         'admin.two-factor.index' => 'dashboard.view',
         'admin.audit.index' => 'audit.view',
         'admin.audit.export' => 'audit.export',

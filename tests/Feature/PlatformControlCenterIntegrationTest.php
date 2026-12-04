@@ -133,6 +133,57 @@ test('legacy public admin two-factor url rejects guests, regular users, inactive
         ->assertForbidden();
 });
 
+test('legacy public businesses url redirects to the workspace directory and preserves filters', function (): void {
+    $admin = controlCenterSuperAdmin();
+
+    $this->actingAs($admin)
+        ->get('/public/admin/businesses?locale=ar&search=Clinic&archived=1')
+        ->assertRedirect(route('admin.businesses.index', [
+            'locale' => 'ar',
+            'search' => 'Clinic',
+            'archived' => '1',
+        ]))
+        ->assertSessionHas('locale', 'ar');
+});
+
+test('legacy public businesses url rejects guests, regular users, inactive admins and roles without workspace access', function (): void {
+    $this->get('/public/admin/businesses')
+        ->assertRedirect(route('login'));
+
+    $regularUser = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    $this->actingAs($regularUser)
+        ->get('/public/admin/businesses')
+        ->assertForbidden();
+
+    $inactiveAdmin = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    PlatformAdmin::query()->create([
+        'user_id' => $inactiveAdmin->getKey(),
+        'is_active' => false,
+        'role' => 'super_admin',
+        'permissions' => [],
+    ]);
+
+    $this->actingAs($inactiveAdmin)
+        ->get('/public/admin/businesses')
+        ->assertForbidden();
+
+    $restrictedAdmin = controlCenterSuperAdmin();
+    $restrictedAdmin->platformAdmin()->update([
+        'role' => 'restricted_viewer',
+        'permissions' => ['dashboard.view'],
+    ]);
+
+    $this->actingAs($restrictedAdmin)
+        ->get('/public/admin/businesses')
+        ->assertForbidden();
+});
+
 test('dashboard navigation hides destinations not granted by each platform role', function (): void {
     $operationsAdmin = controlCenterSuperAdmin();
     $operationsAdmin->platformAdmin()->update(['role' => 'operations_admin']);

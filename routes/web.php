@@ -468,6 +468,13 @@ Route::middleware(['auth', 'verified', 'platform'])
     ))
     ->name('admin.public-two-factor-alias');
 
+Route::middleware(['auth', 'verified', 'platform'])
+    ->get('/public/admin/businesses', fn (Request $request): RedirectResponse => redirect()->route(
+        'admin.businesses.index',
+        $request->only('locale', 'search', 'archived', 'page'),
+    ))
+    ->name('admin.public-businesses-alias');
+
 Route::middleware(['auth', 'verified'])->post('/impersonation/stop', [PlatformImpersonationController::class, 'stop'])
     ->name('platform.impersonation.stop');
 

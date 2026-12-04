@@ -121,3 +121,42 @@ test('non platform admin cannot use workspace control mutations', function (): v
         ->delete(route('admin.businesses.destroy', $tenant))
         ->assertForbidden();
 });
+
+
+test('platform admin can browse the responsive workspace directory and search business records', function (): void {
+    $admin = workspaceControlAdmin();
+    $owner = User::factory()->create();
+    $tenant = app(CreateBusiness::class)->handle(
+        $owner,
+        BusinessType::query()->where('slug', 'clinic')->firstOrFail(),
+        [
+            'name' => 'Directory Clinic',
+            'name_en' => 'Directory Clinic',
+            'name_ar' => 'عيادة الدليل',
+            'slug' => 'directory-clinic',
+            'email' => 'directory@example.com',
+        ],
+    );
+
+    $this->actingAs($admin)
+        ->get(route('admin.businesses.index', ['search' => 'directory-clinic']))
+        ->assertOk()
+        ->assertSee('br-businesses-page', false)
+        ->assertSee('br-businesses-grid', false)
+        ->assertSee('br-businesses-card', false)
+        ->assertSee('platform-businesses.css', false)
+        ->assertSee('Directory Clinic')
+        ->assertSee('directory-clinic')
+        ->assertViewHas('businesses', fn ($businesses): bool => $businesses->total() === 1);
+
+    $this->actingAs($admin)
+        ->delete(route('admin.businesses.destroy', $tenant))
+        ->assertRedirect(route('admin.businesses.index'));
+
+    $this->actingAs($admin)
+        ->get(route('admin.businesses.index', ['archived' => 1]))
+        ->assertOk()
+        ->assertSee('Directory Clinic')
+        ->assertSee(__('Restore'))
+        ->assertViewHas('businesses', fn ($businesses): bool => $businesses->total() === 1);
+});
