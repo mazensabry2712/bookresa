@@ -245,6 +245,9 @@ final class PlatformFinanceController
             ->groupBy('status')
             ->pluck('aggregate', 'status');
 
+        $periodIdMatch = ctype_digit($search)
+            && (clone $usagePeriodQuery)->whereKey((int) $search)->exists();
+
         $usagePeriods = $usagePeriodQuery
             ->with([
                 'tenant' => fn ($query) => $query->withTrashed(),
@@ -253,14 +256,16 @@ final class PlatformFinanceController
                 'subscription.plan',
             ])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($matches) use ($search): void {
-                    if (ctype_digit($search)) {
-                        $matches->where('id', (int) $search);
-                    }
+            ->when($search !== '', function ($query) use ($search, $periodIdMatch): void {
+                if ($periodIdMatch) {
+                    $query->whereKey((int) $search);
 
+                    return;
+                }
+
+                $query->where(function ($matches) use ($search): void {
                     $matches
-                        ->orWhereHas('tenant', function ($tenantQuery) use ($search): void {
+                        ->whereHas('tenant', function ($tenantQuery) use ($search): void {
                             $tenantQuery->withTrashed()
                                 ->where(function ($tenantMatches) use ($search): void {
                                     $tenantMatches
