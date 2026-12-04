@@ -288,8 +288,11 @@
             </article>
 
             <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                    <h3 class="font-bold">{{ __('Subscription revenue by currency') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Net of recorded refunds. No cross-currency conversion is applied.') }}</p></div>
+                <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                    <div>
+                        <h3 class="font-bold">{{ __('Subscription revenue by currency') }}</h3>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Net of recorded refunds. No cross-currency conversion is applied.') }}</p>
+                    </div>
                     <a href="{{ route('admin.payments.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Payments') }}</a>
                 </div>
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
