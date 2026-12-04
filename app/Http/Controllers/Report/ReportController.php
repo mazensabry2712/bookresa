@@ -168,7 +168,7 @@ final class ReportController
             ->whereBetween('start_at', [$startUtc, $endUtc])
             ->count();
 
-        $overLimitBusinesses = UsagePeriod::withoutGlobalScopes()
+        $overLimitBusinesses = DB::table('usage_periods')
             ->whereBetween('period_start', [$startUtc, $endUtc])
             ->where('additional_customer_count', '>', 0)
             ->distinct()
