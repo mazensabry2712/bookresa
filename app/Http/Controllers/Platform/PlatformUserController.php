@@ -18,7 +18,7 @@ final class PlatformUserController
         $search = trim((string) $request->query('search', ''));
         $activeFilter = (string) $request->query('filter', 'all');
 
-        if (! in_array($activeFilter, ['all', 'admins', 'unverified', 'members'], true)) {
+        if (!in_array($activeFilter, ['all', 'admins', 'unverified', 'members'], true)) {
             $activeFilter = 'all';
         }
 
