@@ -60,7 +60,7 @@
                    class="br-businesses-tab {{ $archivedView ? '' : 'is-active' }}"
                    @if (! $archivedView) aria-current="page" @endif>
                     <span class="br-businesses-tab__dot is-active" aria-hidden="true"></span>
-                    {{ __('Active workspaces') }}
+                    {{ __('Current workspaces') }}
                 </a>
                 <a href="{{ route('admin.businesses.index', array_merge($searchQuery, ['archived' => 1])) }}"
                    class="br-businesses-tab {{ $archivedView ? 'is-active' : '' }}"
@@ -96,7 +96,7 @@
 
         <div class="br-businesses-results-heading">
             <div>
-                <h3>{{ $archivedView ? __('Archived workspaces') : __('Active workspaces') }}</h3>
+                <h3>{{ $archivedView ? __('Archived workspaces') : __('Current workspaces') }}</h3>
                 <p>
                     {{ number_format($businesses->total()) }}
                     {{ __('Workspaces in this view') }}

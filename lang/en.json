@@ -532,5 +532,6 @@
     "No archived workspaces are available to restore.": "No archived workspaces are available to restore.",
     "Try another business name, slug, or email address.": "Try another business name, slug, or email address.",
     "Clear filters": "Clear filters",
-    "You will enter this workspace as its primary owner. Continue?": "You will enter this workspace as its primary owner. Continue?"
+    "You will enter this workspace as its primary owner. Continue?": "You will enter this workspace as its primary owner. Continue?",
+    "Current workspaces": "Current workspaces"
 }

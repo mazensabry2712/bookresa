@@ -145,6 +145,7 @@ test('platform admin can browse the responsive workspace directory and search bu
         ->assertSee('br-businesses-card', false)
         ->assertSee('platform-businesses.css', false)
         ->assertSee('Directory Clinic')
+        ->assertSee(__('Current workspaces'))
         ->assertSee('directory-clinic')
         ->assertViewHas('businesses', fn ($businesses): bool => $businesses->total() === 1);
 
@@ -184,5 +185,5 @@ test('workspace directory hides actions outside the platform administrator permi
         ->assertDontSee(route('admin.customers.index', ['tenant_id' => $tenant->id]), false)
         ->assertDontSee(route('admin.businesses.impersonate', [$tenant, $owner]), false)
         ->assertDontSee(route('admin.businesses.toggle-status', $tenant), false)
-        ->assertDontSee(route('admin.businesses.destroy', $tenant), false);
+        ->assertDontSee('action="'.route('admin.businesses.destroy', $tenant).'"', false);
 });

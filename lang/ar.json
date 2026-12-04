@@ -532,5 +532,6 @@
     "No archived workspaces are available to restore.": "لا توجد مساحات عمل مؤرشفة متاحة للاستعادة.",
     "Try another business name, slug, or email address.": "جرّب اسم منشأة أو معرّفًا أو بريدًا إلكترونيًا آخر.",
     "Clear filters": "مسح عوامل التصفية",
-    "You will enter this workspace as its primary owner. Continue?": "سيتم فتح مساحة العمل بحساب مالكها الأساسي. هل تريد المتابعة؟"
+    "You will enter this workspace as its primary owner. Continue?": "سيتم فتح مساحة العمل بحساب مالكها الأساسي. هل تريد المتابعة؟",
+    "Current workspaces": "مساحات العمل الحالية"
 }
