@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Booking\Models\Booking;
+use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Scheduling\Models\BusinessWorkingHour;
 use App\Domain\Service\Models\Service;
