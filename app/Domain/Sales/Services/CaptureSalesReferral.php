@@ -13,21 +13,84 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class CaptureSalesReferral
 {
-    public function captureFromSession(Request $request, Tenant $tenant, User $user): void
-    {
-        $code = $request->session()->get('bookresa_sales_referral_code');
+    private const REFERRAL_SESSION_KEY = 'bookresa_sales_referral_code';
 
-        if (!is_string($code) || $code === '') {
+    private const REFERRAL_COOKIE_NAME = 'bookresa_sales_referral';
+
+    public function resolveFirstTouch(string $fallbackCode, Request $request): string
+    {
+        $cookieCode = $request->cookie(self::REFERRAL_COOKIE_NAME);
+
+        if (is_string($cookieCode) && trim($cookieCode) !== '') {
+            return strtoupper(trim($cookieCode));
+        }
+
+        $sessionCode = $request->session()->get(self::REFERRAL_SESSION_KEY);
+
+        if (is_string($sessionCode) && trim($sessionCode) !== '') {
+            return strtoupper(trim($sessionCode));
+        }
+
+        return strtoupper(trim($fallbackCode));
+    }
+
+    public function rememberFirstTouch(string $code, Request $request): void
+    {
+        $firstTouchCode = $this->resolveFirstTouch($code, $request);
+        $request->session()->put(self::REFERRAL_SESSION_KEY, $firstTouchCode);
+
+        $existingCookie = $request->cookie(self::REFERRAL_COOKIE_NAME);
+
+        if (is_string($existingCookie) && trim($existingCookie) !== '') {
             return;
         }
 
-        $this->capture($code, $tenant, $user);
-        $request->session()->forget('bookresa_sales_referral_code');
+        $lifetimeDays = max((int) config('sales.attribution_window_days', 14), 1);
+
+        Cookie::queue(cookie(
+            self::REFERRAL_COOKIE_NAME,
+            $firstTouchCode,
+            $lifetimeDays * 24 * 60,
+            '/',
+            config('session.domain'),
+            app()->environment('production') || (bool) config('session.secure'),
+            true,
+            false,
+            'lax',
+        ));
+    }
+
+    public function forgetFirstTouch(Request $request): void
+    {
+        $request->session()->forget(self::REFERRAL_SESSION_KEY);
+
+        Cookie::queue(Cookie::forget(
+            self::REFERRAL_COOKIE_NAME,
+            '/',
+            config('session.domain'),
+        ));
+    }
+
+    public function captureFromSession(Request $request, Tenant $tenant, User $user): void
+    {
+        $code = $request->cookie(self::REFERRAL_COOKIE_NAME)
+            ?? $request->session()->get(self::REFERRAL_SESSION_KEY);
+
+        if (!is_string($code) || trim($code) === '') {
+            return;
+        }
+
+        try {
+            $this->capture($code, $tenant, $user);
+        } finally {
+            $this->forgetFirstTouch($request);
+        }
     }
 
     public function capture(string $code, Tenant $tenant, User $user): ?SalesLead

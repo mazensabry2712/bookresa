@@ -19,6 +19,7 @@ use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 
 uses(RefreshDatabase::class);
 
@@ -159,18 +160,43 @@ test('sales admin can access the sales workspace while read only platform users 
         ->assertForbidden();
 });
 
-test('representative referral link is rate limited route and stores first click in session', function (): void {
+test('representative referral stores an encrypted first-touch cookie beyond the default session lifetime', function (): void {
     $representative = salesManagementRepresentative('BR-FIRST-CLICK');
 
-    $this->get(route('sales.referral', ['code' => $representative->referral_code]))
+    $response = $this->get(route('sales.referral', ['code' => $representative->referral_code]))
         ->assertRedirect('/register')
         ->assertSessionHas('bookresa_sales_referral_code', $representative->referral_code);
+
+    $cookie = collect($response->headers->getCookies())
+        ->first(fn ($cookie) => $cookie->getName() === 'bookresa_sales_referral');
+
+    expect($cookie)->not->toBeNull()
+        ->and($cookie->getExpiresTime())->toBeGreaterThan(now('UTC')->addDays(13)->timestamp)
+        ->and($cookie->isHttpOnly())->toBeTrue()
+        ->and($cookie->getSameSite())->toBe('lax');
 
     $otherRepresentative = salesManagementRepresentative('BR-SECOND-CLICK');
 
-    $this->get(route('sales.referral', ['code' => $otherRepresentative->referral_code]))
+    $this->flushSession()
+        ->withCookie('bookresa_sales_referral', $cookie->getValue())
+        ->get(route('sales.referral', ['code' => $otherRepresentative->referral_code]))
         ->assertRedirect('/register')
         ->assertSessionHas('bookresa_sales_referral_code', $representative->referral_code);
+});
+
+test('business onboarding captures referral from the durable cookie after session expiry', function (): void {
+    $representative = salesManagementRepresentative('BR-COOKIE-CAPTURE');
+    $tenant = salesManagementWorkspace('sales-cookie-capture-workspace', 'cookie-capture@example.test');
+    $owner = User::factory()->create(['email' => 'cookie-capture@example.test']);
+    $request = Request::create('/', 'GET', [], [
+        'bookresa_sales_referral' => $representative->referral_code,
+    ]);
+    $request->setLaravelSession(app('session')->driver());
+
+    app(CaptureSalesReferral::class)->captureFromSession($request, $tenant, $owner);
+
+    expect(SalesLead::query()->where('tenant_id', $tenant->getKey())->value('representative_id'))
+        ->toBe($representative->getKey());
 });
 
 test('referral captures a new workspace only once and never claims a previously collected subscriber', function (): void {

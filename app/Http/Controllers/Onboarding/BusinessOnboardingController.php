@@ -51,7 +51,7 @@ class BusinessOnboardingController
             $captureSalesReferral->captureFromSession($request, $tenant, $request->user());
         } catch (\Throwable $exception) {
             report($exception);
-            $request->session()->forget('bookresa_sales_referral_code');
+            $captureSalesReferral->forgetFirstTouch($request);
         }
 
         $request->session()->put('tenant_id', $tenant->getKey());

@@ -26,6 +26,7 @@ final class SalesReferralController
         }
 
         $user = $request->user();
+        $firstTouchCode = $captureSalesReferral->resolveFirstTouch($representative->referral_code, $request);
 
         if ($user !== null && $user->hasVerifiedEmail()) {
             $membership = $user->tenantMemberships()
@@ -37,24 +38,22 @@ final class SalesReferralController
                 ->first();
 
             if ($membership?->tenant !== null) {
-                $captureSalesReferral->capture($representative->referral_code, $membership->tenant, $user);
+                try {
+                    $captureSalesReferral->capture($firstTouchCode, $membership->tenant, $user);
+                } finally {
+                    $captureSalesReferral->forgetFirstTouch($request);
+                }
 
                 return to_route('dashboard', ['tenant' => $membership->tenant->slug]);
             }
-
-            if (! $request->session()->has('bookresa_sales_referral_code')) {
-                $request->session()->put('bookresa_sales_referral_code', $representative->referral_code);
-            }
-
-            return to_route('onboarding.business.create');
         }
 
-        if (! $request->session()->has('bookresa_sales_referral_code')) {
-            $request->session()->put('bookresa_sales_referral_code', $representative->referral_code);
-        }
+        $captureSalesReferral->rememberFirstTouch($firstTouchCode, $request);
 
         if ($user !== null) {
-            return to_route('verification.notice');
+            return $user->hasVerifiedEmail()
+                ? to_route('onboarding.business.create')
+                : to_route('verification.notice');
         }
 
         return redirect('/register');
