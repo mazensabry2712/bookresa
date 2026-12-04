@@ -56,6 +56,54 @@ test('password update rejects an incorrect current password', function (): void 
     expect(Hash::check('old-password', $user->fresh()->password))->toBeTrue();
 });
 
+test('password confirmation page is guest protected and renders an accessible current password form', function (): void {
+    $this->get(route('password.confirm'))
+        ->assertRedirect(route('login'));
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('password.confirm'))
+        ->assertOk()
+        ->assertViewIs('auth.confirm-password')
+        ->assertSee('data-bookresa-confirm-password-form', false)
+        ->assertSee('data-bookresa-password-toggle', false)
+        ->assertSee('autocomplete="current-password"', false)
+        ->assertSee('action="'.route('password.confirm.store').'"', false)
+        ->assertSee(__('Confirm your password'))
+        ->assertSee(__('app.account_security'));
+});
+
+test('password confirmation rejects an incorrect password and accepts the correct password for sensitive account settings', function (): void {
+    $admin = User::factory()->create([
+        'password' => 'Strong-Password-123!',
+    ]);
+
+    PlatformAdmin::query()->create([
+        'user_id' => $admin->getKey(),
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.two-factor.index'))
+        ->assertRedirect(route('password.confirm'));
+
+    $this->from(route('password.confirm'))
+        ->post(route('password.confirm.store'), [
+            'password' => 'incorrect-password',
+        ])
+        ->assertRedirect(route('password.confirm'))
+        ->assertSessionHasErrors('password')
+        ->assertSessionMissing('auth.password_confirmed_at');
+
+    $this->post(route('password.confirm.store'), [
+        'password' => 'Strong-Password-123!',
+    ])
+        ->assertRedirect(route('admin.two-factor.index'))
+        ->assertSessionHas('auth.password_confirmed_at')
+        ->assertSessionHasNoErrors();
+});
+
 test('two factor challenge cannot be opened without a pending two factor login', function (): void {
     $this->get(route('two-factor.login'))
         ->assertRedirect(route('login'));
