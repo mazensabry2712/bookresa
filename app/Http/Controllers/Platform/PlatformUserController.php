@@ -15,9 +15,14 @@ final class PlatformUserController
 {
     public function index(Request $request): View
     {
-        $search = trim((string) $request->input('search'));
+        $search = trim((string) $request->query('search', ''));
+        $activeFilter = (string) $request->query('filter', 'all');
 
-        $users = User::query()
+        if (! in_array($activeFilter, ['all', 'admins', 'unverified', 'members'], true)) {
+            $activeFilter = 'all';
+        }
+
+        $usersQuery = User::query()
             ->with([
                 'platformAdmin',
                 'tenantMemberships.tenant.businessType',
@@ -33,12 +38,39 @@ final class PlatformUserController
                         ->orWhere('email', 'like', '%'.$search.'%');
                 });
             })
-            ->orderByDesc('id')
-            ->paginate(20)
-            ->withQueryString();
+            ->when($activeFilter === 'admins', fn ($query) => $query->whereHas(
+                'platformAdmin',
+                fn ($adminQuery) => $adminQuery->where('is_active', true),
+            ))
+            ->when($activeFilter === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
+            ->when($activeFilter === 'members', fn ($query) => $query->whereHas(
+                'tenantMemberships',
+                fn ($membershipQuery) => $membershipQuery->where('status', MembershipStatus::Active),
+            ))
+            ->orderByDesc('id');
+
+        $users = $usersQuery->paginate(20)->withQueryString();
+
+        $stats = [
+            'total' => User::query()->count(),
+            'verified' => User::query()->whereNotNull('email_verified_at')->count(),
+            'unverified' => User::query()->whereNull('email_verified_at')->count(),
+            'platform_admins' => PlatformAdmin::query()->where('is_active', true)->count(),
+            'workspace_members' => TenantMembership::query()
+                ->where('status', MembershipStatus::Active)
+                ->distinct()
+                ->count('user_id'),
+        ];
+
+        $platformAdmin = $request->user()?->platformAdmin;
 
         return view('admin.users.index', [
             'users' => $users,
+            'stats' => $stats,
+            'activeFilter' => $activeFilter,
+            'canManageUsers' => $platformAdmin?->hasPlatformPermission('users.manage') ?? false,
+            'canManagePlatformAdmins' => $platformAdmin?->role === 'super_admin'
+                && ($platformAdmin?->hasPlatformPermission('security.manage') ?? false),
         ]);
     }
 
@@ -109,6 +141,12 @@ final class PlatformUserController
             );
 
             return back()->with('status', __('Platform admin access deactivated successfully.'));
+        }
+
+        if ($user->email_verified_at === null) {
+            return back()->withErrors([
+                'user' => __('A verified email is required before granting platform administrator access.'),
+            ]);
         }
 
         $platformAdmin ??= new PlatformAdmin(['user_id' => $user->getKey()]);
