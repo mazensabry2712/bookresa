@@ -10,6 +10,9 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/bookresa-premium-site.css') }}?v=20261202-8">
+    @if (request()->routeIs('password.confirm'))
+        <link rel="stylesheet" href="{{ asset('css/password-confirmation.css') }}?v=20261204-2">
+    @endif
     @if (app()->getLocale() === 'ar')
         <link rel="preload" href="{{ asset('fonts/alexandria-arabic.woff2') }}?v=20261202-2" as="font" type="font/woff2" crossorigin>
         <link rel="stylesheet" href="{{ asset('css/bookresa-arabic-font.css') }}?v=20261202-2">

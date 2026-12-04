@@ -68,6 +68,7 @@ test('password confirmation page is guest protected and renders an accessible cu
         ->assertViewIs('auth.confirm-password')
         ->assertSee('data-bookresa-confirm-password-form', false)
         ->assertSee('data-bookresa-password-toggle', false)
+        ->assertSee('password-confirmation.css?v=20261204-2', false)
         ->assertSee('autocomplete="current-password"', false)
         ->assertSee('action="'.route('password.confirm.store').'"', false)
         ->assertSee(__('Confirm your password'))
