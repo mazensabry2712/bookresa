@@ -17,15 +17,67 @@ final class PlatformFinanceController
 {
     public function subscriptions(Request $request): View
     {
-        $status = trim((string) $request->input('status'));
+        $status = trim((string) $request->query('status', ''));
+
+        if ($status !== '' && SubscriptionStatus::tryFrom($status) === null) {
+            $status = '';
+        }
+
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $subscriptionQuery = Subscription::withoutGlobalScopes();
+
+        $statusCounts = (clone $subscriptionQuery)
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $subscriptions = $subscriptionQuery
+            ->with([
+                'tenant' => fn ($query) => $query->withTrashed(),
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+                'plan',
+            ])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->whereHas('tenant', function ($tenantQuery) use ($search): void {
+                    $tenantQuery->withTrashed()
+                        ->where(function ($tenantMatches) use ($search): void {
+                            $tenantMatches
+                                ->where('slug', 'like', '%'.$search.'%')
+                                ->orWhereHas('profile', function ($profileQuery) use ($search): void {
+                                    $profileQuery->withoutGlobalScopes()
+                                        ->where(function ($profileMatches) use ($search): void {
+                                            $profileMatches
+                                                ->where('name->en', 'like', '%'.$search.'%')
+                                                ->orWhere('name->ar', 'like', '%'.$search.'%')
+                                                ->orWhere('email', 'like', '%'.$search.'%')
+                                                ->orWhere('phone', 'like', '%'.$search.'%');
+                                        });
+                                });
+                        });
+                });
+            })
+            ->latest('id')
+            ->paginate(16)
+            ->withQueryString();
+
+        $platformAdmin = $request->user()?->platformAdmin;
 
         return view('admin.subscriptions.index', [
-            'subscriptions' => Subscription::withoutGlobalScopes()
-                ->with(['tenant.profile', 'plan'])
-                ->when($status !== '', fn ($query) => $query->where('status', $status))
-                ->latest('id')
-                ->paginate(20)
-                ->withQueryString(),
+            'subscriptions' => $subscriptions,
+            'search' => $search,
+            'activeStatus' => $status,
+            'canManageSubscriptions' => $platformAdmin?->hasPlatformPermission('finance.manage') ?? false,
+            'stats' => [
+                'total' => (int) $statusCounts->sum(),
+                'active' => (int) $statusCounts->get(SubscriptionStatus::Active->value, 0),
+                'trial' => (int) $statusCounts->get(SubscriptionStatus::Trial->value, 0),
+                'suspended' => (int) $statusCounts->get(SubscriptionStatus::Suspended->value, 0),
+                'ended' => (int) (
+                    $statusCounts->get(SubscriptionStatus::Expired->value, 0)
+                    + $statusCounts->get(SubscriptionStatus::Cancelled->value, 0)
+                ),
+            ],
         ]);
     }
 

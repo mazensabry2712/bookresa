@@ -482,6 +482,13 @@ Route::middleware(['auth', 'verified', 'platform'])
     ))
     ->name('admin.public-users-alias');
 
+Route::middleware(['auth', 'verified', 'platform'])
+    ->get('/public/admin/subscriptions', fn (Request $request): RedirectResponse => redirect()->route(
+        'admin.subscriptions.index',
+        $request->only('locale', 'search', 'status', 'page'),
+    ))
+    ->name('admin.public-subscriptions-alias');
+
 Route::middleware(['auth', 'verified'])->post('/impersonation/stop', [PlatformImpersonationController::class, 'stop'])
     ->name('platform.impersonation.stop');
 

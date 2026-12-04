@@ -176,6 +176,7 @@ return [
         'admin.public-two-factor-alias' => 'dashboard.view',
         'admin.public-businesses-alias' => 'workspaces.view',
         'admin.public-users-alias' => 'users.view',
+        'admin.public-subscriptions-alias' => 'finance.view',
         'admin.two-factor.index' => 'dashboard.view',
         'admin.audit.index' => 'audit.view',
         'admin.audit.export' => 'audit.export',
