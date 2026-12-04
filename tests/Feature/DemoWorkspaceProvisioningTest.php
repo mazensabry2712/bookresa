@@ -42,6 +42,12 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->where('email', 'demo@bookresa.com')
         ->firstOrFail();
 
+    $profile = BusinessProfile::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    $originalPasswordHash = $viewer->password;
+
     $counts = app(CurrentTenant::class)->run($tenant, fn (): array => [
         'services' => Service::query()->count(),
         'staff' => StaffProfile::query()->count(),
@@ -53,8 +59,8 @@ test('it provisions a separate public demo workspace with sample data and a read
     expect($tenant->businessType?->slug)->toBe('beauty-salon')
         ->and(data_get($tenant->settings, 'demo.enabled'))->toBeTrue()
         ->and(data_get($tenant->settings, 'onboarding.completed'))->toBeTrue()
-        ->and($tenant->profile?->timezone)->toBe('Africa/Cairo')
-        ->and($tenant->profile?->locale)->toBe('ar')
+        ->and($profile->timezone)->toBe('Africa/Cairo')
+        ->and($profile->locale)->toBe('ar')
         ->and($counts['services'])->toBe(5)
         ->and($counts['staff'])->toBe(2)
         ->and($counts['customers'])->toBe(4)
@@ -115,6 +121,24 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('notifications.read-all', ['tenant' => $tenant->slug]))
         ->assertForbidden();
+
+    $this->actingAs($viewer)
+        ->put(route('user-password.update'), [])
+        ->assertForbidden();
+
+    $this->actingAs($viewer)
+        ->put(route('user-profile-information.update'), [])
+        ->assertForbidden();
+
+    $this->actingAs($viewer)
+        ->post(route('two-factor.enable'))
+        ->assertForbidden();
+
+    expect($viewer->fresh()->password)->toBe($originalPasswordHash);
+
+    $this->actingAs($viewer)
+        ->post(route('logout'))
+        ->assertRedirect('/');
 
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])

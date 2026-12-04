@@ -10,6 +10,7 @@ use App\Console\Commands\SetPlatformAdminCommand;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
+use App\Http\Middleware\EnsureDemoAccountReadOnly;
 use App\Http\Middleware\EnsureDemoWorkspaceReadOnly;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTenantModuleEnabled;
@@ -103,6 +104,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'tenant' => ResolveTenant::class,
             'demo.readonly' => EnsureDemoWorkspaceReadOnly::class,
+            'demo.account.readonly' => EnsureDemoAccountReadOnly::class,
             'platform' => EnsurePlatformAdmin::class,
             'permission' => PermissionMiddleware::class,
             'module' => EnsureTenantModuleEnabled::class,
