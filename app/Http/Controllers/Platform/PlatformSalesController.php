@@ -34,16 +34,16 @@ final class PlatformSalesController
         $commissionSearch = mb_substr(trim((string) $request->query('commission_search', '')), 0, 100);
         $commissionStatus = (string) $request->query('commission_status', '');
 
-        if (! in_array($leadStatus, ['new', 'contacted', 'qualified', 'trial', 'trial_expired', 'converted', 'lost'], true)) {
+        if (!in_array($leadStatus, ['new', 'contacted', 'qualified', 'trial', 'trial_expired', 'converted', 'lost'], true)) {
             $leadStatus = '';
         }
 
-        if (! in_array($commissionStatus, ['pending', 'paid', 'void'], true)) {
+        if (!in_array($commissionStatus, ['pending', 'paid', 'void'], true)) {
             $commissionStatus = '';
         }
 
         $representatives = SalesRepresentative::query()
-            ->when(! $canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->with('manager')
             ->withCount(['leads', 'commissions'])
             ->latest('id')
@@ -51,20 +51,20 @@ final class PlatformSalesController
             ->withQueryString();
 
         $activeRepresentatives = SalesRepresentative::query()
-            ->when(! $canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->where('status', 'active')
             ->orderBy('name')
             ->get();
 
         $teamLeaders = SalesRepresentative::query()
-            ->when(! $canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->where('status', 'active')
             ->where('level', 'team_leader')
             ->orderBy('name')
             ->get();
 
         $leads = SalesLead::query()
-            ->when(! $canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->with(['representative', 'tenant'])
             ->when($leadStatus !== '', fn ($query) => $query->where('status', $leadStatus))
             ->when($leadSearch !== '', function ($query) use ($leadSearch): void {
@@ -114,7 +114,7 @@ final class PlatformSalesController
 
         $subscriptionMorph = (new Subscription)->getMorphClass();
         $availableWorkspaces = Tenant::query()
-            ->when(! $canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->where('status', TenantStatus::Active->value)
             ->where('created_at', '>=', now('UTC')->subDays(max((int) config('sales.attribution_window_days', 14), 1)))
             ->whereNotExists(function ($query): void {
@@ -182,7 +182,7 @@ final class PlatformSalesController
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if (! empty($validated['manager_id'])) {
+        if (!empty($validated['manager_id'])) {
             $manager = SalesRepresentative::query()->findOrFail((int) $validated['manager_id']);
             abort_unless($manager->level === 'team_leader' && $manager->status === 'active', 422);
         }

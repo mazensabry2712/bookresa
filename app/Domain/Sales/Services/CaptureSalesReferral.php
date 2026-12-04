@@ -12,16 +12,17 @@ use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class CaptureSalesReferral
 {
-    public function captureFromSession(\Illuminate\Http\Request $request, Tenant $tenant, User $user): void
+    public function captureFromSession(Request $request, Tenant $tenant, User $user): void
     {
         $code = $request->session()->get('bookresa_sales_referral_code');
 
-        if (! is_string($code) || $code === '') {
+        if (!is_string($code) || $code === '') {
             return;
         }
 
