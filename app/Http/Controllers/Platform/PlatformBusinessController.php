@@ -250,7 +250,7 @@ final class PlatformBusinessController
             ->whereHas('module', fn ($query) => $query->where('is_active', true))
             ->get()
             ->sortBy(fn ($tenantModule) => [
-                ! (bool) $tenantModule->module?->is_core,
+                !(bool) $tenantModule->module?->is_core,
                 (int) $tenantModule->module_id,
             ])
             ->values();
