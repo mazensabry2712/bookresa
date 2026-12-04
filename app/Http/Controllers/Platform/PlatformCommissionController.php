@@ -20,9 +20,18 @@ use Illuminate\View\View;
 
 final class PlatformCommissionController
 {
-    public function index(BookingCashCommissionLedger $cashLedger): View
+    public function index(Request $request, BookingCashCommissionLedger $cashLedger): View
     {
         $this->authorizeFinance();
+
+        $commissionSearch = mb_substr(trim((string) $request->query('commission_search', '')), 0, 100);
+        $cashSearch = mb_substr(trim((string) $request->query('cash_search', '')), 0, 100);
+        $payoutSearch = mb_substr(trim((string) $request->query('payout_search', '')), 0, 100);
+        $payoutStatus = trim((string) $request->query('payout_status', ''));
+
+        if (!in_array($payoutStatus, ['pending', 'paid', 'cancelled'], true)) {
+            $payoutStatus = '';
+        }
 
         $earned = DB::table('booking_commissions')
             ->selectRaw('tenant_id, currency, SUM(commission_amount_minor) as commission_minor, SUM(workspace_net_minor) as workspace_net_minor')
@@ -53,7 +62,7 @@ final class PlatformCommissionController
                     ?? data_get($tenant->profile?->name, 'en')
                     ?? $tenant->slug
                 );
-                $tenantSlug = $tenant->slug;
+                $tenantSlug = (string) $tenant->slug;
             }
 
             return [
@@ -73,20 +82,155 @@ final class PlatformCommissionController
                 ->with(['profile' => fn ($profileQuery) => $profileQuery->withoutGlobalScopes()]),
         ];
 
-        $cashReceivables = BookingCommissionAllocation::withoutGlobalScopes()
+        $commissionQuery = BookingCommission::withoutGlobalScopes()
+            ->with([...$relationLoader, 'payment' => fn ($query) => $query->withoutGlobalScopes()])
+            ->when($commissionSearch !== '', function ($query) use ($commissionSearch): void {
+                $like = '%'.$commissionSearch.'%';
+
+                $query->where(function ($matches) use ($commissionSearch, $like): void {
+                    $matches
+                        ->where('currency', 'like', $like)
+                        ->orWhere('status', 'like', $like)
+                        ->orWhereHas('payment', fn ($paymentQuery) => $paymentQuery
+                            ->withoutGlobalScopes()
+                            ->where(function ($paymentMatches) use ($like): void {
+                                $paymentMatches
+                                    ->where('reference', 'like', $like)
+                                    ->orWhere('provider_reference', 'like', $like);
+                            }))
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($like): void {
+                            $tenantQuery->withoutGlobalScopes()
+                                ->where(function ($tenantMatches) use ($like): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', $like)
+                                        ->orWhereHas('profile', function ($profileQuery) use ($like): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($like): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', $like)
+                                                        ->orWhere('name->ar', 'like', $like)
+                                                        ->orWhere('email', 'like', $like)
+                                                        ->orWhere('phone', 'like', $like);
+                                                });
+                                        });
+                                });
+                        });
+
+                    if (ctype_digit($commissionSearch)) {
+                        $matches
+                            ->orWhere('booking_ordinal', (int) $commissionSearch)
+                            ->orWhere('customer_ordinal', (int) $commissionSearch);
+                    }
+                });
+            });
+
+        $commissions = $commissionQuery
+            ->latest('id')
+            ->paginate(16, ['*'], 'commissions_page')
+            ->withQueryString();
+
+        $payoutQuery = WorkspacePayout::query()
+            ->with([...$relationLoader, 'createdBy'])
+            ->when($payoutStatus !== '', fn ($query) => $query->where('status', $payoutStatus))
+            ->when($payoutSearch !== '', function ($query) use ($payoutSearch): void {
+                $like = '%'.$payoutSearch.'%';
+
+                $query->where(function ($matches) use ($like): void {
+                    $matches
+                        ->where('reference', 'like', $like)
+                        ->orWhere('payout_reference', 'like', $like)
+                        ->orWhere('payout_method', 'like', $like)
+                        ->orWhere('currency', 'like', $like)
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($like): void {
+                            $tenantQuery->withoutGlobalScopes()
+                                ->where(function ($tenantMatches) use ($like): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', $like)
+                                        ->orWhereHas('profile', function ($profileQuery) use ($like): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($like): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', $like)
+                                                        ->orWhere('name->ar', 'like', $like)
+                                                        ->orWhere('email', 'like', $like);
+                                                });
+                                        });
+                                });
+                        });
+                });
+            });
+
+        $payouts = $payoutQuery
+            ->latest('id')
+            ->paginate(12, ['*'], 'payouts_page')
+            ->withQueryString();
+
+        $cashReceivableQuery = BookingCommissionAllocation::withoutGlobalScopes()
             ->where('eligible', true)
             ->where('commission_amount_minor_snapshot', '>', 0)
-            ->whereHas('booking', fn ($query) => $query->withoutGlobalScopes()->where('payment_method', 'cash'))
+            ->whereHas('booking', function ($query): void {
+                $query->withoutGlobalScopes()
+                    ->where('payment_method', 'cash')
+                    ->whereHas('cashMovements', fn ($movementQuery) => $movementQuery
+                        ->withoutGlobalScopes()
+                        ->where('type', 'collection'));
+            })
+            ->when($cashSearch !== '', function ($query) use ($cashSearch): void {
+                $like = '%'.$cashSearch.'%';
+
+                $query->where(function ($matches) use ($cashSearch, $like): void {
+                    $matches
+                        ->where('currency', 'like', $like)
+                        ->orWhereHas('booking', function ($bookingQuery) use ($like): void {
+                            $bookingQuery->withoutGlobalScopes()
+                                ->where(function ($bookingMatches) use ($like): void {
+                                    $bookingMatches
+                                        ->where('booking_reference', 'like', $like)
+                                        ->orWhereHas('customer', function ($customerQuery) use ($like): void {
+                                            $customerQuery->withoutGlobalScopes()
+                                                ->where(function ($customerMatches) use ($like): void {
+                                                    $customerMatches
+                                                        ->where('name', 'like', $like)
+                                                        ->orWhere('phone', 'like', $like);
+                                                });
+                                        });
+                                });
+                        })
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($like): void {
+                            $tenantQuery->withoutGlobalScopes()
+                                ->where(function ($tenantMatches) use ($like): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', $like)
+                                        ->orWhereHas('profile', function ($profileQuery) use ($like): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($like): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', $like)
+                                                        ->orWhere('name->ar', 'like', $like)
+                                                        ->orWhere('email', 'like', $like);
+                                                });
+                                        });
+                                });
+                        });
+
+                    if (ctype_digit($cashSearch)) {
+                        $matches->orWhere('booking_ordinal', (int) $cashSearch);
+                    }
+                });
+            });
+
+        $cashReceivableCount = (clone $cashReceivableQuery)->count();
+
+        $cashReceivables = $cashReceivableQuery
             ->with([
                 'tenant' => $relationLoader['tenant'],
                 'booking' => fn ($query) => $query->withoutGlobalScopes()->with([
                     'customer' => fn ($customerQuery) => $customerQuery->withoutGlobalScopes(),
-                    'cashMovements' => fn ($movementQuery) => $movementQuery->withoutGlobalScopes()->orderBy('recorded_at'),
                 ]),
-                'remittances' => fn ($query) => $query->withoutGlobalScopes()->orderBy('recorded_at'),
             ])
             ->latest('id')
-            ->paginate(30, ['*'], 'cash_page')
+            ->paginate(12, ['*'], 'cash_page')
+            ->withQueryString()
             ->through(function (BookingCommissionAllocation $allocation) use ($cashLedger): array {
                 $balance = $cashLedger->balance($allocation);
                 $tenant = $allocation->tenant;
@@ -95,7 +239,7 @@ final class PlatformCommissionController
                 $tenantName = (string) (
                     data_get($tenant?->profile?->name, app()->getLocale())
                     ?? data_get($tenant?->profile?->name, 'en')
-                    ?? $tenant->slug
+                    ?? $tenant?->slug
                     ?? $allocation->tenant_id
                 );
 
@@ -103,7 +247,7 @@ final class PlatformCommissionController
                     'allocation_id' => (int) $allocation->getKey(),
                     'tenant_id' => (int) $allocation->tenant_id,
                     'tenant_name' => $tenantName,
-                    'tenant_slug' => (string) $tenant->slug,
+                    'tenant_slug' => (string) ($tenant?->slug ?? ''),
                     'booking_reference' => (string) $booking->booking_reference,
                     'customer_name' => (string) ($booking->customer->name ?? '—'),
                     'period_start' => CarbonImmutable::parse((string) $allocation->period_start)->toDateString(),
@@ -113,19 +257,55 @@ final class PlatformCommissionController
                 ];
             });
 
+        $commissionTotals = DB::table('booking_commissions')
+            ->selectRaw('currency, COUNT(*) as record_count, SUM(commission_amount_minor) as total_minor')
+            ->groupBy('currency')
+            ->get()
+            ->keyBy('currency');
+
+        $paidOutTotals = DB::table('workspace_payouts')
+            ->where('status', 'paid')
+            ->selectRaw('currency, COUNT(*) as record_count, SUM(amount_minor) as total_minor')
+            ->groupBy('currency')
+            ->get()
+            ->keyBy('currency');
+
+        $currencySummaries = $commissionTotals->keys()
+            ->merge($paidOutTotals->keys())
+            ->unique()
+            ->sort()
+            ->values()
+            ->map(fn ($currency): array => [
+                'currency' => $currency,
+                'commission_minor' => (int) ($commissionTotals->get($currency)->total_minor ?? 0),
+                'commission_count' => (int) ($commissionTotals->get($currency)->record_count ?? 0),
+                'paid_out_minor' => (int) ($paidOutTotals->get($currency)->total_minor ?? 0),
+                'paid_out_count' => (int) ($paidOutTotals->get($currency)->record_count ?? 0),
+            ]);
+
+        $payoutCounts = DB::table('workspace_payouts')
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $stats = [
+            'commission_records' => (int) BookingCommission::withoutGlobalScopes()->count(),
+            'paid_payouts' => (int) $payoutCounts->get('paid', 0),
+            'pending_payouts' => (int) $payoutCounts->get('pending', 0),
+            'cash_receivables' => (int) $cashReceivableCount,
+        ];
+
         return view('admin.commissions.index', [
-            'cashReceivables' => $cashReceivables,
             'balances' => $balances,
-            'totalCommissionMinor' => (int) BookingCommission::withoutGlobalScopes()->sum('commission_amount_minor'),
-            'totalPaidOutMinor' => (int) WorkspacePayout::query()->where('status', 'paid')->sum('amount_minor'),
-            'commissions' => BookingCommission::withoutGlobalScopes()
-                ->with([...$relationLoader, 'payment' => fn ($query) => $query->withoutGlobalScopes()])
-                ->latest('id')
-                ->paginate(30, ['*'], 'commissions_page'),
-            'payouts' => WorkspacePayout::query()
-                ->with([...$relationLoader, 'createdBy'])
-                ->latest('id')
-                ->paginate(20, ['*'], 'payouts_page'),
+            'currencySummaries' => $currencySummaries,
+            'stats' => $stats,
+            'commissionSearch' => $commissionSearch,
+            'cashSearch' => $cashSearch,
+            'payoutSearch' => $payoutSearch,
+            'payoutStatus' => $payoutStatus,
+            'cashReceivables' => $cashReceivables,
+            'commissions' => $commissions,
+            'payouts' => $payouts,
         ]);
     }
 
