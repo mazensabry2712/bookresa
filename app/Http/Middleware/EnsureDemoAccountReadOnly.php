@@ -19,8 +19,8 @@ final class EnsureDemoAccountReadOnly
 
         if (
             $belongsToDemoWorkspace
-            && ! $request->isMethodSafe()
-            && ! $request->routeIs('logout')
+            && !$request->isMethodSafe()
+            && !$request->routeIs('logout')
         ) {
             abort(Response::HTTP_FORBIDDEN, 'The shared demo account cannot change account security or profile settings.');
         }
