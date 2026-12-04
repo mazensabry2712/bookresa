@@ -427,7 +427,7 @@ test('sales team can manage leads but only finance can record commission payouts
         ->get(route('admin.sales.index', ['commission_search' => 'Sales Test Clinic']))
         ->assertOk()
         ->assertDontSee('PAY-SALES-ROLE-SPLIT')
-        ->assertDontSee('Sales Test Clinic');
+        ->assertSee(__('sales.no_commissions'));
 });
 
 test('refunding an acquisition charge does not undo conversion when another subscription charge remains collected', function (): void {
