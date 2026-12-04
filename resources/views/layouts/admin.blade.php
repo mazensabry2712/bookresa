@@ -8,6 +8,9 @@
     <meta name="robots" content="noindex,nofollow,noarchive">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if (request()->routeIs('admin.two-factor.index'))
+        <link rel="stylesheet" href="{{ asset('css/platform-two-factor.css') }}?v=20261204-1">
+    @endif
 </head>
 <body class="br-shell br-admin-shell antialiased overflow-x-hidden">
     <div class="br-drawer-backdrop lg:hidden" data-bookresa-sidebar-backdrop aria-hidden="true"></div>

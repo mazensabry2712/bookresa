@@ -86,6 +86,53 @@ test('legacy public admin url rejects guests, regular accounts and inactive plat
         ->assertForbidden();
 });
 
+test('legacy public admin two-factor url redirects to protected account security and preserves locale', function (): void {
+    $admin = controlCenterSuperAdmin();
+
+    $this->actingAs($admin)
+        ->get('/public/admin/two-factor?locale=ar')
+        ->assertRedirect(route('admin.two-factor.index', ['locale' => 'ar']))
+        ->assertSessionHas('locale', 'ar');
+});
+
+test('legacy public admin two-factor url rejects guests, regular users, inactive admins and roles without dashboard access', function (): void {
+    $this->get('/public/admin/two-factor')
+        ->assertRedirect(route('login'));
+
+    $regularUser = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    $this->actingAs($regularUser)
+        ->get('/public/admin/two-factor')
+        ->assertForbidden();
+
+    $inactiveAdmin = User::factory()->create([
+        'email_verified_at' => now(),
+    ]);
+
+    PlatformAdmin::query()->create([
+        'user_id' => $inactiveAdmin->getKey(),
+        'is_active' => false,
+        'role' => 'super_admin',
+        'permissions' => [],
+    ]);
+
+    $this->actingAs($inactiveAdmin)
+        ->get('/public/admin/two-factor')
+        ->assertForbidden();
+
+    $restrictedAdmin = controlCenterSuperAdmin();
+    $restrictedAdmin->platformAdmin()->update([
+        'role' => 'restricted_viewer',
+        'permissions' => [],
+    ]);
+
+    $this->actingAs($restrictedAdmin)
+        ->get('/public/admin/two-factor')
+        ->assertForbidden();
+});
+
 test('dashboard navigation hides destinations not granted by each platform role', function (): void {
     $operationsAdmin = controlCenterSuperAdmin();
     $operationsAdmin->platformAdmin()->update(['role' => 'operations_admin']);

@@ -159,6 +159,9 @@ test('platform administrators can enroll and confirm two factor authentication a
 
     $this->get(route('admin.two-factor.index'))
         ->assertOk()
+        ->assertSee('platform-two-factor.css?v=20261204-1', false)
+        ->assertSee('Step 1 — Scan the QR code')
+        ->assertSee('data-two-factor-action-form', false)
         ->assertSee('<svg', false)
         ->assertSee(__('Confirmation code'));
 
@@ -177,7 +180,10 @@ test('platform administrators can enroll and confirm two factor authentication a
 
     $this->get(route('admin.two-factor.index'))
         ->assertOk()
-        ->assertSee(__('Recovery codes'));
+        ->assertSee(__('Recovery codes'))
+        ->assertSee('data-bookresa-copy-recovery-codes', false)
+        ->assertSee('data-recovery-code', false)
+        ->assertSee(__('Disable two-factor authentication'));
 });
 
 test('regular workspace users cannot access platform account security settings', function (): void {
