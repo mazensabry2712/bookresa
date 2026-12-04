@@ -7,7 +7,6 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\UsagePeriod;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Models\BusinessProfile;
-use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
