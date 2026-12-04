@@ -266,10 +266,30 @@
             </article>
         </section>
 
-        <section class="grid gap-4 xl:grid-cols-2">
+        <section class="grid gap-4 xl:grid-cols-3">
             <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                    <div><h3 class="font-bold">{{ __('Subscription revenue by currency') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Net of recorded refunds. No cross-currency conversion is applied.') }}</p></div>
+                <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                    <h3 class="font-bold">{{ __('Monthly recurring revenue by currency') }}</h3>
+                    <p class="mt-1 text-xs text-slate-500">{{ __('Active paid subscriptions normalized to a monthly value. No currency conversion is applied.') }}</p>
+                </div>
+                <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @forelse ($metrics['mrrByCurrency'] as $currency => $minor)
+                        <div class="flex items-center justify-between gap-3 px-5 py-4">
+                            <p class="text-sm font-bold">{{ $currency }}</p>
+                            <p class="text-lg font-black">{{ $money((int) $minor, $currency) }}</p>
+                        </div>
+                    @empty
+                        <p class="px-5 py-8 text-center text-sm text-slate-500">{{ __('No active paid subscriptions yet.') }}</p>
+                    @endforelse
+                </div>
+                <div class="border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+                    <a href="{{ route('admin.subscriptions.index') }}" class="text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Review subscriptions') }} →</a>
+                </div>
+            </article>
+
+            <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                    <h3 class="font-bold">{{ __('Subscription revenue by currency') }}</h3><p class="mt-1 text-xs text-slate-500">{{ __('Net of recorded refunds. No cross-currency conversion is applied.') }}</p></div>
                     <a href="{{ route('admin.payments.index') }}" class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ __('Payments') }}</a>
                 </div>
                 <div class="divide-y divide-slate-100 dark:divide-slate-800">
