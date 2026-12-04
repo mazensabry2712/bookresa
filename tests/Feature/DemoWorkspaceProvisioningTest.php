@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Booking\Models\Booking;
+use App\Domain\Customer\Models\Customer;
 use App\Domain\Scheduling\Models\BusinessWorkingHour;
 use App\Domain\Service\Models\Service;
 use App\Domain\Staff\Models\StaffProfile;
@@ -42,8 +44,8 @@ test('it provisions a separate public demo workspace with sample data and a read
     $counts = app(CurrentTenant::class)->run($tenant, fn (): array => [
         'services' => Service::query()->count(),
         'staff' => StaffProfile::query()->count(),
-        'customers' => \App\Domain\Customer\Models\Customer::query()->count(),
-        'bookings' => \App\Domain\Booking\Models\Booking::query()->count(),
+        'customers' => Customer::query()->count(),
+        'bookings' => Booking::query()->count(),
         'business_hours' => BusinessWorkingHour::query()->count(),
     ]);
 
