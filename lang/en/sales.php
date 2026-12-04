@@ -107,4 +107,5 @@ return [
     'no_automatic_transfer' => 'BookResa records payouts; it does not send bank or wallet transfers.',
     'renewal_window' => 'Up to six renewals within six months',
     'trial_not_paid' => 'Free trials do not earn sales commission.',
+    'workspace_reference' => 'Workspace #:id',
 ];

@@ -107,4 +107,5 @@ return [
     'no_automatic_transfer' => 'BookResa تسجل التحويلات فقط ولا تنفذ تحويلات بنكية أو لمحافظ إلكترونية.',
     'renewal_window' => 'حتى 6 تجديدات خلال 6 أشهر',
     'trial_not_paid' => 'التجربة المجانية لا تستحق عمولة مبيعات.',
+    'workspace_reference' => 'مساحة عمل رقم :id',
 ];

@@ -411,6 +411,17 @@ test('sales team can manage leads but only finance can record commission payouts
 
     expect($commission->fresh()->status)->toBe('paid')
         ->and($commission->fresh()->payout_reference)->toBe('BANK-SALES-ROLE-001');
+
+    $this->actingAs($salesAdmin)
+        ->get(route('admin.sales.index'))
+        ->assertOk()
+        ->assertSee('Sales Test Clinic');
+
+    $this->actingAs($financeAdmin)
+        ->get(route('admin.sales.index'))
+        ->assertOk()
+        ->assertSee('PAY-SALES-ROLE-SPLIT')
+        ->assertDontSee('Sales Test Clinic');
 });
 
 

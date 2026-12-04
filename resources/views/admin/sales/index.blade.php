@@ -444,7 +444,7 @@
                 <thead>
                     <tr>
                         <th>{{ __('sales.assigned_representative') }}</th>
-                        <th>{{ __('sales.business_name') }}</th>
+                        <th>{{ $canManageSales ? __('sales.business_name') : __('sales.workspace_reference') }}</th>
                         <th>{{ __('sales.commission_records') }}</th>
                         <th>{{ __('sales.base_amount') }}</th>
                         <th>{{ __('sales.rate') }}</th>
@@ -458,7 +458,11 @@
                         <tr>
                             <td><strong>{{ $commission->representative?->name ?? '—' }}</strong></td>
                             <td>
-                                <strong>{{ $commission->lead?->business_name ?? '—' }}</strong>
+                                @if ($canManageSales)
+                                    <strong>{{ $commission->lead?->business_name ?? '—' }}</strong>
+                                @else
+                                    <strong>{{ __('sales.workspace_reference', ['id' => $commission->tenant_id]) }}</strong>
+                                @endif
                                 <span>{{ $commission->payment?->reference ?? '—' }}</span>
                             </td>
                             <td>{{ $commission->commission_type === 'acquisition' ? __('sales.acquisition') : __('sales.renewal') }}</td>
