@@ -128,8 +128,7 @@ test('users directory hides membership and platform security actions from read o
         ->get(route('admin.users.index'))
         ->assertOk()
         ->assertSee('href="'.route('admin.users.show', $target).'"', false)
-        ->assertDontSee('action="'.route('admin.users.platform-admin-toggle', $target).'"', false)
-        ;
+        ->assertDontSee('action="'.route('admin.users.platform-admin-toggle', $target).'"', false);
 });
 
 test('quick platform admin activation requires a verified email', function (): void {
@@ -154,4 +153,13 @@ test('super admin directory protects the currently signed in administrator from 
         ->assertOk()
         ->assertSee(__('Your own platform admin access is protected'))
         ->assertDontSee('action="'.route('admin.users.platform-admin-toggle', $admin).'"', false);
+});
+
+test('public users alias enforces the users view permission for active platform admins', function (): void {
+    $admin = userDirectorySuperAdmin();
+    $admin->platformAdmin()->update(['role' => 'finance_admin']);
+
+    $this->actingAs($admin)
+        ->get('/public/admin/users')
+        ->assertForbidden();
 });
