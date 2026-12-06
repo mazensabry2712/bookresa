@@ -180,7 +180,7 @@ final class ConversationManager
             if ($clientMessageId !== null) {
                 $existingMessage = AssistantMessage::query()
                     ->where('conversation_id', $lockedConversation->getKey())
-                    ->where('sender_type', AssistantMessageSender::Customer->value)
+                    ->where('sender_type', $sender->value)
                     ->where('client_message_id', $clientMessageId)
                     ->first();
 
