@@ -8,9 +8,9 @@ use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Assistant\Services\ConversationManager;
+use App\Domain\Assistant\Services\WhatsAppTeamInboxService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -196,7 +196,7 @@ test('a second team member cannot claim a conversation already owned by another 
     ]);
 
     app(CurrentTenant::class)->run($tenant, function () use ($conversation, $owner, $secondUser): void {
-        $inbox = app(\App\Domain\Assistant\Services\WhatsAppTeamInboxService::class);
+        $inbox = app(WhatsAppTeamInboxService::class);
 
         $inbox->claim($conversation, $owner);
 
@@ -215,7 +215,7 @@ test('staff cannot reply after the 24-hour WhatsApp service window expires', fun
         ->update(['received_at' => CarbonImmutable::now('UTC')->subHours(25)]);
 
     app(CurrentTenant::class)->run($tenant, function () use ($conversation, $owner): void {
-        app(\App\Domain\Assistant\Services\WhatsAppTeamInboxService::class)->claim($conversation, $owner);
+        app(WhatsAppTeamInboxService::class)->claim($conversation, $owner);
     });
 
     Http::fake();
@@ -254,7 +254,7 @@ test('WhatsApp inbox reserves the free service allowance before staff replies', 
     ]);
 
     app(CurrentTenant::class)->run($tenant, function () use ($conversation, $owner): void {
-        app(\App\Domain\Assistant\Services\WhatsAppTeamInboxService::class)->claim($conversation, $owner);
+        app(WhatsAppTeamInboxService::class)->claim($conversation, $owner);
     });
 
     Http::fake();
