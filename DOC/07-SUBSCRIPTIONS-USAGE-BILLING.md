@@ -96,3 +96,18 @@ Lifecycle entitlement rules remain:
 - Active + Paid: usable.
 - Active + Pending/Failed/Cancelled/Refunded payment: not usable.
 - Expired/Suspended/Cancelled subscription: not usable.
+
+## Optional module add-on billing — 2026-12-06 status
+
+The module entitlement foundation is separate from the base workspace subscription:
+- `included_only` modules are resolved from the usable subscription pricing snapshot (with legacy plan-module fallback for null snapshots);
+- `free` modules require an active `free_catalog` entitlement;
+- `paid` modules require an active `paid_addon` entitlement;
+- `admin_only` modules require an active administrative grant;
+- an active `admin_grant` is checked before the mode decision and can override the mode, subject to global activation and business-type eligibility.
+
+`module_prices` stores currency, period, amount in minor units and an effective date window. `tenant_module_entitlements` stores source/status, dates, optional amount/currency/period, price snapshot and a unique reference.
+
+**Not implemented:** module purchase/payable integration, Kashier checkout/webhook activation, add-on renewal, dunning/grace, cancellation/refund orchestration, and pricing/catalog UI. Do not combine add-on revenue with base subscription MRR until those flows and their financial reporting are implemented and verified.
+
+Base subscription lifecycle and existing booking commission remain separate from optional-module entitlements. See DOC/23.

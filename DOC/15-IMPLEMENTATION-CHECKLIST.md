@@ -1,8 +1,8 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-01  
+**Snapshot date:** 2026-12-06  
 **Source branch:** main  
-**Reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24` (documentation-only changes after this code review do not change runtime behavior)
+**Reviewed application-code baseline:** `222762a002aa5902254d2c9a99eeb76b36a50f3c` (`Add modular workspace entitlements`; subsequent documentation-only commit does not change runtime behavior)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -166,3 +166,43 @@ The successful CI run above predates the marketing-page redesign on `main`; it m
 ## Workflow
 
 Project changes are maintained directly on main. Do not create feature branches or Pull Requests for this workflow. Preserve branch history; no reset or force push.
+
+
+## Modular workspace entitlements — 2026-12-06
+
+### Implemented in code
+- [x] Explicit module pricing modes: Included Only, Free, Paid and Admin Only.
+- [x] Entitlement source/status enums for free catalog, admin grant, paid add-on and lifecycle states.
+- [x] Effective module price model with currency, billing period, minor-unit amount and start/end dates.
+- [x] Module-to-business-type mapping model and eligibility evaluation.
+- [x] Tenant-scoped module entitlement model with price snapshot, reference, dates and grant/revocation audit fields.
+- [x] Access evaluation for global activation, eligibility, tenant module enablement, active subscription snapshot and active entitlement.
+- [x] Free-catalog activation service operation.
+- [x] Reason-required administrative grant with optional end date.
+- [x] Administrative entitlement revocation with actor, reason and timestamp.
+- [x] Feature tests for entitlement models/service and integration with module access.
+- [x] Production migration `2026_12_06_212442_create_modular_entitlement_tables` applied and schema verified on 2026-12-06.
+
+### Still required before paid module sales
+- [ ] Business-type-specific default module mapping; current seeder applies the same six core defaults to all twelve types.
+- [ ] Populate/maintain `module_business_types` and expose it in Super Admin.
+- [ ] Super Admin pricing-mode editor and module price CRUD/history.
+- [ ] Validation that prevents Paid mode without at least one effective price.
+- [ ] Workspace module store with eligible Free/Paid/Admin/Included states.
+- [ ] Paid module purchase/payable model and immutable order/price snapshot.
+- [ ] Kashier checkout + verified webhook activation + idempotent duplicate handling.
+- [ ] Renewal, grace, failed renewal, cancellation, refund/chargeback, expiry and revocation lifecycle.
+- [ ] Module dependency/bundle rules.
+- [ ] Add-on financial reporting separated from base subscription and booking payments.
+- [ ] End-to-end sandbox tests and production commercial/legal approval before enabling real add-on sales.
+
+### Verified release evidence
+- Reviewed code commit: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Local pre-release full suite: **643 passed, 1 skipped, 3,626 assertions**.
+- Pint changed-file check: **14 files passed**.
+- `git diff --check`: passed.
+- Production migration: `2026_12_06_212442_create_modular_entitlement_tables`, status Ran, batch 12.
+- Production checks: three new tables and two module columns verified; maintenance mode cleared; homepage HTTP 200.
+- Production backup archive passed SHA-256 and gzip integrity checks; restore drill remains outstanding.
+
+See DOC/23 for detailed design and the complete business-type module proposal.

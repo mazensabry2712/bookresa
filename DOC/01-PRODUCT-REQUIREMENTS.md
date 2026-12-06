@@ -278,3 +278,34 @@ Do not report the old customer surcharge or new booking commission as collected 
 ## 36. Pre-production agreement
 Before production code, agree on:
 System Architecture, Database ERD, Roles/Permissions, API Structure, Booking/Availability Logic, Multi-Tenant Strategy, Subscription Architecture, Usage Billing, Security, Deployment, Backup, Timeline and Cost.
+
+## 37. Business-specific module catalog and entitlements — 2026-12-06
+
+BookResa uses one shared modular monolith. Business type determines recommended and eligible module choices; it must not create a separate application or duplicate core booking/customer/staff domains.
+
+The twelve current business-type keys are `clinic`, `dental-clinic`, `beauty-salon`, `barber`, `gym`, `fitness-studio`, `training-center`, `tutor`, `consultant`, `photography`, `repair-service`, and `agency`.
+
+The current six core keys are `appointments`, `calendar`, `customers`, `services`, `staff`, and `notifications`. The current optional module registry contains `payments`, `invoices`, `inventory`, and `branches`. All business types currently receive the same six core defaults. More specialized modules are a product roadmap, not proof of current implementation.
+
+### Entitlement requirements
+Every optional module must be governed by:
+- global active state;
+- optional business-type eligibility;
+- tenant-level enabled state;
+- one explicit pricing mode: Included Only, Free, Paid, or Admin Only;
+- a valid source-backed entitlement or usable subscription snapshot;
+- effective start/end dates and revocation state;
+- an immutable price snapshot for paid access.
+
+Administrative grants must capture actor, reason and optional expiry. A paid entitlement must only be created after server-side verification of the provider transaction. Browser redirects are not payment proof.
+
+### Commercial boundary
+The entitlement foundation exists in code and is deployed. A module marketplace, pricing administration, business-type catalog UI, paid add-on checkout, Kashier webhook activation and recurring add-on lifecycle are not yet implemented. See DOC/23 for the proposed master catalog and the exact current-vs-planned boundary.
+
+## 38. Vertical-specific product safeguards
+
+- Clinic and dental records require purpose-built privacy, authorization, audit, retention, attachment and legal review before handling real clinical data.
+- Tutor and training modules must handle student/guardian relationships and minors appropriately.
+- Memberships and prepaid packages need explicit redemption, expiry, refund and transfer rules.
+- Staff commissions are not the same as BookResa's platform booking commission.
+- Shared stock, resource availability, payments and customer identities must not be duplicated across vertical modules.

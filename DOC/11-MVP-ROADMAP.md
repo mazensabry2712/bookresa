@@ -55,3 +55,28 @@ Branches, inventory, CRM, recurring bookings, advanced analytics, WhatsApp/SMS, 
 
 ## Exit condition
 The MVP is releasable only when the product workflows are implemented, automated checks are green, payment sandbox verification is complete, and the production readiness gate in DOC/17 is satisfied.
+
+## Modular workspace roadmap — 2026-12-06
+
+The entitlement foundation was delivered and deployed in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. This is a technical foundation only; it does not close the paid-module marketplace.
+
+| Sequence | Deliverable | Status |
+|---|---|---|
+| M1 | Pricing-mode enums, price records, business-type mapping, tenant entitlement records, access service, free activation and admin grant/revoke | Implemented and deployed |
+| M2 | Super Admin catalog controls for pricing mode, business-type eligibility and effective price history | Not implemented |
+| M3 | Workspace module store with eligibility, Included/Free/Paid/Admin states and self-service free activation UX | Not implemented |
+| M4 | Paid add-on purchase/payable, Kashier server verification, webhook idempotency and entitlement activation | Not implemented |
+| M5 | Renewal, grace, failed payment, cancellation, refunds, expiry, audit and financial reporting | Not implemented |
+| M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog |
+| M7 | Twelve vertical catalogs and domain workflows | Product design/backlog |
+| M8 | WhatsApp/AI commercial packaging after an audit of existing assistant and inbox capabilities | Product design/backlog |
+
+### Delivery rules
+- Do not create module-specific applications. Extend the current modular monolith.
+- Finish catalog administration, entitlement UX and paid lifecycle before marketing add-ons as purchasable.
+- Do not add business-type restrictions until mapping data and the business-type-specific UI are configured and tested.
+- Do not set a paid mode without a live effective price and a working verified payment path.
+- Deliver one vertical module end-to-end, including permissions, audit, tests and UX, before expanding the catalog broadly.
+- Keep medical/dental modules behind a separate privacy/security and legal review.
+
+See DOC/23 for the full module-by-business-type master catalog.

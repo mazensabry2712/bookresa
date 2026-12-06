@@ -99,3 +99,17 @@ The 2026-10-20 audit text that originally described customer-profile ordinals an
 ## Workspace cash collection and cash commission remittance
 
 Cash bookings use a separate workspace cash ledger and do not create Kashier `Payment` records. Workspace users record each customer cash collection or refund as an immutable event; booking paid/partially-paid/refunded status is derived from the net amount collected. Cash commission is calculated only on cash actually retained by the workspace, using the immutable monthly booking allocation. Finance records receipt of that commission only after an external transfer has been completed and its reference is supplied. This remains a manual ledger, not an automated transfer. Cash receivables and remittances are kept separate from online payment commissions and workspace payouts.
+
+## Module add-on payments — implementation boundary
+
+The module entitlement schema stores `paid_addon` as a supported entitlement source and can store amount, currency, billing period, price snapshot and an external reference. This does **not** mean a module purchase is currently a Payment payable.
+
+At the 2026-12-06 code baseline:
+- the Payment Core is integrated with booking and subscription payment contexts;
+- no module add-on purchase/payable workflow is connected to `PaymentService`;
+- no Kashier webhook handler creates a `paid_addon` entitlement;
+- module refunds, renewals, failed-renewal grace, cancellation and expiry are not orchestrated.
+
+Do not mark a module active from a client redirect or client-supplied amount. The future implementation must create a server-priced, idempotent purchase record, verify merchant/order/amount/currency server-side, then create the entitlement transactionally from the trusted payment result. Add-on reporting must remain distinct from subscription and customer-booking financial contexts even when it reuses the same gateway adapter.
+
+DOC/23 contains the required purchase lifecycle and acceptance criteria.

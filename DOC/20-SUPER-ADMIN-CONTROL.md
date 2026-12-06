@@ -221,3 +221,25 @@ The platform dashboard now brings the existing operational domains into one read
 - The legacy `/public/admin` address redirects to the canonical `/admin` console after platform authentication and authorization.
 
 The command center does not initiate external transfers or replace the finance ledger, payment provider verification, support conversations, audit console or health checks. Sensitive financial breakdowns remain visible only to platform roles with finance-view permission; write-ledger shortcuts require finance-manage permission.
+
+## Global module catalog and entitlement control — 2026-12-06
+
+### Implemented Super Admin controls at the reviewed baseline
+- Global module catalog route: `/admin/modules`.
+- Global module listing includes enabled-tenant counts.
+- The global module form edits localized English/Arabic name and description plus global active state.
+- Core modules cannot be globally disabled.
+- Global activation/deactivation is audit logged.
+- Workspace-specific module administration is available from the workspace control surface, but the current update path only permits optional modules included in that workspace's usable subscription snapshot.
+- The workspace owner module settings page is similarly limited to the usable subscription snapshot for optional modules.
+
+### Entitlement foundation now available in the domain
+- Pricing modes: `included_only`, `free`, `paid`, `admin_only`.
+- Business-type eligibility through `business_type_restricted` and `module_business_types`.
+- Free catalog activation, reason-required admin grant, and grant revocation through `ModuleEntitlementService`.
+- Tenant entitlement source, status, date window, financial snapshot and actor/reference data.
+
+### Not yet available in Super Admin UI
+The global catalog form does not yet edit pricing mode, business-type restriction, business-type associations or `module_prices`. It does not show entitlement lifecycle, purchases, renewals or refunds. The admin workspace module toggle is not yet an administrative grant workflow backed by `grantAdminAccess()`.
+
+Do not describe the current module screen as a complete pricing/entitlement control plane. The implementation sequence and acceptance criteria are in DOC/23.

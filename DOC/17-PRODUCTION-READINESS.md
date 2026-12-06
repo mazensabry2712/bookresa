@@ -1,8 +1,8 @@
 # BookResa — Production Readiness Runbook
 
-**Snapshot date:** 2026-12-01  
-**Reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24`  
-**Production evidence last checked:** 2026-11-30
+**Snapshot date:** 2026-12-06  
+**Reviewed application-code baseline:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
+**Production evidence last checked:** 2026-12-06
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
@@ -27,12 +27,27 @@ The workflow used PHP 8.4 and Node 24. Pint checks changed PHP files for that ru
 
 **What this does not prove:** the newer `main` head passed CI; production is running that newer source; any migration has run on the live database; Redis, OPcache, queues or scheduler are healthy; a real Kashier payment/refund succeeded; or backups can be restored.
 
-## Last recorded deployment checkpoint
+## Verified production deployment checkpoint — 2026-12-06
 
-- Application: [https://bookresa.com/](https://bookresa.com/)
-- Last recorded Hostinger deployed SHA: `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30).
-- The subsequent public marketing-page redesign is present in `main` but is not included in that recorded production release.
-- Reconfirm the live SHA and migration table over SSH before acting on this snapshot. The record above is not a live server query.
+The following state was verified from the Hostinger SSH command output supplied for the 2026-12-06 release:
+
+- Application URL: [https://bookresa.com/](https://bookresa.com/)
+- Deployed application commit at release time: `222762a002aa5902254d2c9a99eeb76b36a50f3c` (`Add modular workspace entitlements`).
+- GitHub `main`, `origin/main`, and production `HEAD` all pointed to this release commit during deployment.
+- Hostinger checkout was detached at the release commit; the Git working tree was clean after deployment.
+- CLI: PHP 8.4.28; Laravel Framework 13.32.0.
+- Pre-migration target status: Pending.
+- Database backup: `bookresa_before_modular_entitlements_20261206_214843.sql.gz`, 46 KB, stored outside the web root. SHA-256: `3b2805ff80bb8ba875cb17ff953ce76782e7b31af984a759f9744e7be2b28309`. The archive passed `sha256sum -c` and `gzip -t`; this is archive-integrity evidence, **not** a restore-drill result.
+- Migration dry run reviewed the SQL for `2026_12_06_212442_create_modular_entitlement_tables`.
+- Target migration completed successfully in approximately 820 ms and was recorded as `Ran`, batch 12.
+- Verified tables: `module_prices`, `module_business_types`, `tenant_module_entitlements`.
+- Verified columns: `modules.pricing_mode`, `modules.business_type_restricted`.
+- Laravel maintenance mode was cleared successfully.
+- Final homepage check: HTTP 200.
+
+This checkpoint verifies the application release and entitlement schema migration only. It does not verify the module marketplace, paid add-on checkout, actual Kashier sandbox transactions, mail, queue/scheduler, restore procedure or finance operations.
+
+A later documentation-only commit may advance GitHub `main` without changing this deployed application-code baseline. Inspect changed files and the deployed SHA before the next application deployment.
 
 ## Current source-code status
 
@@ -181,3 +196,14 @@ The cash ledger records manual receipts and transfers; it is not double-entry ac
 8. Confirm database backup and monitoring timestamps.
 
 Do not mark an item complete because a config file, route or migration exists. Record evidence from the actual deployed environment.
+
+
+## Modular entitlement production boundary — 2026-12-06
+
+**Verified deployed:** the entitlement schema migration and code-level access foundation described in DOC/23.
+
+**Not production-enabled as a commercial product:** no Super Admin add-on price editor, per-business-type catalog editor, workspace store, paid module checkout, Kashier webhook-to-entitlement activation, renewal/dunning/refund/cancellation scheduler or add-on financial reporting exists at this baseline.
+
+Do not advertise paid modules as purchasable, change catalog modes to Paid, or manually create PaidAddon entitlement records until the purchase verification, support, refund and renewal lifecycle are implemented and tested.
+
+The production database backup archive was integrity-checked before the migration, but no restore to a separate database has been evidenced. Keep the restore-drill gate open.

@@ -117,3 +117,73 @@ Indexes are based on real access patterns. Typical patterns:
 - tenant_id + slug
 
 Validate with EXPLAIN and measured query plans.
+
+## 2026-12-06 modular entitlement schema extension
+
+Migration: `2026_12_06_212442_create_modular_entitlement_tables`.
+
+### `modules` extension
+- `pricing_mode`: varchar(24), not null, default `included_only`.
+- `business_type_restricted`: boolean, not null, default false.
+- Indexes: `modules_pricing_mode_idx`, `modules_business_type_restricted_idx`.
+
+### `module_prices`
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| module_id | FK → modules.id, cascade delete |
+| currency | char(3) |
+| billing_period | varchar(16) |
+| amount_minor | unsigned bigint |
+| is_active | boolean, default true |
+| starts_at | timestamp, default current timestamp |
+| ends_at | nullable timestamp |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Lookup index: `(module_id, currency, billing_period, is_active, starts_at)` named `module_prices_lookup_idx`. There is no unique constraint for an effective price; the application must enforce deterministic price selection and prevent ambiguous overlapping active prices.
+
+### `module_business_types`
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| module_id | FK → modules.id, cascade delete |
+| business_type_id | FK → business_types.id, cascade delete |
+| created_at / updated_at | timestamps |
+
+Unique pair: `(module_id, business_type_id)` named `module_business_types_unique`. Index: `module_business_types_type_idx` on `business_type_id`.
+
+### `tenant_module_entitlements`
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| tenant_id | FK → tenants.id, cascade delete |
+| module_id | FK → modules.id, cascade delete |
+| source | varchar(24) |
+| status | varchar(24), default `active` |
+| starts_at | timestamp, default current timestamp |
+| ends_at | nullable timestamp |
+| amount_minor | nullable unsigned bigint |
+| currency | nullable char(3) |
+| billing_period | nullable varchar(16) |
+| price_snapshot | nullable JSON |
+| reference | varchar(100), required |
+| created_by_user_id | nullable FK → users.id, null on delete |
+| revoked_by_user_id | nullable FK → users.id, null on delete |
+| reason | nullable text |
+| revoked_at | nullable timestamp |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Unique identity: `(tenant_id, module_id, source, reference)` named `tenant_module_entitlements_reference_unique`. Access index: `tenant_module_entitlements_access_idx` on tenant/module/status/start/end. Source index: `tenant_module_entitlements_source_idx` on tenant/source/status.
+
+### Relationships and invariants
+- Module has many prices and entitlements, and belongs to many business types through `module_business_types`.
+- TenantModuleEntitlement belongs to one tenant and one module; optional user relations identify the grantor/revoker.
+- TenantModuleEntitlement uses tenant ownership scoping. Service writes establish the matching current-tenant context.
+- The runtime access check still requires the corresponding `tenant_modules.enabled = true` row.
+- The migration defaults all prior modules to `included_only`; it does not seed prices or business-type restrictions.
+- `source`, `status` and `billing_period` are strings at the database layer; enum/period validation belongs in application code.
+- A `paid_addon` source value is supported by the model/service access vocabulary, but payment creation and webhook activation are not yet integrated.
+
+See DOC/23 for entitlement decision order, seed defaults, and commercial lifecycle requirements.

@@ -62,3 +62,18 @@ MVP is Blade-first. Add versioned APIs and Sanctum when mobile/third-party API w
 - Public availability accepts a calendar date and returns local times for the tenant timezone.
 - Payment expiry and payment timestamps are handled in UTC; UI presentation may convert to the tenant timezone.
 - A tenant timezone must be a valid IANA timezone.
+
+## Modular workspace entitlement boundary — 2026-12-06
+
+The module domain now contains:
+- `Module`: globally registered catalog entry and current active/core metadata;
+- `ModulePrice`: currency/period/amount and effective date window;
+- `TenantModuleEntitlement`: tenant-scoped access record, source, status, time window, price snapshot and audit references;
+- `ModuleEntitlementService`: eligibility, access, free activation, administrative grant and revocation;
+- `TenantModuleAccess`: integration with existing core/demo/subscription and optional-module access rules.
+
+The entitlement service is an authorization/domain service, not a checkout system. It does not create a Kashier payment, renew a paid add-on, process refunds or run an expiry scheduler.
+
+Business-specific functionality must remain modular-monolith bounded contexts. Reuse customer, staff, service, booking, payment, stock and resource primitives where appropriate; vertical modules should add focused workflows and permissions instead of duplicating core entities.
+
+The full access decision, schema contract, current registration status, twelve business types, proposed master catalog and commercial roadmap are documented in DOC/23.

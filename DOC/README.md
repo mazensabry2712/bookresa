@@ -41,26 +41,25 @@ The documents serve different purposes:
 | [20 — Super Admin Control](20-SUPER-ADMIN-CONTROL.md) | Platform roles, workspace controls and security |
 | [21 — Booking Commission Audit and Implementation](21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) | Monthly allocation, online reconciliation, cash ledger and settlement boundaries |
 
-## Current repository snapshot — 2026-12-01
+## Current repository snapshot — 2026-12-06
 
 ### Application source
 
-- Reviewed application-code baseline on `main`: `14ce44af238748f32eb845626afbd9bdae291b24`. This is the public marketing-page redesign baseline; the documentation edits in this maintenance pass do not change runtime code.
+- Reviewed application-code baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c` — `Add modular workspace entitlements`.
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
-- Booking: public booking, availability, booking lifecycle, workspace management and calendar.
-- Payments: provider-neutral Payment Core with Kashier hosted sessions, server verification, signed returns/webhooks, idempotency and refund handling.
-- Commission: monthly per-workspace booking allocation with a default 1,000-booking allowance and 10% policy rate; commission collection is independently disabled by default.
-- Cash ledger: workspace cash collections/refunds and platform-side cash commission receivables/remittance records are implemented in code and covered by feature tests. These do not initiate transfers or provide double-entry accounting.
-- Platform security: platform role matrix, custom permissions, audit/security screens and optional self-service TOTP 2FA are implemented; global mandatory 2FA is not enabled.
-- Public website: Home, About, Features, Pricing, Solutions and Contact. Pricing uses active configured plans/modules; the contact form requires a configured support inbox and working mail transport.
+- Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
+- Current registered module catalog: six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`).
+- Modular entitlement foundation is implemented in code: pricing modes, module price records, business-type mapping records, tenant entitlement records and access/grant/revoke service.
+- The commercial module marketplace is **not** complete: pricing administration, per-business-type catalog configuration, workspace purchase UI, Kashier add-on purchase/webhook integration and paid entitlement lifecycle remain open. See DOC/23.
 
-### CI and production boundary
+### Code verification and production
 
-- Last successful full CI: [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
-- Result: **450 passed, 1 skipped, 2,204 assertions**; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
-- This run predates the current public marketing redesign on `main`. No successful CI run has been verified for the later redesign commits or the current documentation-maintenance head.
-- Last recorded Hostinger deployment: `c897995fb186d2b6c527ec5cbbf30080f66c0901` on 2026-11-30. The subsequent marketing-page redesign is not included in that recorded production release. Verify the live SHA before deployment.
+- Pre-release local verification for the entitlement release: **643 passed, 1 skipped, 3,626 assertions**; changed-file Pint check passed for 14 PHP files; `git diff --check` passed.
+- Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
+- A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
+- The latest verified GitHub Actions run recorded earlier in DOC/15 and DOC/17 is historical and predates the current code baseline. The local full-suite result above is not a claim that GitHub Actions ran successfully on the new commit.
 
 ## Frontend direction
 
@@ -83,4 +82,4 @@ Keep runtime dependencies focused. Use Laravel/Blade/Alpine/Tailwind for the cur
 
 ## Source-of-truth rule
 
-Use DOC/15 for implemented code, DOC/17 for production readiness, and DOC/00–DOC/01 for intended product requirements. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
+Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for product requirements, and DOC/23 for the modular entitlement foundation and master module catalog. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.

@@ -427,3 +427,24 @@ The booking commission model uses its own monthly booking counter. Each workspac
 **Important limits:** the code does not automate bank/provider transfers or marketplace split settlement. The cash ledger is not a full double-entry accounting system. Online booking checkout currently charges the full service price; deposit checkout is not implemented. Real provider sandbox verification, provider/legal approval, production migration/deployment verification and backup/restore evidence remain release gates.
 
 DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md contains the historical audit and the authoritative current implementation snapshot. DOC/15 tracks code implementation; DOC/17 tracks production readiness. A feature must not be called production-ready until deployment and operational evidence exist.
+
+## 49. Modular workspace entitlements and business-specific catalogs — 2026-12-06
+
+BookResa now has a code-level entitlement foundation for optional workspace modules. The implementation baseline is `222762a002aa5902254d2c9a99eeb76b36a50f3c`; its migration was applied in production on 2026-12-06.
+
+### Implemented foundation
+- Module pricing modes: `included_only`, `free`, `paid`, `admin_only`.
+- Entitlement sources: `free_catalog`, `admin_grant`, `paid_addon`.
+- Entitlement statuses: `pending`, `active`, `suspended`, `revoked`, `expired`.
+- Module price records, module/business-type mapping records and tenant entitlement records.
+- Access evaluation for global activation, business-type eligibility, tenant module enablement, subscription snapshots and active entitlements.
+- Free-catalog activation, reason-required administrative grant and revocation service operations.
+
+All existing module records default to `included_only`; the release does not convert optional modules to paid. The migration adds infrastructure, not a user-facing marketplace.
+
+### Product catalog direction
+BookResa supports twelve seeded business types: clinic, dental clinic, beauty salon, barber, gym, fitness studio, training center, tutor, consultant, photography, repair service and agency. The six existing core modules remain shared. The Master Module Catalog in DOC/23 defines proposed shared and vertical modules while explicitly distinguishing them from registered/implemented modules.
+
+Per-business-type module mappings, pricing-mode administration, prices, purchase UI, Kashier paid-add-on checkout/webhook activation, renewal/refund and expiry orchestration are still required. The current business-type seeder assigns the same six core default modules to all twelve types.
+
+DOC/23 is the detailed source of truth for the current registry, entitlement behavior, schema, proposed business-specific catalog, commercial rules and implementation sequence. DOC/15 remains the code implementation checklist and DOC/17 records verified production state.
