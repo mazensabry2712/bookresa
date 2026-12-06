@@ -1,0 +1,288 @@
+<?php
+
+namespace App\Domain\Module\Services;
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Enums\ModulePurchaseStatus;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Models\ModulePurchase;
+use App\Domain\Payment\Contracts\PaymentGateway;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Payment\Services\PaymentService;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use LogicException;
+use RuntimeException;
+
+final class StartModulePurchase
+{
+    public function __construct(
+        private readonly CurrentTenant $currentTenant,
+        private readonly ModuleEntitlementService $entitlements,
+        private readonly PaymentService $payments,
+        private readonly PaymentGateway $gateway,
+        private readonly AuditLogger $audit,
+    ) {
+    }
+
+    public function handle(
+        Tenant $tenant,
+        Module $module,
+        int $modulePriceId,
+        User $buyer,
+    ): Payment {
+        if ($this->currentTenant->idOrFail() !== (int) $tenant->getKey()) {
+            throw new LogicException('Module purchase must run inside its owning workspace.');
+        }
+
+        return $this->currentTenant->run(
+            $tenant,
+            function () use ($tenant, $module, $modulePriceId, $buyer): Payment {
+                return DB::transaction(function () use (
+                    $tenant,
+                    $module,
+                    $modulePriceId,
+                    $buyer,
+                ): Payment {
+                    Tenant::query()
+                        ->whereKey($tenant->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $lockedModule = Module::query()
+                        ->whereKey($module->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if (!$lockedModule->is_active || $lockedModule->pricing_mode !== ModulePricingMode::Paid) {
+                        throw ValidationException::withMessages([
+                            'module_purchase' => __('This module is not currently available for paid activation.'),
+                        ]);
+                    }
+
+                    if (!$this->entitlements->isEligibleForTenant($tenant, $lockedModule)) {
+                        throw ValidationException::withMessages([
+                            'module_purchase' => __('This module is not available for your business type.'),
+                        ]);
+                    }
+
+                    $subscription = Subscription::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->whereIn('status', [
+                            SubscriptionStatus::Trial->value,
+                            SubscriptionStatus::Active->value,
+                        ])
+                        ->latest('start_at')
+                        ->get()
+                        ->first(static fn (Subscription $item): bool => $item->isUsable());
+
+                    if ($subscription === null) {
+                        throw ValidationException::withMessages([
+                            'module_purchase' => __('An active workspace plan is required before purchasing an add-on.'),
+                        ]);
+                    }
+
+                    $profile = $tenant->loadMissing('profile')->profile;
+
+                    if (!$profile instanceof BusinessProfile || blank($profile->email)) {
+                        throw ValidationException::withMessages([
+                            'module_purchase' => __('Add a business email before starting secure checkout.'),
+                        ]);
+                    }
+
+                    $now = CarbonImmutable::now();
+                    $price = ModulePrice::query()
+                        ->whereKey($modulePriceId)
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('is_active', true)
+                        ->where('starts_at', '<=', $now)
+                        ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($price === null || (int) $price->amount_minor < 1) {
+                        throw ValidationException::withMessages([
+                            'module_price_id' => __('The selected module price is no longer available. Refresh the catalog and try again.'),
+                        ]);
+                    }
+
+                    $period = PlanBillingPeriod::tryFrom((string) $price->billing_period);
+
+                    if ($period === null) {
+                        throw ValidationException::withMessages([
+                            'module_price_id' => __('The selected billing period is not supported.'),
+                        ]);
+                    }
+
+                    $provider = trim((string) config('bookresa.payments.default_provider', 'kashier'));
+
+                    if ($provider === '') {
+                        throw new RuntimeException('The platform payment provider is not configured.');
+                    }
+
+                    $pendingPurchase = ModulePurchase::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('status', ModulePurchaseStatus::Pending->value)
+                        ->latest('id')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($pendingPurchase !== null) {
+                        $lastPayment = $pendingPurchase->payments()
+                            ->where('provider', $provider)
+                            ->latest('id')
+                            ->first();
+
+                        if ($lastPayment !== null && $lastPayment->status === PaymentStatus::Paid) {
+                            return $lastPayment;
+                        }
+
+                        if ($lastPayment !== null && in_array($lastPayment->status, [
+                            PaymentStatus::Pending,
+                            PaymentStatus::Processing,
+                        ], true)) {
+                            if ((int) $pendingPurchase->module_price_id !== $modulePriceId) {
+                                throw ValidationException::withMessages([
+                                    'module_purchase' => __('A checkout for this module is already in progress. Complete it or wait for the session to expire before choosing a different price.'),
+                                ]);
+                            }
+
+                            if (
+                                filled($lastPayment->checkout_url)
+                                && ($lastPayment->expires_at === null || $lastPayment->expires_at->isFuture())
+                            ) {
+                                return $lastPayment;
+                            }
+
+                            if (
+                                $lastPayment->provider_reference === null
+                                && filled(data_get($lastPayment->metadata, 'provider_creation_failed_at'))
+                            ) {
+                                $retry = $this->startPayment(
+                                    $pendingPurchase,
+                                    $lockedModule,
+                                    $profile,
+                                    $provider,
+                                );
+
+                                return $retry;
+                            }
+                        }
+
+                        $pendingPurchase->forceFill([
+                            'status' => ModulePurchaseStatus::Cancelled,
+                            'metadata' => array_merge($pendingPurchase->metadata ?? [], [
+                                'checkout_superseded_at' => $now->toIso8601String(),
+                                'checkout_superseded_reason' => 'The previous payment session is no longer usable.',
+                            ]),
+                        ])->save();
+                    }
+
+                    $purchase = ModulePurchase::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenant->getKey(),
+                        'module_id' => $lockedModule->getKey(),
+                        'module_price_id' => $price->getKey(),
+                        'created_by_user_id' => $buyer->getKey(),
+                        'reference' => 'MPU-'.Str::upper((string) Str::uuid()),
+                        'status' => ModulePurchaseStatus::Pending,
+                        'amount_minor' => (int) $price->amount_minor,
+                        'currency' => strtoupper((string) $price->currency),
+                        'billing_period' => $period->value,
+                        'price_snapshot' => [
+                            'module' => [
+                                'id' => (int) $lockedModule->getKey(),
+                                'key' => $lockedModule->key,
+                                'name' => $lockedModule->name,
+                            ],
+                            'price' => [
+                                'id' => (int) $price->getKey(),
+                                'amount_minor' => (int) $price->amount_minor,
+                                'currency' => strtoupper((string) $price->currency),
+                                'billing_period' => $period->value,
+                                'starts_at' => $price->starts_at?->toIso8601String(),
+                                'ends_at' => $price->ends_at?->toIso8601String(),
+                            ],
+                            'auto_renew' => false,
+                            'captured_at' => $now->toIso8601String(),
+                        ],
+                        'metadata' => [
+                            'payment_context' => 'module_addon',
+                            'fulfillment_status' => 'awaiting_payment',
+                        ],
+                    ]);
+
+                    $payment = $this->startPayment($purchase, $lockedModule, $profile, $provider);
+
+                    $this->audit->log(
+                        'module.purchase_checkout_started',
+                        $purchase,
+                        [
+                            'tenant_id' => (int) $tenant->getKey(),
+                            'module_id' => (int) $lockedModule->getKey(),
+                            'module_key' => $lockedModule->key,
+                            'module_purchase_id' => (int) $purchase->getKey(),
+                            'module_purchase_reference' => $purchase->reference,
+                            'module_price_id' => (int) $price->getKey(),
+                            'amount_minor' => (int) $price->amount_minor,
+                            'currency' => strtoupper((string) $price->currency),
+                            'billing_period' => $period->value,
+                        ],
+                        $buyer,
+                    );
+
+                    return $payment;
+                }, 3);
+            },
+        );
+    }
+
+    private function startPayment(
+        ModulePurchase $purchase,
+        Module $module,
+        BusinessProfile $profile,
+        string $provider,
+    ): Payment {
+        $payment = $this->payments->start(
+            gateway: $this->gateway,
+            payable: $purchase,
+            amountMinor: (int) $purchase->amount_minor,
+            currency: (string) $purchase->currency,
+            provider: $provider,
+            description: 'BookResa module add-on - '.$module->key,
+            metadata: [
+                'payment_context' => 'module_addon',
+                'centralized_payment' => true,
+                'module_purchase_id' => (int) $purchase->getKey(),
+                'module_purchase_reference' => $purchase->reference,
+                'module_id' => (int) $module->getKey(),
+                'module_key' => $module->key,
+                'module_price_id' => (int) $purchase->module_price_id,
+                'billing_period' => $purchase->billing_period,
+                'customer_reference' => 'tenant-'.$purchase->tenant_id,
+                'customer_email' => $profile->email,
+                'merchant_redirect' => route('payments.kashier.return'),
+                'auto_renew' => false,
+            ],
+            idempotencyKey: 'module-purchase-'.$purchase->getKey().'-'.$provider.'-attempt-1',
+        );
+
+        if (blank($payment->checkout_url) && $payment->status !== PaymentStatus::Paid) {
+            throw new RuntimeException('The payment provider did not return a secure checkout URL.');
+        }
+
+        return $payment;
+    }
+}
