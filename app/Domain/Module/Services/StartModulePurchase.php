@@ -6,6 +6,8 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Enums\ModulePurchaseStatus;
 use App\Domain\Module\Models\Module;
