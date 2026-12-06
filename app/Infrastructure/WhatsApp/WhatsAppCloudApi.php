@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Infrastructure\WhatsApp;
+
+use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
+use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+
+final class WhatsAppCloudApi
+{
+    /**
+     * @return array{display_phone_number:?string,verified_name:?string}
+     */
+    public function verifyConnection(string $wabaId, string $phoneNumberId, string $accessToken): array
+    {
+        $phoneResponse = $this->request($accessToken)->get(
+            $this->endpoint($phoneNumberId),
+            ['fields' => 'id,display_phone_number,verified_name'],
+        );
+
+        if (!$phoneResponse->successful() || (string) $phoneResponse->json('id') !== $phoneNumberId) {
+            throw new WhatsAppIntegrationException('WhatsApp phone number verification failed.');
+        }
+
+        $wabaResponse = $this->request($accessToken)->get(
+            $this->endpoint($wabaId),
+            ['fields' => 'id,name'],
+        );
+
+        if (!$wabaResponse->successful() || (string) $wabaResponse->json('id') !== $wabaId) {
+            throw new WhatsAppIntegrationException('WhatsApp Business Account verification failed.');
+        }
+
+        return [
+            'display_phone_number' => is_string($phoneResponse->json('display_phone_number'))
+                ? $phoneResponse->json('display_phone_number')
+                : null,
+            'verified_name' => is_string($phoneResponse->json('verified_name'))
+                ? $phoneResponse->json('verified_name')
+                : null,
+        ];
+    }
+
+    public function sendText(
+        TenantWhatsAppIntegration $integration,
+        string $recipient,
+        string $message,
+    ): string {
+        $accessToken = $integration->access_token;
+
+        if (!$integration->hasUsableCredentials() || !is_string($accessToken)) {
+            throw new WhatsAppIntegrationException('WhatsApp integration is not configured.');
+        }
+
+        try {
+            $response = $this->request($accessToken)->post(
+                $this->endpoint($integration->phone_number_id).'/messages',
+                [
+                    'messaging_product' => 'whatsapp',
+                    'recipient_type' => 'individual',
+                    'to' => $recipient,
+                    'type' => 'text',
+                    'text' => [
+                        'preview_url' => false,
+                        'body' => $message,
+                    ],
+                ],
+            );
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'WhatsApp message delivery could not be confirmed.',
+                previous: $exception,
+            );
+        }
+
+        $messageId = $response->json('messages.0.id');
+
+        if (!$response->successful() || !is_string($messageId) || $messageId === '') {
+            throw new WhatsAppIntegrationException('WhatsApp rejected the outbound message.');
+        }
+
+        return $messageId;
+    }
+
+    private function request(string $accessToken): \Illuminate\Http\Client\PendingRequest
+    {
+        return Http::acceptJson()
+            ->asJson()
+            ->withToken($accessToken)
+            ->timeout(15);
+    }
+
+    private function endpoint(string $node): string
+    {
+        $version = (string) config('services.meta_whatsapp.graph_version', 'v27.0');
+
+        return 'https://graph.facebook.com/'.$version.'/'.$node;
+    }
+}
