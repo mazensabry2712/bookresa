@@ -8,6 +8,9 @@ use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Scheduling\Actions\SetBusinessWorkingHours;
+use App\Domain\Scheduling\Enums\DayOfWeek;
+use App\Domain\Service\Actions\CreateService;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -15,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -300,7 +304,7 @@ test('WhatsApp assistant creates a booking only after the customer confirms the 
                 ], JSON_THROW_ON_ERROR),
             ]);
 
-        app(\App\Domain\Service\Actions\CreateService::class)->handle([
+        app(CreateService::class)->handle([
             'name' => ['en' => 'Consultation', 'ar' => 'كشف'],
             'price_minor' => 15000,
             'currency' => 'EGP',
@@ -309,9 +313,9 @@ test('WhatsApp assistant creates a booking only after the customer confirms the 
             'is_active' => true,
         ]);
 
-        app(\App\Domain\Scheduling\Actions\SetBusinessWorkingHours::class)->handle([
+        app(SetBusinessWorkingHours::class)->handle([
             [
-                'day_of_week' => \App\Domain\Scheduling\Enums\DayOfWeek::Monday->value,
+                'day_of_week' => DayOfWeek::Monday->value,
                 'opens_at' => '09:00',
                 'closes_at' => '17:00',
                 'is_closed' => false,
@@ -364,9 +368,9 @@ test('WhatsApp assistant creates a booking only after the customer confirms the 
 
     expect($booking->booking_reference)->toStartWith('BR-')
         ->and($booking->payment_method)->toBe('cash')
-        ->and($booking->customer?->phone)->toBe('201234567890')
+        ->and(DB::table('customers')->where('id', $booking->customer_id)->value('phone'))->toBe('201234567890')
         ->and($booking->starts_at->setTimezone('Africa/Cairo')->toDateString())->toBe($date)
-        ->and($conversation->fresh()->current_step->value)->toBe('completed');
+        ->and(DB::table('assistant_conversations')->where('id', $conversation->getKey())->value('current_step'))->toBe('completed');
 
     Http::assertSentCount(6);
 });
@@ -378,7 +382,7 @@ test('WhatsApp assistant does not create a second booking when a completed custo
     app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
         $conversation = AssistantConversation::query()->create([
             'tenant_id' => $tenant->id,
-            'public_id' => (string) \Illuminate\Support\Str::uuid(),
+            'public_id' => (string) Str::uuid(),
             'channel' => 'whatsapp',
             'external_contact_id' => '201234567890',
             'status' => 'active',
