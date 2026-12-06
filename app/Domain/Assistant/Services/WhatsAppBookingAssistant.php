@@ -61,15 +61,17 @@ final class WhatsAppBookingAssistant
             return $this->start($conversation, $locale);
         }
 
+        if ($step === AssistantConversationStep::AwaitConfirmation) {
+            return $this->confirm($conversation, $booking, $normalized, $locale);
+        }
+
         return match ($step) {
             AssistantConversationStep::ChooseService => $this->chooseService($conversation, $booking, $body, $locale),
             AssistantConversationStep::ChooseStaff => $this->chooseStaff($conversation, $booking, $body, $locale),
             AssistantConversationStep::ChooseDate => $this->chooseDate($conversation, $booking, $body, $locale),
             AssistantConversationStep::ChooseSlot => $this->chooseSlot($conversation, $booking, $body, $locale),
             AssistantConversationStep::CollectCustomerDetails => $this->collectCustomerDetails($conversation, $booking, $body, $locale),
-            AssistantConversationStep::AwaitConfirmation => $this->confirm($conversation, $booking, $normalized, $locale),
-            AssistantConversationStep::Completed => '',
-            AssistantConversationStep::Welcome => $this->start($conversation, $locale),
+            default => $this->start($conversation, $locale),
         };
     }
 
