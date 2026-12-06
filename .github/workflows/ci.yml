@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, sqlite3, pdo_sqlite
+          coverage: none
+
+      - name: Validate Composer files
+        run: composer validate --no-check-publish
+
+      - name: Install PHP dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare application environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: PHPStan static analysis
+        run: vendor/bin/phpstan analyse --memory-limit=2G
+
+      - name: PHP syntax scan
+        run: find app -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Pint changed PHP files
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base_ref="origin/$GITHUB_BASE_REF"
+          else
+            base_ref="HEAD^"
+          fi
+
+          mapfile -d '' php_files < <(git diff --name-only -z "$base_ref" HEAD -- '*.php' ':!lang/**')
+
+          if [ "${#php_files[@]}" -eq 0 ]; then
+            echo "No PHP files changed."
+            exit 0
+          fi
+
+          vendor/bin/pint --test --format agent "${php_files[@]}"
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Resolve secure Node dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Audit Node dependencies
+        run: npm audit --audit-level=high
+
+      - name: Upload resolved Node lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: bookresa-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+
+      - name: Production build
+        run: npm run build
+
+      - name: Upload production Vite assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: bookresa-public-build
+          path: public/build/**
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Feature and unit tests
+        run: php artisan test --compact

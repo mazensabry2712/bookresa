@@ -1,0 +1,223 @@
+# BookResa — SaaS Super Admin Control
+
+## Purpose
+
+BookResa has two separate administration layers:
+
+- **Workspace Owner / Manager** — manages one business workspace and its day-to-day operations.
+- **SaaS Super Admin** — platform-level authority owned by the BookResa SaaS operator.
+
+The active PlatformAdmin account is the SaaS Super Admin authority in the current architecture.
+
+## Super Admin scope
+
+A Super Admin can operate across the entire platform:
+
+### Workspace control
+- view and search all workspaces
+- open a dedicated Workspace Overview with business, owner, members, subscription, usage and recent activity
+- inspect business type, status and workspace activity
+- activate or suspend a workspace
+- open any workspace directly
+- manage workspace modules
+- suspend/activate workspace members directly from the workspace overview
+- suspend/activate an eligible workspace subscription directly from the workspace overview
+- enter suspended workspaces for operational control
+
+### Workspace operations
+When operating inside a workspace, Super Admin can use the existing workspace UI and routes to manage:
+
+- Dashboard
+- Calendar
+- Bookings
+- Scheduling and availability
+- Services
+- Staff
+- Customers
+- Payments
+- Billing/subscription
+- Reports
+- Notifications
+- Business profile/settings
+- Workspace modules
+
+The platform administrator does not need a separate duplicate version of each tenant screen.
+
+## Access model
+
+### Tenant isolation remains the default
+
+Normal users must have an active membership in the requested workspace.
+
+### Super Admin exception
+
+An active PlatformAdmin may explicitly open any workspace by slug, including a suspended workspace.
+
+The request still resolves a real Tenant and sets the normal CurrentTenant context. This keeps tenant-scoped queries and existing application services working as designed.
+
+### Permission bypass
+
+The Super Admin is allowed through tenant permission checks using Laravel's authorization Gate::before.
+
+This is deliberately restricted to active PlatformAdmin records.
+
+### Module/subscription bypass
+
+Platform-level operation must not be blocked by a workspace's enabled-module or subscription state.
+
+This allows the SaaS owner to inspect and repair a workspace even when:
+
+- an optional module is disabled
+- a workspace is suspended
+- a subscription is expired or otherwise unusable
+
+## UX
+
+The Platform Admin console lives under /admin.
+
+The workspace list provides:
+
+- **Workspace Overview** — inspect and operate the workspace from one platform-level control page
+- **Open workspace** — enter the selected tenant's normal workspace UI
+- **Modules** — manage enabled modules
+- **Suspend / Activate** — control workspace availability
+
+When a Super Admin is inside a workspace, the workspace shell exposes a **Super Admin** return action back to /admin.
+
+## Security rules
+
+1. Only an authenticated, verified, active PlatformAdmin can access platform administration.
+2. Normal users cannot use platform routes.
+3. Normal users cannot enter another workspace through the Super Admin exception.
+4. Super Admin access does not remove the CurrentTenant context; it selects the requested tenant explicitly.
+5. Platform actions continue to use the application's existing audit logging where destructive or sensitive state changes occur.
+6. Credentials and payment secrets never belong in source control.
+
+## Performance rules
+
+The Super Admin permission check must not create repeated database queries for every authorization call on a page.
+
+The current implementation reuses the loaded platformAdmin relation when available.
+
+The design intentionally reuses existing workspace controllers and views instead of building a second administrative copy of every operation screen.
+
+## Operational recommendation
+
+Use the platform console as the control center:
+
+/admin → choose workspace → Open workspace → perform the required operation → Super Admin → return to platform console.
+
+For normal business operation, workspace owners and staff continue using their own workspace permissions.
+
+## Commission policy and finance controls — current implementation
+
+The platform commission policy is separate from online-payment availability and subscription customer usage:
+
+- Default free allowance: 1,000 qualifying bookings per workspace/calendar month.
+- Default policy rate: 10% (1,000 basis points) on eligible bookings after the allowance.
+- Allocation is created on a booking's first transition to confirmed, using the workspace timezone. Retries and reschedules do not allocate another ordinal.
+- Each booking allocation stores the policy/rate/amount/currency snapshot. Historical allocations are not silently rewritten by later settings changes.
+- A dedicated commission-enabled switch is independent of centralized_booking_payments_enabled and defaults to **off**.
+- Both cash and online bookings receive a monthly booking allocation. Subscription included_customer_limit continues to measure unique customer usage and is not reused for monthly booking allowance.
+
+### Cash commission and collection
+
+Workspace cash collections/refunds are recorded as auditable events in booking_cash_movements. Amounts are limited by the remaining booking balance and by the net cash actually collected. The platform commissions screen exposes cash commission receivables. Finance can record a received or refunded remittance with a required external transfer reference in booking_commission_remittances.
+
+These are manual records of money received or sent outside the application. They do not initiate transfers, provide marketplace split settlement or constitute a full double-entry accounting system.
+
+The older 2026-10-20 audit text describing customer-profile ordinals and a 5% commission fallback is historical and has been superseded by the current monthly booking allocation code on main. See DOC/06, DOC/15 and DOC/21 for the detailed behavior and release gates.
+
+## Verification
+
+The automated test suite covers:
+
+- Super Admin access to a workspace without membership
+- Super Admin access to suspended workspaces
+- Super Admin access when tenant modules are disabled
+- regular user isolation from other workspaces
+- existing tenant permission/module restrictions for non-platform users
+
+Production deployment must still verify the actual infrastructure release gates documented in DOC/17-PRODUCTION-READINESS.md.
+
+## Platform operations foundation
+
+The platform console now includes a dedicated **Platform Command Center** with:
+- workspace/customer/user totals and 30-day growth signals
+- subscription, trial, expiry and failed-payment signals
+- currency-separated MRR and revenue views
+- recent workspace operations
+- recent security activity
+
+Each Workspace Overview acts as a **Workspace 360** control surface and now includes:
+- complete member lifecycle controls
+- direct impersonation of an eligible verified workspace member
+- recent workspace security activity
+- direct filtered access to platform audit records
+
+### Impersonation safety
+
+Impersonation is session-bound and reversible:
+- only active PlatformAdmin accounts can start impersonation
+- the target must be an active member of the selected workspace
+- the target email must be verified
+- active PlatformAdmin accounts cannot be impersonated
+- the original active PlatformAdmin must still exist when returning
+- start/stop events are written to the security audit trail
+
+### Security center
+
+The platform security console exposes:
+- current platform administrator 2FA configuration status
+- 2FA status for every platform administrator
+- recent security events
+
+Platform admins can manage their own TOTP enrollment from **Admin → Account security**:
+- Enrollment, QR-code display, code confirmation, recovery-code rotation and disabling all require recent password confirmation through Fortify.
+- Once an administrator confirms setup, Fortify requires the authenticator challenge during subsequent logins.
+- Two-factor authentication is available but is **not mandatory for every platform administrator** in the current policy. Enforcing it globally is a separate access-policy decision and must be enabled deliberately after all active administrators have enrolled.
+- Passkeys remain disabled until registration, account management and end-to-end verification are implemented.
+
+### Audit console
+
+The Activity Log console supports filtering by:
+- workspace
+- platform administrator
+- action/search text
+- date range
+
+Audit entries include request context where available, including IP address, route and user-agent, while existing tenant context is attached automatically when a current workspace is active.
+
+
+## Super Admin 2.0 control plane
+
+The platform control plane now also provides:
+
+- Flexible platform administrator roles: Super Admin, Operations Admin, Finance Admin, Support Admin, Security Admin and Read Only.
+- Additive per-admin custom platform permissions.
+- Platform user security operations: profile update, password reset with session revocation, email verification, session revocation and 2FA reset.
+- Finance operations: payment detail inspection, provider verification and full provider refund.
+- Customer operations: platform-level contact updates and VIP state.
+- Workspace lifecycle safety: archive with soft delete and explicit restore.
+- Full support conversations between workspace members and BookResa support.
+- Platform broadcast center for all active workspace members or a selected workspace.
+- System Health center covering database, cache, storage, web OPcache visibility, queue counts, failed jobs, sessions, support backlog and local backup visibility.
+- Audit CSV export with bounded records and spreadsheet-formula injection protection.
+- Global Module Catalog control, with core-module protection and optional-module global activation control.
+
+Platform administrator access changes are restricted to a user with the super_admin role. Other platform administrator roles can manage the capabilities assigned to their operational scope without changing the platform administrator hierarchy.
+
+
+## Unified command center integration — 2026-12-04
+
+The platform dashboard now brings the existing operational domains into one read surface without duplicating their workflows:
+
+- The monthly booking commission policy is shown with its enable state, free allowance and rate; allocation counts distinguish bookings within the allowance, beyond the allowance and actually eligible under the saved snapshot.
+- Online commission reconciliation, cash commission receivables/remittances, workspace payout reservations and externally marked-paid payouts are summarized independently and grouped by currency.
+- Cash receivables are derived from cash actually retained after refunds and net remittances. Any post-refund workspace credit remains visible instead of being silently netted against a different payout stream.
+- Subscription revenue and online booking collections remain separate currency-grouped views.
+- Active, suspended, expired and trial workspaces, trials ending soon, support backlog, failed payments and connected payment accounts are visible alongside Workspace 360 and recent security activity.
+- The system-managed 14-day trial appears in the Super Admin plan catalog as read-only information. It is started after onboarding completion by the existing StartWorkspaceTrial action; it is not exposed as an ordinary selectable/editable plan.
+- The legacy `/public/admin` address redirects to the canonical `/admin` console after platform authentication and authorization.
+
+The command center does not initiate external transfers or replace the finance ledger, payment provider verification, support conversations, audit console or health checks. Sensitive financial breakdowns remain visible only to platform roles with finance-view permission; write-ledger shortcuts require finance-manage permission.
