@@ -4,6 +4,7 @@ namespace App\Domain\Module\Services;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -12,6 +13,7 @@ final class TenantModuleAccess
 {
     public function __construct(
         private readonly CurrentTenant $currentTenant,
+        private readonly ModuleEntitlementService $entitlements,
     ) {
     }
 
@@ -20,7 +22,11 @@ final class TenantModuleAccess
         $tenantId = $this->currentTenant->idOrFail();
         $tenant = $this->currentTenant->get();
 
-        if ((bool) data_get($tenant?->settings, 'demo.enabled', false)) {
+        if ($tenant === null) {
+            return false;
+        }
+
+        if ((bool) data_get($tenant->settings, 'demo.enabled', false)) {
             $demoModule = Module::query()
                 ->where('key', $moduleKey)
                 ->where('is_active', true)
@@ -44,7 +50,7 @@ final class TenantModuleAccess
                 return false;
             }
 
-            if (!(bool) data_get($this->currentTenant->get()?->settings, 'onboarding.completed', false)) {
+            if (!(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
                 return true;
             }
 
@@ -65,33 +71,14 @@ final class TenantModuleAccess
                 return false;
             }
 
-            if (!(bool) data_get($this->currentTenant->get()?->settings, 'onboarding.completed', false)) {
+            if (!(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
                 return true;
             }
 
             return $this->usableSubscriptionExists($tenantId);
         }
 
-        if ($tenantModule?->enabled !== true) {
-            return false;
-        }
-
-        $subscription = Subscription::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->whereIn('status', [
-                SubscriptionStatus::Trial->value,
-                SubscriptionStatus::Active->value,
-            ])
-            ->latest('start_at')
-            ->get()
-            ->first(fn (Subscription $subscription): bool => $subscription->isUsable());
-
-        if ($subscription === null) {
-            return false;
-        }
-
-        return collect(data_get($subscription->pricing_snapshot, 'modules', []))
-            ->contains(fn (array $item): bool => ($item['key'] ?? null) === $moduleKey);
+        return $this->entitlements->allows($tenant, $module);
     }
 
     /**
@@ -128,6 +115,10 @@ final class TenantModuleAccess
 
         if ($module->is_core || $isCore) {
             return $tenantModule?->enabled !== false;
+        }
+
+        if ($module->pricing_mode !== ModulePricingMode::IncludedOnly) {
+            return false;
         }
 
         return $tenantModule?->enabled === true;

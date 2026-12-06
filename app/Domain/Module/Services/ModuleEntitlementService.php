@@ -1,0 +1,346 @@
+<?php
+
+namespace App\Domain\Module\Services;
+
+use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final class ModuleEntitlementService
+{
+    public function __construct(
+        private readonly CurrentTenant $currentTenant,
+    ) {
+    }
+
+    public function allows(
+        Tenant $tenant,
+        Module $module,
+        ?CarbonInterface $at = null,
+    ): bool {
+        $at ??= now();
+
+        if (!$module->is_active || !$this->isEligibleForTenant($tenant, $module)) {
+            return false;
+        }
+
+        if (!$this->tenantModuleIsEnabled($tenant, $module)) {
+            return false;
+        }
+
+        if ($this->hasActiveEntitlement(
+            $tenant,
+            $module,
+            ModuleEntitlementSource::AdminGrant,
+            $at,
+        )) {
+            return true;
+        }
+
+        return match ($module->pricing_mode) {
+            ModulePricingMode::IncludedOnly => $this->isIncludedInSubscription($tenant, $module),
+            ModulePricingMode::Free => $this->hasActiveEntitlement(
+                $tenant,
+                $module,
+                ModuleEntitlementSource::FreeCatalog,
+                $at,
+            ),
+            ModulePricingMode::Paid => $this->hasActiveEntitlement(
+                $tenant,
+                $module,
+                ModuleEntitlementSource::PaidAddon,
+                $at,
+            ),
+            ModulePricingMode::AdminOnly => false,
+        };
+    }
+
+    public function isEligibleForTenant(Tenant $tenant, Module $module): bool
+    {
+        if (!$module->business_type_restricted) {
+            return true;
+        }
+
+        if ($tenant->business_type_id === null) {
+            return false;
+        }
+
+        return $module->businessTypes()
+            ->whereKey($tenant->business_type_id)
+            ->exists();
+    }
+
+    public function isIncludedInSubscription(Tenant $tenant, Module $module): bool
+    {
+        $subscription = Subscription::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->whereIn('status', [
+                SubscriptionStatus::Trial->value,
+                SubscriptionStatus::Active->value,
+            ])
+            ->latest('start_at')
+            ->get()
+            ->first(
+                static fn (Subscription $subscription): bool => $subscription->isUsable(),
+            );
+
+        if ($subscription === null) {
+            return false;
+        }
+
+        if ($subscription->pricing_snapshot === null) {
+            return $subscription->plan?->modules()
+                ->whereKey($module->getKey())
+                ->exists() ?? false;
+        }
+
+        return collect(data_get($subscription->pricing_snapshot, 'modules', []))
+            ->contains(
+                static fn ($item): bool => is_array($item)
+                    && ($item['key'] ?? null) === $module->key,
+            );
+    }
+
+    public function hasActiveEntitlement(
+        Tenant $tenant,
+        Module $module,
+        ?ModuleEntitlementSource $source = null,
+        ?CarbonInterface $at = null,
+    ): bool {
+        return $this->activeEntitlementQuery($tenant, $module, $source, $at ?? now())
+            ->exists();
+    }
+
+    public function activateFreeCatalog(
+        Tenant $tenant,
+        Module $module,
+    ): TenantModuleEntitlement {
+        return $this->currentTenant->run(
+            $tenant,
+            function () use ($tenant, $module): TenantModuleEntitlement {
+                if ($module->pricing_mode !== ModulePricingMode::Free) {
+                    throw ValidationException::withMessages([
+                        'module' => 'This module is not available as a free catalog module.',
+                    ]);
+                }
+
+                $this->assertGrantable($tenant, $module);
+
+                return DB::transaction(function () use ($tenant, $module): TenantModuleEntitlement {
+                    $now = now();
+
+                    $entitlement = $this->activeEntitlementQuery(
+                        $tenant,
+                        $module,
+                        ModuleEntitlementSource::FreeCatalog,
+                        $now,
+                    )->latest('id')->first();
+
+                    if ($entitlement === null) {
+                        $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
+                            'tenant_id' => $tenant->getKey(),
+                            'module_id' => $module->getKey(),
+                            'source' => ModuleEntitlementSource::FreeCatalog,
+                            'status' => ModuleEntitlementStatus::Active,
+                            'starts_at' => $now,
+                            'reference' => 'free-catalog:'.Str::uuid(),
+                            'reason' => 'Activated from the free module catalog.',
+                        ]);
+                    }
+
+                    $this->enableTenantModule($tenant, $module);
+
+                    return $entitlement;
+                });
+            },
+        );
+    }
+
+    public function grantAdminAccess(
+        Tenant $tenant,
+        Module $module,
+        User $actor,
+        string $reason,
+        ?CarbonInterface $startsAt = null,
+        ?CarbonInterface $endsAt = null,
+    ): TenantModuleEntitlement {
+        return $this->currentTenant->run(
+            $tenant,
+            function () use (
+                $tenant,
+                $module,
+                $actor,
+                $reason,
+                $startsAt,
+                $endsAt,
+            ): TenantModuleEntitlement {
+                $reason = trim($reason);
+
+                if ($reason === '') {
+                    throw ValidationException::withMessages([
+                        'reason' => 'An administrative grant reason is required.',
+                    ]);
+                }
+
+                $startsAt ??= now();
+
+                if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
+                    throw ValidationException::withMessages([
+                        'ends_at' => 'The entitlement end date must be after its start date.',
+                    ]);
+                }
+
+                $this->assertGrantable($tenant, $module);
+
+                return DB::transaction(function () use (
+                    $tenant,
+                    $module,
+                    $actor,
+                    $reason,
+                    $startsAt,
+                    $endsAt,
+                ): TenantModuleEntitlement {
+                    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenant->getKey(),
+                        'module_id' => $module->getKey(),
+                        'source' => ModuleEntitlementSource::AdminGrant,
+                        'status' => ModuleEntitlementStatus::Active,
+                        'starts_at' => $startsAt,
+                        'ends_at' => $endsAt,
+                        'reference' => 'admin-grant:'.Str::uuid(),
+                        'created_by_user_id' => $actor->getKey(),
+                        'reason' => $reason,
+                    ]);
+
+                    $this->enableTenantModule($tenant, $module);
+
+                    return $entitlement;
+                });
+            },
+        );
+    }
+
+    public function revoke(
+        TenantModuleEntitlement $entitlement,
+        User $actor,
+        string $reason,
+    ): TenantModuleEntitlement {
+        $tenant = Tenant::query()->findOrFail($entitlement->tenant_id);
+
+        return $this->currentTenant->run(
+            $tenant,
+            function () use ($entitlement, $actor, $reason): TenantModuleEntitlement {
+                $reason = trim($reason);
+
+                if ($reason === '') {
+                    throw ValidationException::withMessages([
+                        'reason' => 'A revocation reason is required.',
+                    ]);
+                }
+
+                return DB::transaction(function () use (
+                    $entitlement,
+                    $actor,
+                    $reason,
+                ): TenantModuleEntitlement {
+                    $lockedEntitlement = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->whereKey($entitlement->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if ($lockedEntitlement->status === ModuleEntitlementStatus::Revoked) {
+                        return $lockedEntitlement;
+                    }
+
+                    $metadata = array_merge($lockedEntitlement->metadata ?? [], [
+                        'revocation_reason' => $reason,
+                        'revoked_at' => now()->toIso8601String(),
+                    ]);
+
+                    $lockedEntitlement->forceFill([
+                        'status' => ModuleEntitlementStatus::Revoked,
+                        'revoked_by_user_id' => $actor->getKey(),
+                        'revoked_at' => now(),
+                        'metadata' => $metadata,
+                    ])->save();
+
+                    return $lockedEntitlement->refresh();
+                });
+            },
+        );
+    }
+
+    private function assertGrantable(Tenant $tenant, Module $module): void
+    {
+        if (!$module->is_active) {
+            throw ValidationException::withMessages([
+                'module' => 'This module is currently unavailable.',
+            ]);
+        }
+
+        if (!$this->isEligibleForTenant($tenant, $module)) {
+            throw ValidationException::withMessages([
+                'module' => 'This module is not available for this business type.',
+            ]);
+        }
+    }
+
+    private function tenantModuleIsEnabled(Tenant $tenant, Module $module): bool
+    {
+        return TenantModule::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $module->getKey())
+            ->where('enabled', true)
+            ->exists();
+    }
+
+    private function enableTenantModule(Tenant $tenant, Module $module): void
+    {
+        TenantModule::withoutGlobalScopes()->updateOrCreate(
+            [
+                'tenant_id' => $tenant->getKey(),
+                'module_id' => $module->getKey(),
+            ],
+            [
+                'enabled' => true,
+            ],
+        );
+    }
+
+    private function activeEntitlementQuery(
+        Tenant $tenant,
+        Module $module,
+        ?ModuleEntitlementSource $source,
+        CarbonInterface $at,
+    ): Builder {
+        $query = TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $module->getKey())
+            ->where('status', ModuleEntitlementStatus::Active->value)
+            ->whereNull('revoked_at')
+            ->where('starts_at', '<=', $at)
+            ->where(function (Builder $query) use ($at): void {
+                $query->whereNull('ends_at')
+                    ->orWhere('ends_at', '>', $at);
+            });
+
+        if ($source !== null) {
+            $query->where('source', $source->value);
+        }
+
+        return $query;
+    }
+}

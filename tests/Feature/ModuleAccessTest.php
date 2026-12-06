@@ -8,8 +8,13 @@ use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -449,4 +454,96 @@ test('inactive global module blocks tenant access even when tenant module is ena
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('services.index', ['tenant' => $tenant->slug]))
         ->assertForbidden();
+});
+
+test('free catalog entitlement grants access to an optional module route', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Free Catalog Route Access');
+
+    $module = Module::query()->where('key', 'payments')->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Free,
+    ])->save();
+
+    $entitlement = app(ModuleEntitlementService::class)
+        ->activateFreeCatalog($tenant, $module);
+
+    expect($entitlement->source)->toBe(ModuleEntitlementSource::FreeCatalog);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get('/__test/optional-payments-module')
+        ->assertOk();
+});
+
+test('paid optional module route requires a paid entitlement', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Paid Add-on Route Access');
+
+    $module = Module::query()->where('key', 'payments')->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+    ])->save();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $module): void {
+        TenantModule::query()->updateOrCreate(
+            [
+                'tenant_id' => $tenant->id,
+                'module_id' => $module->id,
+            ],
+            ['enabled' => true],
+        );
+    });
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get('/__test/optional-payments-module')
+        ->assertForbidden();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $module): void {
+        TenantModuleEntitlement::query()->create([
+            'tenant_id' => $tenant->id,
+            'module_id' => $module->id,
+            'source' => ModuleEntitlementSource::PaidAddon,
+            'status' => ModuleEntitlementStatus::Active,
+            'starts_at' => now()->subMinute(),
+            'reference' => 'paid-addon:module-access-test',
+            'price_snapshot' => [
+                'amount_minor' => 15000,
+                'currency' => 'EGP',
+                'billing_period' => 'monthly',
+            ],
+        ]);
+    });
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get('/__test/optional-payments-module')
+        ->assertOk();
+});
+
+test('admin-only module route requires an administrative grant', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Admin Only Route Access');
+
+    $module = Module::query()->where('key', 'payments')->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::AdminOnly,
+    ])->save();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get('/__test/optional-payments-module')
+        ->assertForbidden();
+
+    $entitlement = app(ModuleEntitlementService::class)->grantAdminAccess(
+        $tenant,
+        $module,
+        $owner,
+        'Admin-only module route integration test',
+    );
+
+    expect($entitlement->source)->toBe(ModuleEntitlementSource::AdminGrant);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get('/__test/optional-payments-module')
+        ->assertOk();
 });

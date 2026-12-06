@@ -8,7 +8,7 @@ use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Module\Models\Module;
-use App\Domain\Module\Models\TenantModule;
+use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Payment\Models\TenantPaymentAccount;
 use App\Domain\Service\Models\Service;
 use App\Domain\Staff\Models\StaffProfile;
@@ -17,11 +17,12 @@ use App\Domain\Tenant\Enums\TenantStatus;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Spatie\Multitenancy\Concerns\UsesMultitenancyConfig;
 use Spatie\Multitenancy\Contracts\IsTenant;
 use Spatie\Multitenancy\Models\Concerns\ImplementsTenant;
@@ -34,7 +35,7 @@ use Spatie\Multitenancy\Models\Concerns\ImplementsTenant;
  * @property array<string, mixed>|null $settings
  * @property-read BusinessProfile|null $profile
  * @property-read BusinessType|null $businessType
- * @property-read \Illuminate\Support\Collection<int, TenantMembership> $memberships
+ * @property-read Collection<int, TenantMembership> $memberships
  */
 class Tenant extends Model implements IsTenant
 {
@@ -106,6 +107,12 @@ class Tenant extends Model implements IsTenant
     public function tenantModules(): HasMany
     {
         return $this->hasMany(TenantModule::class);
+    }
+
+    /** @return HasMany<TenantModuleEntitlement, $this> */
+    public function moduleEntitlements(): HasMany
+    {
+        return $this->hasMany(TenantModuleEntitlement::class);
     }
 
     /** @return BelongsToMany<Module, $this> */
