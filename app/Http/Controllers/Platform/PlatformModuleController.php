@@ -333,7 +333,7 @@ final class PlatformModuleController
     }
 
     /**
-     * @param Collection<int, TenantModuleEntitlement> $entitlements
+     * @param  Collection<int, TenantModuleEntitlement>  $entitlements
      * @return Collection<int|string, Collection<int, string>>
      */
     private function sourcesByModule(Collection $entitlements): Collection
@@ -347,8 +347,8 @@ final class PlatformModuleController
     }
 
     /**
-     * @param Collection<int, string> $subscriptionModuleKeys
-     * @param Collection<int, string> $entitlementSources
+     * @param  Collection<int, string>  $subscriptionModuleKeys
+     * @param  Collection<int, string>  $entitlementSources
      */
     private function accessSource(
         Module $module,
