@@ -10,6 +10,79 @@ use Illuminate\Support\Facades\Http;
 
 final class WhatsAppCloudApi
 {
+    public function exchangeEmbeddedSignupCode(string $code): string
+    {
+        $appId = (string) config('services.meta_whatsapp.app_id', '');
+        $appSecret = (string) config('services.meta_whatsapp.app_secret', '');
+
+        if ($appId === '' || $appSecret === '' || trim($code) === '') {
+            throw new WhatsAppIntegrationException('Meta Embedded Signup is not configured.');
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->timeout(15)
+                ->get($this->endpoint('oauth/access_token'), [
+                    'client_id' => $appId,
+                    'client_secret' => $appSecret,
+                    'code' => $code,
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'The Meta authorization code could not be exchanged.',
+                previous: $exception,
+            );
+        }
+
+        $accessToken = $response->json('access_token');
+
+        if (!$response->successful() || !is_string($accessToken) || $accessToken === '') {
+            throw new WhatsAppIntegrationException('Meta did not issue a WhatsApp business access token.');
+        }
+
+        return $accessToken;
+    }
+
+    public function subscribeToWebhooks(string $wabaId, string $accessToken): void
+    {
+        try {
+            $response = $this->request($accessToken)->post(
+                $this->endpoint($wabaId).'/subscribed_apps',
+            );
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'WhatsApp webhook subscription could not be confirmed.',
+                previous: $exception,
+            );
+        }
+
+        if (!$response->successful() || $response->json('success') !== true) {
+            throw new WhatsAppIntegrationException('WhatsApp webhook subscription failed.');
+        }
+    }
+
+    public function registerPhoneNumber(string $phoneNumberId, string $accessToken, string $pin): void
+    {
+        try {
+            $response = $this->request($accessToken)->post(
+                $this->endpoint($phoneNumberId).'/register',
+                [
+                    'messaging_product' => 'whatsapp',
+                    'pin' => $pin,
+                ],
+            );
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'WhatsApp phone number registration could not be confirmed.',
+                previous: $exception,
+            );
+        }
+
+        if (!$response->successful() || $response->json('success') !== true) {
+            throw new WhatsAppIntegrationException('WhatsApp phone number registration failed.');
+        }
+    }
+
     /**
      * @return array{display_phone_number:?string,verified_name:?string}
      */
@@ -41,24 +114,6 @@ final class WhatsAppCloudApi
                 ? $phoneResponse->json('verified_name')
                 : null,
         ];
-    }
-
-    public function subscribeToWebhooks(string $wabaId, string $accessToken): void
-    {
-        try {
-            $response = $this->request($accessToken)->post(
-                $this->endpoint($wabaId).'/subscribed_apps',
-            );
-        } catch (ConnectionException $exception) {
-            throw new WhatsAppIntegrationException(
-                'WhatsApp webhook subscription could not be confirmed.',
-                previous: $exception,
-            );
-        }
-
-        if (!$response->successful() || $response->json('success') !== true) {
-            throw new WhatsAppIntegrationException('WhatsApp webhook subscription failed.');
-        }
     }
 
     public function sendText(
