@@ -124,6 +124,19 @@ final class NotificationController
             ]);
         }
 
+        $conversationId = data_get($record->data, 'conversation_id');
+
+        if (
+            $type === 'whatsapp_handoff'
+            && is_numeric($conversationId)
+            && $user->can('whatsapp.inbox.view')
+        ) {
+            return to_route('business.whatsapp.inbox.show', [
+                'tenant' => $tenant->slug,
+                'conversation' => (int) $conversationId,
+            ]);
+        }
+
         if (
             in_array($type, ['payment_paid', 'payment_failed', 'business_payment_paid'], true)
             && $user->can('billing.view')
