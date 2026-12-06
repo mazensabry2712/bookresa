@@ -27,8 +27,8 @@ final class AssistantReplyComposer
 
         return match ($intent) {
             AssistantIntent::Greeting => $locale === 'ar'
-                ? 'أهلاً بيك!أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
-                : 'Welcome!I am the BookResa reception assistant. I can help with services, prices, and actual availability.',
+                ? 'أهلاً بيك! أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
+                : 'Welcome! I am the BookResa reception assistant. I can help with services, prices, and actual availability.',
             AssistantIntent::ListServices => $this->serviceCatalog($locale),
             AssistantIntent::CheckAvailability => $this->availabilityReply($context, $locale),
             AssistantIntent::BookAppointment => $locale === 'ar'

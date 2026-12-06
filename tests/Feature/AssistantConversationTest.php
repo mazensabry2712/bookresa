@@ -34,7 +34,6 @@ function assistantConversationTestTenant(string $slug): Tenant
     return $tenant;
 }
 
-
 test('external channel conversations can be resolved by tenant-scoped contact identity', function (): void {
     $tenant = assistantConversationTestTenant('assistant-whatsapp-contact');
     $manager = app(ConversationManager::class);

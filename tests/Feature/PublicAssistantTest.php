@@ -200,7 +200,6 @@ test('public assistant conversation ids cannot be replayed through another tenan
     ])->assertNotFound();
 });
 
-
 test('human handoff records a final reply and stops automated responses', function (): void {
     $tenant = publicAssistantTestTenant('assistant-public-handoff');
     $conversationId = startPublicAssistantConversation($this, $tenant);

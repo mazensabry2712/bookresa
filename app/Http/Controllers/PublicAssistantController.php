@@ -40,8 +40,8 @@ final class PublicAssistantController
                 session()->put($sessionKey, $conversation->public_id);
 
                 $welcome = $this->locale($request) === 'ar'
-                    ? 'أهلاً بيك!أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
-                    : 'Welcome!I am the BookResa reception assistant. I can help with services, prices, and actual availability.';
+                    ? 'أهلاً بيك! أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
+                    : 'Welcome! I am the BookResa reception assistant. I can help with services, prices, and actual availability.';
 
                 $conversationManager->recordAssistantMessage($conversation, $welcome);
             }

@@ -7,7 +7,6 @@ use App\Domain\Assistant\Enums\AssistantMessageSender;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 final class AssistantMessageProcessor
 {
