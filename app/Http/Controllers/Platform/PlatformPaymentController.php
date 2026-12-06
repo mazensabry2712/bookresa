@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Module\Models\ModulePurchase;
+use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Payment\Contracts\PaymentGateway;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -26,8 +28,13 @@ final class PlatformPaymentController
             ])
             ->findOrFail($paymentId);
 
+        $modulePurchase = $payment->payable_type === (new ModulePurchase)->getMorphClass()
+            ? ModulePurchase::withoutGlobalScopes()->with('module')->whereKey($payment->payable_id)->first()
+            : null;
+
         return view('admin.payments.show', [
             'payment' => $payment,
+            'modulePurchase' => $modulePurchase,
             'canManagePayments' => request()->user()?->platformAdmin?->hasPlatformPermission('finance.manage') ?? false,
         ]);
     }
@@ -83,6 +90,7 @@ final class PlatformPaymentController
             $updated = app(PaymentService::class)->applyResult($payment, $result);
             app(SyncBookingPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncSubscriptionPaymentStatus::class)->handle($updated, $updated->status);
+            app(SyncModulePurchasePaymentStatus::class)->handle($updated, $updated->status);
 
             return $updated;
         });
@@ -170,6 +178,7 @@ final class PlatformPaymentController
             $updated = app(PaymentService::class)->applyResult($payment, $result);
             app(SyncBookingPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncSubscriptionPaymentStatus::class)->handle($updated, $updated->status);
+            app(SyncModulePurchasePaymentStatus::class)->handle($updated, $updated->status);
         });
 
         $audit->log('platform.payment_refunded', $payment, [
