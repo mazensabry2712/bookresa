@@ -43,21 +43,22 @@ The documents serve different purposes:
 | [22 — Egypt 5-Salon Pilot and Founder-Led Growth Playbook](22-EGYPT-5-SALON-PILOT-AND-FOUNDER-LED-GROWTH-PLAYBOOK.md) | Egypt salon pilot, activation process and founder-led acquisition |
 | [23 — Modular Workspace Entitlements & Master Module Catalog](23-MODULAR-WORKSPACE-MODULE-CATALOG.md) | Current module registry, entitlement rules, business-type catalog, add-on billing boundaries and roadmap |
 
-## Current repository snapshot — 2026-12-06
+## Current repository snapshot — 2026-12-07
 
 ### Application source
 
-- Latest reviewed source baseline: `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` — Super Admin module catalog controls and passing CI run 47711965123. Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Latest reviewed source baseline: `4ceeaa08fc075324d255c0d786f675d0ea4549a9` — Super Admin catalog controls and Workspace Free Module Catalog with passing CI run 47713859785. Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
 - Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
 - Current registered module catalog: six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`).
 - Modular entitlement foundation is implemented in code: pricing modes, module price records, business-type mapping records, tenant entitlement records and access/grant/revoke service.
-- Super Admin module catalog controls are implemented in source: pricing-mode configuration (Paid locked), business-type restrictions/mappings, versioned price history, validation and audit logging. These changes are committed on GitHub `main` but not yet deployed. See DOC/20 and DOC/23.\n- The commercial module marketplace is **not** complete: Workspace module store, self-service free activation UI, administrative entitlement operations UI, Kashier add-on purchase/webhook integration and paid entitlement lifecycle remain open.
+- Super Admin module catalog controls are implemented in source: pricing-mode configuration (Paid locked), business-type restrictions/mappings, versioned price history, validation and audit logging. The Workspace module catalog now filters by configured business type, supports self-service Free activation, and recognizes active Included/Free/Admin/Paid entitlements when managing module settings. These source changes are committed on GitHub `main` but not yet deployed. See DOC/15, DOC/20 and DOC/23.
+- The commercial module marketplace is **not** complete: paid add-on discovery/checkout, per-workspace administrative grant/revoke UI, entitlement lifecycle/renewal, and Kashier add-on payment/webhook integration remain open.
 
 ### Code verification and production
 
-- Latest verified CI: GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) on `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`: **657 passed, 1 skipped, 3,683 assertions**; PHPStan, syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
+- Latest verified CI: GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785) on `4ceeaa08fc075324d255c0d786f675d0ea4549a9`: **659 passed, 1 skipped, 3,705 assertions**; PHPStan, syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 - Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
 - A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.

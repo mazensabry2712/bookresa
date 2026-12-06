@@ -222,9 +222,9 @@ The platform dashboard now brings the existing operational domains into one read
 
 The command center does not initiate external transfers or replace the finance ledger, payment provider verification, support conversations, audit console or health checks. Sensitive financial breakdowns remain visible only to platform roles with finance-view permission; write-ledger shortcuts require finance-manage permission.
 
-## Global module catalog and entitlement control — 2026-12-06
+## Global module catalog and entitlement control — 2026-12-07
 
-### Implemented in source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`
+### Implemented in source commit `4ceeaa08fc075324d255c0d786f675d0ea4549a9`
 - Global catalog route: `/admin/modules`.
 - Localized English/Arabic module names and descriptions.
 - Global activation state and enabled-workspace count.
@@ -244,16 +244,24 @@ The command center does not initiate external transfers or replace the finance l
 - Free catalog activation, reason-required admin grant, and grant revocation through `ModuleEntitlementService`.
 - Tenant entitlement source, status, date window, financial snapshot and actor/reference data.
 
+### Workspace module catalog — implemented in source
+- Workspace settings route: `/workspace/{tenant}/dashboard/modules`.
+- The catalog hides modules that are not eligible for the tenant's business type when a module restriction is configured.
+- Eligible Free modules can be activated through an authenticated, `settings.manage`-protected, rate-limited POST route; the domain service validates the current mode and business-type eligibility and creates the entitlement.
+- Module settings recognize active plan-included, Free Catalog, Admin Grant and Paid Add-on entitlements and show the corresponding access source for enabled choices.
+- Saving module selections validates against the active subscription snapshot or a current entitlement rather than relying only on plan inclusion; core modules remain enabled.
+- Free activation is audit logged. The Workspace UI is source-implemented and CI-tested, but is not yet production-deployed.
+- This does not create paid checkout, a paid price CTA or automated entitlement renewal.
+
 ### Still not available in the Super Admin experience
 - Entitlement grant/revoke UI for individual workspaces.
 - Entitlement history, source/status lifecycle operations, expiry queue and reconciliation dashboard.
 - Add-on purchase/payment records and Kashier webhook reconciliation.
-- Workspace module store showing eligible Included/Free/Paid/Admin choices and self-service free activation.
 - Paid module mode enablement remains blocked until a verified server-side purchase lifecycle exists.
 
 ### Verification and deployment boundary
-GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) passed on source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`: 657 passed, 1 skipped, 3,683 assertions; PHPStan, PHP syntax scan, changed-file Pint, Node audit and Vite build passed.
+GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785) passed on source commit `4ceeaa08fc075324d255c0d786f675d0ea4549a9`: 659 passed, 1 skipped, 3,705 assertions; PHPStan, PHP syntax scan, changed-file Pint, Node audit and Vite build passed.
 
-The catalog implementation is committed to GitHub `main`, but is not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
+The Super Admin catalog and Workspace Free Module Catalog are committed to GitHub `main`, but are not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.

@@ -1,8 +1,8 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-06  
+**Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` (`Format module catalog feature test`; Super Admin catalog controls and entitlement static-analysis fixes are included)
+**Reviewed application-code baseline:** `4ceeaa08fc075324d255c0d786f675d0ea4549a9` (`Align module controller unary operator formatting`; Super Admin catalog controls and Workspace Free Module Catalog are included)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -168,7 +168,7 @@ The successful CI run above predates the marketing-page redesign on `main`; it m
 Project changes are maintained directly on main. Do not create feature branches or Pull Requests for this workflow. Preserve branch history; no reset or force push.
 
 
-## Modular workspace entitlements and catalog — 2026-12-06
+## Modular workspace entitlements and catalog — 2026-12-07
 
 ### Implemented in source
 - [x] Explicit module pricing modes: Included Only, Free, Paid and Admin Only.
@@ -178,6 +178,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Tenant-scoped module entitlement model with price snapshot, reference, dates and grant/revocation audit fields.
 - [x] Access evaluation for global activation, eligibility, tenant module enablement, active subscription snapshot and active entitlement.
 - [x] Free-catalog activation service operation.
+- [x] Workspace module catalog filters active modules by configured business-type eligibility.
+- [x] Authenticated, permission-protected and throttled self-service activation for eligible Free catalog modules, with audit logging.
+- [x] Workspace module selection recognizes usable plan inclusions and active Free Catalog, Admin Grant and Paid Add-on entitlements.
+- [x] Feature coverage for mixed plan/free access and rejection of a Free module mapped to a different business type.
 - [x] Reason-required administrative grant with optional end date.
 - [x] Administrative entitlement revocation with actor, reason and timestamp.
 - [x] Super Admin catalog UI for localized module metadata, global activation and enabled-workspace counts.
@@ -192,7 +196,6 @@ Project changes are maintained directly on main. Do not create feature branches 
 
 ### Still required before paid module sales
 - [ ] Decide and seed the actual Free/Included/Admin catalog and supported business-type mappings for each registered optional/vertical module; the UI allows configuration, but no commercial catalog policy is approved by this document.
-- [ ] Workspace module store with eligible Included/Free/Paid/Admin states, feature descriptions and self-service free activation.
 - [ ] Super Admin per-workspace entitlement grant/revoke and entitlement lifecycle/history UI.
 - [ ] Paid module purchase/payable model and immutable order/price snapshot.
 - [ ] Kashier checkout + verified webhook activation + idempotent duplicate handling.
@@ -202,10 +205,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [ ] End-to-end sandbox tests and production commercial/legal approval before enabling real add-on sales.
 
 ### Verified source CI and production evidence
-- Source commit: `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`.
-- GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123): **657 passed, 1 skipped, 3,683 assertions**.
+- Source commit: `4ceeaa08fc075324d255c0d786f675d0ea4549a9`.
+- GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785): **659 passed, 1 skipped, 3,705 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the catalog UI changes are not yet deployed.
+- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the Super Admin catalog and Workspace Free Module Catalog source changes are not yet deployed.
 - Production migration: `2026_12_06_212442_create_modular_entitlement_tables`, status Ran, batch 12.
 - Production checks: three new tables and two module columns verified; maintenance mode cleared; homepage HTTP 200.
 - Production backup archive passed SHA-256 and gzip integrity checks; restore drill remains outstanding.
