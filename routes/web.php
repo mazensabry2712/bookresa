@@ -7,6 +7,7 @@ use App\Http\Controllers\Billing\SubscriptionBillingController;
 use App\Http\Controllers\Booking\BookingCashMovementController;
 use App\Http\Controllers\Booking\BookingManagementController;
 use App\Http\Controllers\Business\BusinessModuleController;
+use App\Http\Controllers\Business\ModulePurchaseController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Business\WhatsAppIntegrationController;
 use App\Http\Controllers\Business\WhatsAppTeamInboxController;
@@ -159,6 +160,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
         Route::post('/modules/{module}/activate-free', [BusinessModuleController::class, 'activateFree'])
             ->middleware(['permission:settings.manage', 'throttle:10,1'])
             ->name('business.modules.free.activate');
+
+        Route::post('/modules/{module}/purchase', [ModulePurchaseController::class, 'store'])
+            ->middleware(['permission:subscription.manage', 'throttle:5,1'])
+            ->name('business.modules.purchases.store');
 
         Route::get('/whatsapp', [WhatsAppIntegrationController::class, 'index'])
             ->middleware('permission:settings.manage')
