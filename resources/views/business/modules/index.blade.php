@@ -22,6 +22,10 @@
             ->pluck('id')
             ->map(static fn ($id): int => (int) $id)
             ->values();
+        $paidCatalogModuleIds = $paidCatalogModules
+            ->pluck('module.id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values();
         $optionalModules = $allOptionalModules
             ->reject(fn ($module) => $freeCatalogModuleIds->contains((int) $module->id))
             ->values();
@@ -29,7 +33,8 @@
             ->filter(fn ($module) => $manageableModuleKeys->contains($module->key))
             ->values();
         $lockedOptionalModules = $optionalModules
-            ->reject(fn ($module) => $manageableModuleKeys->contains($module->key))
+            ->reject(fn ($module) => $manageableModuleKeys->contains($module->key)
+                || $paidCatalogModuleIds->contains((int) $module->id))
             ->values();
 
         $selectedOptionalCount = $availableOptionalModules
@@ -368,6 +373,66 @@
                                 <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500">
                                     {{ __('app.module_ui.activate_free') }}
                                 </button>
+                            </form>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        @if ($paidCatalogModules->isNotEmpty())
+            <section class="br-panel overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.paid_catalog_eyebrow') }}</p>
+                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.paid_catalog_title') }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.paid_catalog_help') }}</p>
+                </div>
+                <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+                    @foreach ($paidCatalogModules as $catalogItem)
+                        @php
+                            $module = $catalogItem['module'];
+                            $activePaidEntitlement = $catalogItem['active_entitlement'];
+                        @endphp
+                        <article class="flex min-w-0 flex-col rounded-2xl border border-indigo-200/80 bg-white p-4 dark:border-indigo-900/60 dark:bg-slate-950">
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300" aria-hidden="true">
+                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 12h8M12 8v8"/></svg>
+                                </span>
+                                <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">{{ __('app.module_ui.paid_badge') }}</span>
+                            </div>
+                            <div class="mt-4 min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
+                                <p class="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</p>
+                            </div>
+                            @if ($activePaidEntitlement)
+                                <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+                                    <p class="font-bold">{{ __('app.module_ui.paid_addon_active') }}</p>
+                                    <p class="mt-0.5">{{ $activePaidEntitlement->ends_at ? __('app.module_ui.active_until', ['date' => $activePaidEntitlement->ends_at->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i')]) : __('app.module_ui.active_no_expiry') }}</p>
+                                </div>
+                            @endif
+                            <form method="POST" action="{{ route('business.modules.purchases.store', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4 space-y-3">
+                                @csrf
+                                <div>
+                                    <label for="module-price-{{ $module->id }}" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ __('app.module_ui.choose_term') }}</label>
+                                    <select id="module-price-{{ $module->id }}" name="module_price_id" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                        @foreach ($catalogItem['prices'] as $price)
+                                            <option value="{{ $price->id }}" @selected((string) old('module_price_id') === (string) $price->id)>
+                                                {{ __('app.module_ui.billing_periods.'.$price->billing_period) }} · {{ number_format($price->amount_minor / 100, 2) }} {{ strtoupper($price->currency) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <p class="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.one_time_no_renewal') }}</p>
+                                @if ($hasSubscription && auth()->user()?->can('subscription.manage'))
+                                    <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                        {{ $activePaidEntitlement ? __('app.module_ui.extend_paid_addon') : __('app.module_ui.buy_paid_addon') }}
+                                    </button>
+                                @elseif (!$hasSubscription)
+                                    <a href="{{ route('billing.subscription', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900">{{ __('app.module_ui.view_plans') }}</a>
+                                    <p class="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.requires_active_plan') }}</p>
+                                @else
+                                    <p class="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.billing_permission_required') }}</p>
+                                @endif
                             </form>
                         </article>
                     @endforeach
