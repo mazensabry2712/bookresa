@@ -68,13 +68,13 @@ final class StartModulePurchase
 
                     if (!$lockedModule->is_active || $lockedModule->pricing_mode !== ModulePricingMode::Paid) {
                         throw ValidationException::withMessages([
-                            'module_purchase' => __('This module is not currently available for paid activation.'),
+                            'module_purchase' => __('app.module_ui.module_not_paid'),
                         ]);
                     }
 
                     if (!$this->entitlements->isEligibleForTenant($tenant, $lockedModule)) {
                         throw ValidationException::withMessages([
-                            'module_purchase' => __('This module is not available for your business type.'),
+                            'module_purchase' => __('app.module_ui.module_not_eligible'),
                         ]);
                     }
 
@@ -90,7 +90,7 @@ final class StartModulePurchase
 
                     if ($subscription === null) {
                         throw ValidationException::withMessages([
-                            'module_purchase' => __('An active workspace plan is required before purchasing an add-on.'),
+                            'module_purchase' => __('app.module_ui.active_plan_required'),
                         ]);
                     }
 
@@ -98,7 +98,7 @@ final class StartModulePurchase
 
                     if (!$profile instanceof BusinessProfile || blank($profile->email)) {
                         throw ValidationException::withMessages([
-                            'module_purchase' => __('Add a business email before starting secure checkout.'),
+                            'module_purchase' => __('app.module_ui.business_email_required'),
                         ]);
                     }
 
@@ -114,7 +114,7 @@ final class StartModulePurchase
 
                     if ($price === null || (int) $price->amount_minor < 1) {
                         throw ValidationException::withMessages([
-                            'module_price_id' => __('The selected module price is no longer available. Refresh the catalog and try again.'),
+                            'module_price_id' => __('app.module_ui.price_unavailable'),
                         ]);
                     }
 
@@ -122,14 +122,14 @@ final class StartModulePurchase
 
                     if ($period === null) {
                         throw ValidationException::withMessages([
-                            'module_price_id' => __('The selected billing period is not supported.'),
+                            'module_price_id' => __('app.module_ui.billing_period_unsupported'),
                         ]);
                     }
 
                     $provider = trim((string) config('bookresa.payments.default_provider', 'kashier'));
 
                     if ($provider === '') {
-                        throw new RuntimeException('The platform payment provider is not configured.');
+                        throw new RuntimeException(__('app.module_ui.provider_unconfigured'));
                     }
 
                     $pendingPurchase = ModulePurchase::withoutGlobalScopes()
@@ -156,7 +156,7 @@ final class StartModulePurchase
                         ], true)) {
                             if ((int) $pendingPurchase->module_price_id !== $modulePriceId) {
                                 throw ValidationException::withMessages([
-                                    'module_purchase' => __('A checkout for this module is already in progress. Complete it or wait for the session to expire before choosing a different price.'),
+                                    'module_purchase' => __('app.module_ui.pending_checkout_exists'),
                                 ]);
                             }
 
