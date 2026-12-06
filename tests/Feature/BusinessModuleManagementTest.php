@@ -6,7 +6,11 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -223,4 +227,112 @@ test('workspace module update always keeps core modules enabled when optional se
             ->where('enabled', true)
             ->count()
     )->toBe($coreModuleIds->count());
+});
+
+
+test('workspace can activate an eligible free catalog module and manage it beside plan modules', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Free Catalog Workspace');
+
+    $payments = Module::query()->where('key', 'payments')->firstOrFail();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    premiumBusinessModuleSubscription($tenant, [$payments]);
+
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Free,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
+    $activateUrl = route('business.modules.free.activate', [
+        'tenant' => $tenant->slug,
+        'module' => $inventory,
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($url)
+        ->assertOk()
+        ->assertSeeText(__('app.module_ui.free_catalog_title'))
+        ->assertSeeText(__('app.module_ui.activate_free'))
+        ->assertSeeText('Inventory');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($url)
+        ->post($activateUrl)
+        ->assertRedirect($url)
+        ->assertSessionHas('status', __('app.module_ui.free_activated'));
+
+    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('module_id', $inventory->id)
+        ->where('source', ModuleEntitlementSource::FreeCatalog->value)
+        ->firstOrFail();
+
+    expect($entitlement->status->value)->toBe('active');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($url)
+        ->assertOk()
+        ->assertSeeText(__('app.module_ui.free_active'))
+        ->assertSeeText(__('app.module_ui.included_in_plan'));
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($url)
+        ->put(route('business.modules.update', ['tenant' => $tenant->slug]), [
+            'module_ids' => [$payments->id, $inventory->id],
+        ])
+        ->assertRedirect($url)
+        ->assertSessionHasNoErrors();
+
+    $enabledRows = TenantModule::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->whereIn('module_id', [$payments->id, $inventory->id])
+        ->where('enabled', true)
+        ->count();
+
+    expect($enabledRows)->toBe(2)
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory))->toBeTrue();
+});
+
+test('workspace cannot activate a free module restricted to another business type', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Ineligible Free Module Workspace');
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $salon = BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
+
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Free,
+        'business_type_restricted' => true,
+    ])->save();
+    $inventory->businessTypes()->sync([$salon->id]);
+
+    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
+    $activateUrl = route('business.modules.free.activate', [
+        'tenant' => $tenant->slug,
+        'module' => $inventory,
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($url)
+        ->assertOk()
+        ->assertDontSeeText('Inventory');
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($url)
+        ->post($activateUrl)
+        ->assertRedirect($url)
+        ->assertSessionHasErrors();
+
+    expect(
+        TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('module_id', $inventory->id)
+            ->exists(),
+    )->toBeFalse();
 });
