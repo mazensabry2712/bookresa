@@ -61,18 +61,28 @@ final class WhatsAppBookingAssistant
             return $this->start($conversation, $locale);
         }
 
-        if ($step === AssistantConversationStep::AwaitConfirmation) {
-            return $this->confirm($conversation, $booking, $normalized, $locale);
-        }
+        switch ($step) {
+            case AssistantConversationStep::ChooseService:
+                return $this->chooseService($conversation, $booking, $body, $locale);
 
-        return match ($step) {
-            AssistantConversationStep::ChooseService => $this->chooseService($conversation, $booking, $body, $locale),
-            AssistantConversationStep::ChooseStaff => $this->chooseStaff($conversation, $booking, $body, $locale),
-            AssistantConversationStep::ChooseDate => $this->chooseDate($conversation, $booking, $body, $locale),
-            AssistantConversationStep::ChooseSlot => $this->chooseSlot($conversation, $booking, $body, $locale),
-            AssistantConversationStep::CollectCustomerDetails => $this->collectCustomerDetails($conversation, $booking, $body, $locale),
-            default => $this->start($conversation, $locale),
-        };
+            case AssistantConversationStep::ChooseStaff:
+                return $this->chooseStaff($conversation, $booking, $body, $locale);
+
+            case AssistantConversationStep::ChooseDate:
+                return $this->chooseDate($conversation, $booking, $body, $locale);
+
+            case AssistantConversationStep::ChooseSlot:
+                return $this->chooseSlot($conversation, $booking, $body, $locale);
+
+            case AssistantConversationStep::CollectCustomerDetails:
+                return $this->collectCustomerDetails($conversation, $booking, $body, $locale);
+
+            case AssistantConversationStep::AwaitConfirmation:
+                return $this->confirm($conversation, $booking, $normalized, $locale);
+
+            default:
+                return $this->start($conversation, $locale);
+        }
     }
 
     private function start(AssistantConversation $conversation, string $locale): string
