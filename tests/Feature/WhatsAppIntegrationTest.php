@@ -31,12 +31,12 @@ function fakeWhatsAppConnection(string $phoneNumberId, string $wabaId): void
             'display_phone_number' => '+201000000001',
             'verified_name' => 'BookResa Test Clinic',
         ]),
+        'https://graph.facebook.com/v27.0/'.$wabaId.'/subscribed_apps' => Http::response([
+            'success' => true,
+        ]),
         'https://graph.facebook.com/v27.0/'.$wabaId.'*' => Http::response([
             'id' => $wabaId,
             'name' => 'BookResa Test WABA',
-        ]),
-        'https://graph.facebook.com/v27.0/'.$wabaId.'/subscribed_apps' => Http::response([
-            'success' => true,
         ]),
     ]);
 }
@@ -99,13 +99,13 @@ test('WhatsApp credentials are not saved when the Meta WABA webhook subscription
             'display_phone_number' => '+201000000001',
             'verified_name' => 'BookResa Test Clinic',
         ]),
+        'https://graph.facebook.com/v27.0/987654321/subscribed_apps' => Http::response([
+            'error' => ['message' => 'Permission denied'],
+        ], 403),
         'https://graph.facebook.com/v27.0/987654321*' => Http::response([
             'id' => '987654321',
             'name' => 'BookResa Test WABA',
         ]),
-        'https://graph.facebook.com/v27.0/987654321/subscribed_apps' => Http::response([
-            'error' => ['message' => 'Permission denied'],
-        ], 403),
     ]);
 
     expect(fn () => app(WhatsAppIntegrationManager::class)->connect(
