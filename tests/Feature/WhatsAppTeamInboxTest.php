@@ -9,11 +9,16 @@ use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Assistant\Services\WhatsAppTeamInboxService;
+use App\Domain\Assistant\Services\WhatsAppInboxHandoffNotifier;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Identity\Services\TenantRoleProvisioner;
+use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
+use App\Notifications\WhatsAppInboxHandoffNotification;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
@@ -240,6 +245,68 @@ test('staff cannot reply after the 24-hour WhatsApp service window expires', fun
         ->count())->toBe(0);
 
     Http::assertNothingSent();
+});
+
+
+test('WhatsApp human handoff notifications reach only active members with inbox access', function (): void {
+    [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-handoff-alert');
+    $conversation = createWhatsAppInboxConversation($tenant);
+    $receptionist = User::factory()->create(['email' => 'inbox-receptionist@example.test']);
+    $staff = User::factory()->create(['email' => 'inbox-staff@example.test']);
+
+    foreach ([$receptionist, $staff] as $member) {
+        TenantMembership::query()->create([
+            'tenant_id' => $tenant->getKey(),
+            'user_id' => $member->getKey(),
+            'status' => MembershipStatus::Active,
+            'is_primary' => false,
+        ]);
+    }
+
+    $roleProvisioner = app(TenantRoleProvisioner::class);
+    $receptionistRole = $roleProvisioner->provisionRole($tenant, 'receptionist');
+    $staffRole = $roleProvisioner->provisionRole($tenant, 'staff');
+    $previousTeamId = getPermissionsTeamId();
+    setPermissionsTeamId($tenant->getKey());
+
+    try {
+        $receptionist->assignRole($receptionistRole);
+        $staff->assignRole($staffRole);
+    } finally {
+        setPermissionsTeamId($previousTeamId);
+    }
+
+    $notified = app(WhatsAppInboxHandoffNotifier::class)->notify(
+        $tenant,
+        $conversation,
+        (string) $conversation->external_contact_id,
+    );
+
+    $ownerNotification = $owner->notifications()
+        ->where('type', WhatsAppInboxHandoffNotification::class)
+        ->firstOrFail();
+    $receptionistNotification = $receptionist->notifications()
+        ->where('type', WhatsAppInboxHandoffNotification::class)
+        ->firstOrFail();
+
+    expect($notified)->toBe(2)
+        ->and($ownerNotification->data['type'])->toBe('whatsapp_handoff')
+        ->and((int) $ownerNotification->data['conversation_id'])->toBe((int) $conversation->getKey())
+        ->and($receptionistNotification->data['type'])->toBe('whatsapp_handoff')
+        ->and($staff->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->exists())->toBeFalse();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('notifications.read', [
+            'tenant' => $tenant->slug,
+            'notification' => $ownerNotification->getKey(),
+        ]))
+        ->assertRedirect(route('business.whatsapp.inbox.show', [
+            'tenant' => $tenant->slug,
+            'conversation' => $conversation->getKey(),
+        ]));
+
+    expect($ownerNotification->fresh()->read_at)->not->toBeNull();
 });
 
 test('WhatsApp inbox reserves the free service allowance before staff replies', function (): void {
