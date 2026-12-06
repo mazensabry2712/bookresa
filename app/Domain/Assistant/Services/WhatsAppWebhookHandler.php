@@ -6,6 +6,7 @@ use App\Domain\Assistant\Enums\AssistantConversationChannel;
 use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
+use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
@@ -283,7 +284,7 @@ final class WhatsAppWebhookHandler
                 try {
                     $freshConversation = $conversation->fresh();
 
-                    if ($freshConversation instanceof \App\Domain\Assistant\Models\AssistantConversation) {
+                    if ($freshConversation instanceof AssistantConversation) {
                         $this->handoffNotifier->notify($tenant, $freshConversation, $recipient);
                     }
                 } catch (\Throwable $exception) {
