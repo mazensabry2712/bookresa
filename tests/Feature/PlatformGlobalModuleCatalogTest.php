@@ -10,6 +10,7 @@ use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Platform\Models\PlatformAdmin;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
@@ -55,7 +56,7 @@ function globalModuleCatalogPayload(Module $module, array $overrides = []): arra
     ], $overrides);
 }
 
-function globalModuleCatalogWorkspace(User $owner): \App\Domain\Tenant\Models\Tenant
+function globalModuleCatalogWorkspace(User $owner): Tenant
 {
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
