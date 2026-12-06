@@ -139,60 +139,90 @@ final class WhatsAppTeamInboxService
 
         $this->assertTenantAndConversation($conversation);
 
-        $lockedConversation = AssistantConversation::query()
-            ->whereKey($conversation->getKey())
-            ->firstOrFail();
-
-        if ($lockedConversation->status === AssistantConversationStatus::Closed) {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.conversation_closed'));
-        }
-
-        if ($lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.takeover_required'));
-        }
-
-        if ((int) $lockedConversation->assigned_to_user_id !== (int) $user->getKey()) {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.claim_required'));
-        }
-
-        $integration = TenantWhatsAppIntegration::query()
-            ->where('is_enabled', true)
-            ->first();
-
-        if ($integration === null || !$integration->hasUsableCredentials()) {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.integration_unavailable'));
-        }
-
-        $lastInbound = DB::table('whatsapp_inbound_messages')
-            ->where('conversation_id', $lockedConversation->getKey())
-            ->max('received_at');
-
-        if (!is_string($lastInbound) || trim($lastInbound) === '') {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.reply_window_expired'));
-        }
-
-        $windowExpiresAt = CarbonImmutable::parse($lastInbound, 'UTC')->addHours(24);
-
-        if ($windowExpiresAt->lessThanOrEqualTo(CarbonImmutable::now('UTC'))) {
-            throw new RuntimeException(__('app.whatsapp_inbox_ui.reply_window_expired'));
-        }
-
-        $staffMessage = $this->conversations->recordStaffMessage(
-            $lockedConversation,
+        // Lock ownership through message creation so a concurrent release/reassignment
+        // cannot let a former assignee send after losing control of the conversation.
+        $prepared = DB::transaction(function () use (
+            $conversation,
+            $tenant,
+            $user,
             $body,
             $clientMessageId,
-        );
+        ): array {
+            $lockedConversation = AssistantConversation::query()
+                ->whereKey($conversation->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $delivery = WhatsAppMessageDelivery::query()->firstOrCreate(
-            ['assistant_message_id' => $staffMessage->getKey()],
-            [
-                'tenant_id' => $tenant->getKey(),
-                'integration_id' => $integration->getKey(),
-                'conversation_id' => $lockedConversation->getKey(),
-                'recipient' => (string) $lockedConversation->external_contact_id,
-                'status' => WhatsAppMessageDeliveryStatus::Pending,
-            ],
-        );
+            if ($lockedConversation->status === AssistantConversationStatus::Closed) {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.conversation_closed'));
+            }
+
+            if ($lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.takeover_required'));
+            }
+
+            if ((int) $lockedConversation->assigned_to_user_id !== (int) $user->getKey()) {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.claim_required'));
+            }
+
+            $integration = TenantWhatsAppIntegration::query()
+                ->where('is_enabled', true)
+                ->first();
+
+            if ($integration === null || !$integration->hasUsableCredentials()) {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.integration_unavailable'));
+            }
+
+            $lastInbound = DB::table('whatsapp_inbound_messages')
+                ->where('conversation_id', $lockedConversation->getKey())
+                ->max('received_at');
+
+            if (!is_string($lastInbound) || trim($lastInbound) === '') {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.reply_window_expired'));
+            }
+
+            $windowExpiresAt = CarbonImmutable::parse($lastInbound, 'UTC')->addHours(24);
+
+            if ($windowExpiresAt->lessThanOrEqualTo(CarbonImmutable::now('UTC'))) {
+                throw new RuntimeException(__('app.whatsapp_inbox_ui.reply_window_expired'));
+            }
+
+            $staffMessage = $this->conversations->recordStaffMessage(
+                $lockedConversation,
+                $body,
+                $clientMessageId,
+            );
+
+            $delivery = WhatsAppMessageDelivery::query()->firstOrCreate(
+                ['assistant_message_id' => $staffMessage->getKey()],
+                [
+                    'tenant_id' => $tenant->getKey(),
+                    'integration_id' => $integration->getKey(),
+                    'conversation_id' => $lockedConversation->getKey(),
+                    'recipient' => (string) $lockedConversation->external_contact_id,
+                    'status' => WhatsAppMessageDeliveryStatus::Pending,
+                ],
+            );
+
+            return [
+                'conversation' => $lockedConversation,
+                'integration' => $integration,
+                'message' => $staffMessage,
+                'delivery' => $delivery,
+                'window_expires_at' => $windowExpiresAt,
+            ];
+        }, 3);
+
+        /** @var AssistantConversation $lockedConversation */
+        $lockedConversation = $prepared['conversation'];
+        /** @var TenantWhatsAppIntegration $integration */
+        $integration = $prepared['integration'];
+        /** @var \App\Domain\Assistant\Models\AssistantMessage $staffMessage */
+        $staffMessage = $prepared['message'];
+        /** @var WhatsAppMessageDelivery $delivery */
+        $delivery = $prepared['delivery'];
+        /** @var CarbonImmutable $windowExpiresAt */
+        $windowExpiresAt = $prepared['window_expires_at'];
 
         if ($delivery->status !== WhatsAppMessageDeliveryStatus::Pending) {
             return $delivery;
