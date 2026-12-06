@@ -8,6 +8,7 @@ use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
 use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
+use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Infrastructure\WhatsApp\WhatsAppCloudApi;
@@ -185,122 +186,180 @@ final class WhatsAppWebhookHandler
             return;
         }
 
-        $conversation = $this->conversations->findOpenForExternalContact(
-            AssistantConversationChannel::WhatsApp,
-            $recipient,
-        );
+        $now = now();
+        $inserted = DB::table('whatsapp_inbound_messages')->insertOrIgnore([
+            'phone_number_id' => $integration->phone_number_id,
+            'provider_message_id' => $providerMessageId,
+            'tenant_id' => $tenant->getKey(),
+            'sender' => $recipient,
+            'status' => $tenant->status === TenantStatus::Active ? 'processing' : 'ignored',
+            'received_at' => $receivedAt,
+            'processed_at' => $tenant->status === TenantStatus::Active ? null : $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
 
-        if ($conversation === null) {
-            $conversation = $this->conversations->start(
+        // Meta retries webhook deliveries. The unique phone/message key prevents
+        // a replay from creating a new conversation after an older one is closed.
+        if ($inserted !== 1 || $tenant->status !== TenantStatus::Active) {
+            return;
+        }
+
+        $inboundId = DB::table('whatsapp_inbound_messages')
+            ->where('phone_number_id', $integration->phone_number_id)
+            ->where('provider_message_id', $providerMessageId)
+            ->value('id');
+
+        try {
+            $conversation = $this->conversations->findOpenForExternalContact(
                 AssistantConversationChannel::WhatsApp,
                 $recipient,
             );
-        }
 
-        $locale = data_get($tenant->profile, 'locale') === 'ar' ? 'ar' : 'en';
-        $bookingUrl = route('public.booking.canonical.show', [
-            'tenant' => $tenant->slug,
-            'locale' => $locale,
-        ]);
-
-        $result = $this->processor->process(
-            $conversation,
-            $body,
-            $locale,
-            [
-                'channel' => 'whatsapp',
-                'booking_url' => $bookingUrl,
-            ],
-            $providerMessageId,
-        );
-
-        $assistantMessageId = $result['assistant_message_id'];
-
-        if ($result['status'] !== 200 || $assistantMessageId === null) {
-            return;
-        }
-
-        $delivery = WhatsAppMessageDelivery::query()->firstOrCreate(
-            ['assistant_message_id' => $assistantMessageId],
-            [
-                'tenant_id' => $tenant->getKey(),
-                'integration_id' => $integration->getKey(),
-                'conversation_id' => $conversation->getKey(),
-                'recipient' => $recipient,
-                'status' => WhatsAppMessageDeliveryStatus::Pending,
-            ],
-        );
-
-        $windowExpiresAt = $receivedAt->addHours(24);
-
-        if ($windowExpiresAt->lessThanOrEqualTo(now())) {
-            if ($delivery->status === WhatsAppMessageDeliveryStatus::Pending) {
-                $delivery->forceFill([
-                    'service_window_expires_at' => $windowExpiresAt,
-                    'status' => WhatsAppMessageDeliveryStatus::BlockedWindow,
-                    'last_error' => 'service_window_expired',
-                ])->save();
+            if ($conversation === null) {
+                $conversation = $this->conversations->start(
+                    AssistantConversationChannel::WhatsApp,
+                    $recipient,
+                );
             }
 
-            return;
-        }
+            $locale = data_get($tenant->profile, 'locale') === 'ar' ? 'ar' : 'en';
+            $bookingUrl = route('public.booking.canonical.show', [
+                'tenant' => $tenant->slug,
+                'locale' => $locale,
+            ]);
 
-        $assistantMessage = AssistantMessage::query()->whereKey($assistantMessageId)->first();
+            $result = $this->processor->process(
+                $conversation,
+                $body,
+                $locale,
+                [
+                    'channel' => 'whatsapp',
+                    'booking_url' => $bookingUrl,
+                ],
+                $providerMessageId,
+            );
 
-        if ($assistantMessage === null) {
-            return;
-        }
+            $assistantMessageId = $result['assistant_message_id'];
+            $conversationId = $conversation->getKey();
 
-        $claimed = DB::transaction(function () use ($delivery, $integration, $windowExpiresAt): bool {
-            $locked = WhatsAppMessageDelivery::query()
-                ->whereKey($delivery->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+            if ($result['status'] !== 200 || $assistantMessageId === null) {
+                DB::table('whatsapp_inbound_messages')
+                    ->where('id', $inboundId)
+                    ->update([
+                        'conversation_id' => $conversationId,
+                        'status' => 'processed',
+                        'processed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
-            if ($locked->status !== WhatsAppMessageDeliveryStatus::Pending) {
-                return false;
+                return;
             }
 
-            if (!$this->integrations->reserveFreeServiceMessage($integration)) {
+            $delivery = WhatsAppMessageDelivery::query()->firstOrCreate(
+                ['assistant_message_id' => $assistantMessageId],
+                [
+                    'tenant_id' => $tenant->getKey(),
+                    'integration_id' => $integration->getKey(),
+                    'conversation_id' => $conversationId,
+                    'recipient' => $recipient,
+                    'status' => WhatsAppMessageDeliveryStatus::Pending,
+                ],
+            );
+
+            DB::table('whatsapp_inbound_messages')
+                ->where('id', $inboundId)
+                ->update([
+                    'conversation_id' => $conversationId,
+                    'assistant_message_id' => $assistantMessageId,
+                    'status' => 'processed',
+                    'processed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            $windowExpiresAt = $receivedAt->addHours(24);
+
+            if ($windowExpiresAt->lessThanOrEqualTo(now())) {
+                if ($delivery->status === WhatsAppMessageDeliveryStatus::Pending) {
+                    $delivery->forceFill([
+                        'service_window_expires_at' => $windowExpiresAt,
+                        'status' => WhatsAppMessageDeliveryStatus::BlockedWindow,
+                        'last_error' => 'service_window_expired',
+                    ])->save();
+                }
+
+                return;
+            }
+
+            $assistantMessage = AssistantMessage::query()->whereKey($assistantMessageId)->first();
+
+            if ($assistantMessage === null) {
+                return;
+            }
+
+            $claimed = DB::transaction(function () use ($delivery, $integration, $windowExpiresAt): bool {
+                $locked = WhatsAppMessageDelivery::query()
+                    ->whereKey($delivery->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($locked->status !== WhatsAppMessageDeliveryStatus::Pending) {
+                    return false;
+                }
+
+                if (!$this->integrations->reserveFreeServiceMessage($integration)) {
+                    $locked->forceFill([
+                        'status' => WhatsAppMessageDeliveryStatus::BlockedFreeTier,
+                        'last_error' => 'monthly_free_service_limit_reached',
+                        'service_window_expires_at' => $windowExpiresAt,
+                    ])->save();
+
+                    return false;
+                }
+
                 $locked->forceFill([
-                    'status' => WhatsAppMessageDeliveryStatus::BlockedFreeTier,
-                    'last_error' => 'monthly_free_service_limit_reached',
+                    'status' => WhatsAppMessageDeliveryStatus::Attempted,
+                    'reserved_at' => now(),
                     'service_window_expires_at' => $windowExpiresAt,
                 ])->save();
 
-                return false;
+                return true;
+            }, 3);
+
+            if (!$claimed) {
+                return;
             }
 
-            $locked->forceFill([
-                'status' => WhatsAppMessageDeliveryStatus::Attempted,
-                'reserved_at' => now(),
-                'service_window_expires_at' => $windowExpiresAt,
-            ])->save();
+            try {
+                $outboundMessageId = $this->cloudApi->sendText($integration, $recipient, $assistantMessage->body);
 
-            return true;
-        }, 3);
+                $delivery->forceFill([
+                    'status' => WhatsAppMessageDeliveryStatus::Sent,
+                    'provider_message_id' => $outboundMessageId,
+                    'sent_at' => now(),
+                    'last_error' => null,
+                ])->save();
+            } catch (WhatsAppIntegrationException) {
+                // Do not automatically retry: the remote API may have accepted a message
+                // even when the local connection failed before its response arrived.
+                $delivery->forceFill([
+                    'status' => WhatsAppMessageDeliveryStatus::Failed,
+                    'failed_at' => now(),
+                    'last_error' => 'provider_delivery_unconfirmed',
+                ])->save();
+            }
+        } catch (\Throwable $exception) {
+            DB::table('whatsapp_inbound_messages')
+                ->where('id', $inboundId)
+                ->where('status', 'processing')
+                ->update([
+                    'status' => 'failed',
+                    'last_error' => 'inbound_processing_failed',
+                    'processed_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
-        if (!$claimed) {
-            return;
-        }
-
-        try {
-            $outboundMessageId = $this->cloudApi->sendText($integration, $recipient, $assistantMessage->body);
-
-            $delivery->forceFill([
-                'status' => WhatsAppMessageDeliveryStatus::Sent,
-                'provider_message_id' => $outboundMessageId,
-                'sent_at' => now(),
-                'last_error' => null,
-            ])->save();
-        } catch (WhatsAppIntegrationException) {
-            // Do not automatically retry: the remote API may have accepted a message
-            // even when the local connection failed before its response arrived.
-            $delivery->forceFill([
-                'status' => WhatsAppMessageDeliveryStatus::Failed,
-                'failed_at' => now(),
-                'last_error' => 'provider_delivery_unconfirmed',
-            ])->save();
+            throw $exception;
         }
     }
 

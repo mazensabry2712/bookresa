@@ -51,6 +51,7 @@
                         <div class="min-w-0">
                             <p class="text-sm font-extrabold text-emerald-950 dark:text-emerald-100">{{ __('app.whatsapp_ui.connected_ready') }}</p>
                             <p class="mt-1 text-xs leading-5 text-emerald-900/75 dark:text-emerald-100/75">{{ __('app.whatsapp_ui.connected_ready_help') }}</p>
+                            <p class="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-200">{{ __('app.whatsapp_ui.payment_method_required') }}</p>
                         </div>
                         <form method="POST" action="{{ route('business.whatsapp.destroy', ['tenant' => $tenant->slug]) }}" data-confirm="{{ __('app.whatsapp_ui.disconnect_confirm') }}">
                             @csrf

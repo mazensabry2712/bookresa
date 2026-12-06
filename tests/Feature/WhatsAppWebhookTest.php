@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
+use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
@@ -239,9 +240,52 @@ test('replayed WhatsApp webhook events do not create or send duplicate assistant
 
     expect(AssistantMessage::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('sender_type', 'customer')->count())->toBe(1)
         ->and(AssistantMessage::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('sender_type', 'assistant')->count())->toBe(1)
-        ->and(WhatsAppMessageDelivery::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1);
+        ->and(WhatsAppMessageDelivery::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and(DB::table('whatsapp_inbound_messages')->where('phone_number_id', '123456789')->where('provider_message_id', 'wamid.same.inbound')->count())->toBe(1);
 
     Http::assertSentCount(1);
+});
+
+test('a replay after the original conversation closes cannot create a second conversation or reply', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-webhook-closed-replay');
+    fakeWhatsAppOutbound();
+
+    $payload = incomingWhatsAppText(messageId: 'wamid.closed.replay');
+
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    $conversation = AssistantConversation::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->firstOrFail();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($conversation): void {
+        app(ConversationManager::class)->close($conversation);
+    });
+
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    expect(AssistantConversation::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(1)
+        ->and(AssistantMessage::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('sender_type', 'customer')->count())->toBe(1)
+        ->and(AssistantMessage::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('sender_type', 'assistant')->count())->toBe(1)
+        ->and(DB::table('whatsapp_inbound_messages')->where('provider_message_id', 'wamid.closed.replay')->count())->toBe(1);
+
+    Http::assertSentCount(1);
+});
+
+test('suspended workspaces receive webhook events but do not create assistant conversations or send replies', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-webhook-suspended');
+    $tenant->forceFill(['status' => TenantStatus::Suspended])->save();
+    Http::fake();
+
+    sendWhatsAppWebhook($this, incomingWhatsAppText(messageId: 'wamid.suspended.inbound'))->assertOk();
+
+    expect(AssistantConversation::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(0)
+        ->and(AssistantMessage::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(0)
+        ->and(DB::table('whatsapp_inbound_messages')
+            ->where('provider_message_id', 'wamid.suspended.inbound')
+            ->value('status'))->toBe('ignored');
+
+    Http::assertNothingSent();
 });
 
 test('WhatsApp webhook never sends after the free monthly service limit is reached', function (): void {
