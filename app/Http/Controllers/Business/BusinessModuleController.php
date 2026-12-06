@@ -123,7 +123,7 @@ final class BusinessModuleController
             ->where('is_core', false)
             ->filter(
                 fn (Module $module): bool => $selectedIds->contains((int) $module->getKey())
-                    && ! $manageableModuleKeys->contains($module->key),
+                    && !$manageableModuleKeys->contains($module->key),
             );
 
         if ($unavailable->isNotEmpty()) {
@@ -218,7 +218,7 @@ final class BusinessModuleController
         $moduleAccessSources = [];
 
         foreach ($modules as $module) {
-            if ($module->is_core || ! $this->isEligibleForTenant($tenant, $module)) {
+            if ($module->is_core || !$this->isEligibleForTenant($tenant, $module)) {
                 continue;
             }
 
