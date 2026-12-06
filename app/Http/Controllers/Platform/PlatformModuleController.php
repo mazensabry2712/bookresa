@@ -340,7 +340,7 @@ final class PlatformModuleController
     {
         return $entitlements->groupBy('module_id')->map(
             static fn (Collection $items): Collection => $items
-                ->map(static fn (TenantModuleEntitlement $item): string => $item->source->value)
+                ->map(static fn (TenantModuleEntitlement $item): string => (string) $item->getRawOriginal('source'))
                 ->unique()
                 ->values(),
         );
