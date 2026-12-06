@@ -735,5 +735,6 @@
     "Recovery due": "Recovery due",
     "reversed": "Reversed",
     "Online commission total": "Online commission total",
-    "Workspace payouts paid": "Workspace payouts paid"
+    "Workspace payouts paid": "Workspace payouts paid",
+    "Pricing mode cannot change while existing workspaces, subscriptions, or entitlements rely on this module. Migrate existing access first.": "Pricing mode cannot change while existing workspaces, subscriptions, or entitlements rely on this module. Migrate existing access first."
 }

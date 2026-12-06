@@ -735,5 +735,6 @@
     "Recovery due": "مبلغ مسترد أو مستحق الاسترداد",
     "reversed": "معكوسة",
     "Online commission total": "عمولة الحجوزات الإلكترونية",
-    "Workspace payouts paid": "تحويلات مساحات العمل المصروفة"
+    "Workspace payouts paid": "تحويلات مساحات العمل المصروفة",
+    "Pricing mode cannot change while existing workspaces, subscriptions, or entitlements rely on this module. Migrate existing access first.": "لا يمكن تغيير نموذج التسعير ما دامت هناك مساحات عمل أو اشتراكات أو استحقاقات نشطة تعتمد على هذه الوحدة. انقل صلاحيات الوصول الحالية أولًا."
 }

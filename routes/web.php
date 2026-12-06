@@ -498,6 +498,8 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::get('/health', [PlatformHealthController::class, 'index'])->name('health.index');
         Route::get('/modules', [PlatformGlobalModuleController::class, 'index'])->name('modules.index');
         Route::put('/modules/{module}', [PlatformGlobalModuleController::class, 'update'])->name('modules.update');
+        Route::post('/modules/{module}/prices', [PlatformGlobalModuleController::class, 'storePrice'])->name('modules.prices.store');
+        Route::delete('/modules/{module}/prices/{price}', [PlatformGlobalModuleController::class, 'destroyPrice'])->name('modules.prices.destroy');
         Route::get('/broadcasts', [PlatformBroadcastController::class, 'index'])->name('broadcasts.index');
         Route::post('/broadcasts', [PlatformBroadcastController::class, 'store'])->name('broadcasts.store');
         Route::put('/settings', [PlatformSettingsController::class, 'update'])->name('settings.update');
