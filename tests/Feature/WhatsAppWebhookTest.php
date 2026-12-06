@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Assistant\Enums\AssistantConversationStatus;
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
@@ -8,12 +9,17 @@ use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Identity\Services\TenantRoleProvisioner;
 use App\Domain\Scheduling\Actions\SetBusinessWorkingHours;
 use App\Domain\Scheduling\Enums\DayOfWeek;
 use App\Domain\Service\Actions\CreateService;
+use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use App\Notifications\WhatsAppInboxHandoffNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -229,6 +235,56 @@ test('incoming WhatsApp text is routed to its tenant and answered once', functio
 
     expect($delivery->status)->toBe(WhatsAppMessageDeliveryStatus::Sent)
         ->and($delivery->provider_message_id)->toBe('wamid.outgoing.001');
+
+    Http::assertSentCount(1);
+});
+
+test('WhatsApp human handoff creates one in-app alert for the workspace owner', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-webhook-human-handoff');
+    $owner = User::factory()->create();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant, $owner): void {
+        TenantMembership::query()->create([
+            'tenant_id' => $tenant->getKey(),
+            'user_id' => $owner->getKey(),
+            'status' => MembershipStatus::Active,
+            'is_primary' => true,
+        ]);
+
+        app(TenantRoleProvisioner::class)->provisionOwner($tenant, $owner);
+    });
+
+    fakeWhatsAppOutbound(outboundId: 'wamid.handoff.reply');
+
+    $payload = incomingWhatsAppText(
+        messageId: 'wamid.customer.handoff',
+        body: 'ممكن اكلم موظف؟',
+    );
+
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    $conversation = AssistantConversation::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    $notification = $owner->notifications()
+        ->where('type', WhatsAppInboxHandoffNotification::class)
+        ->firstOrFail();
+
+    expect($conversation->status)->toBe(AssistantConversationStatus::HumanHandoff)
+        ->and($conversation->assigned_to_user_id)->toBeNull()
+        ->and($notification->data['type'])->toBe('whatsapp_handoff')
+        ->and((int) $notification->data['conversation_id'])->toBe((int) $conversation->getKey())
+        ->and($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1);
+
+    // Replayed customer webhooks must not create a second alert or outbound reply.
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    expect($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1)
+        ->and(AssistantMessage::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('sender_type', 'assistant')
+            ->count())->toBe(1);
 
     Http::assertSentCount(1);
 });
