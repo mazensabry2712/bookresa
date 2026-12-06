@@ -32,7 +32,9 @@ final class AssistantReplyComposer
             AssistantIntent::ListServices => $this->serviceCatalog($locale),
             AssistantIntent::CheckAvailability => $this->availabilityReply($context, $locale),
             AssistantIntent::BookAppointment => $this->bookingReply($context, $locale),
-            AssistantIntent::HumanHandoff => $this->humanHandoffReply($locale),
+            AssistantIntent::HumanHandoff => ($context['channel'] ?? null) === 'whatsapp'
+                ? $this->whatsAppHumanHandoffReply($locale)
+                : $this->humanHandoffReply($locale),
             AssistantIntent::Unknown => $locale === 'ar'
                 ? 'أقدر أساعدك في معرفة الخدمات والأسعار أو مراجعة المواعيد المتاحة. ابعتلي سؤالك بالتحديد.'
                 : 'I can help with services, prices, or checking available times. Tell me what you would like to know.',
@@ -170,6 +172,13 @@ final class AssistantReplyComposer
         }
 
         return $message;
+    }
+
+    private function whatsAppHumanHandoffReply(string $locale): string
+    {
+        return $locale === 'ar'
+            ? 'تم تسجيل طلبك للتحدث مع أحد أفراد فريق الاستقبال. المحادثة الآن في انتظار استلام الفريق، وسيتوقف الرد الآلي لحين استلامها.'
+            : 'Your request to speak with a team member has been recorded. The conversation is waiting for the team, and automated replies are paused until they take over.';
     }
 
     private function humanHandoffReply(string $locale): string

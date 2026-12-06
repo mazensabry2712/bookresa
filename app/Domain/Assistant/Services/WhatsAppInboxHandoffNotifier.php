@@ -18,16 +18,30 @@ final class WhatsAppInboxHandoffNotifier
         AssistantConversation $conversation,
         string $customerNumber,
     ): int {
-        if (
-            (int) $conversation->tenant_id !== (int) $tenant->getKey()
-            || $conversation->channel !== AssistantConversationChannel::WhatsApp
-            || $conversation->status !== AssistantConversationStatus::HumanHandoff
-            || $conversation->assigned_to_user_id !== null
-        ) {
+        if ((int) $conversation->tenant_id !== (int) $tenant->getKey()) {
             throw new LogicException('Only an unassigned WhatsApp handoff in the same workspace can be notified.');
         }
 
         return DB::transaction(function () use ($tenant, $conversation, $customerNumber): int {
+            // Explicit tenant filtering is required because this service may
+            // be called after the CurrentTenant context has been restored.
+            // Locking the conversation serializes concurrent notification
+            // attempts for this handoff.
+            $lockedConversation = AssistantConversation::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->getKey())
+                ->whereKey($conversation->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                $lockedConversation === null
+                || $lockedConversation->channel !== AssistantConversationChannel::WhatsApp
+                || $lockedConversation->status !== AssistantConversationStatus::HumanHandoff
+                || $lockedConversation->assigned_to_user_id !== null
+            ) {
+                throw new LogicException('Only an unassigned WhatsApp handoff in the same workspace can be notified.');
+            }
+
             $previousTeamId = getPermissionsTeamId();
             setPermissionsTeamId($tenant->getKey());
 
@@ -55,7 +69,7 @@ final class WhatsAppInboxHandoffNotifier
                     $alreadyNotified = $user->notifications()
                         ->where('type', WhatsAppInboxHandoffNotification::class)
                         ->where('data->tenant_id', (int) $tenant->getKey())
-                        ->where('data->conversation_id', (int) $conversation->getKey())
+                        ->where('data->conversation_id', (int) $lockedConversation->getKey())
                         ->exists();
 
                     if ($alreadyNotified) {
@@ -64,7 +78,7 @@ final class WhatsAppInboxHandoffNotifier
 
                     $user->notify(new WhatsAppInboxHandoffNotification(
                         (int) $tenant->getKey(),
-                        (int) $conversation->getKey(),
+                        (int) $lockedConversation->getKey(),
                         $customerNumber,
                     ));
 

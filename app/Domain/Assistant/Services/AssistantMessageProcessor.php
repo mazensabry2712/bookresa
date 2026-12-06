@@ -3,9 +3,9 @@
 namespace App\Domain\Assistant\Services;
 
 use App\Domain\Assistant\Enums\AssistantConversationChannel;
+use App\Domain\Assistant\Enums\AssistantConversationStep;
 use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Enums\AssistantMessageSender;
-use App\Domain\Assistant\Enums\AssistantConversationStep;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use Illuminate\Support\Facades\DB;
@@ -81,13 +81,24 @@ final class AssistantMessageProcessor
                 ];
             }
 
-            $reply = $lockedConversation->channel === AssistantConversationChannel::WhatsApp
-                && (
-                    $lockedConversation->current_step !== AssistantConversationStep::Welcome
-                    || $intent === AssistantIntent::BookAppointment
-                )
-                ? $this->whatsAppBooking->reply($lockedConversation, $body, $locale)
-                : $this->replies->reply($intent, $context, $locale);
+            if (
+                $lockedConversation->channel === AssistantConversationChannel::WhatsApp
+                && $intent === AssistantIntent::HumanHandoff
+            ) {
+                $reply = $this->replies->reply(
+                    $intent,
+                    ['channel' => 'whatsapp'] + $context,
+                    $locale,
+                );
+            } else {
+                $reply = $lockedConversation->channel === AssistantConversationChannel::WhatsApp
+                    && (
+                        $lockedConversation->current_step !== AssistantConversationStep::Welcome
+                        || $intent === AssistantIntent::BookAppointment
+                    )
+                    ? $this->whatsAppBooking->reply($lockedConversation, $body, $locale)
+                    : $this->replies->reply($intent, $context, $locale);
+            }
 
             $assistantMessage = $this->conversations->recordAssistantMessage($lockedConversation, $reply);
 

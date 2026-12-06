@@ -1,6 +1,8 @@
 <?php
 
+use App\Domain\Assistant\Enums\AssistantConversationChannel;
 use App\Domain\Assistant\Enums\AssistantConversationStatus;
+use App\Domain\Assistant\Enums\AssistantConversationStep;
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
@@ -304,6 +306,172 @@ test('WhatsApp human handoff creates one in-app alert for the workspace owner', 
     expect($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1);
 
     Http::assertSentCount(1);
+});
+
+test('WhatsApp human handoff takes priority over an active booking step', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-webhook-handoff-during-booking');
+
+    $owner = User::factory()->create();
+
+    $conversation = app(CurrentTenant::class)->run(
+        $tenant,
+        function () use ($tenant, $owner): AssistantConversation {
+            TenantMembership::query()->create([
+                'tenant_id' => $tenant->getKey(),
+                'user_id' => $owner->getKey(),
+                'status' => MembershipStatus::Active,
+                'is_primary' => true,
+            ]);
+
+            app(TenantRoleProvisioner::class)->provisionOwner($tenant, $owner);
+
+            $conversation = app(ConversationManager::class)->start(
+                AssistantConversationChannel::WhatsApp,
+                '201234567890',
+            );
+
+            $conversation->forceFill([
+                'current_step' => AssistantConversationStep::ChooseService,
+                'state' => [
+                    'booking_flow' => [
+                        'service_options' => [123],
+                    ],
+                ],
+            ])->save();
+
+            return $conversation;
+        },
+    );
+
+    fakeWhatsAppOutbound(outboundId: 'wamid.handoff.booking.reply');
+
+    sendWhatsAppWebhook(
+        $this,
+        incomingWhatsAppText(
+            messageId: 'wamid.booking.handoff',
+            body: 'ممكن اكلم موظف؟',
+        ),
+    )->assertOk();
+
+    $freshConversation = AssistantConversation::withoutGlobalScopes()
+        ->findOrFail($conversation->getKey());
+
+    $assistantReply = AssistantMessage::withoutGlobalScopes()
+        ->where('conversation_id', $conversation->getKey())
+        ->where('sender_type', 'assistant')
+        ->firstOrFail();
+
+    expect($freshConversation->status)
+        ->toBe(AssistantConversationStatus::HumanHandoff)
+        ->and($freshConversation->current_step)
+        ->toBe(AssistantConversationStep::ChooseService)
+        ->and(data_get($freshConversation->state, 'booking_flow.service_options'))
+        ->toBe([123])
+        ->and($assistantReply->body)
+        ->toContain('تم تسجيل طلبك للتحدث مع أحد أفراد فريق الاستقبال.')
+        ->not->toContain('اختار رقم خدمة صحيح');
+
+    expect($owner->notifications()
+        ->where('type', WhatsAppInboxHandoffNotification::class)
+        ->count())->toBe(1);
+
+    Http::assertSentCount(1);
+});
+
+test('stale WhatsApp processing webhooks are reclaimed after the lease expires', function (): void {
+    [$tenant, $integration] = whatsappWebhookTenant('whatsapp-webhook-stale-processing');
+
+    fakeWhatsAppOutbound(outboundId: 'wamid.stale.processing.reply');
+
+    $messageId = 'wamid.stale.processing';
+    $staleAt = now()->subMinutes(15);
+
+    DB::table('whatsapp_inbound_messages')->insert([
+        'phone_number_id' => $integration->phone_number_id,
+        'provider_message_id' => $messageId,
+        'tenant_id' => $tenant->getKey(),
+        'sender' => '201234567890',
+        'status' => 'processing',
+        'received_at' => $staleAt,
+        'processed_at' => null,
+        'created_at' => $staleAt,
+        'updated_at' => $staleAt,
+    ]);
+
+    sendWhatsAppWebhook(
+        $this,
+        incomingWhatsAppText(
+            messageId: $messageId,
+            timestamp: $staleAt->timestamp,
+        ),
+    )->assertOk();
+
+    $inbound = DB::table('whatsapp_inbound_messages')
+        ->where('phone_number_id', $integration->phone_number_id)
+        ->where('provider_message_id', $messageId)
+        ->first();
+
+    expect($inbound->status)
+        ->toBe('processed')
+        ->and($inbound->processed_at)
+        ->not->toBeNull()
+        ->and(AssistantMessage::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('sender_type', 'customer')
+            ->count())
+        ->toBe(1)
+        ->and(AssistantMessage::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('sender_type', 'assistant')
+            ->count())
+        ->toBe(1);
+
+    Http::assertSentCount(1);
+});
+
+test('recent WhatsApp processing webhooks are not reclaimed while a handler may still be running', function (): void {
+    [$tenant, $integration] = whatsappWebhookTenant('whatsapp-webhook-active-processing');
+
+    Http::fake();
+
+    $messageId = 'wamid.active.processing';
+    $recentAt = now()->subMinutes(2);
+
+    DB::table('whatsapp_inbound_messages')->insert([
+        'phone_number_id' => $integration->phone_number_id,
+        'provider_message_id' => $messageId,
+        'tenant_id' => $tenant->getKey(),
+        'sender' => '201234567890',
+        'status' => 'processing',
+        'received_at' => $recentAt,
+        'processed_at' => null,
+        'created_at' => $recentAt,
+        'updated_at' => $recentAt,
+    ]);
+
+    sendWhatsAppWebhook(
+        $this,
+        incomingWhatsAppText(
+            messageId: $messageId,
+            timestamp: $recentAt->timestamp,
+        ),
+    )->assertOk();
+
+    expect(DB::table('whatsapp_inbound_messages')
+        ->where('phone_number_id', $integration->phone_number_id)
+        ->where('provider_message_id', $messageId)
+        ->value('status'))
+        ->toBe('processing')
+        ->and(AssistantConversation::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->count())
+        ->toBe(0)
+        ->and(AssistantMessage::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->count())
+        ->toBe(0);
+
+    Http::assertNothingSent();
 });
 
 test('replayed WhatsApp webhook events do not create or send duplicate assistant replies', function (): void {

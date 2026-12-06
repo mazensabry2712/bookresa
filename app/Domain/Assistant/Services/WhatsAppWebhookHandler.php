@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
 
 final class WhatsAppWebhookHandler
 {
+    private const INBOUND_PROCESSING_LEASE_MINUTES = 10;
+
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly ConversationManager $conversations,
@@ -202,8 +204,8 @@ final class WhatsAppWebhookHandler
             'updated_at' => $now,
         ]);
 
-        // Meta retries webhook deliveries. Completed and in-flight events stay
-        // idempotent; only a previously failed event may be safely reclaimed.
+        // Meta retries webhook deliveries. Completed events stay idempotent.
+        // A failed event or an expired processing lease can be reclaimed.
         if ($tenant->status !== TenantStatus::Active) {
             return;
         }
@@ -218,9 +220,21 @@ final class WhatsAppWebhookHandler
         }
 
         if ($inserted !== 1) {
+            $staleProcessingBefore = now()->subMinutes(
+                self::INBOUND_PROCESSING_LEASE_MINUTES,
+            );
+
+            // This conditional update is the atomic claim: only one replay
+            // can change a failed event or an expired processing lease.
             $reclaimed = DB::table('whatsapp_inbound_messages')
                 ->where('id', $inboundId)
-                ->where('status', 'failed')
+                ->where(function ($query) use ($staleProcessingBefore): void {
+                    $query->where('status', 'failed')
+                        ->orWhere(function ($query) use ($staleProcessingBefore): void {
+                            $query->where('status', 'processing')
+                                ->where('updated_at', '<=', $staleProcessingBefore);
+                        });
+                })
                 ->update([
                     'status' => 'processing',
                     'last_error' => null,

@@ -283,6 +283,38 @@ test('staff cannot reply after the 24-hour WhatsApp service window expires', fun
     Http::assertNothingSent();
 });
 
+test('repeated WhatsApp handoff notification attempts create only one alert per member', function (): void {
+    [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-handoff-idempotency');
+    $conversation = createWhatsAppInboxConversation($tenant);
+
+    $notifier = app(WhatsAppInboxHandoffNotifier::class);
+
+    $firstCount = $notifier->notify(
+        $tenant,
+        $conversation,
+        (string) $conversation->external_contact_id,
+    );
+
+    $secondCount = $notifier->notify(
+        $tenant,
+        $conversation,
+        (string) $conversation->external_contact_id,
+    );
+
+    $notificationCount = $owner->notifications()
+        ->where('type', WhatsAppInboxHandoffNotification::class)
+        ->where('data->tenant_id', (int) $tenant->getKey())
+        ->where('data->conversation_id', (int) $conversation->getKey())
+        ->count();
+
+    expect($firstCount)
+        ->toBe(1)
+        ->and($secondCount)
+        ->toBe(0)
+        ->and($notificationCount)
+        ->toBe(1);
+});
+
 test('WhatsApp human handoff notifications reach only active members with inbox access', function (): void {
     [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-handoff-alert');
     $conversation = createWhatsAppInboxConversation($tenant);
