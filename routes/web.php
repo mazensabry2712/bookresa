@@ -9,6 +9,7 @@ use App\Http\Controllers\Booking\BookingManagementController;
 use App\Http\Controllers\Business\BusinessModuleController;
 use App\Http\Controllers\Business\BusinessProfileController;
 use App\Http\Controllers\Business\WhatsAppIntegrationController;
+use App\Http\Controllers\Business\WhatsAppTeamInboxController;
 use App\Http\Controllers\Calendar\CalendarController;
 use App\Http\Controllers\Customer\CustomerManagementController;
 use App\Http\Controllers\DashboardController;
@@ -158,6 +159,35 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
         Route::get('/whatsapp', [WhatsAppIntegrationController::class, 'index'])
             ->middleware('permission:settings.manage')
             ->name('business.whatsapp.index');
+        Route::get('/whatsapp/inbox', [WhatsAppTeamInboxController::class, 'index'])
+            ->middleware('permission:whatsapp.inbox.view')
+            ->name('business.whatsapp.inbox.index');
+
+        Route::get('/whatsapp/inbox/{conversation}', [WhatsAppTeamInboxController::class, 'show'])
+            ->middleware('permission:whatsapp.inbox.view')
+            ->whereNumber('conversation')
+            ->name('business.whatsapp.inbox.show');
+
+        Route::post('/whatsapp/inbox/{conversation}/claim', [WhatsAppTeamInboxController::class, 'claim'])
+            ->middleware('permission:whatsapp.inbox.reply')
+            ->whereNumber('conversation')
+            ->name('business.whatsapp.inbox.claim');
+
+        Route::delete('/whatsapp/inbox/{conversation}/claim', [WhatsAppTeamInboxController::class, 'release'])
+            ->middleware('permission:whatsapp.inbox.reply')
+            ->whereNumber('conversation')
+            ->name('business.whatsapp.inbox.release');
+
+        Route::post('/whatsapp/inbox/{conversation}/reply', [WhatsAppTeamInboxController::class, 'reply'])
+            ->middleware(['permission:whatsapp.inbox.reply', 'throttle:30,1'])
+            ->whereNumber('conversation')
+            ->name('business.whatsapp.inbox.reply');
+
+        Route::post('/whatsapp/inbox/{conversation}/close', [WhatsAppTeamInboxController::class, 'close'])
+            ->middleware('permission:whatsapp.inbox.reply')
+            ->whereNumber('conversation')
+            ->name('business.whatsapp.inbox.close');
+
 
         Route::post('/whatsapp/embedded-signup', [WhatsAppIntegrationController::class, 'completeEmbeddedSignup'])
             ->middleware(['permission:settings.manage', 'throttle:5,1'])
