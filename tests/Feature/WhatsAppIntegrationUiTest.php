@@ -105,4 +105,3 @@ test('Embedded Signup rejects a stale session nonce without contacting Meta', fu
 
     Http::assertNothingSent();
 });
-
