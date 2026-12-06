@@ -11,6 +11,7 @@ use App\Domain\Module\Enums\ModulePurchaseStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\ModulePurchase;
+use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Payment\Contracts\PaymentGateway;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -126,6 +127,22 @@ final class StartModulePurchase
                         ]);
                     }
 
+                    $hasPermanentPaidEntitlement = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+                        ->where('status', ModuleEntitlementStatus::Active->value)
+                        ->whereNull('revoked_at')
+                        ->where('starts_at', '<=', $now)
+                        ->whereNull('ends_at')
+                        ->exists();
+
+                    if ($hasPermanentPaidEntitlement) {
+                        throw ValidationException::withMessages([
+                            'module_purchase' => __('app.module_ui.permanent_entitlement_blocks_extension'),
+                        ]);
+                    }
+
                     $provider = trim((string) config('bookresa.payments.default_provider', 'kashier'));
 
                     if ($provider === '') {
@@ -168,18 +185,21 @@ final class StartModulePurchase
                             }
 
                             if (
-                                $lastPayment->provider_reference === null
+                                $lastPayment->status === PaymentStatus::Pending
+                                && $lastPayment->provider_reference === null
                                 && filled(data_get($lastPayment->metadata, 'provider_creation_failed_at'))
                             ) {
-                                $retry = $this->startPayment(
+                                return $this->startPayment(
                                     $pendingPurchase,
                                     $lockedModule,
                                     $profile,
                                     $provider,
                                 );
-
-                                return $retry;
                             }
+
+                            throw ValidationException::withMessages([
+                                'module_purchase' => __('app.module_ui.checkout_verifying'),
+                            ]);
                         }
 
                         $pendingPurchase->forceFill([
