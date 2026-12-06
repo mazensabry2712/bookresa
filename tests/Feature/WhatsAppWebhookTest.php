@@ -5,6 +5,7 @@ use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
+use App\Domain\Booking\Models\Booking;
 use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Tenant\Enums\TenantStatus;
