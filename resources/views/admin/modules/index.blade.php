@@ -73,11 +73,11 @@
                                 'admin_grant' => __('app.platform_module_ui.admin_grant'),
                                 'free_catalog' => __('app.platform_module_ui.free_catalog'),
                                 'paid_addon' => __('app.platform_module_ui.paid_addon'),
-                                default => !$module->is_active
-                                    ? __('app.platform_module_ui.inactive')
-                                    : !$entitled && $module->business_type_restricted
-                                        ? __('app.platform_module_ui.not_eligible')
-                                        : __('app.platform_module_ui.not_entitled'),
+                                default => match (true) {
+                                    !$module->is_active => __('app.platform_module_ui.inactive'),
+                                    !$entitled && $module->business_type_restricted => __('app.platform_module_ui.not_eligible'),
+                                    default => __('app.platform_module_ui.not_entitled'),
+                                },
                             };
                         @endphp
                         <label class="flex min-w-0 items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50/70 dark:hover:bg-slate-800/30 sm:px-6 {{ !$entitled ? 'opacity-75' : '' }}">
