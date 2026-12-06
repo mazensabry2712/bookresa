@@ -25,17 +25,50 @@ final class ConversationManager
 
     public function start(
         AssistantConversationChannel $channel = AssistantConversationChannel::Web,
+        ?string $externalContactId = null,
     ): AssistantConversation {
         $tenantId = $this->currentTenant->idOrFail();
+        $externalContactId = $externalContactId !== null ? trim($externalContactId) : null;
+
+        if ($externalContactId !== null && ($externalContactId === '' || Str::length($externalContactId) > 100)) {
+            throw new InvalidArgumentException('The external assistant contact identifier is invalid.');
+        }
+
+        if ($channel === AssistantConversationChannel::WhatsApp && $externalContactId === null) {
+            throw new InvalidArgumentException('WhatsApp conversations require an external contact identifier.');
+        }
 
         return AssistantConversation::query()->create([
             'tenant_id' => $tenantId,
             'public_id' => (string) Str::uuid(),
-            'channel' => $channel,
+            'channel' => $channel->value,
+            'external_contact_id' => $externalContactId,
             'status' => AssistantConversationStatus::Active,
             'current_step' => AssistantConversationStep::Welcome,
             'state' => [],
         ]);
+    }
+
+    public function findOpenForExternalContact(
+        AssistantConversationChannel $channel,
+        string $externalContactId,
+    ): ?AssistantConversation {
+        $this->currentTenant->idOrFail();
+        $externalContactId = trim($externalContactId);
+
+        if ($externalContactId === '' || Str::length($externalContactId) > 100) {
+            throw new InvalidArgumentException('The external assistant contact identifier is invalid.');
+        }
+
+        return AssistantConversation::query()
+            ->where('channel', $channel->value)
+            ->where('external_contact_id', $externalContactId)
+            ->whereIn('status', [
+                AssistantConversationStatus::Active->value,
+                AssistantConversationStatus::HumanHandoff->value,
+            ])
+            ->latest('id')
+            ->first();
     }
 
     public function recordCustomerMessage(

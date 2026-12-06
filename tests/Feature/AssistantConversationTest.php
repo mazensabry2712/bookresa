@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Assistant\Enums\AssistantConversationChannel;
 use App\Domain\Assistant\Enums\AssistantConversationStatus;
 use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Enums\AssistantMessageSender;
@@ -32,6 +33,26 @@ function assistantConversationTestTenant(string $slug): Tenant
 
     return $tenant;
 }
+
+
+test('external channel conversations can be resolved by tenant-scoped contact identity', function (): void {
+    $tenant = assistantConversationTestTenant('assistant-whatsapp-contact');
+    $manager = app(ConversationManager::class);
+
+    $conversation = $manager->start(AssistantConversationChannel::WhatsApp, '201001234567');
+
+    expect($conversation->channel)->toBe(AssistantConversationChannel::WhatsApp)
+        ->and($conversation->external_contact_id)->toBe('201001234567')
+        ->and($manager->findOpenForExternalContact(AssistantConversationChannel::WhatsApp, '201001234567')?->is($conversation))->toBeTrue();
+
+    $tenantB = Tenant::query()->create([
+        'slug' => 'assistant-whatsapp-contact-other',
+        'status' => TenantStatus::Active,
+    ]);
+    app(CurrentTenant::class)->set($tenantB);
+
+    expect($manager->findOpenForExternalContact(AssistantConversationChannel::WhatsApp, '201001234567'))->toBeNull();
+});
 
 test('a conversation is created inside the current tenant context', function (): void {
     $tenant = assistantConversationTestTenant('assistant-conversation-owner');

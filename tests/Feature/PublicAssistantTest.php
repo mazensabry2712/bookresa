@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Assistant\Enums\AssistantConversationStatus;
 use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
@@ -197,6 +198,32 @@ test('public assistant conversation ids cannot be replayed through another tenan
         'message' => 'Show me private information',
         'client_message_id' => (string) Str::uuid(),
     ])->assertNotFound();
+});
+
+
+test('human handoff records a final reply and stops automated responses', function (): void {
+    $tenant = publicAssistantTestTenant('assistant-public-handoff');
+    $conversationId = startPublicAssistantConversation($this, $tenant);
+    $route = publicAssistantMessageRoute($tenant, $conversationId);
+
+    $response = $this->post($route, [
+        'message' => 'ممكن اكلم موظف؟',
+        'client_message_id' => (string) Str::uuid(),
+    ])->assertOk();
+
+    $conversation = AssistantConversation::withoutGlobalScopes()
+        ->where('public_id', $conversationId)
+        ->firstOrFail();
+
+    expect($response->json('message'))
+        ->toContain('التواصل المباشر')
+        ->and($conversation->fresh()->status)->toBe(AssistantConversationStatus::HumanHandoff);
+
+    $this->post($route, [
+        'message' => 'لسه موجود؟',
+        'client_message_id' => (string) Str::uuid(),
+    ])->assertStatus(409)
+        ->assertJsonPath('message', 'المحادثة دي متوقفة عن الرد الآلي حاليًا. استخدم بيانات التواصل الظاهرة في صفحة النشاط.');
 });
 
 test('public assistant validates message size and date context', function (): void {

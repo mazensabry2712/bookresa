@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Assistant\Enums\AssistantConversationStatus;
-use App\Domain\Assistant\Enums\AssistantMessageSender;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
-use App\Domain\Assistant\Services\AssistantReplyComposer;
+use App\Domain\Assistant\Services\AssistantMessageProcessor;
 use App\Domain\Assistant\Services\ConversationManager;
-use App\Domain\Assistant\Services\IntentResolver;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -42,8 +40,8 @@ final class PublicAssistantController
                 session()->put($sessionKey, $conversation->public_id);
 
                 $welcome = $this->locale($request) === 'ar'
-                    ? 'أهلاً بيك! أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
-                    : 'Welcome! I am the BookResa reception assistant. I can help with services, prices, and actual availability.';
+                    ? 'أهلاً بيك!أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
+                    : 'Welcome!I am the BookResa reception assistant. I can help with services, prices, and actual availability.';
 
                 $conversationManager->recordAssistantMessage($conversation, $welcome);
             }
@@ -73,8 +71,7 @@ final class PublicAssistantController
         string $conversation,
         CurrentTenant $currentTenant,
         ConversationManager $conversationManager,
-        IntentResolver $intentResolver,
-        AssistantReplyComposer $replyComposer,
+        AssistantMessageProcessor $processor,
     ): JsonResponse {
         $this->ensurePublicTenant($tenant);
 
@@ -98,20 +95,18 @@ final class PublicAssistantController
             $request,
             $conversation,
             $validated,
-            $conversationManager,
-            $intentResolver,
-            $replyComposer,
+            $processor,
         ): JsonResponse {
             $conversationModel = AssistantConversation::query()
                 ->where('public_id', $conversation)
                 ->firstOrFail();
 
-            $intent = $intentResolver->resolve($validated['message']);
-
             try {
-                $customerMessage = $conversationManager->recordCustomerMessage(
+                $result = $processor->process(
                     $conversationModel,
                     $validated['message'],
+                    $this->locale($request),
+                    $validated['context'] ?? [],
                     $validated['client_message_id'] ?? null,
                 );
             } catch (LogicException) {
@@ -122,50 +117,10 @@ final class PublicAssistantController
                 ], 409);
             }
 
-            if (! $customerMessage->wasRecentlyCreated) {
-                $storedReply = AssistantMessage::query()
-                    ->where('conversation_id', $conversationModel->getKey())
-                    ->where('sender_type', AssistantMessageSender::Assistant->value)
-                    ->where('id', '>', $customerMessage->getKey())
-                    ->orderBy('id')
-                    ->first();
-
-                if ($storedReply !== null) {
-                    return response()->json([
-                        'intent' => $intent->value,
-                        'message' => $storedReply->body,
-                    ]);
-                }
-            }
-
-            if (! $conversationModel->canReceiveAssistantReply()) {
-                return response()->json([
-                    'message' => $this->locale($request) === 'ar'
-                        ? 'المحادثة دي متوقفة عن الرد الآلي حاليًا. استخدم بيانات التواصل الظاهرة في صفحة النشاط.'
-                        : 'Automated replies are paused for this conversation. Use the contact details shown on the business page.',
-                ], 409);
-            }
-
-            $reply = $replyComposer->reply(
-                $intent,
-                $validated['context'] ?? [],
-                $this->locale($request),
-            );
-
-            try {
-                $conversationManager->recordAssistantMessage($conversationModel, $reply);
-            } catch (LogicException) {
-                return response()->json([
-                    'message' => $this->locale($request) === 'ar'
-                        ? 'تعذر إرسال الرد حاليًا. حاول تاني.'
-                        : 'The reply could not be sent right now. Please try again.',
-                ], 409);
-            }
-
             return response()->json([
-                'intent' => $intent->value,
-                'message' => $reply,
-            ]);
+                'intent' => $result['intent'],
+                'message' => $result['message'],
+            ], $result['status']);
         });
     }
 

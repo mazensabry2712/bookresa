@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $tenant_id
  * @property string $public_id
  * @property AssistantConversationChannel $channel
+ * @property string|null $external_contact_id
  * @property AssistantConversationStatus $status
  * @property AssistantConversationStep $current_step
  * @property array<string, mixed>|null $state
@@ -32,6 +33,7 @@ class AssistantConversation extends Model
         'tenant_id',
         'public_id',
         'channel',
+        'external_contact_id',
         'status',
         'current_step',
         'state',

@@ -27,8 +27,8 @@ final class AssistantReplyComposer
 
         return match ($intent) {
             AssistantIntent::Greeting => $locale === 'ar'
-                ? 'أهلاً بيك! أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
-                : 'Welcome! I am the BookResa reception assistant. I can help with services, prices, and actual availability.',
+                ? 'أهلاً بيك!أنا مساعد الاستقبال في BookResa. أقدر أساعدك تعرف الخدمات والأسعار أو تراجع المواعيد المتاحة.'
+                : 'Welcome!I am the BookResa reception assistant. I can help with services, prices, and actual availability.',
             AssistantIntent::ListServices => $this->serviceCatalog($locale),
             AssistantIntent::CheckAvailability => $this->availabilityReply($context, $locale),
             AssistantIntent::BookAppointment => $locale === 'ar'
@@ -92,7 +92,7 @@ final class AssistantReplyComposer
                 : 'Choose a service in the booking form first so I can check its available times.';
         }
 
-        if (! is_string($date) || $date === '') {
+        if (!is_string($date) || $date === '') {
             return $locale === 'ar'
                 ? 'تمام، حدد التاريخ في نموذج الحجز، وهراجعلك المواعيد المتاحة للخدمة دي.'
                 : 'Select a date in the booking form and I will check the available times for this service.';
