@@ -37,8 +37,25 @@ final class IntentResolver
         }
 
         if ($this->containsAny($normalized, [
+            'متاح',
+            'متاحة',
+            'مواعيد متوفرة',
+            'ميعاد فاضي',
+            'مواعيد فاضية',
+            'الساعة',
+            'availability',
+            'available',
+            'open slot',
+            'free slot',
+        ])) {
+            return AssistantIntent::CheckAvailability;
+        }
+
+        if ($this->containsAny($normalized, [
             'الخدمات',
             'اسعار',
+            'بكام',
+            'تكلفة',
             'السعر',
             'قائمة الخدمات',
             'بتقدموا ايه',

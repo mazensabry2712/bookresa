@@ -596,7 +596,190 @@ const setupBusinessModulesControls = () => {
     });
 };
 
+
+const setupPublicAssistant = () => {
+    document.querySelectorAll('[data-bookresa-assistant]').forEach((root) => {
+        const toggle = root.querySelector('[data-bookresa-assistant-toggle]');
+        const panel = root.querySelector('[data-bookresa-assistant-panel]');
+        const close = root.querySelector('[data-bookresa-assistant-close]');
+        const log = root.querySelector('[data-bookresa-assistant-log]');
+        const form = root.querySelector('[data-bookresa-assistant-form]');
+        const input = root.querySelector('[data-bookresa-assistant-input]');
+        const send = root.querySelector('[data-bookresa-assistant-send]');
+
+        if (
+            !(toggle instanceof HTMLButtonElement)
+            || !(panel instanceof HTMLElement)
+            || !(log instanceof HTMLElement)
+            || !(form instanceof HTMLFormElement)
+            || !(input instanceof HTMLTextAreaElement)
+            || !(send instanceof HTMLButtonElement)
+        ) {
+            return;
+        }
+
+        let conversationId = '';
+        let starting = false;
+        let sending = false;
+
+        const addMessage = (role, content) => {
+            if (!content) return;
+
+            const row = document.createElement('div');
+            row.className = role === 'customer' ? 'flex justify-end' : 'flex justify-start';
+
+            const bubble = document.createElement('p');
+            bubble.className = role === 'customer'
+                ? 'max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-indigo-600 px-3.5 py-2.5 text-sm leading-6 text-white'
+                : 'max-w-[92%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-6 text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
+            bubble.dir = 'auto';
+            bubble.textContent = content;
+            row.appendChild(bubble);
+            log.appendChild(row);
+            log.scrollTop = log.scrollHeight;
+        };
+
+        const requestHeaders = () => ({
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': root.dataset.csrfToken ?? '',
+        });
+
+        const ensureConversation = async () => {
+            if (conversationId || starting) return;
+            starting = true;
+            toggle.disabled = true;
+
+            try {
+                const response = await fetch(root.dataset.startUrl ?? '', {
+                    method: 'POST',
+                    headers: requestHeaders(),
+                    credentials: 'same-origin',
+                    body: '{}',
+                });
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(payload.message || root.dataset.startError || '');
+                }
+
+                conversationId = payload.conversation_id ?? '';
+
+                if (!conversationId) {
+                    throw new Error(root.dataset.startError || '');
+                }
+
+                if (Array.isArray(payload.messages)) {
+                    payload.messages.forEach((message) => addMessage(message.role, message.content));
+                }
+            } catch {
+                addMessage('assistant', root.dataset.startError || root.dataset.sendError || '');
+            } finally {
+                starting = false;
+                toggle.disabled = false;
+            }
+        };
+
+        const setOpen = (open) => {
+            panel.hidden = !open;
+            panel.classList.toggle('hidden', !open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+            if (open) {
+                ensureConversation();
+                input.focus();
+            }
+        };
+
+        const selectedContext = () => {
+            const selectedService = document.querySelector('[data-booking-service]:checked');
+            const dateInput = document.querySelector('[data-booking-date]');
+            const staffSelect = document.querySelector('[data-booking-staff]');
+
+            return {
+                service_id: selectedService instanceof HTMLInputElement ? selectedService.value : null,
+                date: dateInput instanceof HTMLInputElement && dateInput.value ? dateInput.value : null,
+                staff_id: staffSelect instanceof HTMLSelectElement && staffSelect.value ? staffSelect.value : null,
+            };
+        };
+
+        toggle.addEventListener('click', () => setOpen(panel.hidden));
+        close?.addEventListener('click', () => setOpen(false));
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !panel.hidden) {
+                setOpen(false);
+                toggle.focus();
+            }
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const message = input.value.trim();
+
+            if (!message || sending) return;
+
+            if (!conversationId) {
+                await ensureConversation();
+            }
+
+            if (!conversationId) return;
+
+            sending = true;
+            send.disabled = true;
+            send.setAttribute('aria-busy', 'true');
+            input.disabled = true;
+            addMessage('customer', message);
+            input.value = '';
+
+            const messageTemplate = root.dataset.messageUrl ?? '';
+            const messageUrl = messageTemplate.replace(
+                '00000000-0000-0000-0000-000000000000',
+                encodeURIComponent(conversationId),
+            );
+            const clientMessageId = window.crypto?.randomUUID
+                ? window.crypto.randomUUID()
+                : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+
+            try {
+                const response = await fetch(messageUrl, {
+                    method: 'POST',
+                    headers: requestHeaders(),
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        message,
+                        client_message_id: clientMessageId,
+                        context: selectedContext(),
+                    }),
+                });
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    const failure = response.status === 404 || response.status === 419
+                        ? (root.dataset.sessionError || '')
+                        : (payload.message || root.dataset.sendError || '');
+                    throw new Error(failure);
+                }
+
+                addMessage('assistant', payload.message);
+            } catch (error) {
+                addMessage('assistant', error instanceof Error && error.message
+                    ? error.message
+                    : (root.dataset.sendError || ''));
+            } finally {
+                sending = false;
+                send.disabled = false;
+                send.setAttribute('aria-busy', 'false');
+                input.disabled = false;
+                input.focus();
+            }
+        });
+    });
+};
+
 const setupUtilities = () => {
+    setupPublicAssistant();
     setupBusinessProfileControls();
     setupBusinessModulesControls();
     setupTheme();

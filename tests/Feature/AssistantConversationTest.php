@@ -158,6 +158,8 @@ test('arabic messages normalize whitespace diacritics and arabic numerals', func
 dataset('assistant message intents', [
     'arabic greeting' => ['السلام عليكم', AssistantIntent::Greeting],
     'arabic service list' => ['عايز اعرف الاسعار والخدمات', AssistantIntent::ListServices],
+    'arabic price question' => ['بكام الكشف؟', AssistantIntent::ListServices],
+    'arabic availability' => ['هل فيه مواعيد متاحة يوم السبت؟', AssistantIntent::CheckAvailability],
     'arabic booking' => ['عايز احجز ميعاد', AssistantIntent::BookAppointment],
     'arabic human handoff' => ['ممكن اكلم موظف؟', AssistantIntent::HumanHandoff],
     'english booking' => ['I need a booking appointment', AssistantIntent::BookAppointment],

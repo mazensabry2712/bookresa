@@ -901,5 +901,48 @@
             }
         });
     </script>
+
+    <div
+        data-bookresa-assistant
+        data-start-url="{{ route('public.booking.assistant.start', ['tenant' => $tenant->slug, 'locale' => $locale]) }}"
+        data-message-url="{{ route('public.booking.assistant.message', ['tenant' => $tenant->slug, 'conversation' => '00000000-0000-0000-0000-000000000000', 'locale' => $locale]) }}"
+        data-csrf-token="{{ csrf_token() }}"
+        data-locale="{{ $locale }}"
+        data-start-error="{{ $locale === 'ar' ? 'تعذر بدء المحادثة. حدّث الصفحة وحاول تاني.' : 'The chat could not start. Refresh the page and try again.' }}"
+        data-send-error="{{ $locale === 'ar' ? 'حصلت مشكلة في إرسال الرسالة. حاول تاني.' : 'Your message could not be sent. Please try again.' }}"
+        data-session-error="{{ $locale === 'ar' ? 'انتهت صلاحية الجلسة. حدّث الصفحة وابدأ محادثة جديدة.' : 'Your session expired. Refresh the page and start a new chat.' }}"
+        class="fixed bottom-4 end-4 z-[60] flex flex-col items-end gap-3"
+    >
+        <section
+            data-bookresa-assistant-panel
+            hidden
+            aria-label="{{ $locale === 'ar' ? 'محادثة مساعد الاستقبال' : 'Reception assistant chat' }}"
+            class="hidden w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/15 dark:border-slate-700 dark:bg-slate-900"
+        >
+            <header class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/70">
+                <div class="min-w-0">
+                    <p class="text-sm font-extrabold text-slate-950 dark:text-white">{{ $locale === 'ar' ? 'مساعد الاستقبال' : 'Reception assistant' }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ $locale === 'ar' ? 'معلومات وخطوات الحجز' : 'Service information and booking help' }}</p>
+                </div>
+                <button type="button" data-bookresa-assistant-close class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xl text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="{{ $locale === 'ar' ? 'إغلاق المحادثة' : 'Close chat' }}">×</button>
+            </header>
+            <div data-bookresa-assistant-log role="log" aria-live="polite" aria-relevant="additions text" class="flex max-h-[min(52vh,25rem)] min-h-40 flex-col gap-3 overflow-y-auto bg-white px-3 py-4 dark:bg-slate-900"></div>
+            <form data-bookresa-assistant-form class="border-t border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+                <label class="sr-only" for="bookresa-assistant-message">{{ $locale === 'ar' ? 'اكتب رسالتك' : 'Write your message' }}</label>
+                <div class="flex items-end gap-2">
+                    <textarea id="bookresa-assistant-message" data-bookresa-assistant-input rows="1" maxlength="1000" required placeholder="{{ $locale === 'ar' ? 'اكتب سؤالك هنا...' : 'Type your question...' }}" class="max-h-28 min-h-11 flex-1 resize-y rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-indigo-950/50"></textarea>
+                    <button type="submit" data-bookresa-assistant-send class="inline-flex h-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 px-4 text-sm font-bold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-indigo-950/70">
+                        {{ $locale === 'ar' ? 'إرسال' : 'Send' }}
+                    </button>
+                </div>
+                <p class="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ $locale === 'ar' ? 'الإجابات مبنية على بيانات النشاط والمواعيد المتاحة فعليًا.' : 'Answers use the business data and actual availability.' }}</p>
+            </form>
+        </section>
+        <button type="button" data-bookresa-assistant-toggle aria-expanded="false" class="inline-flex min-h-14 items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white shadow-xl shadow-indigo-950/20 transition hover:-translate-y-0.5 hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 dark:focus:ring-indigo-950/70">
+            <span aria-hidden="true">✦</span>
+            <span>{{ $locale === 'ar' ? 'اسأل مساعد BookResa' : 'Ask BookResa' }}</span>
+        </button>
+    </div>
+
 </body>
 </html>

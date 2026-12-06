@@ -36,6 +36,7 @@ use App\Http\Controllers\Platform\PlatformSettingsController;
 use App\Http\Controllers\Platform\PlatformUserController;
 use App\Http\Controllers\Platform\PlatformUserOperationsController;
 use App\Http\Controllers\Platform\SupportTicketController;
+use App\Http\Controllers\PublicAssistantController;
 use App\Http\Controllers\PublicBookingController;
 use App\Http\Controllers\PublicContactController;
 use App\Http\Controllers\PublicPricingController;
@@ -523,6 +524,15 @@ Route::match(['get', 'post'], '/payments/kashier/return', KashierReturnControlle
 Route::middleware('module:appointments')->prefix('{tenant:slug}/book')->group(function (): void {
     Route::get('/', [PublicBookingController::class, 'show'])
         ->name('public.booking.canonical.show');
+
+    Route::post('/assistant/conversations', [PublicAssistantController::class, 'start'])
+        ->middleware('throttle:5,1')
+        ->name('public.booking.assistant.start');
+
+    Route::post('/assistant/conversations/{conversation}/messages', [PublicAssistantController::class, 'message'])
+        ->whereUuid('conversation')
+        ->middleware('throttle:20,1')
+        ->name('public.booking.assistant.message');
 
     Route::get('/availability', [PublicBookingController::class, 'availability'])
         ->middleware('throttle:60,1')
