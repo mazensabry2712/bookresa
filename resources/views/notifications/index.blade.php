@@ -37,6 +37,7 @@
             'usage_warning' => __('app.notification_ui.usage'),
             'platform_broadcast' => __('app.notification_ui.broadcast'),
             'support_reply' => __('app.notification_ui.support'),
+            'whatsapp_handoff' => __('app.whatsapp_ui.title'),
         ];
 
         $categoryFor = static function (string $type): string {
@@ -64,6 +65,10 @@
                 return 'support';
             }
 
+            if ($type === 'whatsapp_handoff') {
+                return 'whatsapp';
+            }
+
             return 'other';
         };
 
@@ -74,6 +79,7 @@
             'usage' => 'bg-amber-50 text-amber-800 ring-amber-100 dark:bg-amber-950/35 dark:text-amber-200 dark:ring-amber-900/60',
             'broadcast' => 'bg-sky-50 text-sky-700 ring-sky-100 dark:bg-sky-950/35 dark:text-sky-300 dark:ring-sky-900/60',
             'support' => 'bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-950/35 dark:text-violet-300 dark:ring-violet-900/60',
+            'whatsapp' => 'bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-950/35 dark:text-emerald-300 dark:ring-emerald-900/60',
             'other' => 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
         ];
 
@@ -234,6 +240,9 @@
                                 @elseif ($categoryKey === 'subscription' || $categoryKey === 'usage')
                                     <circle cx="12" cy="12" r="8.5"/>
                                     <path stroke-linecap="round" d="M12 7v5l3 2"/>
+                                @elseif ($categoryKey === 'whatsapp')
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19l1-4.3A7.5 7.5 0 1 1 20 11.5Z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9.5c.6 2 2 3.4 4 4"/>
                                 @elseif ($categoryKey === 'support')
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16v11H9l-5 3v-14Z"/>
                                     <path stroke-linecap="round" d="M8 10h8M8 13.5h5"/>
