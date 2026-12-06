@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Payment;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Module\Models\ModulePurchase;
+use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentService;
@@ -28,6 +30,7 @@ final class KashierReturnController
         PaymentService $payments,
         SyncBookingPaymentStatus $bookingPaymentSync,
         SyncSubscriptionPaymentStatus $subscriptionPaymentSync,
+        SyncModulePurchasePaymentStatus $modulePurchasePaymentSync,
         PlatformSettings $platformSettings,
     ): RedirectResponse|JsonResponse {
         $query = $request->all();
@@ -114,6 +117,7 @@ final class KashierReturnController
                         $updated = $payments->applyResult($payment->fresh(), $result);
                         $bookingPaymentSync->handle($updated, $updated->status);
                         $subscriptionPaymentSync->handle($updated, $updated->status);
+                        $modulePurchasePaymentSync->handle($updated, $updated->status);
 
                         $notice = match ($updated->status->value) {
                             'paid' => 'Payment completed successfully.',
@@ -125,6 +129,12 @@ final class KashierReturnController
             }
 
             $payable = $payment->payable;
+
+            if ($payable instanceof ModulePurchase) {
+                return redirect()
+                    ->route('business.modules.index', ['tenant' => $tenant->slug])
+                    ->with('payment_notice', $notice);
+            }
 
             if ($payable instanceof Subscription) {
                 return redirect()
