@@ -10,6 +10,7 @@ use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Support\AuditLogger;
@@ -93,9 +94,32 @@ final class PlatformGlobalModuleController
             ]);
         }
 
-        if ($nextMode === ModulePricingMode::Paid) {
+        if (
+            $nextMode === ModulePricingMode::Paid
+            && $module->pricing_mode !== ModulePricingMode::Paid
+            && !ModulePrice::query()
+                ->where('module_id', $module->getKey())
+                ->where('is_active', true)
+                ->where('starts_at', '<=', now())
+                ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->exists()
+        ) {
             throw ValidationException::withMessages([
-                'pricing_mode' => __('Paid mode is locked until module checkout and verified payment activation are available.'),
+                'pricing_mode' => __('app.platform_module_ui.paid_price_required'),
+            ]);
+        }
+
+        $currentBusinessTypeIds = $module->businessTypes()->pluck('business_types.id')
+            ->map(static fn ($id): int => (int) $id)->sort()->values()->all();
+        $nextBusinessTypeIds = $businessTypeIds->sort()->values()->all();
+        $commercialSettingsChanged = $nextActive !== (bool) $module->is_active
+            || $nextMode !== $module->pricing_mode
+            || $nextRestricted !== (bool) $module->business_type_restricted
+            || $currentBusinessTypeIds !== $nextBusinessTypeIds;
+
+        if ($commercialSettingsChanged && $this->hasPendingPurchases($module)) {
+            throw ValidationException::withMessages([
+                'pricing_mode' => __('app.platform_module_ui.pending_purchase_change'),
             ]);
         }
 
@@ -154,8 +178,20 @@ final class PlatformGlobalModuleController
             $nextMode,
             $nextRestricted,
             $businessTypeIds,
+            $commercialSettingsChanged,
         ): void {
-            $module->forceFill([
+            $lockedModule = Module::query()
+                ->whereKey($module->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($commercialSettingsChanged && $this->hasPendingPurchases($lockedModule)) {
+                throw ValidationException::withMessages([
+                    'pricing_mode' => __('app.platform_module_ui.pending_purchase_change'),
+                ]);
+            }
+
+            $lockedModule->forceFill([
                 'name' => [
                     'en' => trim($validated['name_en']),
                     'ar' => trim($validated['name_ar']),
@@ -169,8 +205,10 @@ final class PlatformGlobalModuleController
                 'business_type_restricted' => $nextRestricted,
             ])->save();
 
-            $module->businessTypes()->sync($businessTypeIds->all());
+            $lockedModule->businessTypes()->sync($businessTypeIds->all());
         });
+
+        $module->refresh();
 
         $audit->log(
             $nextActive ? 'platform.module_catalog_updated' : 'platform.module_deactivated',
@@ -355,6 +393,14 @@ final class PlatformGlobalModuleController
                 $query->whereNull('ends_at')
                     ->orWhere('ends_at', '>', now());
             })
+            ->exists();
+    }
+
+    private function hasPendingPurchases(Module $module): bool
+    {
+        return ModulePurchase::withoutGlobalScopes()
+            ->where('module_id', $module->getKey())
+            ->where('status', 'pending')
             ->exists();
     }
 
