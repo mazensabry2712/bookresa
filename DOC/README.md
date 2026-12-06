@@ -47,22 +47,22 @@ The documents serve different purposes:
 
 ### Application source
 
-- Latest reviewed source baseline: `4ceeaa08fc075324d255c0d786f675d0ea4549a9` — Super Admin catalog controls and Workspace Free Module Catalog with passing CI run 47713859785. Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Latest reviewed source baseline: `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` — Super Admin catalog controls, Workspace Free Module Catalog and per-workspace Admin Grant/revoke with passing CI run 47715721020. Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
 - Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
 - Current registered module catalog: six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`).
 - Modular entitlement foundation is implemented in code: pricing modes, module price records, business-type mapping records, tenant entitlement records and access/grant/revoke service.
 - Super Admin module catalog controls are implemented in source: pricing-mode configuration (Paid locked), business-type restrictions/mappings, versioned price history, validation and audit logging. The Workspace module catalog now filters by configured business type, supports self-service Free activation, and recognizes active Included/Free/Admin/Paid entitlements when managing module settings. These source changes are committed on GitHub `main` but not yet deployed. See DOC/15, DOC/20 and DOC/23.
-- The commercial module marketplace is **not** complete: paid add-on discovery/checkout, per-workspace administrative grant/revoke UI, entitlement lifecycle/renewal, and Kashier add-on payment/webhook integration remain open.
+- The per-workspace Super Admin grant/revoke workflow is source-implemented with required reason, actor, optional effective dates, audit history and tenant-scoped revocation. Cross-source lifecycle history, automated expiry/renewal and the commercial module marketplace are **not** complete: paid add-on discovery/checkout and Kashier add-on payment/webhook integration remain open.
 
 ### Code verification and production
 
-- Latest verified CI: GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785) on `4ceeaa08fc075324d255c0d786f675d0ea4549a9`: **659 passed, 1 skipped, 3,705 assertions**; PHPStan, syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
+- Latest verified CI: GitHub Actions [run 47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020) on `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`: **662 passed, 1 skipped, 3,730 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 - Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
 - A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
-- The Super Admin module catalog implementation is source-verified but not yet production-deployed. A green CI run is not deployment evidence; DOC/17 records the production release gate and exact SHA distinction.
+- The Super Admin module catalog, Workspace Free Module Catalog and per-workspace Admin Grant/revoke implementation are source-verified but not yet production-deployed. A green CI run is not deployment evidence; DOC/17 records the production release gate and exact SHA distinction.
 
 ## Frontend direction
 

@@ -1,7 +1,7 @@
 # BookResa — Modular Workspace Entitlements & Master Module Catalog
 
 **Document status:** Product and technical reference  
-**Code baseline reviewed:** `4ceeaa08fc075324d255c0d786f675d0ea4549a9`  
+**Code baseline reviewed:** `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`  
 **Production migration:** Applied on 2026-12-06 (migration batch 12)  
 **Last reviewed:** 2026-12-07
 
@@ -31,7 +31,7 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - Validation blocks overlapping active prices for the same module/currency/period, non-positive amounts, invalid date windows, core-module commercial changes, unsafe business-type restrictions, and pricing-mode changes while active workspace/subscription/entitlement access depends on the module.
 - Catalog and price changes are audit logged.
 - Paid mode is deliberately locked because the module purchase and verified payment activation workflow is not implemented.
-- The current verified source commit is `4ceeaa08fc075324d255c0d786f675d0ea4549a9`. GitHub Actions run [47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785) passed: **659 passed, 1 skipped, 3,705 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful.
+- The current verified source commit is `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`. GitHub Actions run [47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020) passed: **662 passed, 1 skipped, 3,730 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful.
 
 **Workspace module catalog on GitHub**
 - The Workspace module page now filters the catalog according to configured business-type restrictions.
@@ -46,7 +46,7 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - administrative grant/revoke UI and an entitlement lifecycle/operations view;
 - automatic add-on renewal, expiry, suspension, refund, chargeback and cancellation orchestration.
 
-The latest Super Admin and Workspace catalog implementation is on GitHub `main`; it has **not** been deployed to production at this snapshot. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+The latest Super Admin and Workspace module-management implementation is on GitHub `main`; it has **not** been deployed to production at this snapshot. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
 ## 2. Supported business types
 
@@ -257,10 +257,18 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Manage currency, billing period, amount, start/end window and retained price history.
 - See global enabled-workspace counts and audit catalog/price changes.
 
-### Super Admin workspace entitlement operations — still required
-- Grant/revoke access for an individual workspace with a required reason, actor and optional end date.
-- View entitlement history, source/status, price snapshot, reference and effective access window.
-- Reconcile expiry, suspension, refund, chargeback and renewal operations.
+### Super Admin workspace entitlement grants — implemented scope
+- Grant an active optional module to a workspace when the module is globally active and eligible for that business type.
+- Require a reason and record the acting administrator; allow optional start and end dates.
+- Prevent duplicate currently active grants for the same workspace/module.
+- Display the latest 100 Admin Grant records with module, reference, reason, creator, revoker and effective dates.
+- Revoke Admin Grant records only, with a required reason, actor, audit log and tenant-scoped ownership check; cross-workspace revocation is rejected.
+- Keep access evaluation inside `ModuleEntitlementService`; an admin grant does not bypass global activation or business-type eligibility.
+- Routes use the existing `workspaces.modules` platform permission and request throttling.
+
+### Super Admin entitlement lifecycle — still required
+- Cross-source entitlement history/search across Free Catalog, Admin Grant and Paid Add-on with source/status filters and pagination.
+- Automated expiry, suspension, renewal, refund, chargeback and reconciliation operations.
 
 ### Workspace module catalog — implemented scope
 - Show globally active modules eligible for the tenant's business type when a restriction is configured.
@@ -274,7 +282,7 @@ No module price amounts or free/paid assignments are approved by this document. 
 - A pending purchase state and hosted checkout flow; browser return URLs must never grant paid access.
 - Clear locked/unavailable states and dependency explanations.
 
-The global Super Admin catalog and the first Workspace catalog/Free activation slice are implemented in source commit `4ceeaa08fc075324d255c0d786f675d0ea4549a9` and passed CI run 47713859785. The source changes are not yet deployed to Production. The Super Admin workspace controls still do not provide an entitlement grant/revoke workflow or an entitlement lifecycle view.
+The global Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant/revoke workflow are implemented in source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` and passed CI run 47715721020: **662 passed, 1 skipped, 3,730 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle history and automated expiry/payment reconciliation remain open.
 
 ## 10. Paid add-on payment and lifecycle requirements
 
@@ -310,8 +318,8 @@ Prefer shared domain services and a single source of truth for customers, staff,
 | Phase | Deliverables | Status at 2026-12-07 |
 |---|---|---|
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
-| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; CI passed (commit `4ceeaa08`); production deployment pending |
-| 3. Workspace module catalog | Business-type eligibility, Free activation, active entitlement badges and module settings | Implemented in source; CI passed; production deployment pending. Paid discovery/checkout remains open |
+| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; production deployment pending |
+| 3. Workspace and per-tenant administration | Business-type eligibility, Free activation, active entitlement badges, module settings, Admin Grant/revoke and grant history | Implemented in source; CI passed (commit `1ee8728f`); production deployment pending. Paid discovery/checkout remains open |
 | 4. Paid add-on billing | Purchase/payable model, Kashier checkout and webhook idempotency, activation/refund/renewal | Not implemented; Paid mode remains locked |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
@@ -336,7 +344,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Latest source baseline: `4ceeaa08fc075324d255c0d786f675d0ea4549a9` (Super Admin catalog and Workspace Free Module Catalog; CI run 47713859785 passed with 659 passed, 1 skipped and 3,705 assertions).
+- Latest source baseline: `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` (Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant/revoke; CI run 47715721020 passed with 662 passed, 1 skipped and 3,730 assertions).
 - Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.

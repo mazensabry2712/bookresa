@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `4ceeaa08fc075324d255c0d786f675d0ea4549a9` (`Align module controller unary operator formatting`; Super Admin catalog controls and Workspace Free Module Catalog are included)
+**Reviewed application-code baseline:** `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` (`Fix platform module feature test formatting`; Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are included)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -184,6 +184,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Feature coverage for mixed plan/free access and rejection of a Free module mapped to a different business type.
 - [x] Reason-required administrative grant with optional end date.
 - [x] Administrative entitlement revocation with actor, reason and timestamp.
+- [x] Super Admin can grant eligible optional modules to one workspace with a required reason, actor and optional effective dates.
+- [x] Super Admin can revoke only Admin Grant entitlements with a required reason, actor and tenant-scoped ownership check.
+- [x] Super Admin workspace view displays recent Admin Grant history with reference, reason, grant/revocation actor and effective dates.
+- [x] Feature tests cover timed grant/revoke, business-type eligibility rejection and cross-workspace revocation protection.
 - [x] Super Admin catalog UI for localized module metadata, global activation and enabled-workspace counts.
 - [x] Super Admin pricing-mode editor for Included Only, Free and Admin Only optional-module modes.
 - [x] Super Admin business-type restriction toggle and supported-business-type mapping editor.
@@ -196,7 +200,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 
 ### Still required before paid module sales
 - [ ] Decide and seed the actual Free/Included/Admin catalog and supported business-type mappings for each registered optional/vertical module; the UI allows configuration, but no commercial catalog policy is approved by this document.
-- [ ] Super Admin per-workspace entitlement grant/revoke and entitlement lifecycle/history UI.
+- [ ] Full entitlement lifecycle and history across every source/status, including expiry, suspension, renewal, refunds and reconciliation. The current Super Admin screen covers Admin Grant history only.
 - [ ] Paid module purchase/payable model and immutable order/price snapshot.
 - [ ] Kashier checkout + verified webhook activation + idempotent duplicate handling.
 - [ ] Renewal, grace, failed renewal, cancellation, refund/chargeback, expiry and revocation lifecycle.
@@ -205,10 +209,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [ ] End-to-end sandbox tests and production commercial/legal approval before enabling real add-on sales.
 
 ### Verified source CI and production evidence
-- Source commit: `4ceeaa08fc075324d255c0d786f675d0ea4549a9`.
-- GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785): **659 passed, 1 skipped, 3,705 assertions**.
+- Source commit: `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`.
+- GitHub Actions [run 47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020): **662 passed, 1 skipped, 3,730 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the Super Admin catalog and Workspace Free Module Catalog source changes are not yet deployed.
+- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are source-verified but not yet deployed.
 - Production migration: `2026_12_06_212442_create_modular_entitlement_tables`, status Ran, batch 12.
 - Production checks: three new tables and two module columns verified; maintenance mode cleared; homepage HTTP 200.
 - Production backup archive passed SHA-256 and gzip integrity checks; restore drill remains outstanding.

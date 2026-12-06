@@ -224,7 +224,7 @@ The command center does not initiate external transfers or replace the finance l
 
 ## Global module catalog and entitlement control — 2026-12-07
 
-### Implemented in source commit `4ceeaa08fc075324d255c0d786f675d0ea4549a9`
+### Implemented in source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`
 - Global catalog route: `/admin/modules`.
 - Localized English/Arabic module names and descriptions.
 - Global activation state and enabled-workspace count.
@@ -253,15 +253,24 @@ The command center does not initiate external transfers or replace the finance l
 - Free activation is audit logged. The Workspace UI is source-implemented and CI-tested, but is not yet production-deployed.
 - This does not create paid checkout, a paid price CTA or automated entitlement renewal.
 
+### Per-workspace Super Admin grants — implemented in source
+- On each workspace module page, Super Admin can grant an active optional module that is eligible for the workspace business type.
+- Every grant requires a reason and records the acting administrator; start and end dates are optional.
+- Duplicate currently active administrative grants for the same workspace/module are rejected.
+- The screen displays up to the latest 100 Admin Grant records with source reference, module, reason, grant/revocation actor and effective dates.
+- Revocation is limited to Admin Grant records, requires a reason, is scoped to the selected tenant and is audit logged. Free Catalog and Paid Add-on entitlements cannot be revoked through this Admin Grant route.
+- Grant and revoke endpoints use the existing `workspaces.modules` platform permission and request throttling.
+- This source implementation is CI-tested but is not yet production-deployed.
+
 ### Still not available in the Super Admin experience
-- Entitlement grant/revoke UI for individual workspaces.
-- Entitlement history, source/status lifecycle operations, expiry queue and reconciliation dashboard.
+- Cross-source entitlement history and search/filter/pagination for Free Catalog, Paid Add-on, Admin Grant and all lifecycle statuses.
+- Automated expiry, suspension, renewal, refund/chargeback and reconciliation operations.
 - Add-on purchase/payment records and Kashier webhook reconciliation.
 - Paid module mode enablement remains blocked until a verified server-side purchase lifecycle exists.
 
 ### Verification and deployment boundary
-GitHub Actions [run 47713859785](https://github.com/mazensabry2712/bookresa/actions/runs/47713859785) passed on source commit `4ceeaa08fc075324d255c0d786f675d0ea4549a9`: 659 passed, 1 skipped, 3,705 assertions; PHPStan, PHP syntax scan, changed-file Pint, Node audit and Vite build passed.
+GitHub Actions [run 47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020) passed on source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`: 662 passed, 1 skipped, 3,730 assertions; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Super Admin catalog and Workspace Free Module Catalog are committed to GitHub `main`, but are not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
+The Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are committed to GitHub `main`, but are not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.
