@@ -154,7 +154,6 @@ final class AssistantReplyComposer
             : sprintf('Available times on %s: %s.', $date, implode(', ', $times));
     }
 
-
     /**
      * @param  array<string, mixed>  $context
      */
