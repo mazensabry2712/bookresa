@@ -38,6 +38,8 @@ final class WhatsAppIntegrationManager
             throw new WhatsAppIntegrationException('This WhatsApp number is already connected to another workspace.');
         }
 
+        $this->cloudApi->subscribeToWebhooks($wabaId, $accessToken);
+
         return DB::transaction(function () use (
             $tenantId,
             $wabaId,

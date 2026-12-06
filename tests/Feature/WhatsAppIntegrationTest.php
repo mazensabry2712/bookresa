@@ -35,6 +35,9 @@ function fakeWhatsAppConnection(string $phoneNumberId, string $wabaId): void
             'id' => $wabaId,
             'name' => 'BookResa Test WABA',
         ]),
+        'https://graph.facebook.com/v27.0/'.$wabaId.'/subscribed_apps' => Http::response([
+            'success' => true,
+        ]),
     ]);
 }
 
@@ -58,6 +61,8 @@ test('WhatsApp integration verifies credentials and encrypts the access token at
         ->and($integration->access_token)->toBe('test-system-user-token')
         ->and($stored?->access_token_encrypted)->not->toBe('test-system-user-token')
         ->and($stored?->access_token_encrypted)->not->toBeNull();
+
+    Http::assertSentCount(3);
 });
 
 test('the monthly free service allowance survives disconnecting and reconnecting a phone number', function (): void {
@@ -83,6 +88,37 @@ test('the monthly free service allowance survives disconnecting and reconnecting
             ->where('phone_number_id', '123456789')
             ->where('service_period', $period)
             ->value('reserved_messages'))->toBe(1000);
+});
+
+
+test('WhatsApp credentials are not saved when the Meta WABA webhook subscription fails', function (): void {
+    $tenant = whatsappIntegrationTestTenant('whatsapp-subscription-failed');
+    Http::fake([
+        'https://graph.facebook.com/v27.0/123456789*' => Http::response([
+            'id' => '123456789',
+            'display_phone_number' => '+201000000001',
+            'verified_name' => 'BookResa Test Clinic',
+        ]),
+        'https://graph.facebook.com/v27.0/987654321*' => Http::response([
+            'id' => '987654321',
+            'name' => 'BookResa Test WABA',
+        ]),
+        'https://graph.facebook.com/v27.0/987654321/subscribed_apps' => Http::response([
+            'error' => ['message' => 'Permission denied'],
+        ], 403),
+    ]);
+
+    expect(fn () => app(WhatsAppIntegrationManager::class)->connect(
+        '987654321',
+        '123456789',
+        'token-without-webhook-permission',
+    ))->toThrow(WhatsAppIntegrationException::class);
+
+    expect(
+        TenantWhatsAppIntegration::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->exists()
+    )->toBeFalse();
 });
 
 test('a WhatsApp phone number cannot be claimed by two workspaces', function (): void {

@@ -42,6 +42,24 @@ final class WhatsAppCloudApi
         ];
     }
 
+    public function subscribeToWebhooks(string $wabaId, string $accessToken): void
+    {
+        try {
+            $response = $this->request($accessToken)->post(
+                $this->endpoint($wabaId).'/subscribed_apps',
+            );
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'WhatsApp webhook subscription could not be confirmed.',
+                previous: $exception,
+            );
+        }
+
+        if (!$response->successful() || $response->json('success') !== true) {
+            throw new WhatsAppIntegrationException('WhatsApp webhook subscription failed.');
+        }
+    }
+
     public function sendText(
         TenantWhatsAppIntegration $integration,
         string $recipient,
