@@ -28,6 +28,8 @@ class WhatsAppMessageDelivery extends Model
 {
     use BelongsToTenant;
 
+    protected $table = 'whatsapp_message_deliveries';
+
     protected $fillable = [
         'tenant_id',
         'integration_id',

@@ -3,6 +3,7 @@
 namespace App\Domain\Assistant\Models;
 
 use App\Domain\Tenant\Concerns\BelongsToTenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
@@ -18,8 +19,8 @@ use Illuminate\Support\Facades\Crypt;
  * @property bool $is_enabled
  * @property string|null $service_message_period
  * @property int $service_messages_reserved
- * @property \Carbon\CarbonImmutable|null $last_webhook_received_at
- * @property \Carbon\CarbonImmutable|null $connected_at
+ * @property CarbonImmutable|null $last_webhook_received_at
+ * @property CarbonImmutable|null $connected_at
  */
 class TenantWhatsAppIntegration extends Model
 {
