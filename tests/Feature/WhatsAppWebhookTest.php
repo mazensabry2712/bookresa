@@ -1,11 +1,11 @@
 <?php
 
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
-use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
+use App\Domain\Assistant\Services\ConversationManager;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -157,7 +157,6 @@ function fakeWhatsAppOutbound(string $phoneNumberId = '123456789', string $outbo
         ]),
     ]);
 }
-
 
 test('account update webhooks refresh the matching workspace integration without crossing tenants', function (): void {
     [$tenant, $integration] = whatsappWebhookTenant('whatsapp-account-update');
