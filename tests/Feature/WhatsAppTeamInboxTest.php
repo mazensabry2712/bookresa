@@ -8,8 +8,8 @@ use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Assistant\Services\ConversationManager;
-use App\Domain\Assistant\Services\WhatsAppTeamInboxService;
 use App\Domain\Assistant\Services\WhatsAppInboxHandoffNotifier;
+use App\Domain\Assistant\Services\WhatsAppTeamInboxService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Identity\Services\TenantRoleProvisioner;
@@ -282,7 +282,6 @@ test('staff cannot reply after the 24-hour WhatsApp service window expires', fun
 
     Http::assertNothingSent();
 });
-
 
 test('WhatsApp human handoff notifications reach only active members with inbox access', function (): void {
     [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-handoff-alert');
