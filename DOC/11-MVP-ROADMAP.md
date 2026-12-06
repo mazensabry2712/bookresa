@@ -58,14 +58,14 @@ The MVP is releasable only when the product workflows are implemented, automated
 
 ## Modular workspace roadmap — 2026-12-06
 
-The entitlement foundation was delivered and deployed in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. This is a technical foundation only; it does not close the paid-module marketplace.
+The entitlement foundation was delivered and deployed in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Super Admin catalog controls are now implemented in source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` and passed GitHub Actions run 47711965123 (657 passed, 1 skipped, 3,683 assertions). The catalog UI source is not yet deployed to production.
 
 | Sequence | Deliverable | Status |
 |---|---|---|
 | M1 | Pricing-mode enums, price records, business-type mapping, tenant entitlement records, access service, free activation and admin grant/revoke | Implemented and deployed |
-| M2 | Super Admin catalog controls for pricing mode, business-type eligibility and effective price history | Not implemented |
-| M3 | Workspace module store with eligibility, Included/Free/Paid/Admin states and self-service free activation UX | Not implemented |
-| M4 | Paid add-on purchase/payable, Kashier server verification, webhook idempotency and entitlement activation | Not implemented |
+| M2 | Super Admin catalog controls for pricing mode, business-type eligibility, versioned price history, validation and audit | Implemented in source; CI green; production deployment pending |
+| M3 | Workspace module store with eligibility, Included/Free/Paid/Admin states, self-service free activation UX and module settings | Not implemented |
+| M4 | Paid add-on purchase/payable, Kashier server verification, webhook idempotency and entitlement activation | Not implemented; Paid mode remains locked |
 | M5 | Renewal, grace, failed payment, cancellation, refunds, expiry, audit and financial reporting | Not implemented |
 | M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog |
 | M7 | Twelve vertical catalogs and domain workflows | Product design/backlog |
@@ -73,9 +73,10 @@ The entitlement foundation was delivered and deployed in release `222762a002aa59
 
 ### Delivery rules
 - Do not create module-specific applications. Extend the current modular monolith.
-- Finish catalog administration, entitlement UX and paid lifecycle before marketing add-ons as purchasable.
-- Do not add business-type restrictions until mapping data and the business-type-specific UI are configured and tested.
-- Do not set a paid mode without a live effective price and a working verified payment path.
+- Deploy M2 only after verifying the exact source commit on Hostinger; no new schema migration is expected for this UI release, but production PHP/cache/Vite checks are still mandatory.
+- Finish the Workspace entitlement UX and paid lifecycle before marketing add-ons as purchasable.
+- Do not populate business-type restrictions or change live module modes until the affected-workspace impact has been reviewed.
+- Do not enable Paid mode without a live effective price and a working verified server-side payment path.
 - Deliver one vertical module end-to-end, including permissions, audit, tests and UX, before expanding the catalog broadly.
 - Keep medical/dental modules behind a separate privacy/security and legal review.
 

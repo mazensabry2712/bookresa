@@ -1,31 +1,27 @@
 # BookResa — Production Readiness Runbook
 
 **Snapshot date:** 2026-12-06  
-**Reviewed application-code baseline:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
+**Latest reviewed application-code baseline:** `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`  \n**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
 **Production evidence last checked:** 2026-12-06
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
 ## Latest verified CI gate
 
-GitHub Actions [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) completed successfully on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` on 2026-11-30:
+GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) completed successfully on source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` on 2026-12-06:
 
-- **450 passed**
+- **657 passed**
 - **1 skipped**
-- **2,204 assertions**
+- **3,683 assertions**
 - PHPStan static analysis passed.
-- PHP syntax scan passed.
+- Full PHP syntax scan passed.
 - Changed-file Pint check passed.
-- npm audit with high-severity threshold passed.
-- Vite production build passed.
+- npm audit with high-severity threshold passed with **0 vulnerabilities**.
+- Vite production build passed and the build artifact was uploaded.
 
-The workflow used PHP 8.4 and Node 24. Pint checks changed PHP files for that run; this is not a whole-repository formatting certification.
+This CI run verifies the Super Admin module catalog implementation and entitlement static-analysis fixes in the source tree. It does not prove that the changes are deployed to Hostinger or that production admin screens have passed authenticated browser QA.
 
-**Coverage boundary:** this successful workflow predates the later public marketing-page redesign on `main`. No successful CI run has been verified for the current documentation-maintenance head. Run the full workflow and complete browser QA before deploying the newer source.
-
-**What this proves:** commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` passed the configured automated CI workflow.
-
-**What this does not prove:** the newer `main` head passed CI; production is running that newer source; any migration has run on the live database; Redis, OPcache, queues or scheduler are healthy; a real Kashier payment/refund succeeded; or backups can be restored.
+**Source and production are intentionally separate:** GitHub `main` is at `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`; the latest verified Production application commit is still `222762a002aa5902254d2c9a99eeb76b36a50f3c`. The Super Admin catalog enhancements are not yet live on `bookresa.com`.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
@@ -207,3 +203,19 @@ Do not mark an item complete because a config file, route or migration exists. R
 Do not advertise paid modules as purchasable, change catalog modes to Paid, or manually create PaidAddon entitlement records until the purchase verification, support, refund and renewal lifecycle are implemented and tested.
 
 The production database backup archive was integrity-checked before the migration, but no restore to a separate database has been evidenced. Keep the restore-drill gate open.
+
+
+## Super Admin module catalog release gate — 2026-12-06
+
+The source implementation adds catalog metadata, non-paid pricing modes, business-type restrictions/mappings, versioned price creation/deactivation, validation and audit logging. It requires no new database migration beyond the entitlement schema migration already applied in batch 12.
+
+Before promoting source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`:
+1. Confirm Hostinger is at the expected source commit and has a clean working tree; inspect the detached-HEAD deployment setup before pulling.
+2. Confirm no unexpected migration is pending; do not run a migration merely because this release includes code.
+3. Back up the production database according to the release procedure, even when no schema change is expected.
+4. Deploy with the normal maintenance/cache procedure and a guaranteed maintenance-mode recovery path.
+5. Verify the Super Admin `/admin/modules` screen with a platform admin account in Arabic and English, and verify forbidden access for a normal user.
+6. Smoke-test module settings save, business-type mapping, add/deactivate price history, audit records and existing plan-based module access.
+7. Verify `https://bookresa.com/` and authenticated admin routes return expected responses, then record the deployed SHA.
+
+Paid mode must remain locked and no module add-on sales may be enabled until the server-verified purchase/webhook lifecycle and its refund/renewal rules are complete.

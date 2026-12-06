@@ -224,22 +224,36 @@ The command center does not initiate external transfers or replace the finance l
 
 ## Global module catalog and entitlement control — 2026-12-06
 
-### Implemented Super Admin controls at the reviewed baseline
-- Global module catalog route: `/admin/modules`.
-- Global module listing includes enabled-tenant counts.
-- The global module form edits localized English/Arabic name and description plus global active state.
-- Core modules cannot be globally disabled.
-- Global activation/deactivation is audit logged.
-- Workspace-specific module administration is available from the workspace control surface, but the current update path only permits optional modules included in that workspace's usable subscription snapshot.
-- The workspace owner module settings page is similarly limited to the usable subscription snapshot for optional modules.
+### Implemented in source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`
+- Global catalog route: `/admin/modules`.
+- Localized English/Arabic module names and descriptions.
+- Global activation state and enabled-workspace count.
+- Core modules remain globally active, Included Only, and unrestricted across business types.
+- Optional-module pricing modes: Included Only, Free and Admin Only. Paid remains locked until checkout and verified payment activation exist.
+- Business-type restriction toggle and explicit supported-business-type mapping.
+- Versioned module price creation with amount in minor units, currency, billing period, start/end dates, active/effective/scheduled/inactive state, and soft deactivation (history retained).
+- Validation for positive amount, supported billing periods, date ordering, active-price overlap, active business-type mappings and workspace access compatibility.
+- Pricing-mode changes are blocked while enabled workspaces, usable subscription snapshots/legacy plan inclusions, or active entitlements rely on that module.
+- Business-type restrictions are blocked when they would remove an enabled module from a current workspace.
+- Global module settings and price create/deactivate actions are audit logged.
+- Legacy module update requests that omit the newer catalog fields preserve the existing pricing mode and business-type mapping.
 
-### Entitlement foundation now available in the domain
+### Domain entitlement foundation
 - Pricing modes: `included_only`, `free`, `paid`, `admin_only`.
 - Business-type eligibility through `business_type_restricted` and `module_business_types`.
 - Free catalog activation, reason-required admin grant, and grant revocation through `ModuleEntitlementService`.
 - Tenant entitlement source, status, date window, financial snapshot and actor/reference data.
 
-### Not yet available in Super Admin UI
-The global catalog form does not yet edit pricing mode, business-type restriction, business-type associations or `module_prices`. It does not show entitlement lifecycle, purchases, renewals or refunds. The admin workspace module toggle is not yet an administrative grant workflow backed by `grantAdminAccess()`.
+### Still not available in the Super Admin experience
+- Entitlement grant/revoke UI for individual workspaces.
+- Entitlement history, source/status lifecycle operations, expiry queue and reconciliation dashboard.
+- Add-on purchase/payment records and Kashier webhook reconciliation.
+- Workspace module store showing eligible Included/Free/Paid/Admin choices and self-service free activation.
+- Paid module mode enablement remains blocked until a verified server-side purchase lifecycle exists.
 
-Do not describe the current module screen as a complete pricing/entitlement control plane. The implementation sequence and acceptance criteria are in DOC/23.
+### Verification and deployment boundary
+GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) passed on source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`: 657 passed, 1 skipped, 3,683 assertions; PHPStan, PHP syntax scan, changed-file Pint, Node audit and Vite build passed.
+
+The catalog implementation is committed to GitHub `main`, but is not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
+
+See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.

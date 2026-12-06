@@ -17,21 +17,30 @@ A proposed capability must never be described as an existing or purchasable feat
 
 ## 1. Executive status
 
-The December 6, 2026 release added the entitlement foundation:
-- module pricing mode and business-type restriction flags;
-- module price records;
-- module-to-business-type mapping records;
-- tenant-level module entitlement records;
-- a service that evaluates module access, activates a free-catalog entitlement, grants/revokes administrative access, and checks business-type eligibility.
+The December 6, 2026 delivery has two distinct checkpoints:
 
-The migration `2026_12_06_212442_create_modular_entitlement_tables` was applied to production in batch 12. The three new tables and two module columns were verified, maintenance mode was cleared, and the website returned HTTP 200. The application release was `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+**Production entitlement foundation**
+- Pricing-mode and business-type restriction columns, module price records, module/business-type mappings and tenant entitlement records are implemented.
+- `ModuleEntitlementService` evaluates access, activates free-catalog entitlements, and grants/revokes administrative access.
+- Migration `2026_12_06_212442_create_modular_entitlement_tables` was applied to production in batch 12. The three new tables and two module columns were verified, maintenance mode was cleared, and the website returned HTTP 200.
+- The deployed application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
-**This is not yet a complete module marketplace.** The following are not implemented at this baseline:
-- Super Admin editing of pricing modes, effective module prices, or supported business types;
-- a Workspace module store presenting free/paid/restricted choices;
-- a checkout/payable workflow for a module add-on;
-- a verified Kashier payment-to-entitlement activation path;
-- automatic add-on renewal, expiry, suspension, refund and cancellation orchestration.
+**Super Admin catalog implementation on GitHub**
+- The global module catalog at `/admin/modules` now edits localized module names/descriptions, global availability, pricing mode (except Paid), business-type restriction and supported business-type mappings.
+- Optional-module price versions can be added and deactivated. The screen preserves price history and shows effective/scheduled/inactive states.
+- Validation blocks overlapping active prices for the same module/currency/period, non-positive amounts, invalid date windows, core-module commercial changes, unsafe business-type restrictions, and pricing-mode changes while active workspace/subscription/entitlement access depends on the module.
+- Catalog and price changes are audit logged.
+- Paid mode is deliberately locked because the module purchase and verified payment activation workflow is not implemented.
+- The current source commit is `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`. GitHub Actions run [47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) passed: **657 passed, 1 skipped, 3,683 assertions**, with PHPStan, syntax, Pint, Node audit and Vite build successful.
+
+**Still not a complete module marketplace:** the following remain open:
+- Workspace module store presenting Included/Free/Paid/Admin states and self-service free activation;
+- a checkout/payable workflow for module add-ons;
+- verified Kashier payment-to-entitlement activation and idempotent webhook handling;
+- administrative grant/revoke UI and an entitlement lifecycle/operations view;
+- automatic add-on renewal, expiry, suspension, refund, chargeback and cancellation orchestration.
+
+The latest Super Admin catalog implementation is on GitHub `main`; it has **not** been deployed to production at this snapshot.
 
 ## 2. Supported business types
 
@@ -216,7 +225,7 @@ All capabilities in this section are **proposed until separately implemented, re
 
 ## 8. Pricing and packaging policy
 
-The schema supports four pricing modes, but prices and mode changes are not currently managed through the Super Admin UI.
+The schema supports four pricing modes. The Super Admin catalog UI now manages Included Only, Free and Admin Only modes for optional modules, supported business-type mappings, and versioned prices. Paid mode remains locked until checkout and verified payment activation are released.
 
 Recommended commercial principles for the next implementation:
 - Keep the core booking workspace inside the base plan.
@@ -253,7 +262,7 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Display pending checkout and entitlement status without trusting browser return URLs.
 - Preserve currently enabled features during catalog changes until explicit access rules apply.
 
-These are future UI requirements. The existing workspace module page only supports modules in the usable plan snapshot; the existing Super Admin workspace module page is also limited to plan entitlements. The global catalog page currently edits name, description and global active state only.
+The global Super Admin catalog requirements for module identity, localized copy, availability, non-paid pricing modes, business-type restriction/mappings, price history and audit are implemented in source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` and passed CI run 47711965123. That source commit is not yet deployed. The Workspace module page still only supports modules in the usable plan snapshot; it does not yet present the full Included/Free/Paid/Admin catalog or self-service activation. The Super Admin workspace controls still do not provide an entitlement grant/revoke workflow or an entitlement lifecycle view.
 
 ## 10. Paid add-on payment and lifecycle requirements
 
@@ -315,11 +324,11 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Code baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Latest source baseline: `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` (Super Admin catalog controls; CI run 47711965123 passed).\n- Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
 - Access and writes: `ModuleEntitlementService.php`, `TenantModuleAccess.php`.
 - Schema: `database/migrations/2026_12_06_212442_create_modular_entitlement_tables.php`.
 - Seeders: `database/seeders/ModuleSeeder.php`, `BusinessTypeSeeder.php`.
 - Current catalog controllers: `PlatformGlobalModuleController`, `PlatformModuleController`, `BusinessModuleController`.
-- Tests: `ModuleEntitlementModelTest`, `ModuleEntitlementServiceTest`, `ModuleAccessTest`.
+- Tests: `ModuleEntitlementModelTest`, `ModuleEntitlementServiceTest`, `ModuleAccessTest`, `PlatformGlobalModuleCatalogTest`.
