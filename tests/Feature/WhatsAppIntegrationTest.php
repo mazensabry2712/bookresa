@@ -7,6 +7,7 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
@@ -230,6 +231,28 @@ test('a WhatsApp phone number cannot be claimed by two workspaces', function ():
     expect(
         TenantWhatsAppIntegration::withoutGlobalScopes()
             ->where('tenant_id', $tenantTwo->id)
+            ->exists()
+    )->toBeFalse();
+});
+
+test('a Meta connection outage is handled as a safe integration failure without saving credentials', function (): void {
+    $tenant = whatsappIntegrationTestTenant('whatsapp-network-unavailable');
+
+    Http::fake([
+        'https://graph.facebook.com/*' => function (): never {
+            throw new ConnectionException('Meta is temporarily unreachable.');
+        },
+    ]);
+
+    expect(fn () => app(WhatsAppIntegrationManager::class)->connect(
+        '987654321',
+        '123456789',
+        'temporary-network-token',
+    ))->toThrow(WhatsAppIntegrationException::class);
+
+    expect(
+        TenantWhatsAppIntegration::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
             ->exists()
     )->toBeFalse();
 });

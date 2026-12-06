@@ -88,19 +88,26 @@ final class WhatsAppCloudApi
      */
     public function verifyConnection(string $wabaId, string $phoneNumberId, string $accessToken): array
     {
-        $phoneResponse = $this->request($accessToken)->get(
-            $this->endpoint($phoneNumberId),
-            ['fields' => 'id,display_phone_number,verified_name'],
-        );
+        try {
+            $phoneResponse = $this->request($accessToken)->get(
+                $this->endpoint($phoneNumberId),
+                ['fields' => 'id,display_phone_number,verified_name'],
+            );
+
+            $wabaResponse = $this->request($accessToken)->get(
+                $this->endpoint($wabaId),
+                ['fields' => 'id,name'],
+            );
+        } catch (ConnectionException $exception) {
+            throw new WhatsAppIntegrationException(
+                'WhatsApp account verification could not be completed.',
+                previous: $exception,
+            );
+        }
 
         if (!$phoneResponse->successful() || (string) $phoneResponse->json('id') !== $phoneNumberId) {
             throw new WhatsAppIntegrationException('WhatsApp phone number verification failed.');
         }
-
-        $wabaResponse = $this->request($accessToken)->get(
-            $this->endpoint($wabaId),
-            ['fields' => 'id,name'],
-        );
 
         if (!$wabaResponse->successful() || (string) $wabaResponse->json('id') !== $wabaId) {
             throw new WhatsAppIntegrationException('WhatsApp Business Account verification failed.');
