@@ -161,7 +161,7 @@ final class ModuleEntitlementService
                         ]);
                     }
 
-                    $this->enableTenantModule($tenant, $lockedModule);
+                    $this->enableTenantModule($tenant, $module);
 
                     return $entitlement;
                 });
@@ -246,7 +246,7 @@ final class ModuleEntitlementService
                         'reason' => $reason,
                     ]);
 
-                    $this->enableTenantModule($tenant, $module);
+                    $this->enableTenantModule($tenant, $lockedModule);
 
                     return $entitlement;
                 });

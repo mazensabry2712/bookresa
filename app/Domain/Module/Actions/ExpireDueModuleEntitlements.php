@@ -59,7 +59,7 @@ final class ExpireDueModuleEntitlements
                                 'module_id' => (int) $entitlement->module_id,
                                 'module_key' => $entitlement->module?->key,
                                 'entitlement_id' => (int) $entitlement->getKey(),
-                                'source' => $entitlement->source->value,
+                                'source' => (string) $entitlement->getRawOriginal('source'),
                                 'reference' => $entitlement->reference,
                                 'ends_at' => $entitlement->ends_at?->toIso8601String(),
                             ],
