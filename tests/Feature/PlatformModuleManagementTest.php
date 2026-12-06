@@ -100,7 +100,7 @@ test('platform admin can view workspace modules', function (): void {
         ->assertSee('Module Clinic')
         ->assertSee('Appointments')
         ->assertSee('Payments')
-        ->assertSee('Not included in plan');
+        ->assertSee(__('app.platform_module_ui.not_entitled'));
 });
 
 test('platform admin can update core and entitled optional modules', function (): void {
