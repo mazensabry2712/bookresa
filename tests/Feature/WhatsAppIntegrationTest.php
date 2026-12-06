@@ -66,7 +66,6 @@ test('WhatsApp integration verifies credentials and encrypts the access token at
     Http::assertSentCount(3);
 });
 
-
 test('Embedded Signup exchanges the short lived code, subscribes the account, registers the phone, and encrypts the token', function (): void {
     $tenant = whatsappIntegrationTestTenant('whatsapp-embedded-signup');
     config([
