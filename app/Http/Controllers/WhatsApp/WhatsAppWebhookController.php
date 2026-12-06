@@ -45,9 +45,9 @@ final class WhatsAppWebhookController
     private function verifySubscription(Request $request): Response
     {
         $query = $request->query->all();
-        $mode = (string) ($query['hub.mode'] ?? '');
-        $token = (string) ($query['hub.verify_token'] ?? '');
-        $challenge = (string) ($query['hub.challenge'] ?? '');
+        $mode = (string) ($query['hub.mode'] ?? $query['hub_mode'] ?? '');
+        $token = (string) ($query['hub.verify_token'] ?? $query['hub_verify_token'] ?? '');
+        $challenge = (string) ($query['hub.challenge'] ?? $query['hub_challenge'] ?? '');
         $expectedToken = (string) config('services.meta_whatsapp.verify_token', '');
 
         if (
