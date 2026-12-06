@@ -7,8 +7,9 @@ use App\Domain\Assistant\Enums\AssistantConversationStatus;
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
 use App\Domain\Assistant\Models\AssistantConversation;
-use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
+use App\Domain\Assistant\Models\AssistantMessage;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
+use App\Domain\Assistant\Models\WhatsAppMessageDelivery;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -217,7 +218,7 @@ final class WhatsAppTeamInboxService
         $lockedConversation = $prepared['conversation'];
         /** @var TenantWhatsAppIntegration $integration */
         $integration = $prepared['integration'];
-        /** @var \App\Domain\Assistant\Models\AssistantMessage $staffMessage */
+        /** @var AssistantMessage $staffMessage */
         $staffMessage = $prepared['message'];
         /** @var WhatsAppMessageDelivery $delivery */
         $delivery = $prepared['delivery'];
