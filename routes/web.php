@@ -156,6 +156,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->middleware('permission:settings.manage')
             ->name('business.modules.update');
 
+        Route::post('/modules/{module}/activate-free', [BusinessModuleController::class, 'activateFree'])
+            ->middleware(['permission:settings.manage', 'throttle:10,1'])
+            ->name('business.modules.free.activate');
+
         Route::get('/whatsapp', [WhatsAppIntegrationController::class, 'index'])
             ->middleware('permission:settings.manage')
             ->name('business.whatsapp.index');
