@@ -234,7 +234,7 @@ test('public assistant validates message size and date context', function (): vo
         'client_message_id' => (string) Str::uuid(),
     ])->assertUnprocessable();
 
-    $this->post(publicAssistantMessageRoute($tenant, $conversationId), [
+    $this->postJson(publicAssistantMessageRoute($tenant, $conversationId), [
         'message' => 'مواعيد متاحة؟',
         'client_message_id' => (string) Str::uuid(),
         'context' => ['date' => 'next Saturday'],
