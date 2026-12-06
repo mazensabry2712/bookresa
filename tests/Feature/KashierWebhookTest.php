@@ -13,7 +13,6 @@ use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
-use App\Models\User;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Models\PaymentWebhookEvent;
@@ -22,6 +21,7 @@ use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -627,7 +627,6 @@ test('Kashier webhook order ID must match the verified payment session', functio
     expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
         ->and(PaymentWebhookEvent::query()->count())->toBe(0);
 });
-
 
 test('signed Kashier webhook fulfills a centralized paid module purchase once after order reconciliation', function (): void {
     $tenant = webhookTenant('webhook-module-addon');
