@@ -365,7 +365,7 @@ final class WhatsAppBookingAssistant
                 : 'The booking steps have been cancelled. You can start again whenever you are ready.';
         }
 
-        if (!in_array($normalized, ['تأكيد', 'اكد', 'موافق', 'نعم', 'تمام', 'yes', 'confirm', 'confirm booking'], true)) {
+        if (!in_array($normalized, ['تاكيد', 'تاكيد الحجز', 'اكد', 'موافق', 'نعم', 'تمام', 'yes', 'confirm', 'confirm booking'], true)) {
             return $this->confirmationPrompt($booking, $locale);
         }
 
