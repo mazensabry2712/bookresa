@@ -113,6 +113,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->validateCsrfTokens(except: [
             'webhooks/kashier',
+            'webhooks/whatsapp',
             'payments/kashier/return',
         ]);
 

@@ -16,6 +16,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Onboarding\BusinessOnboardingController;
 use App\Http\Controllers\Payment\KashierReturnController;
 use App\Http\Controllers\Payment\KashierWebhookController;
+use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
 use App\Http\Controllers\Payment\PaymentManagementController;
 use App\Http\Controllers\Platform\PlanAdminController;
 use App\Http\Controllers\Platform\PlatformAuditController;
@@ -530,6 +531,10 @@ Route::middleware(['auth', 'verified'])->post('/impersonation/stop', [PlatformIm
 Route::post('/webhooks/kashier', KashierWebhookController::class)
     ->middleware('throttle:60,1')
     ->name('webhooks.kashier');
+
+Route::match(['get', 'post'], '/webhooks/whatsapp', WhatsAppWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.whatsapp');
 
 Route::match(['get', 'post'], '/payments/kashier/return', KashierReturnController::class)
     ->name('payments.kashier.return');
