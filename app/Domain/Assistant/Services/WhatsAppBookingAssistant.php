@@ -247,7 +247,7 @@ final class WhatsAppBookingAssistant
                 : 'Enter the date as YYYY-MM-DD or DD/MM/YYYY.';
         }
 
-        if ($date->lessThanOrEqualTo(CarbonImmutable::now($timezone)->startOfDay())) {
+        if ($date->lessThan(CarbonImmutable::now($timezone)->startOfDay())) {
             return $locale === 'ar'
                 ? 'اختار تاريخًا من بكرة أو بعده، لأننا مش بنقدر نسجل مواعيد في الماضي أو اليوم بعد بدايته.'
                 : 'Choose a future date. Past dates and dates that have already started cannot be booked.';
@@ -697,9 +697,12 @@ final class WhatsAppBookingAssistant
     private function isNewBookingRequest(string $normalized): bool
     {
         return str_contains($normalized, 'حجز جديد')
+            || str_contains($normalized, 'عايز احجز')
+            || str_contains($normalized, 'محتاج احجز')
             || str_contains($normalized, 'احجز تاني')
             || str_contains($normalized, 'new booking')
-            || str_contains($normalized, 'book again');
+            || str_contains($normalized, 'book again')
+            || str_contains($normalized, 'book appointment');
     }
 
     private function isCancellation(string $normalized): bool
