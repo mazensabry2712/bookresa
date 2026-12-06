@@ -53,13 +53,20 @@
                             <p class="mt-1 text-xs leading-5 text-emerald-900/75 dark:text-emerald-100/75">{{ __('app.whatsapp_ui.connected_ready_help') }}</p>
                             <p class="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-200">{{ __('app.whatsapp_ui.payment_method_required') }}</p>
                         </div>
-                        <form method="POST" action="{{ route('business.whatsapp.destroy', ['tenant' => $tenant->slug]) }}" data-confirm="{{ __('app.whatsapp_ui.disconnect_confirm') }}">
+                        <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+                            @can('whatsapp.inbox.view')
+                                <a href="{{ route('business.whatsapp.inbox.index', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900 dark:bg-emerald-300 dark:text-emerald-950 dark:hover:bg-emerald-200">
+                                    {{ __('app.whatsapp_ui.open_inbox') }}
+                                </a>
+                            @endcan
+                            <form method="POST" action="{{ route('business.whatsapp.destroy', ['tenant' => $tenant->slug]) }}" data-confirm="{{ __('app.whatsapp_ui.disconnect_confirm') }}">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-950 dark:text-rose-200 dark:hover:bg-rose-950/30 sm:w-auto">
                                 {{ __('app.whatsapp_ui.disconnect') }}
                             </button>
-                        </form>
+                            </form>
+                        </div>
                     </div>
                 @elseif ($metaAppConfigured)
                     <div

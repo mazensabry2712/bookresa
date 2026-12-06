@@ -1477,6 +1477,7 @@ return [
         'not_connected' => 'No WhatsApp number connected',
         'connected_help' => 'Each number is linked to its own workspace, and its conversations remain isolated from other businesses.',
         'connected_ready' => 'Connection details saved',
+        'open_inbox' => 'Open message inbox',
         'connected_ready_help' => 'Make sure the number setup is complete in WhatsApp Manager and inbound webhook delivery is enabled.',
         'payment_method_required' => 'To keep service messages deliverable after the free allowance is used, add a payment method in Meta Billing Hub. Inbound messages are not charged, and BookResa stops automated replies at its conservative free-tier cap before sending messages that may incur charges.',
         'setup_required' => 'Meta app setup required',

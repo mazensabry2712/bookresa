@@ -66,6 +66,12 @@ test('disconnecting WhatsApp returns to the same workspace connection page', fun
         ]);
     });
 
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('business.whatsapp.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSeeText(__('app.whatsapp_ui.open_inbox'));
+
     $response = $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->delete(route('business.whatsapp.destroy', ['tenant' => $tenant->slug]));
