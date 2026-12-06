@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Business;
 
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Services\StartModulePurchase;
+use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -20,6 +21,7 @@ final class ModulePurchaseController
         Module $module,
         CurrentTenant $currentTenant,
         StartModulePurchase $purchases,
+        SyncModulePurchasePaymentStatus $purchasePayments,
     ): RedirectResponse {
         abort_unless($currentTenant->get()?->is($tenant), 404);
 
@@ -41,6 +43,8 @@ final class ModulePurchaseController
         }
 
         if ($payment->status === PaymentStatus::Paid) {
+            $purchasePayments->handle($payment, $payment->status);
+
             return redirect()
                 ->route('business.modules.index', ['tenant' => $tenant->slug])
                 ->with('status', __('app.module_ui.purchase_already_paid'));
