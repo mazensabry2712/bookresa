@@ -8,6 +8,7 @@ use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use App\Domain\Assistant\Services\WhatsAppTeamInboxService;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,10 +22,10 @@ use RuntimeException;
 
 final class WhatsAppTeamInboxController
 {
-    public function index(Request $request, CurrentTenant $currentTenant): View
+    public function index(Request $request, CurrentTenant $currentTenant, Tenant $tenant): View
     {
-        $tenant = $currentTenant->get();
-        abort_unless($tenant !== null, 404);
+        $activeTenant = $currentTenant->get();
+        abort_unless($activeTenant !== null && $tenant->is($activeTenant), 404);
 
         $statusInput = $request->query('status', '');
         $status = is_string($statusInput) && in_array($statusInput, [
@@ -73,12 +74,13 @@ final class WhatsAppTeamInboxController
 
     public function show(
         CurrentTenant $currentTenant,
+        Tenant $tenant,
         int $conversation,
     ): View {
-        $tenant = $currentTenant->get();
-        abort_unless($tenant !== null, 404);
+        $activeTenant = $currentTenant->get();
+        abort_unless($activeTenant !== null && $tenant->is($activeTenant), 404);
 
-        $record = $this->findConversation($tenant->getKey(), $conversation)
+        $record = $this->findConversation($activeTenant->getKey(), $conversation)
             ->load('assignedUser:id,name');
 
         $messages = $record->messages()
@@ -100,7 +102,7 @@ final class WhatsAppTeamInboxController
         $integration = TenantWhatsAppIntegration::query()->first();
 
         return view('business.whatsapp.inbox.show', [
-            'tenant' => $tenant,
+            'tenant' => $activeTenant,
             'conversation' => $record,
             'messages' => $messages,
             'serviceWindowExpiresAt' => $serviceWindowExpiresAt,
@@ -112,10 +114,12 @@ final class WhatsAppTeamInboxController
     public function claim(
         Request $request,
         CurrentTenant $currentTenant,
+        Tenant $tenant,
         int $conversation,
         WhatsAppTeamInboxService $inbox,
     ): RedirectResponse {
-        $record = $this->findConversation($currentTenant->idOrFail(), $conversation);
+        abort_unless($tenant->is($currentTenant->get()), 404);
+        $record = $this->findConversation($tenant->getKey(), $conversation);
 
         try {
             $inbox->claim($record, $request->user());
@@ -132,10 +136,12 @@ final class WhatsAppTeamInboxController
     public function release(
         Request $request,
         CurrentTenant $currentTenant,
+        Tenant $tenant,
         int $conversation,
         WhatsAppTeamInboxService $inbox,
     ): RedirectResponse {
-        $record = $this->findConversation($currentTenant->idOrFail(), $conversation);
+        abort_unless($tenant->is($currentTenant->get()), 404);
+        $record = $this->findConversation($tenant->getKey(), $conversation);
 
         try {
             $inbox->release($record, $request->user());
@@ -152,6 +158,7 @@ final class WhatsAppTeamInboxController
     public function reply(
         Request $request,
         CurrentTenant $currentTenant,
+        Tenant $tenant,
         int $conversation,
         WhatsAppTeamInboxService $inbox,
     ): RedirectResponse {
@@ -160,7 +167,8 @@ final class WhatsAppTeamInboxController
             'client_message_id' => ['required', 'uuid'],
         ]);
 
-        $record = $this->findConversation($currentTenant->idOrFail(), $conversation);
+        abort_unless($tenant->is($currentTenant->get()), 404);
+        $record = $this->findConversation($tenant->getKey(), $conversation);
 
         try {
             $delivery = $inbox->reply(
@@ -196,10 +204,12 @@ final class WhatsAppTeamInboxController
     public function close(
         Request $request,
         CurrentTenant $currentTenant,
+        Tenant $tenant,
         int $conversation,
         WhatsAppTeamInboxService $inbox,
     ): RedirectResponse {
-        $record = $this->findConversation($currentTenant->idOrFail(), $conversation);
+        abort_unless($tenant->is($currentTenant->get()), 404);
+        $record = $this->findConversation($tenant->getKey(), $conversation);
 
         try {
             $inbox->close($record, $request->user());
