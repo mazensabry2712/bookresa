@@ -292,11 +292,10 @@ final class WhatsAppWebhookHandler
 
             DB::table('whatsapp_inbound_messages')
                 ->where('id', $inboundId)
+                ->where('status', 'processing')
                 ->update([
                     'conversation_id' => $conversationId,
                     'assistant_message_id' => $assistantMessageId,
-                    'status' => 'processed',
-                    'processed_at' => now(),
                     'updated_at' => now(),
                 ]);
 
