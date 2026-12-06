@@ -97,6 +97,7 @@
                                 <div class="min-w-0">
                                     <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ __('app.whatsapp_ui.self_service_title') }}</h4>
                                     <p class="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('app.whatsapp_ui.self_service_help') }}</p>
+                                    <p class="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-200">{{ __('app.whatsapp_ui.coexistence_notice') }}</p>
                                 </div>
                             </div>
                         </div>

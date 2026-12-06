@@ -1420,6 +1420,7 @@ return [
         'setup_required_help' => 'The BookResa Meta Developers app must be configured with WhatsApp Cloud API and Facebook Login for Business, and the required permissions must be reviewed before live onboarding can be enabled.',
         'self_service_title' => 'Connect your business number',
         'self_service_help' => 'Sign in with the business Meta account, choose the WhatsApp Business number, and authorize BookResa to access its messaging assets.',
+        'coexistence_notice' => 'Note: this connection is for numbers that will operate through WhatsApp Cloud API, not numbers that must keep running inside the WhatsApp Business app at the same time. Supporting that mode requires an additional synchronization phase.'
         'pin_label' => 'Phone number two-step verification PIN',
         'pin_help' => 'Enter a 6-digit PIN to register the number with Cloud API. Keep it somewhere safe; BookResa will not store this PIN.',
         'connect_with_meta' => 'Continue with Meta',

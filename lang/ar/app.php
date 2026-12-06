@@ -1419,6 +1419,7 @@ return [
         'setup_required_help' => 'يجب تجهيز تطبيق BookResa في Meta Developers، وتفعيل WhatsApp Cloud API وFacebook Login for Business، ومراجعة الصلاحيات المطلوبة قبل إتاحة الربط الفعلي.',
         'self_service_title' => 'اربط رقم نشاطك بنفسك',
         'self_service_help' => 'سجّل الدخول بحساب Meta الخاص بالنشاط، واختر رقم WhatsApp Business ثم وافق على مشاركة صلاحياته مع BookResa.',
+        'coexistence_notice' => 'ملاحظة: الربط الحالي مخصص للأرقام التي ستعمل عبر WhatsApp Cloud API، وليس للأرقام التي تحتاج إلى استمرار العمل داخل تطبيق WhatsApp Business بالتوازي. دعم هذا الوضع يتطلب مرحلة مزامنة إضافية.'
         'pin_label' => 'رمز التحقق بخطوتين للرقم',
         'pin_help' => 'أدخل PIN من 6 أرقام لاستخدامه في تسجيل الرقم على Cloud API. احتفظ به في مكان آمن؛ لن يتم حفظه في BookResa.',
         'connect_with_meta' => 'المتابعة عبر Meta',
