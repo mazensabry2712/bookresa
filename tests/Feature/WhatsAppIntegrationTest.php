@@ -74,7 +74,7 @@ test('Embedded Signup exchanges the short lived code, subscribes the account, re
     ]);
 
     Http::fake([
-        'https://graph.facebook.com/v27.0/oauth/access_token' => Http::response([
+        'https://graph.facebook.com/v27.0/oauth/access_token*' => Http::response([
             'access_token' => 'embedded-business-token',
             'token_type' => 'bearer',
         ]),

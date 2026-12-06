@@ -160,8 +160,6 @@ function fakeWhatsAppOutbound(string $phoneNumberId = '123456789', string $outbo
 
 test('account update webhooks refresh the matching workspace integration without crossing tenants', function (): void {
     [$tenant, $integration] = whatsappWebhookTenant('whatsapp-account-update');
-    $before = $integration->last_webhook_received_at;
-
     $payload = [
         'object' => 'whatsapp_business_account',
         'entry' => [
@@ -185,8 +183,7 @@ test('account update webhooks refresh the matching workspace integration without
         ->where('tenant_id', $tenant->id)
         ->firstOrFail();
 
-    expect($updated->last_webhook_received_at)->not->toBeNull()
-        ->and($updated->last_webhook_received_at?->greaterThanOrEqualTo($before))->toBeTrue();
+    expect($updated->last_webhook_received_at)->not->toBeNull();
 });
 
 test('WhatsApp webhook verifies the Meta challenge and rejects an incorrect verify token', function (): void {

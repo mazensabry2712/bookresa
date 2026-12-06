@@ -55,7 +55,10 @@ final class WhatsAppIntegrationController
             'nonce' => ['required', 'string', 'size:64'],
         ]);
 
-        $tenantId = $currentTenant->idOrFail();
+        $tenant = $currentTenant->get();
+        abort_unless($tenant !== null, 404);
+
+        $tenantId = (int) $tenant->getKey();
         $nonceKey = 'bookresa.whatsapp.embedded_signup_nonce.'.$tenantId;
         $expectedNonce = $request->session()->pull($nonceKey);
 
@@ -89,17 +92,24 @@ final class WhatsAppIntegrationController
             'message' => __('app.whatsapp_ui.save_success'),
             'phone' => $integration->display_phone_number ?: $integration->phone_number_id,
             'redirect' => route('business.whatsapp.index', [
-                'tenant' => $currentTenant->get()->slug,
+                'tenant' => $tenant->slug,
             ]),
         ]);
     }
 
-    public function destroy(WhatsAppIntegrationManager $manager): RedirectResponse
-    {
+    public function destroy(
+        CurrentTenant $currentTenant,
+        WhatsAppIntegrationManager $manager,
+    ): RedirectResponse {
+        $tenant = $currentTenant->get();
+        abort_unless($tenant !== null, 404);
+
         $manager->disconnect();
 
         return redirect()
-            ->route('business.whatsapp.index')
+            ->route('business.whatsapp.index', [
+                'tenant' => $tenant->slug,
+            ])
             ->with('status', __('app.whatsapp_ui.disconnect_success'));
     }
 }
