@@ -1,17 +1,18 @@
 <?php
 
-use App\\Domain\\Assistant\\Enums\\AssistantConversationStatus;
-use App\\Domain\\Assistant\\Enums\\AssistantIntent;
-use App\\Domain\\Assistant\\Enums\\AssistantMessageSender;
-use App\\Domain\\Assistant\\Models\\AssistantConversation;
-use App\\Domain\\Assistant\\Services\\ConversationManager;
-use App\\Domain\\Assistant\\Services\\IntentResolver;
-use App\\Domain\\Assistant\\Services\\MessageNormalizer;
-use App\\Domain\\Tenant\\Enums\\TenantStatus;
-use App\\Domain\\Tenant\\Models\\Tenant;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use Illuminate\\Database\\QueryException;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use App\Domain\Assistant\Enums\AssistantConversationStatus;
+use App\Domain\Assistant\Enums\AssistantIntent;
+use App\Domain\Assistant\Enums\AssistantMessageSender;
+use App\Domain\Assistant\Models\AssistantConversation;
+use App\Domain\Assistant\Services\ConversationManager;
+use App\Domain\Assistant\Services\IntentResolver;
+use App\Domain\Assistant\Services\MessageNormalizer;
+use App\Domain\Tenant\Enums\TenantStatus;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 
 uses(RefreshDatabase::class);
@@ -58,8 +59,9 @@ test('tenant scopes prevent another workspace from listing or changing a convers
     ]);
     app(CurrentTenant::class)->set($tenantB);
 
-    expect(AssistantConversation::query()->count())->toBe(0)
-        ->and(fn () => app(ConversationManager::class)->recordCustomerMessage($conversation, 'Hello'))
+    expect(AssistantConversation::query()->count())->toBe(0);
+
+    expect(fn () => app(ConversationManager::class)->recordCustomerMessage($conversation, 'Hello'))
         ->toThrow(LogicException::class);
 
     app(CurrentTenant::class)->set($tenantA);
@@ -138,10 +140,12 @@ test('closed conversations cannot receive messages or be transferred', function 
     $conversation = $manager->close($manager->start());
 
     expect($conversation->status)->toBe(AssistantConversationStatus::Closed)
-        ->and($conversation->closed_at)->not->toBeNull()
-        ->and(fn () => $manager->recordCustomerMessage($conversation, 'Are you there?'))
-        ->toThrow(LogicException::class)
-        ->and(fn () => $manager->requestHumanHandoff($conversation))
+        ->and($conversation->closed_at)->not->toBeNull();
+
+    expect(fn () => $manager->recordCustomerMessage($conversation, 'Are you there?'))
+        ->toThrow(LogicException::class);
+
+    expect(fn () => $manager->requestHumanHandoff($conversation))
         ->toThrow(LogicException::class);
 });
 

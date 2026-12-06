@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Domain\\Assistant\\Enums;
+namespace App\Domain\Assistant\Enums;
 
 enum AssistantConversationChannel: string
 {

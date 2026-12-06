@@ -1,17 +1,18 @@
 <?php
 
-namespace App\\Domain\\Assistant\\Services;
+namespace App\Domain\Assistant\Services;
 
-use App\\Domain\\Assistant\\Enums\\AssistantConversationChannel;
-use App\\Domain\\Assistant\\Enums\\AssistantConversationStatus;
-use App\\Domain\\Assistant\\Enums\\AssistantConversationStep;
-use App\\Domain\\Assistant\\Enums\\AssistantMessageSender;
-use App\\Domain\\Assistant\\Models\\AssistantConversation;
-use App\\Domain\\Assistant\\Models\\AssistantMessage;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use Illuminate\\Database\\Eloquent\\ModelNotFoundException;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use App\Domain\Assistant\Enums\AssistantConversationChannel;
+use App\Domain\Assistant\Enums\AssistantConversationStatus;
+use App\Domain\Assistant\Enums\AssistantConversationStep;
+use App\Domain\Assistant\Enums\AssistantMessageSender;
+use App\Domain\Assistant\Models\AssistantConversation;
+use App\Domain\Assistant\Models\AssistantMessage;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Closure;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -74,34 +75,34 @@ final class ConversationManager
 
     public function requestHumanHandoff(AssistantConversation $conversation): AssistantConversation
     {
-        $lockedConversation = $this->lockConversation($conversation);
+        return $this->withLockedConversation($conversation, function (AssistantConversation $lockedConversation): AssistantConversation {
+            if ($lockedConversation->status === AssistantConversationStatus::Closed) {
+                throw new LogicException('A closed conversation cannot be transferred.');
+            }
 
-        if ($lockedConversation->status === AssistantConversationStatus::Closed) {
-            throw new LogicException('A closed conversation cannot be transferred.');
-        }
+            if ($lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
+                $lockedConversation->forceFill([
+                    'status' => AssistantConversationStatus::HumanHandoff,
+                    'handoff_requested_at' => now(),
+                ])->save();
+            }
 
-        if ($lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
-            $lockedConversation->forceFill([
-                'status' => AssistantConversationStatus::HumanHandoff,
-                'handoff_requested_at' => now(),
-            ])->save();
-        }
-
-        return $lockedConversation->refresh();
+            return $lockedConversation;
+        });
     }
 
     public function close(AssistantConversation $conversation): AssistantConversation
     {
-        $lockedConversation = $this->lockConversation($conversation);
+        return $this->withLockedConversation($conversation, function (AssistantConversation $lockedConversation): AssistantConversation {
+            if ($lockedConversation->status !== AssistantConversationStatus::Closed) {
+                $lockedConversation->forceFill([
+                    'status' => AssistantConversationStatus::Closed,
+                    'closed_at' => now(),
+                ])->save();
+            }
 
-        if ($lockedConversation->status !== AssistantConversationStatus::Closed) {
-            $lockedConversation->forceFill([
-                'status' => AssistantConversationStatus::Closed,
-                'closed_at' => now(),
-            ])->save();
-        }
-
-        return $lockedConversation->refresh();
+            return $lockedConversation;
+        });
     }
 
     private function recordMessage(
@@ -124,37 +125,39 @@ final class ConversationManager
             }
         }
 
-        $lockedConversation = $this->lockConversation($conversation);
-
-        if ($lockedConversation->status === AssistantConversationStatus::Closed) {
-            throw new LogicException('A closed conversation cannot receive messages.');
-        }
-
-        if ($sender === AssistantMessageSender::Assistant && ! $lockedConversation->canReceiveAssistantReply()) {
-            throw new LogicException('The assistant cannot reply while a human has taken over.');
-        }
-
-        if ($sender === AssistantMessageSender::Staff && $lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
-            throw new LogicException('A staff reply requires an active human handoff.');
-        }
-
-        if ($clientMessageId !== null) {
-            $existingMessage = AssistantMessage::query()
-                ->where('conversation_id', $lockedConversation->getKey())
-                ->where('sender_type', AssistantMessageSender::Customer->value)
-                ->where('client_message_id', $clientMessageId)
-                ->first();
-
-            if ($existingMessage !== null) {
-                if ($existingMessage->body !== $body) {
-                    throw new LogicException('A client message identifier cannot be reused for different content.');
-                }
-
-                return $existingMessage;
+        return $this->withLockedConversation($conversation, function (AssistantConversation $lockedConversation) use (
+            $sender,
+            $body,
+            $clientMessageId,
+        ): AssistantMessage {
+            if (! $lockedConversation->canReceiveCustomerMessage()) {
+                throw new LogicException('A closed conversation cannot receive messages.');
             }
-        }
 
-        return DB::transaction(function () use ($lockedConversation, $sender, $body, $clientMessageId): AssistantMessage {
+            if ($sender === AssistantMessageSender::Assistant && ! $lockedConversation->canReceiveAssistantReply()) {
+                throw new LogicException('The assistant cannot reply while a human has taken over.');
+            }
+
+            if ($sender === AssistantMessageSender::Staff && $lockedConversation->status !== AssistantConversationStatus::HumanHandoff) {
+                throw new LogicException('A staff reply requires an active human handoff.');
+            }
+
+            if ($clientMessageId !== null) {
+                $existingMessage = AssistantMessage::query()
+                    ->where('conversation_id', $lockedConversation->getKey())
+                    ->where('sender_type', AssistantMessageSender::Customer->value)
+                    ->where('client_message_id', $clientMessageId)
+                    ->first();
+
+                if ($existingMessage !== null) {
+                    if ($existingMessage->body !== $body) {
+                        throw new LogicException('A client message identifier cannot be reused for different content.');
+                    }
+
+                    return $existingMessage;
+                }
+            }
+
             $message = $lockedConversation->messages()->create([
                 'tenant_id' => $this->currentTenant->idOrFail(),
                 'sender_type' => $sender,
@@ -167,11 +170,19 @@ final class ConversationManager
             ])->save();
 
             return $message;
-        }, 3);
+        });
     }
 
-    private function lockConversation(AssistantConversation $conversation): AssistantConversation
-    {
+    /**
+     * @template TResult
+     *
+     * @param Closure(AssistantConversation): TResult $operation
+     * @return TResult
+     */
+    private function withLockedConversation(
+        AssistantConversation $conversation,
+        Closure $operation,
+    ): mixed {
         $tenantId = $this->currentTenant->idOrFail();
 
         if ((int) $conversation->tenant_id !== $tenantId) {
@@ -179,11 +190,13 @@ final class ConversationManager
         }
 
         try {
-            return DB::transaction(function () use ($conversation): AssistantConversation {
-                return AssistantConversation::query()
+            return DB::transaction(function () use ($conversation, $operation): mixed {
+                $lockedConversation = AssistantConversation::query()
                     ->whereKey($conversation->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                return $operation($lockedConversation);
             }, 3);
         } catch (ModelNotFoundException $exception) {
             throw new LogicException('The conversation is not available in the current tenant.', previous: $exception);

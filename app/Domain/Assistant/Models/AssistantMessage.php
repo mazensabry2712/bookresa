@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Domain\\Assistant\\Models;
+namespace App\Domain\Assistant\Models;
 
-use App\\Domain\\Assistant\\Enums\\AssistantMessageSender;
-use App\\Domain\\Tenant\\Concerns\\BelongsToTenant;
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
+use App\Domain\Assistant\Enums\AssistantMessageSender;
+use App\Domain\Tenant\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id

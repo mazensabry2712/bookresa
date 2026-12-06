@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Domain\\Assistant\\Services;
+namespace App\Domain\Assistant\Services;
 
 final class MessageNormalizer
 {
@@ -31,14 +31,14 @@ final class MessageNormalizer
             '۹' => '9',
         ]);
 
-        $normalized = preg_replace('/[\\x{064B}-\\x{065F}\\x{0670}\\x{0640}]/u', '', $normalized) ?? $normalized;
+        $normalized = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $normalized) ?? $normalized;
         $normalized = strtr($normalized, [
             'أ' => 'ا',
             'إ' => 'ا',
             'آ' => 'ا',
             'ى' => 'ي',
         ]);
-        $normalized = preg_replace('/\\s+/u', ' ', $normalized) ?? $normalized;
+        $normalized = preg_replace('/\s+/u', ' ', $normalized) ?? $normalized;
 
         return mb_strtolower(trim($normalized), 'UTF-8');
     }
