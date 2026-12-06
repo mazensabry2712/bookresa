@@ -142,11 +142,13 @@ final class SyncModulePurchasePaymentStatus
         $module = Module::query()->find($purchase->module_id);
         $period = PlanBillingPeriod::tryFrom((string) $purchase->billing_period);
 
+        $tenant = Tenant::query()->findOrFail($purchase->tenant_id);
+
         if (
             !$module instanceof Module
             || !$module->is_active
             || $module->pricing_mode !== ModulePricingMode::Paid
-            || !$this->entitlements->isEligibleForTenant($module->tenant ?? Tenant::query()->findOrFail($purchase->tenant_id), $module)
+            || !$this->entitlements->isEligibleForTenant($tenant, $module)
             || $period === null
         ) {
             $purchase->forceFill([
