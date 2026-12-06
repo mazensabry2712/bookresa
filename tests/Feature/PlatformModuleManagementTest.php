@@ -10,9 +10,9 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
-use App\Domain\Module\Models\TenantModule;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -147,7 +147,6 @@ test('platform admin cannot enable optional module outside subscription entitlem
 
     expect(TenantModule::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('module_id', $payments->id)->exists())->toBeFalse();
 });
-
 
 test('platform admin can grant and revoke a timed administrative module entitlement', function (): void {
     $admin = platformModulesAdmin();
