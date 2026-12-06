@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` (`Fix platform module feature test formatting`; Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are included)
+**Reviewed application-code baseline:** `b56e0d7d2633e03a6c1e8387d327843f03316c0d` (`Fix module entitlement expiry and grant references`; catalog, Workspace Free Module Catalog, Super Admin grants and scheduled entitlement expiry are included)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -188,6 +188,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Super Admin can revoke only Admin Grant entitlements with a required reason, actor and tenant-scoped ownership check.
 - [x] Super Admin workspace view displays recent Admin Grant history with reference, reason, grant/revocation actor and effective dates.
 - [x] Feature tests cover timed grant/revoke, business-type eligibility rejection and cross-workspace revocation protection.
+- [x] `modules:expire-entitlements` processes due active entitlements per workspace, transitions them to `expired` under row locks and records expiry metadata plus an audit event.
+- [x] Entitlement expiry command is registered and scheduled hourly with overlap protection.
+- [x] Super Admin grant history distinguishes scheduled, effective, expired, revoked and suspended records.
+- [x] Administrative grant creation serializes on the module record and rejects a second current grant for the same workspace/module.
 - [x] Super Admin catalog UI for localized module metadata, global activation and enabled-workspace counts.
 - [x] Super Admin pricing-mode editor for Included Only, Free and Admin Only optional-module modes.
 - [x] Super Admin business-type restriction toggle and supported-business-type mapping editor.
@@ -200,7 +204,8 @@ Project changes are maintained directly on main. Do not create feature branches 
 
 ### Still required before paid module sales
 - [ ] Decide and seed the actual Free/Included/Admin catalog and supported business-type mappings for each registered optional/vertical module; the UI allows configuration, but no commercial catalog policy is approved by this document.
-- [ ] Full entitlement lifecycle and history across every source/status, including expiry, suspension, renewal, refunds and reconciliation. The current Super Admin screen covers Admin Grant history only.
+- [ ] Cross-source entitlement history/search across Free Catalog, Admin Grant and Paid Add-on, with lifecycle filters and pagination; the current Super Admin history view covers Admin Grant records only.
+- [ ] Suspension/reactivation, renewal, grace, failed-renewal, cancellation, refund/chargeback and financial reconciliation lifecycle.
 - [ ] Paid module purchase/payable model and immutable order/price snapshot.
 - [ ] Kashier checkout + verified webhook activation + idempotent duplicate handling.
 - [ ] Renewal, grace, failed renewal, cancellation, refund/chargeback, expiry and revocation lifecycle.
@@ -209,10 +214,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [ ] End-to-end sandbox tests and production commercial/legal approval before enabling real add-on sales.
 
 ### Verified source CI and production evidence
-- Source commit: `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`.
-- GitHub Actions [run 47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020): **662 passed, 1 skipped, 3,730 assertions**.
+- Source commit: `b56e0d7d2633e03a6c1e8387d327843f03316c0d`.
+- GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964): **663 passed, 1 skipped, 3,740 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are source-verified but not yet deployed.
+- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; catalog, Workspace Free Module Catalog, Super Admin grant controls and scheduled entitlement expiry are source-verified but not yet deployed. This slice adds no migration.
 - Production migration: `2026_12_06_212442_create_modular_entitlement_tables`, status Ran, batch 12.
 - Production checks: three new tables and two module columns verified; maintenance mode cleared; homepage HTTP 200.
 - Production backup archive passed SHA-256 and gzip integrity checks; restore drill remains outstanding.

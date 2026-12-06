@@ -260,17 +260,26 @@ The command center does not initiate external transfers or replace the finance l
 - The screen displays up to the latest 100 Admin Grant records with source reference, module, reason, grant/revocation actor and effective dates.
 - Revocation is limited to Admin Grant records, requires a reason, is scoped to the selected tenant and is audit logged. Free Catalog and Paid Add-on entitlements cannot be revoked through this Admin Grant route.
 - Grant and revoke endpoints use the existing `workspaces.modules` platform permission and request throttling.
+- Grant creation is serialized under a module-row lock and refuses a second current Admin Grant for the same workspace/module.
 - This source implementation is CI-tested but is not yet production-deployed.
+
+### Automated entitlement expiry — implemented in source
+- Artisan command: `modules:expire-entitlements`.
+- Processes each tenant in its own current-tenant context and only targets active entitlements with a non-null `ends_at` that is due.
+- Rechecks the row under `lockForUpdate` before changing status to `expired`, so a concurrent revoke or renewal is not overwritten.
+- Stores `expired_at` and an expiration reason in metadata and records `module.entitlement_expired` in the audit log.
+- Scheduled hourly with `withoutOverlapping`; access was already denied at the `ends_at` boundary before the persisted status transition.
+- Super Admin history now distinguishes scheduled, effective, expired, revoked and suspended grants.
 
 ### Still not available in the Super Admin experience
 - Cross-source entitlement history and search/filter/pagination for Free Catalog, Paid Add-on, Admin Grant and all lifecycle statuses.
-- Automated expiry, suspension, renewal, refund/chargeback and reconciliation operations.
+- Suspension/reactivation, renewal, grace, failed-renewal, refund/chargeback and financial reconciliation operations.
 - Add-on purchase/payment records and Kashier webhook reconciliation.
 - Paid module mode enablement remains blocked until a verified server-side purchase lifecycle exists.
 
 ### Verification and deployment boundary
-GitHub Actions [run 47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020) passed on source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`: 662 passed, 1 skipped, 3,730 assertions; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964) passed on source commit `b56e0d7d2633e03a6c1e8387d327843f03316c0d`: 663 passed, 1 skipped, 3,740 assertions; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant controls are committed to GitHub `main`, but are not yet production-deployed. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
+The Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant controls and scheduled expiry command are committed to GitHub `main`, but are not yet production-deployed. The expiry slice adds no database migration. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.

@@ -219,3 +219,22 @@ Before promoting source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`:
 7. Verify `https://bookresa.com/` and authenticated admin routes return expected responses, then record the deployed SHA.
 
 Paid mode must remain locked and no module add-on sales may be enabled until the server-verified purchase/webhook lifecycle and its refund/renewal rules are complete.
+
+## Scheduled module entitlement expiry release gate — 2026-12-07
+
+Source commit \`b56e0d7d2633e03a6c1e8387d327843f03316c0d\` adds the \`modules:expire-entitlements\` command and an hourly Laravel schedule with overlap protection. The command processes tenants in their normal current-tenant context, locks and rechecks each due entitlement before changing \`active\` to \`expired\`, stores expiry metadata and writes an audit event.
+
+GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964) passed: **663 passed, 1 skipped, 3,740 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
+
+This source slice adds **no database migration**. It is on GitHub \`main\` and is **not production-deployed**; the recorded production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3c\`.
+
+Before promotion:
+1. Confirm the production checkout/branch, deployed SHA and clean/dirty state; preserve existing server-side changes.
+2. Back up the production database and verify the archive even though this release adds no migration.
+3. Confirm there are no unrelated pending migrations.
+4. Deploy the code and ensure the host invokes Laravel Scheduler every minute using \`php artisan schedule:run\`.
+5. Verify \`php artisan schedule:list\` includes \`modules:expire-entitlements\` on the hourly cadence.
+6. On a controlled test/staging workspace, create a time-limited grant, run \`php artisan modules:expire-entitlements\` after its end time, and verify status \`expired\`, expiry metadata, and the \`module.entitlement_expired\` audit event.
+7. Verify future, unbounded and already-revoked entitlements remain unchanged, and confirm home/admin HTTP responses plus deployed SHA.
+
+The command updates persisted lifecycle status and audit history. Access control continues to enforce \`ends_at\` directly, so an overdue entitlement is denied even before the next scheduled run. Paid module checkout and renewal/refund workflows remain separate and are not enabled by this change.

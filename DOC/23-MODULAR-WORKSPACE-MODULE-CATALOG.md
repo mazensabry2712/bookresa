@@ -266,9 +266,16 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Keep access evaluation inside `ModuleEntitlementService`; an admin grant does not bypass global activation or business-type eligibility.
 - Routes use the existing `workspaces.modules` platform permission and request throttling.
 
+### Automated entitlement expiry — implemented in source
+- `modules:expire-entitlements` runs in each workspace's current-tenant context and finds active records whose non-null `ends_at` has elapsed.
+- Each candidate is reloaded under `lockForUpdate`; the command rechecks status and end date before changing it to `expired`.
+- Expiry metadata and the `module.entitlement_expired` audit event are recorded. Re-running the command is safe because already-expired records are no longer candidates.
+- Laravel schedules the command hourly with overlap protection. Entitlement access is still evaluated against the actual date window and does not wait for the scheduled transition.
+- The Super Admin grant history distinguishes Scheduled, Effective, Expired, Revoked and Suspended states.
+
 ### Super Admin entitlement lifecycle — still required
 - Cross-source entitlement history/search across Free Catalog, Admin Grant and Paid Add-on with source/status filters and pagination.
-- Automated expiry, suspension, renewal, refund, chargeback and reconciliation operations.
+- Suspension/reactivation, renewal, grace, failed-renewal, refund, chargeback and financial reconciliation operations.
 
 ### Workspace module catalog — implemented scope
 - Show globally active modules eligible for the tenant's business type when a restriction is configured.
@@ -282,7 +289,7 @@ No module price amounts or free/paid assignments are approved by this document. 
 - A pending purchase state and hosted checkout flow; browser return URLs must never grant paid access.
 - Clear locked/unavailable states and dependency explanations.
 
-The global Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant/revoke workflow are implemented in source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` and passed CI run 47715721020: **662 passed, 1 skipped, 3,730 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle history and automated expiry/payment reconciliation remain open.
+The global Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant/revoke workflow and scheduled expiry reconciliation are implemented in source commit `b56e0d7d2633e03a6c1e8387d327843f03316c0d` and passed CI run 47716413964: **663 passed, 1 skipped, 3,740 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle history and paid-payment/renewal reconciliation remain open.
 
 ## 10. Paid add-on payment and lifecycle requirements
 
@@ -319,7 +326,7 @@ Prefer shared domain services and a single source of truth for customers, staff,
 |---|---|---|
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
 | 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; production deployment pending |
-| 3. Workspace and per-tenant administration | Business-type eligibility, Free activation, active entitlement badges, module settings, Admin Grant/revoke and grant history | Implemented in source; CI passed (commit `1ee8728f`); production deployment pending. Paid discovery/checkout remains open |
+| 3. Workspace and per-tenant administration | Business-type eligibility, Free activation, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented in source; CI passed (commit `b56e0d7d`); production deployment pending. Paid discovery/checkout and cross-source lifecycle reporting remain open |
 | 4. Paid add-on billing | Purchase/payable model, Kashier checkout and webhook idempotency, activation/refund/renewal | Not implemented; Paid mode remains locked |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
@@ -344,7 +351,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Latest source baseline: `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13` (Super Admin catalog, Workspace Free Module Catalog and per-workspace Admin Grant/revoke; CI run 47715721020 passed with 662 passed, 1 skipped and 3,730 assertions).
+- Latest source baseline: `b56e0d7d2633e03a6c1e8387d327843f03316c0d` (Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant/revoke and scheduled expiry; CI run 47716413964 passed with 663 passed, 1 skipped and 3,740 assertions).
 - Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
