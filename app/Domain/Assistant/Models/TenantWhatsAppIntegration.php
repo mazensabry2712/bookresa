@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Crypt;
  * @property bool $is_enabled
  * @property string|null $service_message_period
  * @property int $service_messages_reserved
- * @property \\Carbon\\CarbonImmutable|null $last_webhook_received_at
- * @property \\Carbon\\CarbonImmutable|null $connected_at
+ * @property \Carbon\CarbonImmutable|null $last_webhook_received_at
+ * @property \Carbon\CarbonImmutable|null $connected_at
  */
 class TenantWhatsAppIntegration extends Model
 {
