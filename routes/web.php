@@ -159,9 +159,9 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->middleware('permission:settings.manage')
             ->name('business.whatsapp.index');
 
-        Route::put('/whatsapp', [WhatsAppIntegrationController::class, 'store'])
-            ->middleware('permission:settings.manage')
-            ->name('business.whatsapp.store');
+        Route::post('/whatsapp/embedded-signup', [WhatsAppIntegrationController::class, 'completeEmbeddedSignup'])
+            ->middleware(['permission:settings.manage', 'throttle:5,1'])
+            ->name('business.whatsapp.embedded-signup');
 
         Route::delete('/whatsapp', [WhatsAppIntegrationController::class, 'destroy'])
             ->middleware('permission:settings.manage')
