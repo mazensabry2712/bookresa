@@ -322,6 +322,7 @@ final class ModuleEntitlementService
         );
     }
 
+    /** @return Builder<TenantModuleEntitlement> */
     private function activeEntitlementQuery(
         Tenant $tenant,
         Module $module,
