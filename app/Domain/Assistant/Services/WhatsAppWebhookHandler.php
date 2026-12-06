@@ -202,9 +202,9 @@ final class WhatsAppWebhookHandler
             'updated_at' => $now,
         ]);
 
-        // Meta retries webhook deliveries. The unique phone/message key prevents
-        // a replay from creating a new conversation after an older one is closed.
-        if ($inserted !== 1 || $tenant->status !== TenantStatus::Active) {
+        // Meta retries webhook deliveries. Completed and in-flight events stay
+        // idempotent; only a previously failed event may be safely reclaimed.
+        if ($tenant->status !== TenantStatus::Active) {
             return;
         }
 
@@ -212,6 +212,26 @@ final class WhatsAppWebhookHandler
             ->where('phone_number_id', $integration->phone_number_id)
             ->where('provider_message_id', $providerMessageId)
             ->value('id');
+
+        if (!is_numeric($inboundId)) {
+            return;
+        }
+
+        if ($inserted !== 1) {
+            $reclaimed = DB::table('whatsapp_inbound_messages')
+                ->where('id', $inboundId)
+                ->where('status', 'failed')
+                ->update([
+                    'status' => 'processing',
+                    'last_error' => null,
+                    'processed_at' => null,
+                    'updated_at' => now(),
+                ]);
+
+            if ($reclaimed !== 1) {
+                return;
+            }
+        }
 
         try {
             $conversation = $this->conversations->findOpenForExternalContact(
@@ -281,18 +301,22 @@ final class WhatsAppWebhookHandler
                 ]);
 
             if ($result['intent'] === AssistantIntent::HumanHandoff->value) {
-                try {
-                    $freshConversation = $conversation->fresh();
+                $freshConversation = $conversation->fresh();
 
-                    if ($freshConversation instanceof AssistantConversation) {
-                        $this->handoffNotifier->notify($tenant, $freshConversation, $recipient);
-                    }
-                } catch (\Throwable $exception) {
-                    // The customer message and handoff are already recorded. A notification
-                    // failure must not trigger a webhook retry or duplicate a customer reply.
-                    report($exception);
+                if ($freshConversation instanceof AssistantConversation) {
+                    $this->handoffNotifier->notify($tenant, $freshConversation, $recipient);
                 }
             }
+
+            DB::table('whatsapp_inbound_messages')
+                ->where('id', $inboundId)
+                ->where('status', 'processing')
+                ->update([
+                    'status' => 'processed',
+                    'processed_at' => now(),
+                    'last_error' => null,
+                    'updated_at' => now(),
+                ]);
 
             $windowExpiresAt = $receivedAt->addHours(24);
 
