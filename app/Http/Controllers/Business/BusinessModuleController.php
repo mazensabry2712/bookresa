@@ -58,13 +58,13 @@ final class BusinessModuleController
 
     public function activateFree(
         Request $request,
+        Tenant $tenant,
         Module $module,
         CurrentTenant $currentTenant,
         ModuleEntitlementService $entitlements,
         AuditLogger $audit,
     ): RedirectResponse {
-        $tenant = $currentTenant->get();
-        abort_unless($tenant !== null, 404);
+        abort_unless($currentTenant->get()?->is($tenant), 404);
 
         $entitlement = $entitlements->activateFreeCatalog($tenant, $module);
 
