@@ -130,11 +130,11 @@ final class ConversationManager
             $body,
             $clientMessageId,
         ): AssistantMessage {
-            if (! $lockedConversation->canReceiveCustomerMessage()) {
+            if (!$lockedConversation->canReceiveCustomerMessage()) {
                 throw new LogicException('A closed conversation cannot receive messages.');
             }
 
-            if ($sender === AssistantMessageSender::Assistant && ! $lockedConversation->canReceiveAssistantReply()) {
+            if ($sender === AssistantMessageSender::Assistant && !$lockedConversation->canReceiveAssistantReply()) {
                 throw new LogicException('The assistant cannot reply while a human has taken over.');
             }
 
