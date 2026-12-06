@@ -21,7 +21,7 @@
             <div class="br-panel min-w-0 p-5 sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h3 class="text-base font-extrabold text-slate-950 dark:text-white">{{ __('app.whatsapp_ui.connected') }}</h3>
+                        <h3 class="text-base font-extrabold text-slate-950 dark:text-white">{{ __('app.whatsapp_ui.connection_title') }}</h3>
                         <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.whatsapp_ui.connected_help') }}</p>
                     </div>
                     @if ($integration?->is_enabled)
@@ -47,36 +47,95 @@
                             <dd class="mt-1 break-words text-sm font-extrabold text-slate-900 dark:text-white">{{ $integration->verified_name ?: '—' }}</dd>
                         </div>
                     </dl>
-                    <form method="POST" action="{{ route('business.whatsapp.destroy') }}" class="mt-5" onsubmit="return confirm(@js(__('app.whatsapp_ui.disconnect_confirm')))">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-                            {{ __('app.whatsapp_ui.disconnect') }}
-                        </button>
-                    </form>
-                @else
-                    <form method="POST" action="{{ route('business.whatsapp.store') }}" class="mt-5 space-y-4">
-                        @csrf
-                        @method('PUT')
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <label class="block min-w-0 space-y-1.5 text-sm">
-                                <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.whatsapp_ui.waba_id') }}</span>
-                                <input name="waba_id" value="{{ old('waba_id') }}" inputmode="numeric" autocomplete="off" maxlength="100" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-emerald-950/40">
-                            </label>
-                            <label class="block min-w-0 space-y-1.5 text-sm">
-                                <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.whatsapp_ui.phone_number_id') }}</span>
-                                <input name="phone_number_id" value="{{ old('phone_number_id') }}" inputmode="numeric" autocomplete="off" maxlength="100" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-emerald-950/40">
-                            </label>
+                    <div class="mt-5 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/70 dark:bg-emerald-950/20 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="text-sm font-extrabold text-emerald-950 dark:text-emerald-100">{{ __('app.whatsapp_ui.connected_ready') }}</p>
+                            <p class="mt-1 text-xs leading-5 text-emerald-900/75 dark:text-emerald-100/75">{{ __('app.whatsapp_ui.connected_ready_help') }}</p>
                         </div>
+                        <form method="POST" action="{{ route('business.whatsapp.destroy', ['tenant' => $tenant->slug]) }}" data-confirm="{{ __('app.whatsapp_ui.disconnect_confirm') }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-950 dark:text-rose-200 dark:hover:bg-rose-950/30 sm:w-auto">
+                                {{ __('app.whatsapp_ui.disconnect') }}
+                            </button>
+                        </form>
+                    </div>
+                @elseif ($metaAppConfigured)
+                    <div
+                        data-whatsapp-embedded-signup
+                        data-app-id="{{ $metaAppId }}"
+                        data-config-id="{{ $metaSignupConfigId }}"
+                        data-graph-version="{{ $metaGraphVersion }}"
+                        data-complete-url="{{ route('business.whatsapp.embedded-signup', ['tenant' => $tenant->slug]) }}"
+                        data-csrf-token="{{ csrf_token() }}"
+                        data-nonce="{{ $embeddedSignupNonce }}"
+                        data-status-button="{{ __('app.whatsapp_ui.connect_with_meta') }}"
+                        data-status-working="{{ __('app.whatsapp_ui.working') }}"
+                        data-status-ready="{{ __('app.whatsapp_ui.status_ready') }}"
+                        data-status-loading-sdk="{{ __('app.whatsapp_ui.status_loading_sdk') }}"
+                        data-status-sdk-error="{{ __('app.whatsapp_ui.status_sdk_error') }}"
+                        data-status-opening="{{ __('app.whatsapp_ui.status_opening') }}"
+                        data-status-login-cancelled="{{ __('app.whatsapp_ui.status_login_cancelled') }}"
+                        data-status-waiting-for-assets="{{ __('app.whatsapp_ui.status_waiting_assets') }}"
+                        data-status-finish-received="{{ __('app.whatsapp_ui.status_finish_received') }}"
+                        data-status-saving="{{ __('app.whatsapp_ui.status_saving') }}"
+                        data-status-save-error="{{ __('app.whatsapp_ui.connection_failed') }}"
+                        data-status-success="{{ __('app.whatsapp_ui.save_success') }}"
+                        data-status-cancelled="{{ __('app.whatsapp_ui.status_cancelled') }}"
+                        data-status-flow-error="{{ __('app.whatsapp_ui.status_flow_error') }}"
+                        data-status-coexistence-unsupported="{{ __('app.whatsapp_ui.coexistence_unsupported') }}"
+                        data-status-unsupported-assets="{{ __('app.whatsapp_ui.status_unsupported_assets') }}"
+                        class="mt-5 space-y-4"
+                    >
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/50">
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300">
+                                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 10.5h10M7 14h6m-7 6-2.5 1 .7-3.3A8.5 8.5 0 1 1 6 20Z"/>
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ __('app.whatsapp_ui.self_service_title') }}</h4>
+                                    <p class="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('app.whatsapp_ui.self_service_help') }}</p>
+                                </div>
+                            </div>
+                        </div>
+
                         <label class="block space-y-1.5 text-sm">
-                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.whatsapp_ui.access_token') }}</span>
-                            <textarea name="access_token" rows="3" autocomplete="new-password" spellcheck="false" required class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-3 font-mono text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-emerald-950/40"></textarea>
-                            <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.whatsapp_ui.access_token_help') }}</p>
+                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ __('app.whatsapp_ui.pin_label') }}</span>
+                            <input
+                                data-whatsapp-signup-pin
+                                type="password"
+                                inputmode="numeric"
+                                pattern="[0-9]{6}"
+                                minlength="6"
+                                maxlength="6"
+                                autocomplete="one-time-code"
+                                required
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-center font-mono text-lg tracking-[0.5em] text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:ring-emerald-950/40 sm:max-w-xs"
+                                aria-describedby="whatsapp-pin-help"
+                            >
+                            <p id="whatsapp-pin-help" class="text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.whatsapp_ui.pin_help') }}</p>
                         </label>
-                        <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 dark:focus:ring-emerald-950/60 sm:w-auto">
-                            {{ __('app.whatsapp_ui.connect') }}
-                        </button>
-                    </form>
+
+                        <form data-whatsapp-signup-form class="space-y-3">
+                            <button
+                                data-whatsapp-signup-button
+                                type="submit"
+                                class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1877F2] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1668D8] focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-wait disabled:opacity-65 dark:focus:ring-blue-950/60 sm:w-auto"
+                            >
+                                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.3H16l.4-2.9h-2.9V9c0-.8.2-1.3 1.4-1.3h1.6V5.1c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2v1.6H7.3v2.9H10V21h3.5Z"/></svg>
+                                {{ __('app.whatsapp_ui.connect_with_meta') }}
+                            </button>
+                            <p data-whatsapp-signup-status role="status" aria-live="polite" class="min-h-6 text-sm leading-6 text-slate-500 dark:text-slate-400"></p>
+                        </form>
+                    </div>
+                    @vite('resources/js/whatsapp-embedded-signup.js')
+                @else
+                    <div class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/25">
+                        <h4 class="text-sm font-extrabold text-amber-950 dark:text-amber-100">{{ __('app.whatsapp_ui.setup_required') }}</h4>
+                        <p class="mt-1 text-sm leading-6 text-amber-900/80 dark:text-amber-100/80">{{ __('app.whatsapp_ui.setup_required_help') }}</p>
+                    </div>
                 @endif
             </div>
 
@@ -94,9 +153,6 @@
                         <code dir="ltr" class="block break-all rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">{{ $webhookUrl }}</code>
                         <p class="text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.whatsapp_ui.webhook_help') }}</p>
                     </div>
-                    @unless ($metaAppConfigured)
-                        <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{{ __('app.whatsapp_ui.setup_required_help') }}</p>
-                    @endunless
                 </section>
 
                 <section class="rounded-2xl border border-indigo-200 bg-indigo-50/80 p-5 dark:border-indigo-900/70 dark:bg-indigo-950/25">
