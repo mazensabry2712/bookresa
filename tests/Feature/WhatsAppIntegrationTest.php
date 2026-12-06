@@ -60,6 +60,31 @@ test('WhatsApp integration verifies credentials and encrypts the access token at
         ->and($stored?->access_token_encrypted)->not->toBeNull();
 });
 
+test('the monthly free service allowance survives disconnecting and reconnecting a phone number', function (): void {
+    whatsappIntegrationTestTenant('whatsapp-quota-persistence');
+    fakeWhatsAppConnection('123456789', '987654321');
+
+    $manager = app(WhatsAppIntegrationManager::class);
+    $manager->connect('987654321', '123456789', 'test-system-user-token');
+    $period = now(config('app.timezone', 'UTC'))->format('Y-m');
+
+    DB::table('whatsapp_service_message_usages')->insert([
+        'phone_number_id' => '123456789',
+        'service_period' => $period,
+        'reserved_messages' => 1000,
+    ]);
+
+    $manager->disconnect();
+
+    $reconnected = $manager->connect('987654321', '123456789', 'test-system-user-token');
+
+    expect($manager->reserveFreeServiceMessage($reconnected))->toBeFalse()
+        ->and(DB::table('whatsapp_service_message_usages')
+            ->where('phone_number_id', '123456789')
+            ->where('service_period', $period)
+            ->value('reserved_messages'))->toBe(1000);
+});
+
 test('a WhatsApp phone number cannot be claimed by two workspaces', function (): void {
     whatsappIntegrationTestTenant('whatsapp-tenant-one');
     fakeWhatsAppConnection('123456789', '987654321');

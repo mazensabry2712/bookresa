@@ -11,6 +11,7 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -217,12 +218,11 @@ test('replayed WhatsApp webhook events do not create or send duplicate assistant
 test('WhatsApp webhook never sends after the free monthly service limit is reached', function (): void {
     [$tenant, $integration] = whatsappWebhookTenant('whatsapp-webhook-free-limit');
 
-    app(CurrentTenant::class)->run($tenant, function () use ($integration): void {
-        $integration->forceFill([
-            'service_message_period' => now('Africa/Cairo')->format('Y-m'),
-            'service_messages_reserved' => 1000,
-        ])->save();
-    });
+    DB::table('whatsapp_service_message_usages')->insert([
+        'phone_number_id' => $integration->phone_number_id,
+        'service_period' => now('Africa/Cairo')->format('Y-m'),
+        'reserved_messages' => 1000,
+    ]);
 
     Http::fake();
 

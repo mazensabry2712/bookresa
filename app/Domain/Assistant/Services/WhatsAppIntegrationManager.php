@@ -56,8 +56,6 @@ final class WhatsAppIntegrationManager
                 'verified_name' => $verified['verified_name'],
                 'access_token' => $accessToken,
                 'is_enabled' => true,
-                'service_message_period' => null,
-                'service_messages_reserved' => 0,
                 'connected_at' => now(),
             ]);
             $integration->save();
@@ -73,7 +71,14 @@ final class WhatsAppIntegrationManager
 
     public function reserveFreeServiceMessage(TenantWhatsAppIntegration $integration): bool
     {
-        return DB::transaction(function () use ($integration): bool {
+        $timezone = (string) data_get(
+            $this->currentTenant->get()?->profile,
+            'timezone',
+            config('app.timezone', 'UTC'),
+        );
+        $period = now($timezone)->format('Y-m');
+
+        return DB::transaction(function () use ($integration, $period): bool {
             $locked = TenantWhatsAppIntegration::query()
                 ->whereKey($integration->getKey())
                 ->lockForUpdate()
@@ -83,26 +88,25 @@ final class WhatsAppIntegrationManager
                 return false;
             }
 
-            $timezone = (string) data_get(
-                $this->currentTenant->get()?->profile,
-                'timezone',
-                config('app.timezone', 'UTC'),
-            );
-            $period = now($timezone)->format('Y-m');
+            DB::table('whatsapp_service_message_usages')->insertOrIgnore([
+                'phone_number_id' => $locked->phone_number_id,
+                'service_period' => $period,
+                'reserved_messages' => 0,
+            ]);
 
-            if ($locked->service_message_period !== $period) {
-                $locked->service_message_period = $period;
-                $locked->service_messages_reserved = 0;
-            }
+            $usage = DB::table('whatsapp_service_message_usages')
+                ->where('phone_number_id', $locked->phone_number_id)
+                ->where('service_period', $period)
+                ->lockForUpdate()
+                ->first();
 
-            if ($locked->service_messages_reserved >= 1000) {
-                $locked->save();
-
+            if ($usage === null || (int) $usage->reserved_messages >= 1000) {
                 return false;
             }
 
-            $locked->service_messages_reserved++;
-            $locked->save();
+            DB::table('whatsapp_service_message_usages')
+                ->where('id', $usage->id)
+                ->increment('reserved_messages');
 
             return true;
         }, 3);
