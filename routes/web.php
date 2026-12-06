@@ -8,6 +8,7 @@ use App\Http\Controllers\Booking\BookingCashMovementController;
 use App\Http\Controllers\Booking\BookingManagementController;
 use App\Http\Controllers\Business\BusinessModuleController;
 use App\Http\Controllers\Business\BusinessProfileController;
+use App\Http\Controllers\Business\WhatsAppIntegrationController;
 use App\Http\Controllers\Calendar\CalendarController;
 use App\Http\Controllers\Customer\CustomerManagementController;
 use App\Http\Controllers\DashboardController;
@@ -152,6 +153,18 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
         Route::put('/modules', [BusinessModuleController::class, 'update'])
             ->middleware('permission:settings.manage')
             ->name('business.modules.update');
+
+        Route::get('/whatsapp', [WhatsAppIntegrationController::class, 'index'])
+            ->middleware('permission:settings.manage')
+            ->name('business.whatsapp.index');
+
+        Route::put('/whatsapp', [WhatsAppIntegrationController::class, 'store'])
+            ->middleware('permission:settings.manage')
+            ->name('business.whatsapp.store');
+
+        Route::delete('/whatsapp', [WhatsAppIntegrationController::class, 'destroy'])
+            ->middleware('permission:settings.manage')
+            ->name('business.whatsapp.destroy');
 
         Route::get('/support/create', [TenantSupportController::class, 'create'])
             ->middleware('permission:support.create')

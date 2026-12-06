@@ -149,6 +149,12 @@
                                     <span class="br-sidebar-label">{{ __('app.modules') }}</span>
                                 </a>
                             @endcan
+                            @can('settings.manage')
+                                <a href="{{ route('business.whatsapp.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.whatsapp.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.whatsapp_ui.title') }}">
+                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19l1-4.3A7.5 7.5 0 1 1 20 11.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 9.5c.6 2 2 3.4 4 4"/></svg></span>
+                                    <span class="br-sidebar-label">{{ __('app.whatsapp_ui.title') }}</span>
+                                </a>
+                            @endcan
                         </div>
                     </section>
                 </nav>
