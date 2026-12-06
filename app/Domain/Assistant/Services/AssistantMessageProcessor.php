@@ -19,7 +19,7 @@ final class AssistantMessageProcessor
 
     /**
      * @param  array<string, mixed>  $context
-     * @return array{intent:string,message:string,status:int,duplicate:bool}
+     * @return array{intent:string,message:string,status:int,duplicate:bool,assistant_message_id:int|null}
      */
     public function process(
         AssistantConversation $conversation,
@@ -61,6 +61,7 @@ final class AssistantMessageProcessor
                         'message' => $storedReply->body,
                         'status' => 200,
                         'duplicate' => true,
+                        'assistant_message_id' => $storedReply->getKey(),
                     ];
                 }
             }
@@ -73,11 +74,12 @@ final class AssistantMessageProcessor
                         : 'Automated replies are paused for this conversation. Use the contact details shown on the business page.',
                     'status' => 409,
                     'duplicate' => false,
+                    'assistant_message_id' => null,
                 ];
             }
 
             $reply = $this->replies->reply($intent, $context, $locale);
-            $this->conversations->recordAssistantMessage($lockedConversation, $reply);
+            $assistantMessage = $this->conversations->recordAssistantMessage($lockedConversation, $reply);
 
             if ($intent === AssistantIntent::HumanHandoff) {
                 $this->conversations->requestHumanHandoff($lockedConversation);
@@ -88,6 +90,7 @@ final class AssistantMessageProcessor
                 'message' => $reply,
                 'status' => 200,
                 'duplicate' => false,
+                'assistant_message_id' => $assistantMessage->getKey(),
             ];
         }, 3);
     }

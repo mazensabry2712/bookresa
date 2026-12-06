@@ -31,9 +31,7 @@ final class AssistantReplyComposer
                 : 'Welcome! I am the BookResa reception assistant. I can help with services, prices, and actual availability.',
             AssistantIntent::ListServices => $this->serviceCatalog($locale),
             AssistantIntent::CheckAvailability => $this->availabilityReply($context, $locale),
-            AssistantIntent::BookAppointment => $locale === 'ar'
-                ? 'أكيد. اختار الخدمة من قائمة الحجز، وبعدها حدد التاريخ عشان تظهرلك المواعيد المتاحة فعليًا.'
-                : 'Of course. Choose a service in the booking form, then select a date to see actual available times.',
+            AssistantIntent::BookAppointment => $this->bookingReply($context, $locale),
             AssistantIntent::HumanHandoff => $this->humanHandoffReply($locale),
             AssistantIntent::Unknown => $locale === 'ar'
                 ? 'أقدر أساعدك في معرفة الخدمات والأسعار أو مراجعة المواعيد المتاحة. ابعتلي سؤالك بالتحديد.'
@@ -154,6 +152,25 @@ final class AssistantReplyComposer
         return $locale === 'ar'
             ? sprintf('المواعيد المتاحة يوم %s هي: %s.', $date, implode('، ', $times))
             : sprintf('Available times on %s: %s.', $date, implode(', ', $times));
+    }
+
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function bookingReply(array $context, string $locale): string
+    {
+        $message = $locale === 'ar'
+            ? 'أكيد. اختار الخدمة والتاريخ من صفحة الحجز عشان تشوف المواعيد المتاحة وتأكد الحجز بنفسك.'
+            : 'Of course. Choose a service and date on the booking page to see availability and confirm your booking.';
+
+        $bookingUrl = $context['booking_url'] ?? null;
+
+        if (($context['channel'] ?? null) === 'whatsapp' && is_string($bookingUrl) && filter_var($bookingUrl, FILTER_VALIDATE_URL)) {
+            return $message."\n".$bookingUrl;
+        }
+
+        return $message;
     }
 
     private function humanHandoffReply(string $locale): string
