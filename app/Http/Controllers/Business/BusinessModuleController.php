@@ -265,7 +265,7 @@ final class BusinessModuleController
 
     private function isEligibleForTenant(Tenant $tenant, Module $module): bool
     {
-        if (! $module->business_type_restricted) {
+        if (!$module->business_type_restricted) {
             return true;
         }
 
