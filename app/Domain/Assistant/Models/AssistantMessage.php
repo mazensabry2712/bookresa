@@ -6,6 +6,7 @@ use App\Domain\Assistant\Enums\AssistantMessageSender;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -41,5 +42,11 @@ class AssistantMessage extends Model
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(AssistantConversation::class, 'conversation_id');
+    }
+
+    /** @return HasOne<WhatsAppMessageDelivery, $this> */
+    public function whatsappDelivery(): HasOne
+    {
+        return $this->hasOne(WhatsAppMessageDelivery::class, 'assistant_message_id');
     }
 }
