@@ -287,6 +287,119 @@ test('suspended workspaces receive webhook events but do not create assistant co
     Http::assertNothingSent();
 });
 
+test('WhatsApp assistant creates a booking only after the customer confirms the selected service and time', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-booking-flow');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        BusinessProfile::query()
+            ->where('tenant_id', $tenant->id)
+            ->update([
+                'booking_settings' => json_encode([
+                    'payment_method_mode' => 'offline_only',
+                ], JSON_THROW_ON_ERROR),
+            ]);
+
+        app(\App\Domain\Service\Actions\CreateService::class)->handle([
+            'name' => ['en' => 'Consultation', 'ar' => 'كشف'],
+            'price_minor' => 15000,
+            'currency' => 'EGP',
+            'duration_minutes' => 30,
+            'buffer_minutes' => 0,
+            'is_active' => true,
+        ]);
+
+        app(\App\Domain\Scheduling\Actions\SetBusinessWorkingHours::class)->handle([
+            [
+                'day_of_week' => \App\Domain\Scheduling\Enums\DayOfWeek::Monday->value,
+                'opens_at' => '09:00',
+                'closes_at' => '17:00',
+                'is_closed' => false,
+            ],
+        ]);
+    });
+
+    Http::fake([
+        'https://graph.facebook.com/v27.0/123456789/messages' => Http::sequence()
+            ->push(['messages' => [['id' => 'wamid.booking.reply.1']]])
+            ->push(['messages' => [['id' => 'wamid.booking.reply.2']]])
+            ->push(['messages' => [['id' => 'wamid.booking.reply.3']]])
+            ->push(['messages' => [['id' => 'wamid.booking.reply.4']]])
+            ->push(['messages' => [['id' => 'wamid.booking.reply.5']]])
+            ->push(['messages' => [['id' => 'wamid.booking.reply.6']]]),
+    ]);
+
+    $date = CarbonImmutable::now('Africa/Cairo')->next('Monday')->toDateString();
+    $messages = [
+        ['id' => 'wamid.booking.1', 'body' => 'عايز احجز'],
+        ['id' => 'wamid.booking.2', 'body' => '1'],
+        ['id' => 'wamid.booking.3', 'body' => $date],
+        ['id' => 'wamid.booking.4', 'body' => '1'],
+        ['id' => 'wamid.booking.5', 'body' => 'محمود صبري'],
+    ];
+
+    foreach ($messages as $message) {
+        sendWhatsAppWebhook($this, incomingWhatsAppText(
+            messageId: $message['id'],
+            body: $message['body'],
+        ))->assertOk();
+    }
+
+    expect(Booking::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(0);
+
+    $conversation = AssistantConversation::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->firstOrFail();
+
+    expect($conversation->current_step->value)->toBe('await_confirmation');
+
+    sendWhatsAppWebhook($this, incomingWhatsAppText(
+        messageId: 'wamid.booking.6',
+        body: 'تأكيد',
+    ))->assertOk();
+
+    $booking = Booking::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->firstOrFail();
+
+    expect($booking->booking_reference)->toStartWith('BR-')
+        ->and($booking->payment_method)->toBe('cash')
+        ->and($booking->customer?->phone)->toBe('201234567890')
+        ->and($booking->starts_at->setTimezone('Africa/Cairo')->toDateString())->toBe($date)
+        ->and($conversation->fresh()->current_step->value)->toBe('completed');
+
+    Http::assertSentCount(6);
+});
+
+test('WhatsApp assistant does not create a second booking when a completed customer confirms again', function (): void {
+    [$tenant] = whatsappWebhookTenant('whatsapp-booking-no-duplicate');
+    Http::fake();
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $conversation = AssistantConversation::query()->create([
+            'tenant_id' => $tenant->id,
+            'public_id' => (string) \Illuminate\Support\Str::uuid(),
+            'channel' => 'whatsapp',
+            'external_contact_id' => '201234567890',
+            'status' => 'active',
+            'current_step' => 'completed',
+            'state' => [
+                'booking_flow' => [
+                    'booking_reference' => 'BR-123456',
+                ],
+            ],
+        ]);
+    });
+
+    sendWhatsAppWebhook($this, incomingWhatsAppText(
+        messageId: 'wamid.booking.completed.1',
+        body: 'تأكيد',
+    ))->assertOk();
+
+    expect(Booking::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count())->toBe(0);
+
+    Http::assertSentCount(1);
+});
+
 test('WhatsApp webhook never sends after the free monthly service limit is reached', function (): void {
     [$tenant, $integration] = whatsappWebhookTenant('whatsapp-webhook-free-limit');
 

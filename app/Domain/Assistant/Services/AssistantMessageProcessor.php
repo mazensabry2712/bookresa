@@ -2,8 +2,10 @@
 
 namespace App\Domain\Assistant\Services;
 
+use App\Domain\Assistant\Enums\AssistantConversationChannel;
 use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Enums\AssistantMessageSender;
+use App\Domain\Assistant\Enums\AssistantConversationStep;
 use App\Domain\Assistant\Models\AssistantConversation;
 use App\Domain\Assistant\Models\AssistantMessage;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,7 @@ final class AssistantMessageProcessor
         private readonly ConversationManager $conversations,
         private readonly IntentResolver $intents,
         private readonly AssistantReplyComposer $replies,
+        private readonly WhatsAppBookingAssistant $whatsAppBooking,
     ) {
     }
 
@@ -78,7 +81,14 @@ final class AssistantMessageProcessor
                 ];
             }
 
-            $reply = $this->replies->reply($intent, $context, $locale);
+            $reply = $lockedConversation->channel === AssistantConversationChannel::WhatsApp
+                && (
+                    $lockedConversation->current_step !== AssistantConversationStep::Welcome
+                    || $intent === AssistantIntent::BookAppointment
+                )
+                ? $this->whatsAppBooking->reply($lockedConversation, $body, $locale)
+                : $this->replies->reply($intent, $context, $locale);
+
             $assistantMessage = $this->conversations->recordAssistantMessage($lockedConversation, $reply);
 
             if ($intent === AssistantIntent::HumanHandoff) {
