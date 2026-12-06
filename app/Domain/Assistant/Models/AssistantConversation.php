@@ -62,7 +62,7 @@ class AssistantConversation extends Model
     /** @return HasMany<AssistantMessage, $this> */
     public function messages(): HasMany
     {
-        return $this->hasMany(AssistantMessage::class)->orderBy('id');
+        return $this->hasMany(AssistantMessage::class, 'conversation_id')->orderBy('id');
     }
 
     public function canReceiveAssistantReply(): bool
