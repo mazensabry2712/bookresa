@@ -29,8 +29,9 @@ final class WhatsAppTeamInboxController
 
         $statusInput = $request->query('status', '');
         $status = is_string($statusInput) && in_array($statusInput, [
+            'waiting',
+            'mine',
             AssistantConversationStatus::Active->value,
-            AssistantConversationStatus::HumanHandoff->value,
             AssistantConversationStatus::Closed->value,
         ], true) ? $statusInput : '';
 
@@ -47,9 +48,28 @@ final class WhatsAppTeamInboxController
             ->pluck('aggregate', 'status')
             ->map(fn ($count): int => (int) $count);
 
+        $waitingCount = (clone $baseQuery)
+            ->where('status', AssistantConversationStatus::HumanHandoff->value)
+            ->whereNull('assigned_to_user_id')
+            ->count();
+
+        $myCount = (clone $baseQuery)
+            ->where('assigned_to_user_id', $request->user()->getKey())
+            ->where('status', '!=', AssistantConversationStatus::Closed->value)
+            ->count();
+
         $conversations = (clone $baseQuery)
             ->with(['latestMessage', 'assignedUser:id,name'])
-            ->when($status !== '', fn (Builder $query) => $query->where('status', $status))
+            ->when($status === 'waiting', fn (Builder $query) => $query
+                ->where('status', AssistantConversationStatus::HumanHandoff->value)
+                ->whereNull('assigned_to_user_id'))
+            ->when($status === 'mine', fn (Builder $query) => $query
+                ->where('assigned_to_user_id', $request->user()->getKey())
+                ->where('status', '!=', AssistantConversationStatus::Closed->value))
+            ->when(in_array($status, [
+                AssistantConversationStatus::Active->value,
+                AssistantConversationStatus::Closed->value,
+            ], true), fn (Builder $query) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $nested) use ($search): void {
                     $nested->where('external_contact_id', 'like', '%'.$search.'%')
@@ -66,6 +86,8 @@ final class WhatsAppTeamInboxController
             'tenant' => $tenant,
             'conversations' => $conversations,
             'counts' => $counts,
+            'waitingCount' => $waitingCount,
+            'myCount' => $myCount,
             'status' => $status,
             'search' => $search,
             'integration' => $integration,

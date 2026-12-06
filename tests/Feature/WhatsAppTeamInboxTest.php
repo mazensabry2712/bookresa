@@ -106,6 +106,42 @@ function createWhatsAppInboxConversation(Tenant $tenant, string $contact = '2012
     });
 }
 
+test('waiting filter excludes claimed chats and mine filter shows only the current member assignments', function (): void {
+    [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-work-queues');
+    connectWhatsAppInboxNumber($tenant);
+
+    $waitingConversation = createWhatsAppInboxConversation($tenant, '201234567891');
+    $myConversation = createWhatsAppInboxConversation($tenant, '201234567892');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($myConversation, $owner): void {
+        app(WhatsAppTeamInboxService::class)->claim($myConversation, $owner);
+    });
+
+    $waitingResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('business.whatsapp.inbox.index', [
+            'tenant' => $tenant->slug,
+            'status' => 'waiting',
+        ]));
+
+    $waitingResponse->assertOk()
+        ->assertSee('+'.$waitingConversation->external_contact_id)
+        ->assertDontSee('+'.$myConversation->external_contact_id)
+        ->assertViewHas('waitingCount', 1)
+        ->assertViewHas('conversations', fn ($paginator): bool => $paginator->total() === 1);
+
+    $mineResponse = $this->get(route('business.whatsapp.inbox.index', [
+        'tenant' => $tenant->slug,
+        'status' => 'mine',
+    ]));
+
+    $mineResponse->assertOk()
+        ->assertSee('+'.$myConversation->external_contact_id)
+        ->assertDontSee('+'.$waitingConversation->external_contact_id)
+        ->assertViewHas('myCount', 1)
+        ->assertViewHas('conversations', fn ($paginator): bool => $paginator->total() === 1);
+});
+
 test('workspace owner can view WhatsApp conversations without exposing another tenant', function (): void {
     [$owner, $tenant] = createWhatsAppInboxWorkspace('whatsapp-inbox-owner');
     connectWhatsAppInboxNumber($tenant);

@@ -1412,6 +1412,7 @@ return [
         'description' => 'Review customer messages and take ownership of conversations that need your team.',
         'all' => 'All conversations',
         'waiting' => 'Needs a team member',
+        'mine' => 'My conversations',
         'automated' => 'Automated',
         'closed' => 'Closed',
         'search' => 'Search by customer number or message text',

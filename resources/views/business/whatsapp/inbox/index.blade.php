@@ -17,7 +17,8 @@
         ];
         $tabs = [
             '' => __('app.whatsapp_inbox_ui.all'),
-            'human_handoff' => __('app.whatsapp_inbox_ui.waiting'),
+            'waiting' => __('app.whatsapp_inbox_ui.waiting'),
+            'mine' => __('app.whatsapp_inbox_ui.mine'),
             'active' => __('app.whatsapp_inbox_ui.automated'),
             'closed' => __('app.whatsapp_inbox_ui.closed'),
         ];
@@ -74,9 +75,16 @@
                                aria-current="{{ $status === $value ? 'page' : 'false' }}"
                                class="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition {{ $status === $value ? 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-white dark:bg-white dark:text-slate-950' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800' }}">
                                 {{ $label }}
-                                @if ($value === 'human_handoff')
-                                    <span class="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] tabular-nums">{{ (int) $counts->get('human_handoff', 0) }}</span>
-                                @endif
+                                @php
+                                    $tabCount = match ($value) {
+                                        'waiting' => $waitingCount,
+                                        'mine' => $myCount,
+                                        'active' => (int) $counts->get('active', 0),
+                                        'closed' => (int) $counts->get('closed', 0),
+                                        default => (int) $counts->sum(),
+                                    };
+                                @endphp
+                                <span class="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] tabular-nums">{{ $tabCount }}</span>
                             </a>
                         @endforeach
                     </div>
