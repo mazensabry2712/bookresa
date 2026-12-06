@@ -8,6 +8,7 @@ use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Payment\Models\TenantPaymentAccount;
 use App\Domain\Service\Models\Service;

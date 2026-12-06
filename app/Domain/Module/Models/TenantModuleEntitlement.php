@@ -7,11 +7,17 @@ use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable|null $ends_at
+ * @property CarbonImmutable|null $revoked_at
+ */
 class TenantModuleEntitlement extends Model
 {
     use BelongsToTenant, HasFactory;
@@ -79,7 +85,6 @@ class TenantModuleEntitlement extends Model
 
         return $this->status === ModuleEntitlementStatus::Active
             && $this->revoked_at === null
-            && $this->starts_at !== null
             && $this->starts_at->lessThanOrEqualTo($at)
             && ($this->ends_at === null || $this->ends_at->greaterThan($at));
     }

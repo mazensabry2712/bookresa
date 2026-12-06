@@ -277,7 +277,9 @@ final class ModuleEntitlementService
                         'metadata' => $metadata,
                     ])->save();
 
-                    return $lockedEntitlement->refresh();
+                    $lockedEntitlement->refresh();
+
+                    return $lockedEntitlement;
                 });
             },
         );

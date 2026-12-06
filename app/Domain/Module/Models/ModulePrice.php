@@ -2,11 +2,16 @@
 
 namespace App\Domain\Module\Models;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable|null $ends_at
+ */
 class ModulePrice extends Model
 {
     use HasFactory;
@@ -44,7 +49,6 @@ class ModulePrice extends Model
         $at ??= now();
 
         return $this->is_active
-            && $this->starts_at !== null
             && $this->starts_at->lessThanOrEqualTo($at)
             && ($this->ends_at === null || $this->ends_at->greaterThan($at));
     }
