@@ -221,6 +221,7 @@ return [
         'billing_period_unsupported' => 'The selected billing period is not supported.',
         'provider_unconfigured' => 'The platform payment provider is not configured.',
         'pending_checkout_exists' => 'A checkout for this module is already in progress. Complete it or wait for the session to expire before choosing a different price.',
+        'checkout_verifying' => 'A previous payment session is still awaiting confirmation. Please wait for provider reconciliation before starting another checkout.',
         'permanent_entitlement_blocks_extension' => 'An existing permanent entitlement requires support review before another paid term can be applied.',
         'not_in_plan' => 'Not in plan',
         'locked_title' => 'Unlock more of BookResa',
