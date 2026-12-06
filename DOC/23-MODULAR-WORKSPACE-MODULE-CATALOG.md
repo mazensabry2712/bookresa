@@ -295,12 +295,12 @@ Prefer shared domain services and a single source of truth for customers, staff,
 
 ## 12. Implementation roadmap
 
-| Phase | Deliverables | Status at baseline |
+| Phase | Deliverables | Status at 2026-12-06 |
 |---|---|---|
-| 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed |
-| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Not implemented |
+| 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
+| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source, CI passed (commit `93ae1d03`); production deployment pending |
 | 3. Workspace module store | Eligible catalog, free activation UX, plan/add-on badges and module settings | Not implemented |
-| 4. Paid add-on billing | Purchase/payable model, Kashier checkout and webhook idempotency, activation/refund/renewal | Not implemented |
+| 4. Paid add-on billing | Purchase/payable model, Kashier checkout and webhook idempotency, activation/refund/renewal | Not implemented; Paid mode remains locked |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
 | 7. Automation/AI packages | WhatsApp workflows, AI receptionist, analytics and usage billing | Product design/backlog; audit existing assistant/inbox capabilities first |
