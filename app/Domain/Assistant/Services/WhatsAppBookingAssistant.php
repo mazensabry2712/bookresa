@@ -668,7 +668,6 @@ final class WhatsAppBookingAssistant
     }
 
     /**
-     * @param  mixed  $value
      * @return list<int>
      */
     private function integerList(mixed $value): array
