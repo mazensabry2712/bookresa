@@ -284,3 +284,53 @@ test('paid module checkout rejects a module outside the workspace business type'
         ->and(Payment::query()->count())->toBe(0)
         ->and($gateway->createCalls)->toBe(0);
 });
+
+
+test('an expired but unresolved provider session blocks a second checkout attempt', function (): void {
+    [$tenant, $buyer] = paidModuleWorkspace('module-purchase-expired-session');
+    [$module, $price] = paidModuleCatalogItem($tenant);
+
+    $gateway = new FakePaymentGateway;
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    $firstPayment = paidModuleCheckout($tenant, $buyer, $module, $price);
+    $firstPayment->forceFill([
+        'expires_at' => now()->subMinute(),
+    ])->save();
+
+    expect(fn () => paidModuleCheckout($tenant, $buyer, $module, $price))
+        ->toThrow(ValidationException::class);
+
+    expect(ModulePurchase::query()->count())->toBe(1)
+        ->and(Payment::query()->count())->toBe(1)
+        ->and($gateway->createCalls)->toBe(1)
+        ->and(ModulePurchase::query()->firstOrFail()->status)->toBe(ModulePurchaseStatus::Pending);
+});
+
+test('a permanent paid entitlement blocks a new paid checkout before charging', function (): void {
+    [$tenant, $buyer] = paidModuleWorkspace('module-purchase-permanent-entitlement');
+    [$module, $price] = paidModuleCatalogItem($tenant);
+
+    TenantModuleEntitlement::query()->create([
+        'tenant_id' => $tenant->id,
+        'module_id' => $module->id,
+        'source' => ModuleEntitlementSource::PaidAddon,
+        'status' => ModuleEntitlementStatus::Active,
+        'starts_at' => now()->subDay(),
+        'reference' => 'paid-addon:permanent-access',
+        'amount_minor' => 2500,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Yearly->value,
+        'reason' => 'Permanent paid entitlement for checkout guard test.',
+    ]);
+
+    $gateway = new FakePaymentGateway;
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    expect(fn () => paidModuleCheckout($tenant, $buyer, $module, $price))
+        ->toThrow(ValidationException::class);
+
+    expect(ModulePurchase::query()->count())->toBe(0)
+        ->and(Payment::query()->count())->toBe(0)
+        ->and($gateway->createCalls)->toBe(0);
+});
