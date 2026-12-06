@@ -453,6 +453,12 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::patch('/businesses/{tenant}/members/{membership}', [PlatformBusinessController::class, 'updateMember'])->name('businesses.members.update');
         Route::delete('/businesses/{tenant}/members/{membership}', [PlatformBusinessController::class, 'removeMember'])->name('businesses.members.destroy');
         Route::get('/businesses/{tenant}/modules', [PlatformModuleController::class, 'index'])->name('businesses.modules.index');
+        Route::post('/businesses/{tenant}/modules/grants', [PlatformModuleController::class, 'storeGrant'])
+            ->middleware('throttle:10,1')
+            ->name('businesses.modules.grants.store');
+        Route::delete('/businesses/{tenant}/modules/entitlements/{entitlement}/revoke', [PlatformModuleController::class, 'destroyGrant'])
+            ->middleware('throttle:10,1')
+            ->name('businesses.modules.grants.destroy');
         Route::post('/businesses/{tenant}/impersonate/{user}', [PlatformImpersonationController::class, 'start'])
             ->name('businesses.impersonate');
         Route::put('/businesses/{tenant}/modules', [PlatformModuleController::class, 'update'])->name('businesses.modules.update');

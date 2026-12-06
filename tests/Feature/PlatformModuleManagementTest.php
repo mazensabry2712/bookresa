@@ -6,7 +6,12 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Models\Tenant;
@@ -141,4 +146,111 @@ test('platform admin cannot enable optional module outside subscription entitlem
         ->assertSessionHasErrors('module_ids');
 
     expect(TenantModule::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('module_id', $payments->id)->exists())->toBeFalse();
+});
+
+
+test('platform admin can grant and revoke a timed administrative module entitlement', function (): void {
+    $admin = platformModulesAdmin();
+    $tenant = platformModulesTenant(User::factory()->create(), 'Admin Grant Clinic');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill(['pricing_mode' => ModulePricingMode::AdminOnly])->save();
+
+    $this->actingAs($admin)
+        ->post(route('admin.businesses.modules.grants.store', $tenant), [
+            'module_id' => $inventory->id,
+            'reason' => 'Temporary pilot access approved by support.',
+            'starts_at' => now()->subMinutes(5)->format('Y-m-d\\TH:i'),
+            'ends_at' => now()->addDays(14)->format('Y-m-d\\TH:i'),
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', __('app.platform_module_ui.grant_created'));
+
+    $grant = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('module_id', $inventory->id)
+        ->where('source', ModuleEntitlementSource::AdminGrant->value)
+        ->firstOrFail();
+
+    expect($grant->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and($grant->created_by_user_id)->toBe($admin->id)
+        ->and($grant->reason)->toBe('Temporary pilot access approved by support.')
+        ->and($grant->ends_at)->not->toBeNull()
+        ->and(TenantModule::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('module_id', $inventory->id)->value('enabled'))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeTrue();
+
+    $this->actingAs($admin)
+        ->put(route('admin.businesses.modules.update', $tenant), ['module_ids' => [$inventory->id]])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($admin)
+        ->get(route('admin.businesses.modules.index', $tenant))
+        ->assertOk()
+        ->assertSee(__('app.platform_module_ui.admin_grant'))
+        ->assertSee('Temporary pilot access approved by support.');
+
+    $this->actingAs($admin)
+        ->delete(route('admin.businesses.modules.grants.destroy', [
+            'tenant' => $tenant,
+            'entitlement' => $grant->id,
+        ]), ['reason' => 'The approved pilot period has ended.'])
+        ->assertRedirect()
+        ->assertSessionHas('status', __('app.platform_module_ui.grant_revoked'));
+
+    $grant->refresh();
+
+    expect($grant->status)->toBe(ModuleEntitlementStatus::Revoked)
+        ->and($grant->revoked_by_user_id)->toBe($admin->id)
+        ->and(data_get($grant->metadata, 'revocation_reason'))->toBe('The approved pilot period has ended.')
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeFalse();
+});
+
+test('platform admin cannot grant a module restricted to another business type', function (): void {
+    $admin = platformModulesAdmin();
+    $tenant = platformModulesTenant(User::factory()->create(), 'Restricted Grant Clinic');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $salon = BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
+
+    $inventory->forceFill(['business_type_restricted' => true])->save();
+    $inventory->businessTypes()->sync([$salon->id]);
+
+    $this->actingAs($admin)
+        ->from(route('admin.businesses.modules.index', $tenant))
+        ->post(route('admin.businesses.modules.grants.store', $tenant), [
+            'module_id' => $inventory->id,
+            'reason' => 'Temporary pilot access approved.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('module');
+
+    expect(
+        TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('module_id', $inventory->id)
+            ->where('source', ModuleEntitlementSource::AdminGrant->value)
+            ->exists(),
+    )->toBeFalse();
+});
+
+test('platform admin cannot revoke an administrative grant belonging to another workspace', function (): void {
+    $admin = platformModulesAdmin();
+    $tenant = platformModulesTenant(User::factory()->create(), 'Original Grant Clinic');
+    $otherTenant = platformModulesTenant(User::factory()->create(), 'Other Grant Clinic');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $grant = app(ModuleEntitlementService::class)->grantAdminAccess(
+        $tenant,
+        $inventory,
+        $admin,
+        'Approved temporary access for the original workspace.',
+    );
+
+    $this->actingAs($admin)
+        ->delete(route('admin.businesses.modules.grants.destroy', [
+            'tenant' => $otherTenant,
+            'entitlement' => $grant->id,
+        ]), ['reason' => 'Attempted cross-workspace revocation.'])
+        ->assertNotFound();
+
+    expect($grant->fresh()->status)->toBe(ModuleEntitlementStatus::Active);
 });
