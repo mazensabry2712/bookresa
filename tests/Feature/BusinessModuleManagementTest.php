@@ -9,9 +9,9 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
-use App\Domain\Module\Models\TenantModule;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -228,7 +228,6 @@ test('workspace module update always keeps core modules enabled when optional se
             ->count()
     )->toBe($coreModuleIds->count());
 });
-
 
 test('workspace can activate an eligible free catalog module and manage it beside plan modules', function (): void {
     [$owner, $tenant] = premiumBusinessModuleWorkspace('Free Catalog Workspace');
