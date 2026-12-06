@@ -76,15 +76,21 @@ final class WhatsAppIntegrationController
                 $validated['pin'],
             );
         } catch (WhatsAppIntegrationException) {
+            $nextNonce = Str::random(64);
+            $request->session()->put($nonceKey, $nextNonce);
+
             return response()->json([
                 'message' => __('app.whatsapp_ui.connection_failed'),
+                'nonce' => $nextNonce,
             ], 422);
         }
 
         return response()->json([
             'message' => __('app.whatsapp_ui.save_success'),
             'phone' => $integration->display_phone_number ?: $integration->phone_number_id,
-            'redirect' => route('business.whatsapp.index'),
+            'redirect' => route('business.whatsapp.index', [
+                'tenant' => $currentTenant->get()->slug,
+            ]),
         ]);
     }
 

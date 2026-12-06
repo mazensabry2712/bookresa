@@ -13,6 +13,7 @@ if (root instanceof HTMLElement) {
         && status instanceof HTMLElement
     ) {
         let sdkPromise = null;
+        let sdkInitialized = false;
         let authorizationCode = null;
         let signupData = null;
         let completionStarted = false;
@@ -37,8 +38,8 @@ if (root instanceof HTMLElement) {
                 : root.dataset.statusButton;
         };
 
-        const loadFacebookSdk = () => {
-            if (window.FB) {
+        const initializeFacebookSdk = () => {
+            if (!sdkInitialized) {
                 window.FB.init({
                     appId: root.dataset.appId,
                     autoLogAppEvents: true,
@@ -46,7 +47,15 @@ if (root instanceof HTMLElement) {
                     version: root.dataset.graphVersion,
                 });
 
-                return Promise.resolve(window.FB);
+                sdkInitialized = true;
+            }
+
+            return window.FB;
+        };
+
+        const loadFacebookSdk = () => {
+            if (window.FB) {
+                return Promise.resolve(initializeFacebookSdk());
             }
 
             if (sdkPromise) {
@@ -55,14 +64,7 @@ if (root instanceof HTMLElement) {
 
             sdkPromise = new Promise((resolve, reject) => {
                 window.fbAsyncInit = () => {
-                    window.FB.init({
-                        appId: root.dataset.appId,
-                        autoLogAppEvents: true,
-                        xfbml: false,
-                        version: root.dataset.graphVersion,
-                    });
-
-                    resolve(window.FB);
+                    resolve(initializeFacebookSdk());
                 };
 
                 const script = document.createElement('script');
@@ -71,7 +73,10 @@ if (root instanceof HTMLElement) {
                 script.defer = true;
                 script.crossOrigin = 'anonymous';
                 script.dataset.metaFacebookSdk = 'true';
-                script.onerror = () => reject(new Error(root.dataset.statusSdkError));
+                script.onerror = () => {
+                    sdkPromise = null;
+                    reject(new Error(root.dataset.statusSdkError));
+                };
 
                 document.head.appendChild(script);
             });
@@ -109,6 +114,10 @@ if (root instanceof HTMLElement) {
                 const payload = await response.json();
 
                 if (!response.ok) {
+                    if (typeof payload.nonce === 'string' && payload.nonce.length === 64) {
+                        root.dataset.nonce = payload.nonce;
+                    }
+
                     throw new Error(payload.message || root.dataset.statusSaveError);
                 }
 
@@ -223,7 +232,7 @@ if (root instanceof HTMLElement) {
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
 
-            if (!form.reportValidity() || submitButton.disabled) {
+            if (!pinInput.reportValidity() || !form.reportValidity() || submitButton.disabled) {
                 return;
             }
 
