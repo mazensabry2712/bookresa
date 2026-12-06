@@ -11,7 +11,7 @@ The documents serve different purposes:
 - **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
-- **Payment and platform details:** DOC/19–DOC/21 contain focused implementation/runbook notes.
+- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 is the canonical modular entitlement and master catalog reference.
 
 ## Document index
 
@@ -40,6 +40,8 @@ The documents serve different purposes:
 | [19B — Tenant Workspace Routing](19-TENANT-WORKSPACE-ROUTING.md) | Workspace routing and tenant resolution |
 | [20 — Super Admin Control](20-SUPER-ADMIN-CONTROL.md) | Platform roles, workspace controls and security |
 | [21 — Booking Commission Audit and Implementation](21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) | Monthly allocation, online reconciliation, cash ledger and settlement boundaries |
+| [22 — Egypt 5-Salon Pilot and Founder-Led Growth Playbook](22-EGYPT-5-SALON-PILOT-AND-FOUNDER-LED-GROWTH-PLAYBOOK.md) | Egypt salon pilot, activation process and founder-led acquisition |
+| [23 — Modular Workspace Entitlements & Master Module Catalog](23-MODULAR-WORKSPACE-MODULE-CATALOG.md) | Current module registry, entitlement rules, business-type catalog, add-on billing boundaries and roadmap |
 
 ## Current repository snapshot — 2026-12-06
 
