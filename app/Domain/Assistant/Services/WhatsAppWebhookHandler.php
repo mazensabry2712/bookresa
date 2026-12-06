@@ -279,10 +279,7 @@ final class WhatsAppWebhookHandler
                     'updated_at' => now(),
                 ]);
 
-            if (
-                $result['status'] === 200
-                && $result['intent'] === AssistantIntent::HumanHandoff->value
-            ) {
+            if ($result['intent'] === AssistantIntent::HumanHandoff->value) {
                 try {
                     $freshConversation = $conversation->fresh();
 
