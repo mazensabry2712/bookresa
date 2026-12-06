@@ -5,6 +5,7 @@ namespace App\Infrastructure\WhatsApp;
 use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
 use App\Domain\Assistant\Models\TenantWhatsAppIntegration;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
 final class WhatsAppCloudApi
@@ -101,7 +102,7 @@ final class WhatsAppCloudApi
         return $messageId;
     }
 
-    private function request(string $accessToken): \Illuminate\Http\Client\PendingRequest
+    private function request(string $accessToken): PendingRequest
     {
         return Http::acceptJson()
             ->asJson()

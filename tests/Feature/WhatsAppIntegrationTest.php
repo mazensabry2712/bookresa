@@ -90,7 +90,6 @@ test('the monthly free service allowance survives disconnecting and reconnecting
             ->value('reserved_messages'))->toBe(1000);
 });
 
-
 test('WhatsApp credentials are not saved when the Meta WABA webhook subscription fails', function (): void {
     $tenant = whatsappIntegrationTestTenant('whatsapp-subscription-failed');
     Http::fake([
