@@ -277,14 +277,31 @@ test('WhatsApp human handoff creates one in-app alert for the workspace owner', 
         ->and((int) $notification->data['conversation_id'])->toBe((int) $conversation->getKey())
         ->and($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1);
 
-    // Replayed customer webhooks must not create a second alert or outbound reply.
+    // Simulate an inbound event that failed after the assistant reply was stored
+    // but before the handoff alert was durably recorded.
+    $notification->delete();
+    DB::table('whatsapp_inbound_messages')
+        ->where('provider_message_id', 'wamid.customer.handoff')
+        ->update([
+            'status' => 'failed',
+            'last_error' => 'inbound_processing_failed',
+        ]);
+
     sendWhatsAppWebhook($this, $payload)->assertOk();
 
     expect($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1)
         ->and(AssistantMessage::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
             ->where('sender_type', 'assistant')
-            ->count())->toBe(1);
+            ->count())->toBe(1)
+        ->and(DB::table('whatsapp_inbound_messages')
+            ->where('provider_message_id', 'wamid.customer.handoff')
+            ->value('status'))->toBe('processed');
+
+    // A completed replay cannot create another alert or outbound reply.
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    expect($owner->notifications()->where('type', WhatsAppInboxHandoffNotification::class)->count())->toBe(1);
 
     Http::assertSentCount(1);
 });
