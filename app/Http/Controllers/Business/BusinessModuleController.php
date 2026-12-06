@@ -8,6 +8,7 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -44,12 +45,52 @@ final class BusinessModuleController
 
         $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
 
+        $paidModules = $modules
+            ->where('is_core', false)
+            ->filter(static fn (Module $module): bool => $module->pricing_mode === ModulePricingMode::Paid)
+            ->values();
+        $paidModuleIds = $paidModules->pluck('id')->map(static fn ($id): int => (int) $id);
+        $now = now();
+
+        $pricesByModule = ModulePrice::query()
+            ->whereIn('module_id', $paidModuleIds)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $now)
+            ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->orderBy('currency')
+            ->orderBy('billing_period')
+            ->get()
+            ->groupBy('module_id');
+
+        $activePaidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->whereIn('module_id', $paidModuleIds)
+            ->where('source', ModuleEntitlementSource::PaidAddon->value)
+            ->where('status', ModuleEntitlementStatus::Active->value)
+            ->whereNull('revoked_at')
+            ->where('starts_at', '<=', $now)
+            ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+            ->orderByDesc('ends_at')
+            ->get()
+            ->groupBy('module_id')
+            ->map(static fn (Collection $items): ?TenantModuleEntitlement => $items->first());
+
+        $paidCatalogModules = $paidModules
+            ->map(fn (Module $module): array => [
+                'module' => $module,
+                'prices' => $pricesByModule->get((int) $module->getKey(), collect()),
+                'active_entitlement' => $activePaidEntitlements->get((int) $module->getKey()),
+            ])
+            ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty())
+            ->values();
+
         return view('business.modules.index', [
             'tenant' => $tenant->loadMissing(['profile', 'modules']),
             'modules' => $modules,
             'entitledModuleKeys' => $entitledModuleKeys,
             'manageableModuleKeys' => $catalogState['manageable_module_keys'],
             'freeCatalogModules' => $catalogState['free_catalog_modules'],
+            'paidCatalogModules' => $paidCatalogModules,
             'moduleAccessSources' => $catalogState['module_access_sources'],
             'subscription' => $subscription,
             'hasSubscription' => $subscription !== null,
