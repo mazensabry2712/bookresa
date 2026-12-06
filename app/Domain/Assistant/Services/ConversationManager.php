@@ -176,7 +176,7 @@ final class ConversationManager
     /**
      * @template TResult
      *
-     * @param Closure(AssistantConversation): TResult $operation
+     * @param  Closure(AssistantConversation): TResult  $operation
      * @return TResult
      */
     private function withLockedConversation(

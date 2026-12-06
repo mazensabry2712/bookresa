@@ -7,6 +7,7 @@ use App\Domain\Assistant\Enums\AssistantConversationStatus;
 use App\Domain\Assistant\Enums\AssistantConversationStep;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Domain\Tenant\Models\Tenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,9 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property AssistantConversationStatus $status
  * @property AssistantConversationStep $current_step
  * @property array<string, mixed>|null $state
- * @property \Illuminate\Support\Carbon|null $last_message_at
- * @property \Illuminate\Support\Carbon|null $handoff_requested_at
- * @property \Illuminate\Support\Carbon|null $closed_at
+ * @property CarbonImmutable|null $last_message_at
+ * @property CarbonImmutable|null $handoff_requested_at
+ * @property CarbonImmutable|null $closed_at
  */
 class AssistantConversation extends Model
 {

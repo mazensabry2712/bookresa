@@ -81,7 +81,7 @@ final class IntentResolver
     }
 
     /**
-     * @param list<string> $phrases
+     * @param  list<string>  $phrases
      */
     private function containsAny(string $message, array $phrases): bool
     {
