@@ -46,7 +46,7 @@ final class WhatsAppIntegrationManager
             $verified,
         ): TenantWhatsAppIntegration {
             $integration = TenantWhatsAppIntegration::query()->first()
-                ?? new TenantWhatsAppIntegration
+                ?? new TenantWhatsAppIntegration;
 
             $integration->fill([
                 'tenant_id' => $tenantId,
