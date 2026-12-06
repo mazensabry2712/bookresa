@@ -17,12 +17,19 @@
             ->values();
 
         $coreModules = $modules->where('is_core', true)->values();
-        $optionalModules = $modules->where('is_core', false)->values();
+        $allOptionalModules = $modules->where('is_core', false)->values();
+        $freeCatalogModuleIds = $freeCatalogModules
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values();
+        $optionalModules = $allOptionalModules
+            ->reject(fn ($module) => $freeCatalogModuleIds->contains((int) $module->id))
+            ->values();
         $availableOptionalModules = $optionalModules
-            ->filter(fn ($module) => $entitledModuleKeys->contains($module->key))
+            ->filter(fn ($module) => $manageableModuleKeys->contains($module->key))
             ->values();
         $lockedOptionalModules = $optionalModules
-            ->reject(fn ($module) => $entitledModuleKeys->contains($module->key))
+            ->reject(fn ($module) => $manageableModuleKeys->contains($module->key))
             ->values();
 
         $selectedOptionalCount = $availableOptionalModules
@@ -202,7 +209,7 @@
                             <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.add_ons_help') }}</p>
                         </div>
                         <span class="inline-flex w-fit shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                            {{ __('app.module_ui.available_addons', ['count' => $availableOptionalModules->count()]) }}
+                            {{ __('app.module_ui.available_addons', ['count' => $availableOptionalModules->count() + $freeCatalogModules->count()]) }}
                         </span>
                     </div>
                 </div>
@@ -218,7 +225,7 @@
                     <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
                         @foreach ($optionalModules as $module)
                             @php
-                                $isEntitled = $entitledModuleKeys->contains($module->key);
+                                $isEntitled = $manageableModuleKeys->contains($module->key);
                                 $savedEnabled = in_array((int) $module->id, $savedEnabledIds, true);
                             @endphp
 
@@ -245,7 +252,12 @@
 
                                         <span class="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
                                             <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
-                                            {{ __('app.module_ui.included_in_plan') }}
+                                            {{ match($moduleAccessSources[$module->key] ?? 'included') {
+                                                'free_catalog' => __('app.module_ui.free_active'),
+                                                'admin_grant' => __('app.module_ui.admin_granted'),
+                                                'paid_addon' => __('app.module_ui.paid_addon_active'),
+                                                default => __('app.module_ui.included_in_plan'),
+                                            } }}
                                         </span>
                                     </span>
                                     <span class="pointer-events-none absolute end-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-brand-indigo text-white opacity-0 shadow-sm transition peer-checked:opacity-100 dark:bg-indigo-600" aria-hidden="true">
@@ -322,5 +334,45 @@
                 @endif
             </section>
         </form>
+
+        @if ($freeCatalogModules->isNotEmpty())
+            <section class="br-panel overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{{ __('app.module_ui.free_catalog_eyebrow') }}</p>
+                    <div class="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                        <div class="min-w-0">
+                            <h3 class="text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.free_catalog_title') }}</h3>
+                            <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.free_catalog_help') }}</p>
+                        </div>
+                        <span class="inline-flex w-fit shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+                            {{ __('app.module_ui.free_catalog_count', ['count' => $freeCatalogModules->count()]) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+                    @foreach ($freeCatalogModules as $module)
+                        <article class="flex min-w-0 flex-col rounded-2xl border border-emerald-200/80 bg-white p-4 dark:border-emerald-900/60 dark:bg-slate-950">
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" aria-hidden="true">
+                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 12h8M12 8v8"/></svg>
+                                </span>
+                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{{ __('app.module_ui.free_catalog_badge') }}</span>
+                            </div>
+                            <div class="mt-4 min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
+                                <p class="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</p>
+                            </div>
+                            <form method="POST" action="{{ route('business.modules.free.activate', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4">
+                                @csrf
+                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500">
+                                    {{ __('app.module_ui.activate_free') }}
+                                </button>
+                            </form>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </div>
 @endsection
