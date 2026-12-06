@@ -99,6 +99,8 @@ return [
             'support.view',
             'support.create',
             'support.reply',
+            'whatsapp.inbox.view',
+            'whatsapp.inbox.reply',
         ],
 
         'roles' => [
@@ -128,6 +130,8 @@ return [
                 'support.view',
                 'support.create',
                 'support.reply',
+                'whatsapp.inbox.view',
+                'whatsapp.inbox.reply',
             ],
             'manager' => [
                 'business.view',
@@ -153,6 +157,8 @@ return [
                 'support.view',
                 'support.create',
                 'support.reply',
+                'whatsapp.inbox.view',
+                'whatsapp.inbox.reply',
             ],
             'receptionist' => [
                 'business.view',
@@ -168,6 +174,8 @@ return [
                 'support.view',
                 'support.create',
                 'support.reply',
+                'whatsapp.inbox.view',
+                'whatsapp.inbox.reply',
             ],
             'staff' => [
                 'business.view',
