@@ -191,6 +191,8 @@ test('business type restrictions cannot remove access from an active workspace',
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $dental = BusinessType::query()->where('slug', 'dental-clinic')->firstOrFail();
 
+    app(CurrentTenant::class)->set($tenant);
+
     TenantModule::withoutGlobalScopes()->updateOrCreate(
         [
             'tenant_id' => $tenant->getKey(),
@@ -198,6 +200,8 @@ test('business type restrictions cannot remove access from an active workspace',
         ],
         ['enabled' => true],
     );
+
+    app(CurrentTenant::class)->clear();
 
     $this->actingAs($admin)
         ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
