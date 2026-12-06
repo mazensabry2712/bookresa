@@ -4,12 +4,22 @@ namespace App\Http\Controllers\Business;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Support\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -20,36 +30,58 @@ final class BusinessModuleController
         $tenant = $currentTenant->get();
         abort_unless($tenant !== null, 404);
 
-        $subscription = Subscription::query()
-            ->with('plan.modules')
-            ->whereIn('status', [
-                SubscriptionStatus::Trial->value,
-                SubscriptionStatus::Active->value,
-            ])
-            ->latest('start_at')
-            ->get()
-            ->first(fn (Subscription $subscription): bool => $subscription->isUsable());
+        $subscription = $this->usableSubscription($tenant);
+        $entitledModuleKeys = $this->subscriptionModuleKeys($subscription);
 
-        $entitledModuleKeys = collect(data_get($subscription?->pricing_snapshot, 'modules', []))
-            ->pluck('key')
-            ->filter()
+        $modules = Module::query()
+            ->where('is_active', true)
+            ->with('businessTypes:id')
+            ->orderByDesc('is_core')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Module $module): bool => $this->isEligibleForTenant($tenant, $module))
             ->values();
 
-        if ($subscription?->pricing_snapshot === null && $subscription?->isUsable()) {
-            $entitledModuleKeys = $subscription->plan?->modules->pluck('key') ?? collect();
-        }
+        $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
 
         return view('business.modules.index', [
             'tenant' => $tenant->loadMissing(['profile', 'modules']),
-            'modules' => Module::query()
-                ->where('is_active', true)
-                ->orderByDesc('is_core')
-                ->orderBy('id')
-                ->get(),
+            'modules' => $modules,
             'entitledModuleKeys' => $entitledModuleKeys,
+            'manageableModuleKeys' => $catalogState['manageable_module_keys'],
+            'freeCatalogModules' => $catalogState['free_catalog_modules'],
+            'moduleAccessSources' => $catalogState['module_access_sources'],
             'subscription' => $subscription,
             'hasSubscription' => $subscription !== null,
         ]);
+    }
+
+    public function activateFree(
+        Request $request,
+        Module $module,
+        CurrentTenant $currentTenant,
+        ModuleEntitlementService $entitlements,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $tenant = $currentTenant->get();
+        abort_unless($tenant !== null, 404);
+
+        $entitlement = $entitlements->activateFreeCatalog($tenant, $module);
+
+        $audit->log(
+            'workspace.module_free_catalog_activated',
+            $entitlement,
+            [
+                'tenant_id' => (int) $tenant->getKey(),
+                'module_id' => (int) $module->getKey(),
+                'module_key' => $module->key,
+                'entitlement_id' => (int) $entitlement->getKey(),
+                'source' => ModuleEntitlementSource::FreeCatalog->value,
+            ],
+            $request->user(),
+        );
+
+        return back()->with('status', __('app.module_ui.free_activated'));
     }
 
     public function update(
@@ -61,30 +93,22 @@ final class BusinessModuleController
 
         $validated = $request->validate([
             'module_ids' => ['nullable', 'array'],
-            'module_ids.*' => ['integer', 'distinct', 'exists:modules,id'],
+            'module_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('modules', 'id')->where('is_active', true),
+            ],
         ]);
 
         $modules = Module::query()
             ->where('is_active', true)
-            ->get(['id', 'key', 'is_core']);
+            ->with('businessTypes:id')
+            ->get();
 
-        $subscription = Subscription::query()
-            ->with('plan.modules')
-            ->whereIn('status', [
-                SubscriptionStatus::Trial->value,
-                SubscriptionStatus::Active->value,
-            ])
-            ->latest('start_at')
-            ->get()
-            ->first(fn (Subscription $subscription): bool => $subscription->isUsable());
-
-        $entitledKeys = collect(
-            data_get($subscription?->pricing_snapshot, 'modules', [])
-        )->pluck('key')->filter()->values();
-
-        if ($subscription?->pricing_snapshot === null && $subscription?->isUsable()) {
-            $entitledKeys = $subscription->plan?->modules->pluck('key') ?? collect();
-        }
+        $subscription = $this->usableSubscription($tenant);
+        $entitledModuleKeys = $this->subscriptionModuleKeys($subscription);
+        $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
+        $manageableModuleKeys = $catalogState['manageable_module_keys'];
 
         $selectedIds = collect($validated['module_ids'] ?? [])
             ->map(static fn ($id): int => (int) $id)
@@ -97,7 +121,10 @@ final class BusinessModuleController
 
         $unavailable = $modules
             ->where('is_core', false)
-            ->filter(fn (Module $module): bool => $selectedIds->contains($module->id) && ! $entitledKeys->contains($module->key));
+            ->filter(
+                fn (Module $module): bool => $selectedIds->contains((int) $module->getKey())
+                    && ! $manageableModuleKeys->contains($module->key),
+            );
 
         if ($unavailable->isNotEmpty()) {
             throw ValidationException::withMessages([
@@ -111,7 +138,7 @@ final class BusinessModuleController
             $rows = $modules->map(fn (Module $module): array => [
                 'tenant_id' => $tenant->getKey(),
                 'module_id' => $module->getKey(),
-                'enabled' => $selectedIds->contains($module->id),
+                'enabled' => $selectedIds->contains((int) $module->getKey()),
                 'created_at' => $now,
                 'updated_at' => $now,
             ])->all();
@@ -124,5 +151,125 @@ final class BusinessModuleController
         });
 
         return back()->with('status', __('app.module_ui.updated'));
+    }
+
+    private function usableSubscription(Tenant $tenant): ?Subscription
+    {
+        return Subscription::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->with('plan.modules')
+            ->whereIn('status', [
+                SubscriptionStatus::Trial->value,
+                SubscriptionStatus::Active->value,
+            ])
+            ->latest('start_at')
+            ->get()
+            ->first(fn (Subscription $subscription): bool => $subscription->isUsable());
+    }
+
+    /** @return Collection<int, string> */
+    private function subscriptionModuleKeys(?Subscription $subscription): Collection
+    {
+        $keys = collect(data_get($subscription?->pricing_snapshot, 'modules', []))
+            ->pluck('key')
+            ->filter()
+            ->values();
+
+        if ($subscription?->pricing_snapshot === null && $subscription?->isUsable()) {
+            return $subscription->plan?->modules->pluck('key') ?? collect();
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param  Collection<int, Module>  $modules
+     * @param  Collection<int, string>  $subscriptionModuleKeys
+     * @return array{
+     *   manageable_module_keys: Collection<int, string>,
+     *   free_catalog_modules: Collection<int, Module>,
+     *   module_access_sources: array<string, string>
+     * }
+     */
+    private function catalogState(
+        Tenant $tenant,
+        Collection $modules,
+        Collection $subscriptionModuleKeys,
+    ): array {
+        $activeSourcesByModule = TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('status', ModuleEntitlementStatus::Active->value)
+            ->whereNull('revoked_at')
+            ->where('starts_at', '<=', now())
+            ->where(function (Builder $query): void {
+                $query->whereNull('ends_at')
+                    ->orWhere('ends_at', '>', now());
+            })
+            ->get(['module_id', 'source'])
+            ->groupBy('module_id')
+            ->map(
+                static fn (Collection $items): Collection => $items
+                    ->map(static fn (TenantModuleEntitlement $item): string => (string) $item->getRawOriginal('source'))
+                    ->values(),
+            );
+
+        $manageableModuleKeys = collect();
+        $freeCatalogModules = collect();
+        $moduleAccessSources = [];
+
+        foreach ($modules as $module) {
+            if ($module->is_core || ! $this->isEligibleForTenant($tenant, $module)) {
+                continue;
+            }
+
+            $sources = $activeSourcesByModule->get((int) $module->getKey(), collect());
+
+            if ($sources->contains(ModuleEntitlementSource::AdminGrant->value)) {
+                $manageableModuleKeys->push($module->key);
+                $moduleAccessSources[$module->key] = ModuleEntitlementSource::AdminGrant->value;
+
+                continue;
+            }
+
+            $sourceForMode = match ($module->pricing_mode) {
+                ModulePricingMode::IncludedOnly => $subscriptionModuleKeys->contains($module->key)
+                    ? 'included'
+                    : null,
+                ModulePricingMode::Free => $sources->contains(ModuleEntitlementSource::FreeCatalog->value)
+                    ? ModuleEntitlementSource::FreeCatalog->value
+                    : null,
+                ModulePricingMode::Paid => $sources->contains(ModuleEntitlementSource::PaidAddon->value)
+                    ? ModuleEntitlementSource::PaidAddon->value
+                    : null,
+                ModulePricingMode::AdminOnly => null,
+            };
+
+            if ($sourceForMode !== null) {
+                $manageableModuleKeys->push($module->key);
+                $moduleAccessSources[$module->key] = $sourceForMode;
+
+                continue;
+            }
+
+            if ($module->pricing_mode === ModulePricingMode::Free) {
+                $freeCatalogModules->push($module);
+            }
+        }
+
+        return [
+            'manageable_module_keys' => $manageableModuleKeys->unique()->values(),
+            'free_catalog_modules' => $freeCatalogModules->values(),
+            'module_access_sources' => $moduleAccessSources,
+        ];
+    }
+
+    private function isEligibleForTenant(Tenant $tenant, Module $module): bool
+    {
+        if (! $module->business_type_restricted) {
+            return true;
+        }
+
+        return $tenant->business_type_id !== null
+            && $module->businessTypes->contains('id', (int) $tenant->business_type_id);
     }
 }
