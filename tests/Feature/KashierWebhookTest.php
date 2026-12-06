@@ -5,6 +5,15 @@ use App\Domain\Booking\Enums\PaymentStatus as BookingPaymentStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Enums\ModulePurchaseStatus;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePurchase;
+use App\Domain\Module\Models\TenantModule;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Models\User;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Models\PaymentWebhookEvent;
@@ -617,4 +626,84 @@ test('Kashier webhook order ID must match the verified payment session', functio
 
     expect($payment->fresh()->status)->toBe(PaymentStatus::Processing)
         ->and(PaymentWebhookEvent::query()->count())->toBe(0);
+});
+
+
+test('signed Kashier webhook fulfills a centralized paid module purchase once after order reconciliation', function (): void {
+    $tenant = webhookTenant('webhook-module-addon');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $purchase = ModulePurchase::query()->create([
+        'tenant_id' => $tenant->id,
+        'module_id' => $module->id,
+        'created_by_user_id' => User::factory()->create()->id,
+        'reference' => 'MPU-WEBHOOK-ADDON-001',
+        'status' => ModulePurchaseStatus::Pending,
+        'amount_minor' => 25000,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'price_snapshot' => [
+            'module' => ['key' => 'inventory'],
+            'price' => [
+                'amount_minor' => 25000,
+                'currency' => 'EGP',
+                'billing_period' => 'monthly',
+            ],
+            'auto_renew' => false,
+        ],
+        'metadata' => ['payment_context' => 'module_addon'],
+    ]);
+
+    $payment = Payment::query()->create([
+        'payable_type' => $purchase->getMorphClass(),
+        'payable_id' => $purchase->id,
+        'reference' => 'PAY-WEBHOOK-MODULE-ADDON-001',
+        'provider' => 'kashier',
+        'provider_reference' => 'KASHIER-SESSION-MODULE-ADDON-001',
+        'amount_minor' => 25000,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'metadata' => [
+            'centralized_payment' => true,
+            'payment_context' => 'module_addon',
+            'module_purchase_id' => $purchase->id,
+        ],
+    ]);
+
+    configureWebhookGateway();
+
+    $payload = webhookPayload($payment->reference, 'TX-WEBHOOK-MODULE-ADDON-001');
+    fakeWebhookOrderReconciliation($payment, [[
+        'transactionId' => 'TX-WEBHOOK-MODULE-ADDON-001',
+        'operation' => 'pay',
+        'status' => 'SUCCESS',
+        'amount' => 250,
+    ]]);
+
+    $headers = ['x-kashier-signature' => signWebhook($payload)];
+
+    $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertOk();
+    $this->postJson(route('webhooks.kashier'), $payload, $headers)->assertStatus(409);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    $purchase->refresh();
+    $payment->refresh();
+
+    $entitlements = TenantModuleEntitlement::query()
+        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+        ->where('reference', $purchase->reference)
+        ->get();
+
+    expect($payment->status)->toBe(PaymentStatus::Paid)
+        ->and($purchase->status)->toBe(ModulePurchaseStatus::Paid)
+        ->and(data_get($purchase->metadata, 'fulfillment_status'))->toBe('fulfilled')
+        ->and($entitlements)->toHaveCount(1)
+        ->and($entitlements->first()->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and(TenantModule::query()->where('module_id', $module->id)->value('enabled'))->toBeTrue()
+        ->and(PaymentWebhookEvent::query()->count())->toBe(1);
 });
