@@ -98,11 +98,13 @@ final class ConversationManager
     public function recordStaffMessage(
         AssistantConversation $conversation,
         string $body,
+        ?string $clientMessageId = null,
     ): AssistantMessage {
         return $this->recordMessage(
             $conversation,
             AssistantMessageSender::Staff,
             $body,
+            $clientMessageId,
         );
     }
 
@@ -153,7 +155,7 @@ final class ConversationManager
         if ($clientMessageId !== null) {
             $clientMessageId = trim($clientMessageId);
 
-            if ($sender !== AssistantMessageSender::Customer || $clientMessageId === '' || Str::length($clientMessageId) > 100) {
+            if (!in_array($sender, [AssistantMessageSender::Customer, AssistantMessageSender::Staff], true) || $clientMessageId === '' || Str::length($clientMessageId) > 100) {
                 throw new InvalidArgumentException('The client message identifier is invalid.');
             }
         }
