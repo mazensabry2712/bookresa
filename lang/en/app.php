@@ -1416,7 +1416,7 @@ return [
         'connected_help' => 'Each number is linked to its own workspace, and its conversations remain isolated from other businesses.',
         'connected_ready' => 'Connection details saved',
         'connected_ready_help' => 'Make sure the number setup is complete in WhatsApp Manager and inbound webhook delivery is enabled.',
-        'payment_method_required' => 'To finish WhatsApp Business Platform onboarding, open WhatsApp Manager and add the business payment method. Inbound messages are not charged, and BookResa stops replies at the free service allowance before sending additional messages.'
+        'payment_method_required' => 'To finish WhatsApp Business Platform onboarding, open WhatsApp Manager and add the business payment method. Inbound messages are not charged, and BookResa stops replies at the free service allowance before sending additional messages.',
         'setup_required' => 'Meta app setup required',
         'setup_required_help' => 'The BookResa Meta Developers app must be configured with WhatsApp Cloud API and Facebook Login for Business, and the required permissions must be reviewed before live onboarding can be enabled.',
         'self_service_title' => 'Connect your business number',

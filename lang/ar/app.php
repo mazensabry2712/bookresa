@@ -1415,7 +1415,7 @@ return [
         'connected_help' => 'كل رقم مرتبط بمساحة العمل الخاصة به، ومحادثاته معزولة عن باقي الأنشطة.',
         'connected_ready' => 'تم حفظ بيانات الربط',
         'connected_ready_help' => 'تأكد من اكتمال إعداد الرقم في WhatsApp Manager وتفعيل استقبال رسائل Webhook.',
-        'payment_method_required' => 'لاستكمال تفعيل WhatsApp Business Platform، افتح WhatsApp Manager وأضف وسيلة الدفع الخاصة بالنشاط. الرسائل الواردة لا تُحاسب، ويوقف BookResa الردود عند حد الخدمة المجاني قبل إرسال رسائل إضافية.'
+        'payment_method_required' => 'لاستكمال تفعيل WhatsApp Business Platform، افتح WhatsApp Manager وأضف وسيلة الدفع الخاصة بالنشاط. الرسائل الواردة لا تُحاسب، ويوقف BookResa الردود عند حد الخدمة المجاني قبل إرسال رسائل إضافية.',
         'setup_required' => 'إعداد تطبيق Meta مطلوب',
         'setup_required_help' => 'يجب تجهيز تطبيق BookResa في Meta Developers، وتفعيل WhatsApp Cloud API وFacebook Login for Business، ومراجعة الصلاحيات المطلوبة قبل إتاحة الربط الفعلي.',
         'self_service_title' => 'اربط رقم نشاطك بنفسك',
