@@ -3,6 +3,7 @@
 namespace App\Domain\Assistant\Services;
 
 use App\Domain\Assistant\Enums\AssistantConversationChannel;
+use App\Domain\Assistant\Enums\AssistantIntent;
 use App\Domain\Assistant\Enums\WhatsAppMessageDeliveryStatus;
 use App\Domain\Assistant\Exceptions\WhatsAppIntegrationException;
 use App\Domain\Assistant\Models\AssistantMessage;
@@ -23,6 +24,7 @@ final class WhatsAppWebhookHandler
         private readonly ConversationManager $conversations,
         private readonly AssistantMessageProcessor $processor,
         private readonly WhatsAppIntegrationManager $integrations,
+        private readonly WhatsAppInboxHandoffNotifier $handoffNotifier,
         private readonly WhatsAppCloudApi $cloudApi,
     ) {
     }
@@ -276,6 +278,23 @@ final class WhatsAppWebhookHandler
                     'processed_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+            if (
+                $result['status'] === 200
+                && $result['intent'] === AssistantIntent::HumanHandoff->value
+            ) {
+                try {
+                    $freshConversation = $conversation->fresh();
+
+                    if ($freshConversation instanceof \App\Domain\Assistant\Models\AssistantConversation) {
+                        $this->handoffNotifier->notify($tenant, $freshConversation, $recipient);
+                    }
+                } catch (\Throwable $exception) {
+                    // The customer message and handoff are already recorded. A notification
+                    // failure must not trigger a webhook retry or duplicate a customer reply.
+                    report($exception);
+                }
+            }
 
             $windowExpiresAt = $receivedAt->addHours(24);
 
