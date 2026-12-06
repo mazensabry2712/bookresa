@@ -57,7 +57,7 @@ function whatsappWebhookTenant(string $slug, string $phoneNumberId = '123456789'
             'verified_name' => 'Webhook Clinic',
             'access_token' => 'test-cloud-api-token',
             'is_enabled' => true,
-            'service_message_period' => now('Africa/Cairo')->format('Y-m'),
+            'service_message_period' => now('Etc/GMT+12')->format('Y-m'),
             'service_messages_reserved' => 0,
             'connected_at' => now(),
         ]);
@@ -157,6 +157,38 @@ function fakeWhatsAppOutbound(string $phoneNumberId = '123456789', string $outbo
     ]);
 }
 
+
+test('account update webhooks refresh the matching workspace integration without crossing tenants', function (): void {
+    [$tenant, $integration] = whatsappWebhookTenant('whatsapp-account-update');
+    $before = $integration->last_webhook_received_at;
+
+    $payload = [
+        'object' => 'whatsapp_business_account',
+        'entry' => [
+            [
+                'id' => '987654321',
+                'changes' => [
+                    [
+                        'field' => 'account_update',
+                        'value' => [
+                            'event' => 'PARTNER_ADDED',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+
+    sendWhatsAppWebhook($this, $payload)->assertOk();
+
+    $updated = TenantWhatsAppIntegration::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->firstOrFail();
+
+    expect($updated->last_webhook_received_at)->not->toBeNull()
+        ->and($updated->last_webhook_received_at?->greaterThanOrEqualTo($before))->toBeTrue();
+});
+
 test('WhatsApp webhook verifies the Meta challenge and rejects an incorrect verify token', function (): void {
     $this->get('/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=bookresa-webhook-verify-token&hub.challenge=challenge-123')
         ->assertOk()
@@ -220,7 +252,7 @@ test('WhatsApp webhook never sends after the free monthly service limit is reach
 
     DB::table('whatsapp_service_message_usages')->insert([
         'phone_number_id' => $integration->phone_number_id,
-        'service_period' => now('Africa/Cairo')->format('Y-m'),
+        'service_period' => now('Etc/GMT+12')->format('Y-m'),
         'reserved_messages' => 1000,
     ]);
 

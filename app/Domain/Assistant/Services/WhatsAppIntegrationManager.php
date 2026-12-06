@@ -87,12 +87,9 @@ final class WhatsAppIntegrationManager
 
     public function reserveFreeServiceMessage(TenantWhatsAppIntegration $integration): bool
     {
-        $timezone = (string) data_get(
-            $this->currentTenant->get()?->profile,
-            'timezone',
-            config('app.timezone', 'UTC'),
-        );
-        $period = now($timezone)->format('Y-m');
+        // Use the latest possible global month boundary (UTC-12) so an
+        // earlier local reset can never exceed Meta's per-number free allowance.
+        $period = now('Etc/GMT+12')->format('Y-m');
 
         return DB::transaction(function () use ($integration, $period): bool {
             $locked = TenantWhatsAppIntegration::query()

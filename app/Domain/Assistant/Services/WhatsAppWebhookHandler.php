@@ -54,7 +54,19 @@ final class WhatsAppWebhookHandler
             }
 
             foreach ($changes as $change) {
-                if (!is_array($change) || ($change['field'] ?? null) !== 'messages') {
+                if (!is_array($change)) {
+                    continue;
+                }
+
+                $field = (string) ($change['field'] ?? '');
+
+                if ($field === 'account_update') {
+                    $this->recordAccountUpdate($wabaId);
+
+                    continue;
+                }
+
+                if ($field !== 'messages') {
                     continue;
                 }
 
@@ -111,6 +123,30 @@ final class WhatsAppWebhookHandler
                     }
                 });
             }
+        }
+    }
+
+    private function recordAccountUpdate(string $wabaId): void
+    {
+        if ($wabaId === '') {
+            return;
+        }
+
+        $integrations = TenantWhatsAppIntegration::withoutGlobalScopes()
+            ->where('waba_id', $wabaId)
+            ->where('is_enabled', true)
+            ->get();
+
+        foreach ($integrations as $integration) {
+            $tenant = Tenant::query()->find($integration->tenant_id);
+
+            if ($tenant === null) {
+                continue;
+            }
+
+            $this->currentTenant->run($tenant, function () use ($integration): void {
+                $integration->forceFill(['last_webhook_received_at' => now()])->save();
+            });
         }
     }
 
