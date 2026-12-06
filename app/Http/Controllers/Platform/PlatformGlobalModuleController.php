@@ -52,24 +52,42 @@ final class PlatformGlobalModuleController
             'description_en' => ['nullable', 'string', 'max:1000'],
             'description_ar' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
-            'pricing_mode' => ['required', Rule::in(array_map(
+            'pricing_mode' => ['sometimes', Rule::in(array_map(
                 static fn (ModulePricingMode $mode): string => $mode->value,
                 ModulePricingMode::cases(),
             ))],
-            'business_type_restricted' => ['nullable', 'boolean'],
-            'business_type_ids' => ['nullable', 'array'],
-            'business_type_ids.*' => ['integer', 'distinct', 'exists:business_types,id'],
+            'business_type_restricted' => ['sometimes', 'boolean'],
+            'business_type_ids' => ['sometimes', 'array'],
+            'business_type_ids.*' => ['integer', 'distinct', Rule::exists('business_types', 'id')->where('is_active', true)],
+            'business_type_ids_present' => ['sometimes', 'boolean'],
         ]);
 
         $nextActive = $request->boolean('is_active');
-        $nextMode = ModulePricingMode::from($validated['pricing_mode']);
-        $nextRestricted = $request->boolean('business_type_restricted');
-        $businessTypeIds = collect($validated['business_type_ids'] ?? [])
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
+        $nextMode = isset($validated['pricing_mode'])
+            ? ModulePricingMode::from($validated['pricing_mode'])
+            : $module->pricing_mode;
+        $nextRestricted = array_key_exists('business_type_restricted', $validated)
+            ? $request->boolean('business_type_restricted')
+            : (bool) $module->business_type_restricted;
+        $businessTypeIdsWereSubmitted = array_key_exists('business_type_ids_present', $validated)
+            || array_key_exists('business_type_ids', $validated);
+        $businessTypeIds = $businessTypeIdsWereSubmitted
+            ? collect($validated['business_type_ids'] ?? [])
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+            : $module->businessTypes()->pluck('business_types.id')
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
 
-        if ($module->is_core && (! $nextActive || $nextMode !== ModulePricingMode::IncludedOnly || $nextRestricted)) {
+        if ($module->is_core && ! $nextActive) {
+            throw ValidationException::withMessages([
+                'is_active' => __('Core modules cannot be disabled globally.'),
+            ]);
+        }
+
+        if ($module->is_core && ($nextMode !== ModulePricingMode::IncludedOnly || $nextRestricted)) {
             throw ValidationException::withMessages([
                 'pricing_mode' => __('Core modules must remain globally active, included in the base platform, and available to all business types.'),
             ]);

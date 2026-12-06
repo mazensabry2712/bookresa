@@ -210,6 +210,41 @@ test('business type restrictions cannot remove access from an active workspace',
     expect($module->fresh()->business_type_restricted)->toBeFalse();
 });
 
+test('empty business type selection clears prior catalog mappings', function (): void {
+    $admin = globalModuleCatalogAdmin();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $clinic = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+
+    $module->businessTypes()->sync([$clinic->getKey()]);
+
+    $this->actingAs($admin)
+        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
+            'business_type_ids' => [],
+            'business_type_ids_present' => 1,
+        ]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    expect($module->fresh()->businessTypes()->count())->toBe(0);
+});
+
+test('inactive business types cannot be added to the module catalog', function (): void {
+    $admin = globalModuleCatalogAdmin();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inactiveType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $inactiveType->forceFill(['is_active' => false])->save();
+
+    $this->actingAs($admin)
+        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
+            'business_type_restricted' => 1,
+            'business_type_ids' => [$inactiveType->getKey()],
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('business_type_ids.0');
+
+    expect($module->fresh()->businessTypes()->count())->toBe(0);
+});
+
 test('platform admin can add a versioned module price using minor units', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();

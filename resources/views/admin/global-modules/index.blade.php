@@ -109,6 +109,7 @@
                                         <span class="mt-0.5 block text-xs leading-5 text-slate-500">{{ __('When enabled, only the selected business types can access this module.') }}</span>
                                     </span>
                                 </label>
+                                <input type="hidden" name="business_type_ids_present" value="1">
                                 <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                                     @foreach($businessTypes as $businessType)
                                         <label class="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
@@ -155,7 +156,7 @@
                                             <div class="flex items-start justify-between gap-3">
                                                 <div>
                                                     <p class="font-semibold tabular-nums">{{ $price->currency }} {{ number_format($price->amount_minor / 100, 2) }}</p>
-                                                    <p class="mt-0.5 text-xs text-slate-500">{{ str_replace('_', ' ', ucfirst($price->billing_period)) }}</p>
+                                                    <p class="mt-0.5 text-xs text-slate-500">{{ __(ucfirst(str_replace('_', ' ', $price->billing_period))) }}</p>
                                                 </div>
                                                 <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $price->isEffectiveAt() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : ($price->is_active ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-slate-100 text-slate-500 dark:bg-slate-800') }}">{{ $price->isEffectiveAt() ? __('Effective') : ($price->is_active ? __('Scheduled') : __('Inactive')) }}</span>
                                             </div>
@@ -192,7 +193,7 @@
                                     <span class="mb-1.5 block">{{ __('Billing period') }}</span>
                                     <select name="billing_period" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
                                         @foreach($billingPeriods as $period)
-                                            <option value="{{ $period->value }}">{{ str_replace('_', ' ', ucfirst($period->value)) }}</option>
+                                            <option value="{{ $period->value }}">{{ __(ucfirst(str_replace('_', ' ', $period->value))) }}</option>
                                         @endforeach
                                     </select>
                                 </label>
