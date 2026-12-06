@@ -15,6 +15,8 @@ use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\BusinessTypeSeeder;
+use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -24,8 +26,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->seed([
-        Database\Seeders\ModuleSeeder::class,
-        Database\Seeders\BusinessTypeSeeder::class,
+        ModuleSeeder::class,
+        BusinessTypeSeeder::class,
     ]);
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-06 09:00:00', 'UTC'));
