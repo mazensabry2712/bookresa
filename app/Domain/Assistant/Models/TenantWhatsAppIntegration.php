@@ -25,6 +25,8 @@ class TenantWhatsAppIntegration extends Model
 {
     use BelongsToTenant;
 
+    protected $table = 'tenant_whatsapp_integrations';
+
     protected $fillable = [
         'tenant_id',
         'waba_id',
