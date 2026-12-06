@@ -7,6 +7,20 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string $waba_id
+ * @property string $phone_number_id
+ * @property string|null $display_phone_number
+ * @property string|null $verified_name
+ * @property string|null $access_token
+ * @property bool $is_enabled
+ * @property string|null $service_message_period
+ * @property int $service_messages_reserved
+ * @property \\Carbon\\CarbonImmutable|null $last_webhook_received_at
+ * @property \\Carbon\\CarbonImmutable|null $connected_at
+ */
 class TenantWhatsAppIntegration extends Model
 {
     use BelongsToTenant;
