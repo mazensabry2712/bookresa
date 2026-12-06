@@ -196,15 +196,17 @@ function fakeWebhookOrderReconciliation(Payment $payment, array $transactions): 
         $sequence->push(webhookOrderResponse($payment, $transaction, $totalRefundedAmount));
     }
 
+    $sessionId = (string) $payment->provider_reference;
+
     Http::fake([
-        'https://test-api.kashier.io/v3/payment/sessions/KASHIER-SESSION-001/payment' => Http::response([
+        'https://test-api.kashier.io/v3/payment/sessions/'.rawurlencode($sessionId).'/payment' => Http::response([
             'data' => [
-                'sessionId' => 'KASHIER-SESSION-001',
+                'sessionId' => $sessionId,
                 'status' => 'PENDING',
                 'merchantId' => 'MID-WEBHOOK',
                 'merchantOrderId' => $payment->reference,
-                'amount' => '250.00',
-                'currency' => 'EGP',
+                'amount' => number_format($payment->amount_minor / 100, 2, '.', ''),
+                'currency' => $payment->currency,
                 'orderId' => 'KASHIER-ORDER-001',
             ],
         ]),
