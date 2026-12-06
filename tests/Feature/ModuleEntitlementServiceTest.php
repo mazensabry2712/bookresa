@@ -196,3 +196,76 @@ test('administrative grant can enable a paid module and can be revoked', functio
         ->and($revoked->revoked_by_user_id)->toBe($owner->id)
         ->and($service->allows($tenant, $module))->toBeFalse();
 });
+
+
+test('scheduled expiry command marks only due active entitlements as expired and is idempotent', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Expiry Lifecycle Workspace');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $currentTenant = app(CurrentTenant::class);
+
+    $entitlements = $currentTenant->run($tenant, function () use ($tenant, $module): array {
+        $expired = TenantModuleEntitlement::query()->create([
+            'tenant_id' => $tenant->id,
+            'module_id' => $module->id,
+            'source' => ModuleEntitlementSource::AdminGrant,
+            'status' => ModuleEntitlementStatus::Active,
+            'starts_at' => now()->subDays(10),
+            'ends_at' => now()->subMinute(),
+            'reference' => 'admin-grant:expiry-test-due',
+            'reason' => 'Temporary grant for expiry test.',
+        ]);
+
+        $future = TenantModuleEntitlement::query()->create([
+            'tenant_id' => $tenant->id,
+            'module_id' => $module->id,
+            'source' => ModuleEntitlementSource::FreeCatalog,
+            'status' => ModuleEntitlementStatus::Active,
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addDay(),
+            'reference' => 'free-catalog:expiry-test-future',
+        ]);
+
+        $permanent = TenantModuleEntitlement::query()->create([
+            'tenant_id' => $tenant->id,
+            'module_id' => $module->id,
+            'source' => ModuleEntitlementSource::PaidAddon,
+            'status' => ModuleEntitlementStatus::Active,
+            'starts_at' => now()->subMinute(),
+            'reference' => 'paid-addon:expiry-test-permanent',
+        ]);
+
+        $revoked = TenantModuleEntitlement::query()->create([
+            'tenant_id' => $tenant->id,
+            'module_id' => $module->id,
+            'source' => ModuleEntitlementSource::AdminGrant,
+            'status' => ModuleEntitlementStatus::Revoked,
+            'starts_at' => now()->subDays(5),
+            'ends_at' => now()->subDay(),
+            'revoked_at' => now()->subDays(2),
+            'reference' => 'admin-grant:expiry-test-revoked',
+            'reason' => 'Already revoked.',
+        ]);
+
+        return [$expired->id, $future->id, $permanent->id, $revoked->id];
+    });
+
+    $this->artisan('modules:expire-entitlements')
+        ->expectsOutput('Expired 1 module entitlement(s); 0 workspace error(s).')
+        ->assertSuccessful();
+
+    $expired = TenantModuleEntitlement::withoutGlobalScopes()->findOrFail($entitlements[0]);
+    $future = TenantModuleEntitlement::withoutGlobalScopes()->findOrFail($entitlements[1]);
+    $permanent = TenantModuleEntitlement::withoutGlobalScopes()->findOrFail($entitlements[2]);
+    $revoked = TenantModuleEntitlement::withoutGlobalScopes()->findOrFail($entitlements[3]);
+
+    expect($expired->status)->toBe(ModuleEntitlementStatus::Expired)
+        ->and(data_get($expired->metadata, 'expired_at'))->not->toBeNull()
+        ->and(data_get($expired->metadata, 'expiration_reason'))->toBe('The entitlement access window ended.')
+        ->and($future->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and($permanent->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and($revoked->status)->toBe(ModuleEntitlementStatus::Revoked);
+
+    $this->artisan('modules:expire-entitlements')
+        ->expectsOutput('Expired 0 module entitlement(s); 0 workspace error(s).')
+        ->assertSuccessful();
+});

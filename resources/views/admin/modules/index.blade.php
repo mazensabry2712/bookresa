@@ -172,6 +172,10 @@
                     @foreach ($adminGrantHistory as $grant)
                         @php
                             $grantIsRevoked = $grant->status === \App\Domain\Module\Enums\ModuleEntitlementStatus::Revoked || $grant->revoked_at !== null;
+                            $grantIsExpired = $grant->status === \App\Domain\Module\Enums\ModuleEntitlementStatus::Expired
+                                || ($grant->ends_at !== null && $grant->ends_at->lessThanOrEqualTo(now()));
+                            $grantIsScheduled = $grant->status === \App\Domain\Module\Enums\ModuleEntitlementStatus::Pending
+                                || ($grant->starts_at !== null && $grant->starts_at->isFuture());
                             $grantIsEffective = $grant->isUsableAt();
                         @endphp
                         <article class="grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)]">
@@ -180,10 +184,14 @@
                                     <h4 class="font-bold text-slate-950 dark:text-white">{{ data_get($grant->module?->name, app()->getLocale()) ?? data_get($grant->module?->name, 'en') ?? __('app.platform_module_ui.unknown_module') }}</h4>
                                     @if ($grantIsRevoked)
                                         <span class="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{{ __('app.platform_module_ui.revoked') }}</span>
+                                    @elseif ($grantIsExpired)
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ __('app.platform_module_ui.expired') }}</span>
                                     @elseif ($grantIsEffective)
                                         <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ __('app.platform_module_ui.effective') }}</span>
+                                    @elseif ($grantIsScheduled)
+                                        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ __('app.platform_module_ui.scheduled') }}</span>
                                     @else
-                                        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ __('app.platform_module_ui.scheduled_or_expired') }}</span>
+                                        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">{{ __('app.platform_module_ui.suspended') }}</span>
                                     @endif
                                 </div>
                                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $grant->module?->key }} · {{ __('app.platform_module_ui.reference') }}: <span class="font-mono">{{ $grant->reference }}</span></p>
@@ -201,7 +209,7 @@
                                     <p class="mt-2 text-xs text-rose-700 dark:text-rose-300">{{ __('app.platform_module_ui.revocation_reason') }}: {{ data_get($grant->metadata, 'revocation_reason') }}</p>
                                 @endif
                             </div>
-                            @if (!$grantIsRevoked)
+                            @if (!$grantIsRevoked && !$grantIsExpired)
                                 <form method="POST" action="{{ route('admin.businesses.modules.grants.destroy', ['tenant' => $tenant, 'entitlement' => $grant->id]) }}" class="rounded-xl border border-rose-100 bg-rose-50/60 p-3 dark:border-rose-900/40 dark:bg-rose-950/20" onsubmit="return confirm(@js(__('app.platform_module_ui.confirm_revoke')))">
                                     @csrf
                                     @method('DELETE')

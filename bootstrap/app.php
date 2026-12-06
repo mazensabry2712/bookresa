@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ExpireModuleEntitlementsCommand;
 use App\Console\Commands\ExpirePendingBookingPaymentsCommand;
 use App\Console\Commands\ExpireSubscriptionsCommand;
 use App\Console\Commands\GenerateUsagePeriodsCommand;
@@ -29,6 +30,7 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
+        ExpireModuleEntitlementsCommand::class,
         ExpireSubscriptionsCommand::class,
         ExpirePendingBookingPaymentsCommand::class,
         GenerateUsagePeriodsCommand::class,
@@ -38,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
         SendBillingNotifications::class,
     ])
     ->withSchedule(function (Schedule $schedule): void {
+        $schedule->command('modules:expire-entitlements')
+            ->hourly()
+            ->withoutOverlapping();
+
         $schedule->command('subscriptions:expire')
             ->hourly()
             ->withoutOverlapping();

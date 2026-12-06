@@ -161,7 +161,7 @@ final class ModuleEntitlementService
                         ]);
                     }
 
-                    $this->enableTenantModule($tenant, $module);
+                    $this->enableTenantModule($tenant, $lockedModule);
 
                     return $entitlement;
                 });
@@ -203,8 +203,6 @@ final class ModuleEntitlementService
                     ]);
                 }
 
-                $this->assertGrantable($tenant, $module);
-
                 return DB::transaction(function () use (
                     $tenant,
                     $module,
@@ -213,9 +211,32 @@ final class ModuleEntitlementService
                     $startsAt,
                     $endsAt,
                 ): TenantModuleEntitlement {
+                    $lockedModule = Module::query()
+                        ->whereKey($module->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $this->assertGrantable($tenant, $lockedModule);
+
+                    $existingGrant = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('source', ModuleEntitlementSource::AdminGrant->value)
+                        ->where('status', ModuleEntitlementStatus::Active->value)
+                        ->whereNull('revoked_at')
+                        ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($existingGrant !== null) {
+                        throw ValidationException::withMessages([
+                            'module' => 'This workspace already has a current administrative grant for the module.',
+                        ]);
+                    }
+
                     $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
                         'tenant_id' => $tenant->getKey(),
-                        'module_id' => $module->getKey(),
+                        'module_id' => $lockedModule->getKey(),
                         'source' => ModuleEntitlementSource::AdminGrant,
                         'status' => ModuleEntitlementStatus::Active,
                         'starts_at' => $startsAt,
