@@ -290,8 +290,8 @@ test('platform admin bypasses subscription usability gate', function (): void {
         ->assertOk();
 });
 
-test('owner can activate the free trial after onboarding and regain core module access', function (): void {
-    [$owner, $tenant] = moduleWorkspace('End-to-End Trial Activation');
+test('core modules remain available after onboarding without a package subscription', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Core Modules Without Package');
 
     $settings = $tenant->settings ?? [];
     data_set($settings, 'onboarding.completed', true);
@@ -300,45 +300,7 @@ test('owner can activate the free trial after onboarding and regain core module 
         $tenant->forceFill(['settings' => $settings])->save();
     });
 
-    $plan = Plan::query()->create([
-        'name' => ['en' => 'Free Trial', 'ar' => 'التجربة المجانية'],
-        'description' => ['en' => '14-day trial', 'ar' => 'تجربة لمدة 14 يومًا'],
-        'price_minor' => 0,
-        'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
-        'included_customer_limit' => 100,
-        'additional_customer_price_minor' => 0,
-        'trial_days' => 14,
-        'is_active' => true,
-    ]);
-
-    app(PlanCatalog::class)->forget();
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get(route('calendar.index', ['tenant' => $tenant->slug]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
-        ->assertOk()
-        ->assertSee('Free Trial')
-        ->assertSee(__('app.billing_ui.period_monthly'))
-        ->assertSee('14');
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $plan]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
-
-    $subscription = Subscription::withoutGlobalScopes()
-        ->where('tenant_id', $tenant->id)
-        ->firstOrFail();
-
-    expect($subscription->status)->toBe(SubscriptionStatus::Trial)
-        ->and($subscription->isUsable())->toBeTrue()
-        ->and($subscription->end_at->greaterThan(CarbonImmutable::now()->addDays(13)))->toBeTrue();
+    expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->exists())->toBeFalse();
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
@@ -356,53 +318,28 @@ test('owner can activate the free trial after onboarding and regain core module 
         ->assertOk();
 });
 
-test('completed workspace sends an authorized owner to billing when subscription is missing', function (): void {
-    [$owner, $tenant] = moduleWorkspace('Subscription Gate');
+test('completed workspace does not need a legacy subscription to access core features', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Core Access Without Legacy Subscription');
 
     $settings = $tenant->settings ?? [];
     data_set($settings, 'onboarding.completed', true);
     app(CurrentTenant::class)->run($tenant, function () use ($tenant, $settings): void {
         $tenant->forceFill(['settings' => $settings])->save();
     });
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->get(route('services.index', ['tenant' => $tenant->slug]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
-
-    $plan = Plan::query()->create([
-        'name' => ['en' => 'Core Plan'],
-        'description' => ['en' => 'Core plan'],
-        'price_minor' => 10000,
-        'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
-        'included_customer_limit' => 10,
-        'additional_customer_price_minor' => 1000,
-        'trial_days' => 0,
-        'is_active' => true,
-    ]);
-
-    app(CurrentTenant::class)->set($tenant);
-
-    $subscription = app(CreateSubscription::class)->handle(
-        $plan,
-        CarbonImmutable::now(),
-    );
-
-    $subscription->forceFill([
-        'payment_status' => PaymentStatus::Paid,
-        'end_at' => CarbonImmutable::now()->addMonth(),
-        'pricing_snapshot' => ['modules' => []],
-    ])->save();
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('services.index', ['tenant' => $tenant->slug]))
         ->assertOk();
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('calendar.index', ['tenant' => $tenant->slug]))
+        ->assertOk();
 });
 
-test('expired subscription blocks core operations after onboarding completion', function (): void {
-    [$owner, $tenant] = moduleWorkspace('Expired Subscription');
+test('expired legacy subscription does not block core workspace operations', function (): void {
+    [$owner, $tenant] = moduleWorkspace('Expired Legacy Subscription');
 
     $settings = $tenant->settings ?? [];
     data_set($settings, 'onboarding.completed', true);
@@ -411,8 +348,8 @@ test('expired subscription blocks core operations after onboarding completion', 
     });
 
     $plan = Plan::query()->create([
-        'name' => ['en' => 'Expired Plan'],
-        'description' => ['en' => 'Expired plan'],
+        'name' => ['en' => 'Expired Legacy Plan'],
+        'description' => ['en' => 'Historical subscription record'],
         'price_minor' => 10000,
         'currency' => 'EGP',
         'billing_period' => PlanBillingPeriod::Monthly,
@@ -439,7 +376,7 @@ test('expired subscription blocks core operations after onboarding completion', 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('services.index', ['tenant' => $tenant->slug]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]));
+        ->assertOk();
 });
 
 test('inactive global module blocks tenant access even when tenant module is enabled', function (): void {
