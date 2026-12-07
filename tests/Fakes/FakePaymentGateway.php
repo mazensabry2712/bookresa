@@ -7,14 +7,28 @@ use App\Domain\Payment\Data\PaymentGatewayResult;
 use App\Domain\Payment\Data\PaymentRequest;
 use App\Domain\Payment\Enums\PaymentStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class FakePaymentGateway implements PaymentGateway
 {
     public int $createCalls = 0;
 
+    public ?int $transactionLevelOnCreate = null;
+
+    public ?Throwable $createException = null;
+
     public function createPayment(PaymentRequest $request): PaymentGatewayResult
     {
         $this->createCalls++;
+        $this->transactionLevelOnCreate = DB::transactionLevel();
+
+        if ($this->createException !== null) {
+            $exception = $this->createException;
+            $this->createException = null;
+
+            throw $exception;
+        }
 
         return new PaymentGatewayResult(
             status: PaymentStatus::Processing,
