@@ -72,7 +72,7 @@ test('selecting a paid feature during trial creates temporary access and capture
     $price = workspaceFeatureSelectionTestPrice($module, 25000);
     $trialEndsAt = CarbonImmutable::now('UTC')->addDays(10);
 
-    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
         'tenant_id' => $tenant->getKey(),
         'currency' => 'EGP',
         'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
@@ -81,7 +81,7 @@ test('selecting a paid feature during trial creates temporary access and capture
         'current_period_start' => CarbonImmutable::now('UTC')->subDays(4),
         'current_period_end' => $trialEndsAt,
         'next_invoice_at' => $trialEndsAt,
-    ]);
+    ]));
 
     $selection = app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
         $tenant,
@@ -113,7 +113,7 @@ test('reselecting the same active feature is idempotent and does not create anot
     $price = workspaceFeatureSelectionTestPrice($module);
     $trialEndsAt = CarbonImmutable::now('UTC')->addDays(5);
 
-    WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+    app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
         'tenant_id' => $tenant->getKey(),
         'currency' => 'EGP',
         'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
@@ -122,7 +122,7 @@ test('reselecting the same active feature is idempotent and does not create anot
         'current_period_start' => now(),
         'current_period_end' => $trialEndsAt,
         'next_invoice_at' => $trialEndsAt,
-    ]);
+    ]));
 
     $currentTenant = app(CurrentTenant::class);
     $service = app(WorkspaceFeatureSelectionService::class);
