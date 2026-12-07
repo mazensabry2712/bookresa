@@ -71,7 +71,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 ->firstOrFail();
 
             if ($status === PaymentStatus::Paid) {
-                $this->fulfillPaidInvoice($invoice, $account, $payment);
+                $this->fulfillPaidInvoice($invoice, $account, $payment, $tenant);
 
                 return;
             }
@@ -92,6 +92,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         WorkspaceFeatureInvoice $invoice,
         WorkspaceFeatureBillingAccount $account,
         Payment $payment,
+        Tenant $tenant,
     ): void {
         $paidPaymentId = (int) data_get($invoice->metadata, 'paid_payment_id', 0);
 
