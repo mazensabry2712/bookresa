@@ -23,7 +23,7 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - Pricing-mode and business-type restriction columns, module price records, module/business-type mappings and tenant entitlement records are implemented.
 - `ModuleEntitlementService` evaluates access, activates free-catalog entitlements, and grants/revokes administrative access.
 - Migration `2026_12_06_212442_create_modular_entitlement_tables` was applied to production in batch 12. The three new tables and two module columns were verified, maintenance mode was cleared, and the website returned HTTP 200.
-- The deployed application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3cc`.
+- The deployed application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
 **Super Admin catalog implementation on GitHub**
 - The global module catalog at `/admin/modules` edits localized module names/descriptions, global availability, pricing mode, business-type restriction and supported business-type mappings.
@@ -353,7 +353,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 ## 14. Source references
 
 - Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47725519952 passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` with 674 passed, 1 skipped, 3,826 assertions).
-- Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3cc`.
+- Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
 - Access and writes: `ModuleEntitlementService.php`, `TenantModuleAccess.php`.
