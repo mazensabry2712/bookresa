@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use LogicException;
 
 uses(RefreshDatabase::class);
@@ -96,7 +97,7 @@ function workspaceInvoiceGenerationSelection(
         'billing_account_id' => $account->getKey(),
         'module_id' => $module->getKey(),
         'module_price_id' => $price->getKey(),
-        'reference' => 'WFS-'.strtoupper(str()->random(12)),
+        'reference' => 'WFS-'.Str::upper(Str::random(12)),
         'status' => $status,
         'amount_minor' => $amountMinor,
         'currency' => 'EGP',
@@ -228,9 +229,10 @@ test('invoice generation excludes cancelled feature selections', function (): vo
 test('invoice generation refuses mixed billing periods instead of partially billing a workspace', function (): void {
     [$tenant] = workspaceInvoiceGenerationTenant('Invoice Generation Period Guard');
     [$account, $dueAt] = workspaceInvoiceGenerationAccount($tenant);
-    $selection = workspaceInvoiceGenerationSelection($tenant, $account, 'inventory', 25000, $dueAt);
+    workspaceInvoiceGenerationSelection($tenant, $account, 'inventory', 25000, $dueAt);
+    $second = workspaceInvoiceGenerationSelection($tenant, $account, 'branches', 15000, $dueAt);
 
-    $selection->forceFill(['billing_period' => 'yearly'])->save();
+    $second->forceFill(['billing_period' => 'yearly'])->save();
 
     expect(fn () => app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC')))
         ->toThrow(LogicException::class);
