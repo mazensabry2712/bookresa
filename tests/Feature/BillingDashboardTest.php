@@ -98,7 +98,7 @@ test('owner can see live customer usage without an inactive surcharge', function
     expect($subscription->fresh()->isUsable())->toBeFalse();
 });
 
-test('expired free trial shows eligible plans and excludes repeat trials', function (): void {
+test('expired legacy trial remains visible as history without offering a replacement plan', function (): void {
     $tenant = billingDashboardTenant('expired-trial-options');
     $user = billingDashboardUser($tenant, 'expired-trial@example.com');
 
@@ -126,56 +126,63 @@ test('expired free trial shows eligible plans and excludes repeat trials', funct
 
     app(PlanCatalog::class)->forget();
 
-    $response = $this->actingAs($user)
+    $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee(__('app.billing_ui.trial_expired_title'))
-        ->assertSee('Business');
-
-    expect($response->getContent())
-        ->not->toContain('14 trial days')
-        ->not->toContain('<form method="POST" action="'.route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]).'"');
+        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee('Free Trial')
+        ->assertSee(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertDontSee('Business')
+        ->assertDontSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $paidPlan]));
 });
 
-test('owner can schedule a plan change and clear it', function (): void {
+test('legacy subscription plan changes redirect to feature billing without mutating history', function (): void {
     $tenant = billingDashboardTenant('plan-change-dashboard');
     $user = billingDashboardUser($tenant, 'change@example.com');
     $current = billingDashboardPlan();
     $next = billingDashboardPlan(['name' => ['en' => 'Business', 'ar' => 'أعمال'], 'price_minor' => 39900]);
     $subscription = app(CreateSubscription::class)->handle($current, CarbonImmutable::parse('2026-10-01', 'UTC'));
 
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
+
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscription.plan', ['tenant' => $tenant->slug, 'subscription' => $subscription]), ['plan_id' => $next->id])
-        ->assertSessionHas('status');
+        ->assertRedirect($featuresUrl)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    expect($subscription->fresh()->next_plan_id)->toBe($next->id);
+    expect($subscription->fresh()->next_plan_id)->toBeNull();
 
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscription.plan.clear', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
-        ->assertSessionHas('status');
+        ->assertRedirect($featuresUrl);
 
     expect($subscription->fresh()->next_plan_id)->toBeNull();
 });
 
-test('owner can schedule cancellation and reactivate it', function (): void {
+test('legacy subscription cancellation controls redirect to feature billing without mutating history', function (): void {
     $tenant = billingDashboardTenant('cancel-dashboard');
     $user = billingDashboardUser($tenant, 'cancel@example.com');
     $subscription = app(CreateSubscription::class)->handle(billingDashboardPlan(), CarbonImmutable::parse('2026-10-01', 'UTC'));
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
 
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee('data-confirm="'.e(__('app.billing_ui.cancel_confirm')).'"', false)
-        ->assertDontSee('onsubmit=', false);
+        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee('Starter')
+        ->assertDontSee(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
+        ->assertDontSee(route('billing.subscription.reactivate', ['tenant' => $tenant->slug, 'subscription' => $subscription]));
 
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
-        ->post(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))->assertSessionHas('status');
+        ->post(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
+        ->assertRedirect($featuresUrl);
 
-    expect($subscription->fresh()->cancelled_at)->not->toBeNull();
+    expect($subscription->fresh()->cancelled_at)->toBeNull();
 
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
-        ->post(route('billing.subscription.reactivate', ['tenant' => $tenant->slug, 'subscription' => $subscription]))->assertSessionHas('status');
+        ->post(route('billing.subscription.reactivate', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
+        ->assertRedirect($featuresUrl);
 
     expect($subscription->fresh()->cancelled_at)->toBeNull();
 });
@@ -296,12 +303,12 @@ test('subscription overview shows payment amounts methods and all payment states
         ->assertSee('bg-gradient-to-br');
 });
 
-test('billing viewers without subscription management cannot see or submit mutation actions', function (): void {
+test('billing viewers can read legacy history but cannot access legacy mutation endpoints', function (): void {
     $tenant = billingDashboardTenant('billing-view-only');
     $user = billingDashboardUser($tenant, 'billing-view-only@example.com');
     $subscription = app(CreateSubscription::class)->handle(
         billingDashboardPlan(),
-        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        CarbonImmutable::parse('2026-12-01', 'UTC'),
     );
 
     $role = $user->roles()->firstOrFail();
@@ -311,8 +318,8 @@ test('billing viewers without subscription management cannot see or submit mutat
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee(__('app.billing_ui.read_only_notice'))
-        ->assertSee(__('app.billing_ui.manage_permission_required'))
+        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee('Starter')
         ->assertDontSee(route('billing.subscription.cancel', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
         ->assertDontSee(route('billing.subscription.plan', ['tenant' => $tenant->slug, 'subscription' => $subscription]));
 
@@ -323,14 +330,11 @@ test('billing viewers without subscription management cannot see or submit mutat
     expect($subscription->fresh()->cancelled_at)->toBeNull();
 });
 
-test('new workspace plan cards show descriptions billing periods and included limits', function (): void {
+test('customer-facing billing history does not expose package sales cards', function (): void {
     $tenant = billingDashboardTenant('plan-card-details');
-    $tenant->forceFill([
-        'settings' => ['onboarding' => ['completed' => true]],
-    ])->save();
-
     $user = billingDashboardUser($tenant, 'plan-card-details@example.com');
-    $plan = billingDashboardPlan([
+
+    billingDashboardPlan([
         'name' => ['en' => 'Business Plus', 'ar' => 'الأعمال بلس'],
         'description' => [
             'en' => 'A complete plan for growing workspaces.',
@@ -342,9 +346,12 @@ test('new workspace plan cards show descriptions billing periods and included li
     $this->actingAs($user)->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee('Business Plus')
-        ->assertSee('A complete plan for growing workspaces.')
-        ->assertSeeText('25 customers included')
-        ->assertSee('per month')
-        ->assertSee(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $plan]));
+        ->assertSee(__('app.billing_ui.legacy_history_title'))
+        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertDontSee('Business Plus')
+        ->assertDontSee('A complete plan for growing workspaces.')
+        ->assertDontSee(__('app.billing_ui.select_plan'));
+});
+
 });
