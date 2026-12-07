@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
+use App\Domain\Tenant\Models\Tenant;
+use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Collection;
+
+final class GenerateWorkspaceFeatureInvoicesCommand extends Command
+{
+    protected $signature = 'bookresa:generate-workspace-feature-invoices';
+
+    protected $description = 'Issue due consolidated invoices for selected workspace features.';
+
+    public function handle(GenerateWorkspaceFeatureInvoice $invoices): int
+    {
+        $issued = 0;
+        $existing = 0;
+        $skipped = 0;
+
+        WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+            ->whereIn('status', [
+                WorkspaceFeatureBillingAccountStatus::Trialing->value,
+                WorkspaceFeatureBillingAccountStatus::Active->value,
+                WorkspaceFeatureBillingAccountStatus::PastDue->value,
+            ])
+            ->whereNotNull('next_invoice_at')
+            ->where('next_invoice_at', '<=', now())
+            ->orderBy('id')
+            ->chunkById(100, function (Collection $accounts) use ($invoices, &$issued, &$existing, &$skipped): void {
+                /** @var Collection<int, WorkspaceFeatureBillingAccount> $accounts */
+                foreach ($accounts as $account) {
+                    $invoice = $invoices->handle($account);
+
+                    if ($invoice === null) {
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    if ($invoice->wasRecentlyCreated) {
+                        $issued++;
+                    } else {
+                        $existing++;
+                    }
+                }
+            });
+
+        $this->info("Issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s).");
+
+        return self::SUCCESS;
+    }
+}
