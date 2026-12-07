@@ -7,6 +7,18 @@
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
+## Latest production verification checkpoint — 2026-12-07
+
+This section supersedes the older modular release-gate statements later in this document wherever they conflict with the evidence below.
+
+- **Production checkout:** `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`, detached HEAD, clean working tree, matching `origin/main`. The deployed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the deployed head is a documentation-only descendant.
+- **Runtime:** Laravel `13.32.0`, PHP `8.4.28`, production environment, Debug OFF, maintenance mode OFF, URL `bookresa.com`.
+- **Database:** entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` Ran in batch 12. Purchase migration `2026_12_07_000001_create_module_purchases_table` Ran in batch 13. The `module_purchases` table and all 18 columns were verified.
+- **Pre-migration backup:** `~/backups/bookresa-pre-module-purchases-20261207T012354Z.sql.gz`, 82 KB, outside `public_html`; 74 table definitions and 40 INSERT statements; gzip integrity, dump completion marker and SHA-256 verification passed. A restore drill remains outstanding.
+- **Routes:** 12 routes were returned by `route:list --path=modules`. The Workspace purchase route has `auth`, `verified`, `tenant`, `demo.readonly`, `permission:subscription.manage` and `throttle:5,1`; admin catalog routes have `platform` middleware.
+- **Scheduler:** Laravel lists `modules:expire-entitlements` hourly. Manual `schedule:run` invocation succeeded but found no due command at that moment. No matching user-crontab entry was found; hPanel Cron Jobs have not been inspected. Automatic scheduler execution is **unverified**.
+- **Commercial boundary:** no real Kashier sandbox end-to-end transaction/refund has been verified. Actual production module modes, price rows and business-type mapping policy have not been audited/approved. Do not announce or enable live add-on sales until sandbox, pricing, refund/chargeback and commercial release gates pass.
+
 ## Latest verified CI gate
 
 GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) completed successfully on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` on 2026-12-07:
