@@ -24,7 +24,6 @@ use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ModuleSeeder;
-use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -637,8 +636,6 @@ test('Kashier webhook order ID must match the verified payment session', functio
 });
 
 test('signed Kashier webhook fulfills a centralized paid module purchase once after order reconciliation', function (): void {
-    $this->seed(ModuleSeeder::class);
-
     $tenant = webhookTenant('webhook-module-addon');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $module->forceFill([
