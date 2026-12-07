@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Payment;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Booking\Models\Booking;
@@ -31,6 +33,7 @@ final class KashierReturnController
         SyncBookingPaymentStatus $bookingPaymentSync,
         SyncSubscriptionPaymentStatus $subscriptionPaymentSync,
         SyncModulePurchasePaymentStatus $modulePurchasePaymentSync,
+        SyncWorkspaceFeatureInvoicePaymentStatus $workspaceFeatureInvoicePaymentSync,
         PlatformSettings $platformSettings,
     ): RedirectResponse|JsonResponse {
         $query = $request->all();
@@ -76,7 +79,7 @@ final class KashierReturnController
             return response()->json(['message' => 'Payment tenant was not found.'], 404);
         }
 
-        return $currentTenant->run($tenant, function () use ($payment, $gateway, $payments, $bookingPaymentSync, $subscriptionPaymentSync, $modulePurchasePaymentSync, $tenant, $kashierConfig): RedirectResponse {
+        return $currentTenant->run($tenant, function () use ($payment, $gateway, $payments, $bookingPaymentSync, $subscriptionPaymentSync, $modulePurchasePaymentSync, $workspaceFeatureInvoicePaymentSync, $tenant, $kashierConfig): RedirectResponse {
             $notice = 'Payment is being verified.';
 
             if ($payment->provider_reference !== null) {
@@ -118,6 +121,7 @@ final class KashierReturnController
                         $bookingPaymentSync->handle($updated, $updated->status);
                         $subscriptionPaymentSync->handle($updated, $updated->status);
                         $modulePurchasePaymentSync->handle($updated, $updated->status);
+                        $workspaceFeatureInvoicePaymentSync->handle($updated, $updated->status);
 
                         $notice = match ($updated->status->value) {
                             'paid' => 'Payment completed successfully.',
@@ -129,6 +133,12 @@ final class KashierReturnController
             }
 
             $payable = $payment->payable;
+
+            if ($payable instanceof WorkspaceFeatureInvoice) {
+                return redirect()
+                    ->route('business.modules.index', ['tenant' => $tenant->slug])
+                    ->with('payment_notice', $notice);
+            }
 
             if ($payable instanceof ModulePurchase) {
                 return redirect()
