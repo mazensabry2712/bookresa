@@ -4,6 +4,7 @@ namespace App\Domain\Module\Services;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\StopWorkspaceFeatureRenewalForAdminGrant;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -23,6 +24,7 @@ final class ModuleEntitlementService
 {
     public function __construct(
         private readonly CurrentTenant $currentTenant,
+        private readonly StopWorkspaceFeatureRenewalForAdminGrant $stopWorkspaceFeatureRenewal,
     ) {
     }
 
@@ -457,6 +459,13 @@ final class ModuleEntitlementService
                         'created_by_user_id' => $actor->getKey(),
                         'reason' => $reason,
                     ]);
+
+                    $this->stopWorkspaceFeatureRenewal->handle(
+                        $tenant,
+                        $lockedModule,
+                        $entitlement,
+                        $actor,
+                    );
 
                     $this->enableTenantModule($tenant, $lockedModule);
 
