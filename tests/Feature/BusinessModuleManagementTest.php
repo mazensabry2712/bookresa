@@ -12,10 +12,12 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -112,6 +114,44 @@ test('workspace modules page explains the individual feature catalog when no opt
         ->assertDontSee(__('app.module_ui.no_subscription'))
         ->assertDontSee(__('app.module_ui.not_in_plan'))
         ->assertDontSee('data-bookresa-modules-form', false);
+});
+
+test('legacy standalone module purchase route redirects without creating a separate purchase or payment', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Legacy Module Purchase Guard');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $price = ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
+        'amount_minor' => 25000,
+        'is_active' => true,
+        'starts_at' => now()->subDay(),
+    ]);
+
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->from($featuresUrl)
+        ->post(route('business.modules.purchases.store', [
+            'tenant' => $tenant->slug,
+            'module' => $inventory,
+        ]), [
+            'module_price_id' => $price->getKey(),
+        ])
+        ->assertRedirect($featuresUrl)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
+
+    expect(ModulePurchase::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->exists())->toBeFalse();
+    expect(Payment::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->exists())->toBeFalse();
 });
 
 test('legacy bulk module updates redirect without changing saved access records', function (): void {
