@@ -47,7 +47,7 @@ Subscription and customer-booking payment records are separate; a successful cus
 2. Create a Kashier hosted session and store its provider reference, checkout URL, and expiry.
 3. Redirect the browser to the hosted checkout.
 4. Validate the signed merchant-return parameters and perform server-side session verification. A browser redirect alone is not proof of payment. The server-verified session's merchant ID, merchant order reference, amount and currency must match the local payment before its state is applied. `AUTHORIZED` stays `Processing`; it is not treated as a captured/paid payment.
-5. Verify webhook signatures with the Payment API Key, validate the payment reference, merchant, amount, and currency, then update the payment and related booking/subscription. Map status by operation: a generic `SUCCESS` event is not enough to make an authorization, void or rejection a paid payment.
+5. Verify webhook signatures with the Payment API Key, validate the payment reference, merchant, amount and currency, then update the payment and its payable-specific state: booking, legacy subscription, historical ModulePurchase or current WorkspaceFeatureInvoice. Map status by operation: a generic `SUCCESS` event is not enough to make an authorization, void or rejection a paid payment.
 6. Use idempotency and transaction locking so repeated provider notifications do not apply the same payment/refund twice. The event operation is part of the idempotency key: distinct operations such as `pay` and `capture` must not suppress each other merely because transaction ID and status match.
 
 **Webhook acknowledgement contract:** return HTTP `200` for a newly processed delivery and HTTP `409` for an already-processed duplicate. Kashier treats other response codes, including `204`, as unacknowledged and may retry the event. The controller and feature tests now use this contract.
@@ -100,7 +100,33 @@ The 2026-10-20 audit text that originally described customer-profile ordinals an
 
 Cash bookings use a separate workspace cash ledger and do not create Kashier `Payment` records. Workspace users record each customer cash collection or refund as an immutable event; booking paid/partially-paid/refunded status is derived from the net amount collected. Cash commission is calculated only on cash actually retained by the workspace, using the immutable monthly booking allocation. Finance records receipt of that commission only after an external transfer has been completed and its reference is supplied. This remains a manual ledger, not an automated transfer. Cash receivables and remittances are kept separate from online payment commissions and workspace payouts.
 
-## Module add-on payments — implementation boundary
+## Workspace feature invoice payments — current source model
+
+New paid workspace features use `WorkspaceFeatureInvoice` as the polymorphic Payment payable. They do not create a separate one-time ModulePurchase.
+
+- `StartWorkspaceFeatureInvoicePayment` requires the current tenant to own the invoice, requires an Open invoice with a positive total, verifies the workspace business email and starts a hosted payment through the existing `PaymentService` and `PaymentGateway`.
+- Payment metadata carries `payment_context=workspace_feature_invoice`, invoice ID/reference/number, customer reference/email, centralized-payment flag and the signed merchant-return route.
+- Existing paid payments and unexpired pending/processing checkout sessions are reused. Provider initialization failure can retry the same local Payment/idempotency record.
+- The workspace owner explicitly starts checkout from an Open invoice. Invoice issuance is scheduled, but off-session automatic card charging is not implemented.
+- `HandleKashierWebhook` verifies the signed event and reconciles provider transaction, merchant, order reference, amount and currency before applying the result. It then invokes `SyncWorkspaceFeatureInvoicePaymentStatus`.
+- `KashierReturnController` verifies the signed return and performs server-side session verification; it invokes the same invoice synchronization service under the owning tenant context. A browser redirect/status alone never grants access.
+- Invoice synchronization locks the tenant, invoice, billing account and selections. It reconciles invoice total against immutable invoice lines and checks each feature/module/price snapshot before creating paid entitlements idempotently.
+- A full refund reverses entitlements linked to that invoice. Partial-refund/chargeback policy still requires separate commercial and accounting sign-off before live release.
+
+### Historical ModulePurchase payments — compatibility only
+
+The legacy `ModulePurchase` model/payable remains for records and checkout attempts initiated before the Feature Catalog change. New customer POST requests to the old standalone module-purchase route redirect to Features & Billing and create no new ModulePurchase or Payment. Existing signed Kashier webhook/return reconciliation still recognizes a legacy payable so an already-started payment can settle against its original record.
+
+### Payment context separation
+
+| Payable | Business purpose | Financial owner |
+|---|---|---|
+| `Booking` | Customer pays a business for a booking/service | Workspace booking/payment context |
+| `Subscription` | Historical subscription payment and onboarding-trial compatibility | BookResa platform |
+| `WorkspaceFeatureInvoice` | Workspace pays one consolidated invoice for selected paid features | BookResa platform |
+| `ModulePurchase` | Legacy standalone purchase created before route retirement | Historical BookResa platform payable |
+
+Do not combine workspace feature invoice revenue with customer booking payments, cash collection or booking commissions. See DOC/07, DOC/15, DOC/17 and DOC/23.
 
 The module entitlement schema stores `paid_addon` as a supported entitlement source and can store amount, currency, billing period, price snapshot and an external reference. This does **not** mean a module purchase is currently a Payment payable.
 

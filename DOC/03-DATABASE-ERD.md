@@ -92,14 +92,121 @@ Cash movement and cash commission remittance records are separate from online pa
 **Deployment status:** the schema and application code are committed on main. Do not assume these migrations have been applied to any production database without checking the deployed release and migration table. Review DOC/17 before production rollout.
 
 ## Billing
-### plans
-name, price_minor, currency, billing_period, included_customer_limit, additional_customer_price_minor, active.
 
-### subscriptions
-tenant_id, plan_id, start_at, end_at, status, pricing snapshot, payment metadata.
+### Legacy compatibility tables
 
-### usage_periods / usage_charges
-Measured unique-customer usage and immutable pricing inputs used to calculate the charge.
+#### `plans`
+name, price_minor, currency, billing_period, included_customer_limit, legacy additional_customer_price_minor, active. Plans remain for historical subscription snapshots and onboarding-trial compatibility; they are not the new customer-facing package purchase path.
+
+#### `subscriptions`
+tenant_id, plan_id, start_at, end_at, status, payment status, pricing snapshot and payment metadata. Existing records are retained for trial, history and legacy payment reconciliation.
+
+#### `usage_periods` / `usage_charges`
+Measured unique-customer usage and immutable historical pricing inputs. Unique-customer usage is separate from workspace feature invoices and monthly booking commissions.
+
+### Workspace Feature Billing — migration `2026_12_07_120000_create_workspace_feature_billing_tables`
+
+#### `workspace_feature_billing_accounts`
+One billing account per workspace.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| tenant_id | FK → tenants.id, unique; cascade delete |
+| currency | char(3), required |
+| status | varchar(24), default `trialing` |
+| trial_ends_at | nullable timestamp |
+| billing_anchor_at | nullable timestamp |
+| current_period_start / current_period_end | nullable timestamps |
+| next_invoice_at / last_invoice_at | nullable timestamps |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Index: `(status, next_invoice_at)` named `workspace_feature_accounts_due_idx`.
+
+#### `workspace_feature_selections`
+One row per feature selected by a workspace. The selection snapshots its price and controls future renewal.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| tenant_id | FK → tenants.id, cascade delete |
+| billing_account_id | FK → workspace_feature_billing_accounts.id, cascade delete |
+| module_id | FK → modules.id, restrict delete |
+| module_price_id | nullable FK → module_prices.id, set null on delete |
+| selected_by_user_id | nullable FK → users.id, set null on delete |
+| reference | varchar(64), unique |
+| status | varchar(32), default `pending_invoice` |
+| amount_minor | unsigned bigint |
+| currency | char(3) |
+| billing_period | varchar(16), default `monthly` |
+| price_snapshot | required JSON |
+| selected_at | timestamp, default current timestamp |
+| activated_at / current_period_start / current_period_end / next_invoice_at | nullable timestamps |
+| cancel_at_period_end | boolean, default false |
+| cancellation_requested_at / cancelled_at | nullable timestamps |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Indexes: `(tenant_id, module_id, status)` named `workspace_feature_selections_workspace_module_idx`; `(billing_account_id, status, next_invoice_at)` named `workspace_feature_selections_invoice_due_idx`.
+
+#### `workspace_feature_invoices`
+One immutable financial document per workspace billing account and billing period.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| tenant_id | FK → tenants.id, cascade delete |
+| billing_account_id | FK → workspace_feature_billing_accounts.id, restrict delete |
+| reference | varchar(64), unique |
+| invoice_number | varchar(48), unique |
+| idempotency_key | varchar(100), unique |
+| status | varchar(24), default `draft` |
+| currency | char(3) |
+| period_start / period_end | timestamps |
+| issued_at / due_at / paid_at / voided_at | nullable timestamps |
+| subtotal_minor / discount_minor / tax_minor / total_minor / refunded_minor | unsigned bigint, default zero |
+| pricing_snapshot / metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Unique period: `(billing_account_id, period_start, period_end)` named `workspace_feature_invoice_period_unique`. Due lookup index: `(tenant_id, status, due_at)` named `workspace_feature_invoices_workspace_due_idx`.
+
+#### `workspace_feature_invoice_lines`
+Immutable price/name/period snapshot for one selected feature on an invoice.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| tenant_id | FK → tenants.id, cascade delete |
+| invoice_id | FK → workspace_feature_invoices.id, cascade delete |
+| selection_id | FK → workspace_feature_selections.id, restrict delete |
+| module_id | nullable FK → modules.id, set null on delete |
+| module_key | varchar(120) |
+| module_name | required JSON |
+| description | nullable text |
+| quantity | unsigned smallint, default 1 |
+| unit_amount_minor / amount_minor | unsigned bigint |
+| currency | char(3) |
+| billing_period | varchar(16) |
+| period_start / period_end | timestamps |
+| price_snapshot | required JSON |
+| created_at / updated_at | timestamps |
+
+Unique line identity: `(invoice_id, selection_id)` named `workspace_feature_invoice_line_selection_unique`. Module lookup index: `(tenant_id, module_key)` named `workspace_feature_invoice_lines_module_idx`.
+
+#### Relationships and invariants
+
+- Tenant has one `featureBillingAccount`, many `featureSelections` and many `featureInvoices`.
+- WorkspaceFeatureBillingAccount belongs to Tenant and has many selections/invoices.
+- WorkspaceFeatureSelection belongs to a billing account, module, optional module price and selecting user; it has many invoice lines.
+- WorkspaceFeatureInvoice belongs to the billing account, has many invoice lines and has a polymorphic `payments()` relation.
+- WorkspaceFeatureInvoiceLine belongs to one invoice and one selection; its module relation may become null if a module row is later removed, while the stored module key/name and price snapshot remain.
+- The database enforces one billing account per tenant, unique selection references, unique invoice references/numbers/idempotency keys, one invoice per account/period and one invoice line per selection per invoice.
+- A live workspace billing account uses one currency and one billing period across due selections intended for one consolidated invoice. This cross-row invariant is validated in application services.
+- Invoice lines snapshot their historical price/name/period; later catalogue price changes do not rewrite an issued invoice.
+- Legacy Plan, Subscription and ModulePurchase tables remain; this migration does not drop or repurpose them.
+
+**Deployment status:** this migration and related application source are on GitHub main and CI-verified, but the migration has not been confirmed on production. Apply only after fresh backup, reviewed release diff and explicit release approval. See DOC/17.
 
 ## Notifications / audit
 Laravel notification records plus Spatie activity log storage.

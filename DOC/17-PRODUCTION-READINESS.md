@@ -1,7 +1,7 @@
 # BookResa — Production Readiness Runbook
 
 **Snapshot date:** 2026-12-07
-**Latest reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618`  
+**Latest reviewed application-code baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`  
 **Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
 **Production evidence last checked:** 2026-12-06
 
@@ -21,18 +21,18 @@ This section supersedes the older modular release-gate statements later in this 
 
 ## Latest verified CI gate
 
-GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) completed successfully on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` on 2026-12-07:
+GitHub Actions [run 47848151771](https://github.com/mazensabry2712/bookresa/actions/runs/47848151771) completed successfully on documentation commit `eab8ba82aec05733e30b3c17659adf04e1b2d656` on 2026-12-07. The application-code baseline tested is `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`:
 
-- **674 passed**
+- **702 passed**
 - **1 skipped**
-- **3,826 assertions**
+- **4,019 assertions**
 - PHPStan static analysis passed.
 - Full PHP syntax scan passed.
 - Changed-file Pint check passed.
 - npm audit passed with **0 vulnerabilities**.
 - Vite production build passed and the build artifact was uploaded.
 
-This CI run verifies the current catalog, grants, expiry lifecycle, paid module checkout and verified payment fulfillment in the source tree. It does not prove production deployment, real Kashier sandbox processing or authenticated production browser QA.
+This CI run verifies the current Feature Catalog, workspace selections, consolidated invoice/payment lifecycle, Admin Grant renewal override, Demo provisioning and legacy route retirement in the source tree. It does not prove production deployment, migration application, real Kashier sandbox processing, scheduler execution or authenticated production browser QA.
 
 **Source and production are intentionally separate:** reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest signed-return test verification is `7e078be18d2af73839d06125995572e49b1bc045`; GitHub `main` includes that test-verification commit plus subsequent documentation-only updates. The latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Paid checkout and its purchase migration are not live on `bookresa.com`.
 
@@ -101,6 +101,50 @@ Select cache/queue drivers only after confirming host support. Redis is recommen
 10. Do not run general seeders on production.
 
 A green CI run is necessary but does not replace this gate.
+
+
+## Current workspace Feature Billing release gate — 2026-12-07
+
+**Current GitHub main source:** application-code baseline `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`; latest documentation-only main commit `eab8ba82aec05733e30b3c17659adf04e1b2d656`. CI run [47848151771](https://github.com/mazensabry2712/bookresa/actions/runs/47848151771) passed with **702 passed, 1 skipped and 4,019 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build passed.
+
+**Production status:** the verified Hostinger application release remains `222762a002aa5902254d2c9a99eeb76b36a50f3c` (see the production checkpoint above). The current Feature Catalog and consolidated invoice application changes are not confirmed as deployed. Migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is a new pending production migration; do not run it until this release gate is reviewed and approved.
+
+### New schema and data impact
+
+The migration creates:
+- `workspace_feature_billing_accounts` — one billing account per tenant;
+- `workspace_feature_selections` — individual feature selections with immutable price snapshots and cancellation/renewal dates;
+- `workspace_feature_invoices` — one consolidated invoice per workspace billing account and cycle;
+- `workspace_feature_invoice_lines` — immutable per-feature lines on each invoice.
+
+It does not drop or destructively alter historical Plan, Subscription, ModulePurchase or Payment records. Those tables and payable contexts are intentionally retained. The old customer-facing plan mutation and standalone ModulePurchase checkout routes redirect to Features & Billing; signed returns/webhooks still synchronize payments already initiated against a legacy payable.
+
+### Mandatory pre-release steps
+
+1. Read-only inspect Hostinger checkout branch/HEAD/remotes/worktree. Preserve detached-HEAD and server-side changes; never reset or overwrite them.
+2. Create a fresh database backup outside the web root and verify SHA-256 plus gzip integrity. Record file size and checksum. Restore it to a separate staging database before closing the restore-drill gate.
+3. Review the exact diff and SQL for `2026_12_07_120000_create_workspace_feature_billing_tables.php`. Confirm only the expected feature-billing migration is pending; inspect foreign keys, indexes and unique keys.
+4. Confirm deployed application source includes the new models/services/controllers/commands before applying the migration. Do not expose Feature Billing routes against a database missing these tables.
+5. Deploy through the approved Hostinger release procedure, with an explicit maintenance-mode recovery step. Never use force reset or unreviewed branch switching.
+6. Run the migration only after backup and release approval. Confirm all four tables, expected indexes/unique keys and the migration batch with read-only SQL checks.
+7. Smoke-test Arabic and English Feature Catalog, free activation, paid selection, Admin Grant, Demo read-only behavior, invoice history and invoice checkout against test/sandbox credentials.
+8. Verify invoice settlement via both signed Kashier webhook and signed return, including merchant/order/amount/currency validation, duplicate notification, late settlement, decline and refund. A redirect alone must never activate a feature.
+9. Verify the Scheduler in `schedule:list` and confirm Hostinger/hPanel runs `php artisan schedule:run` every minute. The new commands are:
+   - `bookresa:generate-workspace-feature-invoices` — hourly at minute 25; also marks overdue feature invoices.
+   - `bookresa:finalize-workspace-feature-cancellations` — hourly at minute 35.
+10. Verify actual command execution in logs/last-run timestamps. A scheduled command in source is not proof that Hostinger executed it.
+11. Reconcile invoice totals, lines, payments and entitlements; verify one currency and one billing period per workspace account and no duplicate invoice per cycle.
+12. Record deployed SHA, migration batch, backup checksum, restore-drill evidence, sandbox results, scheduler evidence and smoke-test outcomes in this runbook.
+
+### Commercial and finance restrictions
+
+- The 14-day trial remains free; the first consolidated invoice must not be issued before the trial boundary.
+- New customer purchases use WorkspaceFeatureSelection + WorkspaceFeatureInvoice. The standalone ModulePurchase path is historical only.
+- Invoice generation is scheduled, but off-session automatic card charging is not implemented; the Workspace Owner initiates hosted checkout for an Open invoice.
+- Admin Grants provide free access and stop future paid renewal for the same feature. Existing open invoices/current paid periods are preserved and must not be deleted or silently rewritten.
+- Tax calculation and legal invoice numbering/PDF requirements, grace/dunning, partial refunds, chargebacks and cross-source revenue reporting remain open release decisions.
+- Do not enable real-money paid feature sales until backup/restore, migration, production scheduler, Kashier sandbox and legal/commercial approval gates are evidenced.
+
 
 ## Release sequence
 
@@ -242,34 +286,10 @@ The scheduled \`modules:expire-entitlements\` command is included in current sou
 
 The latest CI run [47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed with **674 passed, 1 skipped, 3,826 assertions**. Production execution of the updated command has not yet been verified; the new source remains undeployed.
 
-## Paid module checkout and purchase schema release gate — 2026-12-07
+## Historical ModulePurchase release record — superseded for new customer purchases
 
-Source commit \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\` completes the first paid add-on purchase flow in GitHub \`main\`: effective-price Workspace catalog, immutable \`ModulePurchase\` payable, existing PaymentService/Kashier integration, signed webhook and server-verified return fulfillment, platform-side verification/refund synchronization, duplicate-safe entitlement creation, and checkout initialization retry outside the purchase transaction.
+The legacy `module_purchases` schema and `ModulePurchase` payment synchronization were previously released and verified as historical production work. The table is retained because records and payments initiated under that flow must remain auditable and reconcilable.
 
-GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**. PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
+The standalone purchase route no longer starts new purchases. New customer paid feature selections use `WorkspaceFeatureSelection` and the consolidated `WorkspaceFeatureInvoice` payable. The old signed Kashier webhook/return path remains able to settle a legacy ModulePurchase payment already initiated before route retirement.
 
-### Production boundary
-
-- Latest verified Production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3c\`.
-- The entitlement foundation migration \`2026_12_06_212442_create_modular_entitlement_tables\` was applied in production (batch 12).
-- New migration \`2026_12_07_000001_create_module_purchases_table\` is in source only and has **not** run in production.
-- The paid catalog, checkout route, payment-to-entitlement integration and latest Admin/Workspace screens are **not production-deployed**.
-- A previous deployment preflight stopped because Hostinger's checkout did not report branch \`main\`. It exited before fetch/pull, maintenance mode, migration or cache operations. Reinspect branch/HEAD/remotes/worktree before any deployment; do not reset, force-switch or overwrite server changes.
-
-### Before deploying
-
-1. Inspect Hostinger branch, HEAD, remotes and working tree using read-only diagnostics. Preserve detached-HEAD or server-side changes until understood.
-2. Create and verify a fresh database backup outside the web root; run both \`sha256sum -c\` and \`gzip -t\`.
-3. Review the SQL for \`2026_12_07_000001_create_module_purchases_table\` and confirm it is the only expected pending migration.
-4. Deploy the reviewed source without \`git reset --hard\`, force push or unreviewed branch switching; keep a guaranteed maintenance-mode recovery path.
-5. Run the purchase migration only after the fresh backup is verified; then confirm \`module_purchases\` exists and the migration is recorded as Ran.
-6. Verify \`php artisan schedule:list\` includes \`modules:expire-entitlements\`, and confirm Hostinger runs \`php artisan schedule:run\` every minute.
-7. Test the Workspace paid catalog and \`/admin/modules\` in Arabic and English. Use Kashier test credentials first and verify approved, declined, timeout, duplicate webhook, late settlement and full/partial refund behaviors.
-8. Verify platform payment details, purchase-to-entitlement audit records, normal-user permission denial, homepage HTTP 200 and deployed SHA.
-
-### Commercial enablement restrictions
-
-- Paid mode is available in source only after an effective price is configured. Do not configure live prices or announce paid module sales before deployment and real sandbox evidence.
-- Current add-ons are fixed-term, one-time purchases with \`auto_renew=false\`; do not describe them as automatically renewing subscriptions.
-- Full-refund handling revokes the corresponding paid entitlement. Partial-refund accounting, chargeback/late-settlement procedures, cross-source purchase history and add-on revenue reporting still need explicit policy and QA.
-- No real-money production add-on purchase has been verified by this CI run.
+Do not treat the old one-time fixed-term ModulePurchase lifecycle as the current customer billing model. See DOC/23 and the current Feature Billing release gate above.
