@@ -49,4 +49,9 @@ test('Kashier sandbox API can create and read a real payment session', function 
             PaymentStatus::Failed,
             PaymentStatus::Refunded,
         ]);
+
+    fwrite(
+        STDOUT,
+        PHP_EOL.'Kashier sandbox checkout URL: '.(string) $result->checkoutUrl.PHP_EOL,
+    );
 });
