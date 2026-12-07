@@ -178,14 +178,14 @@ final class PlatformEntitlementController
                     if ($invoiceId > 0) {
                         $invoice = $invoices->get($invoiceId);
 
-                        if (! $invoice instanceof WorkspaceFeatureInvoice || (int) $invoice->tenant_id !== $tenantId) {
+                        if (!$invoice instanceof WorkspaceFeatureInvoice || (int) $invoice->tenant_id !== $tenantId) {
                             return [];
                         }
 
                         $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
 
                         if (
-                            ! $payment instanceof Payment
+                            !$payment instanceof Payment
                             || (int) $payment->tenant_id !== $tenantId
                             || $payment->payable_type !== $invoiceMorph
                             || (int) $payment->payable_id !== (int) $invoice->getKey()
@@ -208,14 +208,14 @@ final class PlatformEntitlementController
                     if ($purchaseId > 0) {
                         $purchase = $purchases->get($purchaseId);
 
-                        if (! $purchase instanceof ModulePurchase || (int) $purchase->tenant_id !== $tenantId) {
+                        if (!$purchase instanceof ModulePurchase || (int) $purchase->tenant_id !== $tenantId) {
                             return [];
                         }
 
                         $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
 
                         if (
-                            ! $payment instanceof Payment
+                            !$payment instanceof Payment
                             || (int) $payment->tenant_id !== $tenantId
                             || $payment->payable_type !== $purchaseMorph
                             || (int) $payment->payable_id !== (int) $purchase->getKey()
