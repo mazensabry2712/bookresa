@@ -224,12 +224,12 @@ The command center does not initiate external transfers or replace the finance l
 
 ## Global module catalog and entitlement control — 2026-12-07
 
-### Implemented in source commit `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`
+### Implemented in source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618`
 - Global catalog route: `/admin/modules`.
 - Localized English/Arabic module names and descriptions.
 - Global activation state and enabled-workspace count.
 - Core modules remain globally active, Included Only, and unrestricted across business types.
-- Optional-module pricing modes: Included Only, Free and Admin Only. Paid remains locked until checkout and verified payment activation exist.
+- Optional-module pricing modes: Included Only, Free, Paid and Admin Only. Paid mode can be selected only when the module has at least one active effective price.
 - Business-type restriction toggle and explicit supported-business-type mapping.
 - Versioned module price creation with amount in minor units, currency, billing period, start/end dates, active/effective/scheduled/inactive state, and soft deactivation (history retained).
 - Validation for positive amount, supported billing periods, date ordering, active-price overlap, active business-type mappings and workspace access compatibility.
@@ -251,7 +251,9 @@ The command center does not initiate external transfers or replace the finance l
 - Module settings recognize active plan-included, Free Catalog, Admin Grant and Paid Add-on entitlements and show the corresponding access source for enabled choices.
 - Saving module selections validates against the active subscription snapshot or a current entitlement rather than relying only on plan inclusion; core modules remain enabled.
 - Free activation is audit logged. The Workspace UI is source-implemented and CI-tested, but is not yet production-deployed.
-- This does not create paid checkout, a paid price CTA or automated entitlement renewal.
+- Paid modules with active effective prices appear in a separate add-on section with currency, billing term, current access end date and one-time/no-auto-renew terms.
+- Checkout is protected by `subscription.manage` and rate limiting; the server resolves the selected price and revalidates the active plan, module mode/activity and business-type eligibility.
+- The workspace must have an active base plan and a business email before checkout can start.
 
 ### Per-workspace Super Admin grants — implemented in source
 - On each workspace module page, Super Admin can grant an active optional module that is eligible for the workspace business type.
@@ -271,15 +273,24 @@ The command center does not initiate external transfers or replace the finance l
 - Scheduled hourly with `withoutOverlapping`; access was already denied at the `ends_at` boundary before the persisted status transition.
 - Super Admin history now distinguishes scheduled, effective, expired, revoked and suspended grants.
 
+### Paid add-on purchase and payment lifecycle — implemented in source
+- `module_purchases` stores the workspace/module/price reference, fixed amount/currency/term, immutable price snapshot, purchase reference and lifecycle status.
+- Checkout reuses the existing polymorphic `Payment` model, `PaymentService` and centralized Kashier configuration; the amount is never accepted from the browser.
+- Payment session creation occurs outside the purchase database transaction. A provider initialization failure retains the local purchase/payment and allows a retry against the same Payment idempotency key.
+- Signed Kashier webhook processing reconciles provider order/session data and checks merchant, order reference, amount and currency before paid fulfillment.
+- The signed browser return independently verifies the session server-side; it never activates an entitlement from browser status or query fields alone.
+- Platform payment verification and full-refund actions also synchronize purchases. A full refund revokes only the entitlement tied to that purchase.
+- Paid purchases create a `paid_addon` entitlement from the immutable snapshot and enable the workspace module. Additional one-time purchases extend the current fixed term; automatic renewal is disabled.
+
 ### Still not available in the Super Admin experience
-- Cross-source entitlement history and search/filter/pagination for Free Catalog, Paid Add-on, Admin Grant and all lifecycle statuses.
-- Suspension/reactivation, renewal, grace, failed-renewal, refund/chargeback and financial reconciliation operations.
-- Add-on purchase/payment records and Kashier webhook reconciliation.
-- Paid module mode enablement remains blocked until a verified server-side purchase lifecycle exists.
+- Cross-source entitlement and purchase history/search/filter/pagination for Free Catalog, Paid Add-on, Admin Grant and all lifecycle statuses.
+- Automatic recurring renewal, grace/dunning, cancellation and tax/invoice orchestration; current add-ons are one-time fixed-term purchases.
+- Add-on revenue reporting separated from subscription and booking payments.
+- Real Kashier sandbox evidence for success, decline, timeout, duplicate, late settlement and refund edge cases; complete this before enabling production module sales.
 
 ### Verification and deployment boundary
-GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964) passed on source commit `b56e0d7d2633e03a6c1e8387d327843f03316c0d`: 663 passed, 1 skipped, 3,740 assertions; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed on source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618`: **673 passed, 1 skipped, 3,818 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant controls and scheduled expiry command are committed to GitHub `main`, but are not yet production-deployed. The expiry slice adds no database migration. Production is separately verified at application commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Do not treat the new catalog screen as live until the deployment is verified.
+The Super Admin catalog, Workspace Free/Paid store, per-workspace Admin Grant controls, scheduled expiry and verified Kashier purchase integration are committed to GitHub `main`, but are not yet production-deployed. Migration `2026_12_07_000001_create_module_purchases_table` is new and pending. The previously verified production application remains at `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.
