@@ -47,7 +47,7 @@ The documents serve different purposes:
 
 ### Application source
 
-- Latest reviewed source baseline: `b56e0d7d2633e03a6c1e8387d327843f03316c0d` — Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant/revoke and scheduled entitlement expiry with passing CI run 47716413964. Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3cc`.
+- Latest reviewed application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` — Super Admin catalog, Workspace Free/Paid Module Catalog, per-workspace Admin Grant/revoke, scheduled expiry and verified Kashier paid add-ons. Latest CI verification commit: `7e078be18d2af73839d06125995572e49b1bc045` (run 47725519952). Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
 - Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
@@ -60,7 +60,7 @@ The documents serve different purposes:
 ### Code verification and production
 
 - Latest verified CI: GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
-- Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3cc`.
+- Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
 - A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
 - The Super Admin catalog, Workspace Free/Paid store, Admin Grant/revoke, expiry command and Paid Add-on payment integration are source-verified but not yet production-deployed. Production still has only the earlier entitlement foundation migration; `2026_12_07_000001_create_module_purchases_table` is pending. A green CI run is not deployment evidence; DOC/17 records the release gate.
