@@ -7,6 +7,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\MarkOverdueWorkspaceFeatureInvoices;
 use App\Domain\Billing\Services\StartWorkspaceFeatureInvoicePayment;
 use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Business\Actions\CreateBusiness;
@@ -282,6 +283,24 @@ test('a fully refunded attempt before invoice settlement leaves the invoice paya
     expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
         ->and(data_get($invoice->fresh()->metadata, 'last_refunded_payment_id'))->toBe($payment->getKey())
         ->and(TenantModuleEntitlement::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(0);
+});
+
+
+test('scheduled invoice reconciliation marks an unpaid overdue invoice and its selections past due', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue');
+    [$account, $selection, $invoice] = workspaceInvoicePaymentFixture($tenant);
+    $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save();
+
+    $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle(
+        CarbonImmutable::now('UTC'),
+    );
+
+    expect($marked)->toBe(1)
+        ->and($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and(data_get($invoice->fresh()->metadata, 'past_due_marked_at'))->not->toBeNull()
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
+        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue)
+        ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle(CarbonImmutable::now('UTC')))->toBe(1);
 });
 
 test('failed payment marks an overdue invoice and its selections past due without creating entitlements', function (): void {
