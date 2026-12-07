@@ -1,9 +1,10 @@
 # BookResa — Production Readiness Runbook
 
 **Snapshot date:** 2026-12-07
-**Latest reviewed application-code baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`  
-**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
-**Production evidence last checked:** 2026-12-06
+**Latest reviewed application-code baseline:** `7fb57cd1578f5cfeaf50b7a597068957434114d9`  
+**Latest documentation/source head:** `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`  
+**Latest verified production application commit:** `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`  
+**Production evidence last checked:** 2026-12-07
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
@@ -21,20 +22,22 @@ This section supersedes the older modular release-gate statements later in this 
 
 ## Latest verified CI gate
 
-GitHub Actions [run 47848151771](https://github.com/mazensabry2712/bookresa/actions/runs/47848151771) completed successfully on documentation commit `eab8ba82aec05733e30b3c17659adf04e1b2d656` on 2026-12-07. The application-code baseline tested is `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`:
+GitHub Actions [run 47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191) completed successfully on application-code commit `7fb57cd1578f5cfeaf50b7a597068957434114d9`. The documentation follow-up at `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee` was also verified by [run 47861251209](https://github.com/mazensabry2712/bookresa/actions/runs/47861251209). The verified application-code baseline is:
 
-- **702 passed**
+- **714 passed**
 - **1 skipped**
-- **4,019 assertions**
+- **4,116 assertions**
 - PHPStan static analysis passed.
 - Full PHP syntax scan passed.
 - Changed-file Pint check passed.
 - npm audit passed with **0 vulnerabilities**.
 - Vite production build passed and the build artifact was uploaded.
 
-This CI run verifies the current Feature Catalog, workspace selections, consolidated invoice/payment lifecycle, Admin Grant renewal override, Demo provisioning and legacy route retirement in the source tree. It does not prove production deployment, migration application, real Kashier sandbox processing, scheduler execution or authenticated production browser QA.
+The verified source includes the Free/Paid Feature Catalog, workspace feature selections, consolidated invoice/payment lifecycle, Admin Grant renewal override, entitlement finance traceability, Demo provisioning and legacy route retirement. CI success does not prove production deployment, migration application, real Kashier sandbox processing, scheduler execution, restore readiness or authenticated production browser QA.
 
-**Source and production are intentionally separate:** reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest signed-return test verification is `7e078be18d2af73839d06125995572e49b1bc045`; GitHub `main` includes that test-verification commit plus subsequent documentation-only updates. The latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Paid checkout and its purchase migration are not live on `bookresa.com`.
+Focused local verification reported from the Windows development checkout at `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`: **21 passed, 159 assertions** across the Entitlement Ledger, Financial Traceability, Feature Billing Foundation, Feature Invoice Payment and Feature Cancellation suites. This is local test evidence, not production evidence.
+
+**Source and production are intentionally separate:** the latest reviewed application-code baseline is `7fb57cd1578f5cfeaf50b7a597068957434114d9`; the current documentation/source head is `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`. The latest verified Production application checkout remains `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. The current Feature Billing application changes and their new migration are not confirmed live on `bookresa.com`.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
@@ -105,9 +108,9 @@ A green CI run is necessary but does not replace this gate.
 
 ## Current workspace Feature Billing release gate — 2026-12-07
 
-**Current GitHub main source:** application-code baseline `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`; latest documentation-only main commit `eab8ba82aec05733e30b3c17659adf04e1b2d656`. CI run [47848151771](https://github.com/mazensabry2712/bookresa/actions/runs/47848151771) passed with **702 passed, 1 skipped and 4,019 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build passed.
+**Current GitHub main source:** application-code baseline `7fb57cd1578f5cfeaf50b7a597068957434114d9`; documentation/source head `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`. CI run [47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191) passed with **714 passed, 1 skipped and 4,116 assertions**; documentation follow-up CI [47861251209](https://github.com/mazensabry2712/bookresa/actions/runs/47861251209) also passed. PHPStan, full PHP syntax, Pint, npm audit (**0 vulnerabilities**) and Vite production build passed. The focused local billing/ledger suites reported **21 passed and 159 assertions** at the current documentation/source head.
 
-**Production status:** the verified Hostinger application release remains `222762a002aa5902254d2c9a99eeb76b36a50f3c` (see the production checkpoint above). The current Feature Catalog and consolidated invoice application changes are not confirmed as deployed. Migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is a new pending production migration; do not run it until this release gate is reviewed and approved.
+**Production status:** the verified Hostinger application checkout remains `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (see the latest production verification checkpoint above). The current Feature Catalog and consolidated invoice application changes are not confirmed as deployed. Migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is a new pending production migration; do not run it until this release gate is reviewed and approved.
 
 ### New schema and data impact
 
@@ -253,17 +256,17 @@ Do not mark an item complete because a config file, route or migration exists. R
 
 ## Modular entitlement production boundary — updated 2026-12-07
 
-**Verified deployed:** the entitlement foundation schema and code-level access foundation in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Migration `2026_12_06_212442_create_modular_entitlement_tables` is recorded as Ran in batch 12.
+**Verified deployed entitlement foundation and legacy purchase schema:** production records migration `2026_12_06_212442_create_modular_entitlement_tables` as Ran in batch 12 and migration `2026_12_07_000001_create_module_purchases_table` as Ran in batch 13. The `module_purchases` table and its 18 columns were verified on the 2026-12-07 production checkpoint. This migration is not the current pending release migration.
 
-**Implemented in GitHub source, not yet production-deployed:** current Super Admin catalog controls, Free/Paid Workspace catalog, per-workspace Admin Grants, scheduled expiry, and paid module checkout/payment fulfillment. The paid flow now includes a `ModulePurchase` payable, immutable amount/term snapshot, server-verified Kashier webhook/return synchronization, idempotent entitlement activation, one-time term extension, and full-refund revocation.
+**Implemented in GitHub source, not yet production-deployed:** the current Super Admin catalog controls, Free/Paid Workspace Feature Catalog, per-workspace Admin Grants, expiry processing, consolidated feature billing, entitlement financial traceability and the current feature invoice payment workflow. New customer feature purchases use `WorkspaceFeatureSelection` + `WorkspaceFeatureInvoice`; the legacy `ModulePurchase` payable remains for historical records and payments initiated before its customer route was retired.
 
-**New production migration pending:** `2026_12_07_000001_create_module_purchases_table`. It has not been run on Hostinger. The database currently must not be assumed to contain `module_purchases`.
+**Current production migration pending:** `2026_12_07_120000_create_workspace_feature_billing_tables.php`. It creates `workspace_feature_billing_accounts`, `workspace_feature_selections`, `workspace_feature_invoices` and `workspace_feature_invoice_lines`. Production must not be assumed to contain these four tables until the approved release procedure applies and verifies this migration.
 
-Do not enable live module sales yet. The actual prices/business-type catalog policy is not seeded, real Kashier sandbox E2E evidence is outstanding, and cross-source purchase history/add-on financial reports plus partial-refund/chargeback operations need further work. Current add-ons are fixed-term one-time payments with `auto_renew=false`.
+Do not enable live paid feature sales yet. The new Feature Billing application source and migration are not confirmed deployed, real Kashier sandbox E2E evidence is outstanding, actual module prices/business-type policy require approval, and tax/legal invoice, grace/dunning, partial-refund/chargeback and add-on revenue reporting policies remain open.
 
-The previous deployment preflight stopped at the branch check because Hostinger did not report branch `main`. The script exited before fetch/pull, maintenance mode, migration or cache operations. Production was not changed by that attempt. Inspect the actual Hostinger branch/HEAD/worktree before planning the next deployment; do not reset or overwrite detached-HEAD/server changes.
+The latest verified production checkout remains detached at `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`, matching the documented production checkpoint. Inspect the actual Hostinger branch/HEAD/worktree before any deployment; do not reset or overwrite detached-HEAD/server changes.
 
-The production database backup archive was integrity-checked before the earlier entitlement migration, but no restore to a separate database has been evidenced. Create a fresh backup and keep the restore-drill gate open before running the new purchase migration.
+The production backup archive was integrity-checked before earlier migrations, but a restore to a separate database has not been evidenced. Create a fresh backup and complete a separate-database restore drill before applying the current Feature Billing migration.
 
 ## Super Admin module catalog release gate — 2026-12-06
 
@@ -278,13 +281,13 @@ Before promoting source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`:
 6. Smoke-test module settings save, business-type mapping, add/deactivate price history, audit records and existing plan-based module access.
 7. Verify `https://bookresa.com/` and authenticated admin routes return expected responses, then record the deployed SHA.
 
-This was the release gate at the time of the initial catalog-only source change. The current source now includes server-verified one-time paid checkout, webhook/return fulfillment and full-refund revocation. Production must still keep Paid add-on sales disabled until the new purchase migration is deployed, the real Kashier sandbox matrix passes, actual pricing/business-type policy is approved, and remaining refund/chargeback/reporting operations are signed off.
+This section records the initial catalog-only release gate and is retained for historical context. It is superseded for the current customer billing model by the Workspace Feature Billing release gate above: new paid selections use `WorkspaceFeatureSelection` and consolidated `WorkspaceFeatureInvoice` billing; the standalone `ModulePurchase` path is retained only for historical payment reconciliation. The current four-table Feature Billing migration remains pending on production. Keep paid feature sales disabled until the current application is deployed with its migration, the real Kashier sandbox matrix passes, actual pricing/business-type policy is approved, and the remaining tax/invoice, grace/dunning, partial-refund, chargeback and reporting decisions are signed off.
 
 ## Scheduled module entitlement expiry release gate — 2026-12-07
 
 The scheduled \`modules:expire-entitlements\` command is included in current source baseline \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\`. It processes tenants in current-tenant context, locks and rechecks due entitlement rows before changing \`active\` to \`expired\`, records expiry metadata and writes an audit event. It is scheduled hourly with overlap protection.
 
-The latest CI run [47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed with **674 passed, 1 skipped, 3,826 assertions**. Production execution of the updated command has not yet been verified; the new source remains undeployed.
+The entitlement-expiry implementation remains part of the current application source and is included in the passing CI baseline [47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191), which completed with **714 passed, 1 skipped and 4,116 assertions**. Production execution of the current source command and the separate Feature Billing scheduler tasks has not yet been evidenced; do not infer operational scheduling from source registration alone.
 
 ## Historical ModulePurchase release record — superseded for new customer purchases
 
@@ -293,3 +296,17 @@ The legacy `module_purchases` schema and `ModulePurchase` payment synchronizatio
 The standalone purchase route no longer starts new purchases. New customer paid feature selections use `WorkspaceFeatureSelection` and the consolidated `WorkspaceFeatureInvoice` payable. The old signed Kashier webhook/return path remains able to settle a legacy ModulePurchase payment already initiated before route retirement.
 
 Do not treat the old one-time fixed-term ModulePurchase lifecycle as the current customer billing model. See DOC/23 and the current Feature Billing release gate above.
+
+## Focused local Feature Billing verification — 2026-12-07
+
+The following focused suites were run successfully from the Windows development checkout at documentation/source head `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`:
+
+- `PlatformEntitlementLedgerTest`: 7 passed, 54 assertions.
+- `PlatformEntitlementFinancialTraceTest`: 2 passed, 14 assertions.
+- `WorkspaceFeatureBillingFoundationTest`: 1 passed, 10 assertions.
+- `WorkspaceFeatureInvoicePaymentTest`: 8 passed, 61 assertions.
+- `WorkspaceFeatureCancellationTest`: 3 passed, 20 assertions.
+
+Total: **21 passed, 159 assertions**. The local Git working tree was clean after these runs.
+
+This validates the focused application test paths only. It does not replace the real Kashier Sandbox runbook below or the production release gate above.
