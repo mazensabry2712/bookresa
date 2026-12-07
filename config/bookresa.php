@@ -213,6 +213,8 @@ return [
             ],
             'demo_viewer' => [
                 'business.view',
+                'billing.view',
+                'inventory.view',
                 'services.view',
                 'staff.view',
                 'customers.view',
