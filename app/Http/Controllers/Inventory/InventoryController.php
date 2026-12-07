@@ -79,6 +79,7 @@ final class InventoryController
     public function create(Tenant $tenant, CurrentTenant $currentTenant): View
     {
         abort_unless($currentTenant->get()?->is($tenant), 404);
+
         return view('inventory.products.form', [
             'tenant' => $tenant, 'product' => null,
             'categories' => InventoryCategory::query()->orderBy('sort_order')->orderBy('id')->get(),
@@ -88,6 +89,7 @@ final class InventoryController
     public function store(StoreInventoryProductRequest $request, Tenant $tenant): RedirectResponse
     {
         $product = InventoryProduct::query()->create($this->productAttributes($request->validated(), true));
+
         return to_route('inventory.products.edit', ['tenant' => $tenant->slug, 'product' => $product])
             ->with('status', __('app.inventory_ui.product_created'));
     }
@@ -96,6 +98,7 @@ final class InventoryController
     {
         abort_unless($currentTenant->get()?->is($tenant), 404);
         $product->load(['category', 'movements' => fn ($query) => $query->with('recorder')->latest('recorded_at')->limit(12)]);
+
         return view('inventory.products.form', [
             'tenant' => $tenant,
             'product' => $product,
@@ -110,6 +113,7 @@ final class InventoryController
     public function update(UpdateInventoryProductRequest $request, Tenant $tenant, InventoryProduct $product): RedirectResponse
     {
         $product->update($this->productAttributes($request->validated()));
+
         return to_route('inventory.products.edit', ['tenant' => $tenant->slug, 'product' => $product])
             ->with('status', __('app.inventory_ui.product_updated'));
     }
@@ -117,12 +121,14 @@ final class InventoryController
     public function categories(Tenant $tenant, CurrentTenant $currentTenant): View
     {
         abort_unless($currentTenant->get()?->is($tenant), 404);
+
         return $this->categoryPage($tenant);
     }
 
     public function editCategory(Tenant $tenant, InventoryCategory $category, CurrentTenant $currentTenant): View
     {
         abort_unless($currentTenant->get()?->is($tenant), 404);
+
         return $this->categoryPage($tenant, $category);
     }
 
@@ -134,6 +140,7 @@ final class InventoryController
             'description' => ['en' => $data['description_en'] ?: null, 'ar' => $data['description_ar'] ?: null],
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ]);
+
         return to_route('inventory.categories.index', ['tenant' => $tenant->slug])
             ->with('status', __('app.inventory_ui.category_created'));
     }
@@ -146,6 +153,7 @@ final class InventoryController
             'description' => ['en' => $data['description_en'] ?: null, 'ar' => $data['description_ar'] ?: null],
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ]);
+
         return to_route('inventory.categories.index', ['tenant' => $tenant->slug])
             ->with('status', __('app.inventory_ui.category_updated'));
     }
@@ -155,9 +163,11 @@ final class InventoryController
         abort_unless($currentTenant->get()?->is($tenant), 404);
         abort_unless($request->user()?->can('inventory.categories.manage'), 403);
         if ($category->products()->exists()) {
+
             return back()->withErrors(['category' => __('app.inventory_ui.category_has_products')]);
         }
         $category->delete();
+
         return to_route('inventory.categories.index', ['tenant' => $tenant->slug])
             ->with('status', __('app.inventory_ui.category_deleted'));
     }
@@ -214,12 +224,14 @@ final class InventoryController
             InventoryMovementType::Adjustment->value => __('app.inventory_ui.adjustment_recorded'),
             default => __('app.inventory_ui.adjustment_recorded'),
         };
+
         return to_route('inventory.products.edit', ['tenant' => $tenant->slug, 'product' => $product])
             ->with('status', $message);
     }
 
     private function categoryPage(Tenant $tenant, ?InventoryCategory $editingCategory = null): View
     {
+
         return view('inventory.categories.index', [
             'tenant' => $tenant,
             'categories' => InventoryCategory::query()->withCount('products')->orderBy('sort_order')->orderBy('id')->paginate(20)->withQueryString(),
@@ -229,6 +241,7 @@ final class InventoryController
 
     private function productAttributes(array $data, bool $creating = false): array
     {
+
         return [
             'category_id' => $data['category_id'] ?: null,
             'name' => ['en' => $data['name_en'], 'ar' => $data['name_ar'] ?: $data['name_en']],
@@ -247,9 +260,11 @@ final class InventoryController
     private function toMinorUnits(?string $amount): ?int
     {
         if ($amount === null || $amount === '') {
+
             return null;
         }
         [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '');
+
         return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
     }
 }
