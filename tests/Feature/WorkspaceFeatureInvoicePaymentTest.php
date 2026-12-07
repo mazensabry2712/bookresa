@@ -1,0 +1,305 @@
+<?php
+
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\StartWorkspaceFeatureInvoicePayment;
+use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
+use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
+use App\Domain\Payment\Contracts\PaymentGateway;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Database\Seeders\BusinessTypeSeeder;
+use Database\Seeders\ModuleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use LogicException;
+use Tests\Fakes\FakePaymentGateway;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed([
+        ModuleSeeder::class,
+        BusinessTypeSeeder::class,
+    ]);
+
+    config(['bookresa.payments.default_provider' => 'fake']);
+});
+
+afterEach(function (): void {
+    app(CurrentTenant::class)->clear();
+});
+
+/** @return array{0: Tenant, 1: User} */
+function workspaceInvoicePaymentTenant(string $name): array
+{
+    $owner = User::factory()->create(['name' => $name.' Owner']);
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => $name,
+        'name_en' => $name,
+        'name_ar' => 'مساحة فوترة الميزات',
+        'timezone' => 'Africa/Cairo',
+        'locale' => 'en',
+    ]);
+
+    return [$tenant, $owner];
+}
+
+/** @return array{0: WorkspaceFeatureBillingAccount, 1: WorkspaceFeatureSelection, 2: WorkspaceFeatureInvoice, 3: Module} */
+function workspaceInvoicePaymentFixture(Tenant $tenant, string $moduleKey = 'inventory', int $amountMinor = 25000): array
+{
+    $now = CarbonImmutable::now('UTC');
+    $dueAt = $now->subDay()->startOfSecond();
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+    ]));
+
+    $module = Module::query()->where('key', $moduleKey)->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $price = ModulePrice::query()->create([
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => $amountMinor,
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureSelection::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'module_id' => $module->getKey(),
+        'module_price_id' => $price->getKey(),
+        'reference' => 'WFS-'.Str::upper(Str::random(16)),
+        'status' => WorkspaceFeatureSelectionStatus::PendingInvoice,
+        'amount_minor' => $amountMinor,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'price_snapshot' => [
+            'module' => [
+                'id' => (int) $module->getKey(),
+                'key' => $module->key,
+                'name' => $module->name,
+            ],
+            'price' => [
+                'id' => (int) $price->getKey(),
+                'amount_minor' => $amountMinor,
+                'currency' => 'EGP',
+                'billing_period' => 'monthly',
+            ],
+            'billing_model' => 'consolidated_workspace_invoice',
+        ],
+        'selected_at' => $now->subDays(2),
+        'next_invoice_at' => $dueAt,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        $now,
+    );
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class);
+
+    return [$account, $selection, $invoice, $module];
+}
+
+function workspaceInvoicePaymentRecord(
+    WorkspaceFeatureInvoice $invoice,
+    PaymentStatus $status = PaymentStatus::Processing,
+): Payment {
+    return Payment::query()->create([
+        'tenant_id' => $invoice->tenant_id,
+        'payable_type' => $invoice->getMorphClass(),
+        'payable_id' => $invoice->getKey(),
+        'reference' => 'PAY-'.Str::upper(Str::random(12)),
+        'provider' => 'fake',
+        'provider_reference' => 'FAKE-WFI-'.$invoice->getKey(),
+        'amount_minor' => $invoice->total_minor,
+        'currency' => $invoice->currency,
+        'status' => $status,
+        'metadata' => [
+            'payment_context' => 'workspace_feature_invoice',
+            'centralized_payment' => true,
+        ],
+        'paid_at' => $status === PaymentStatus::Paid ? CarbonImmutable::now('UTC') : null,
+    ]);
+}
+
+test('invoice checkout starts one centralized provider payment and reuses an active session', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Checkout');
+    [, , $invoice] = workspaceInvoicePaymentFixture($tenant);
+
+    $gateway = new FakePaymentGateway;
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    $currentTenant = app(CurrentTenant::class);
+    $first = $currentTenant->run($tenant, fn () => app(StartWorkspaceFeatureInvoicePayment::class)->handle($invoice));
+    $second = $currentTenant->run($tenant, fn () => app(StartWorkspaceFeatureInvoicePayment::class)->handle($invoice));
+
+    expect($first->payable_type)->toBe($invoice->getMorphClass())
+        ->and((int) $first->payable_id)->toBe((int) $invoice->getKey())
+        ->and($first->amount_minor)->toBe(25000)
+        ->and($first->currency)->toBe('EGP')
+        ->and(data_get($first->metadata, 'payment_context'))->toBe('workspace_feature_invoice')
+        ->and(data_get($first->metadata, 'centralized_payment'))->toBeTrue()
+        ->and($first->checkout_url)->toBe('https://payments.example.test/checkout/'.$first->reference)
+        ->and($second->is($first))->toBeTrue()
+        ->and($gateway->createCalls)->toBe(1)
+        ->and(Payment::withoutGlobalScopes()->where('payable_type', $invoice->getMorphClass())->where('payable_id', $invoice->getKey())->count())->toBe(1);
+});
+
+test('only verified paid invoice payment activates features and repeated settlement is idempotent', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Paid');
+    [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
+
+    $currentTenant = app(CurrentTenant::class);
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment, PaymentStatus::Processing));
+
+    expect(TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->count())->toBe(0);
+
+    $paidAt = CarbonImmutable::now('UTC');
+    $payment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt,
+    ])->save();
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
+
+    $entitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+        ->where('reference', 'workspace-feature-invoice:'.$invoice->getKey().':selection:'.$selection->getKey())
+        ->get();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid)
+        ->and($entitlements)->toHaveCount(1)
+        ->and($entitlements->first()->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and($entitlements->first()->starts_at->equalTo($paidAt))->toBeTrue()
+        ->and($entitlements->first()->ends_at->equalTo($paidAt->addMonth()))->toBeTrue()
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::Active)
+        ->and($account->fresh()->next_invoice_at->equalTo($paidAt->addMonth()))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
+});
+
+test('invoice payment with a mismatched amount is rejected without granting access', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Amount Guard');
+    [, , $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
+    $payment->forceFill(['amount_minor' => (int) $invoice->total_minor + 1]);
+
+    expect(fn () => app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($payment, PaymentStatus::Paid),
+    ))->toThrow(LogicException::class);
+
+    expect(TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->count())->toBe(0);
+});
+
+test('full invoice refund revokes only its feature entitlements and cancels renewal', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Refund');
+    [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Paid));
+
+    $currentTenant = app(CurrentTenant::class);
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment, PaymentStatus::Paid));
+
+    $payment->forceFill([
+        'status' => PaymentStatus::Refunded,
+        'refunded_amount_minor' => $invoice->total_minor,
+    ])->save();
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Refunded));
+
+    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+        ->firstOrFail();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Refunded)
+        ->and($invoice->fresh()->refunded_minor)->toBe($invoice->total_minor)
+        ->and($entitlement->status)->toBe(ModuleEntitlementStatus::Revoked)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::Cancelled)
+        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Active)
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeFalse();
+});
+
+test('a fully refunded attempt before invoice settlement leaves the invoice payable and grants no access', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Reversed Attempt');
+    [, , $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Refunded));
+    $payment->forceFill(['refunded_amount_minor' => $invoice->total_minor])->save();
+
+    app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($payment, PaymentStatus::Refunded),
+    );
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and(data_get($invoice->fresh()->metadata, 'last_refunded_payment_id'))->toBe($payment->getKey())
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(0);
+});
+
+test('failed payment marks an overdue invoice and its selections past due without creating entitlements', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Past Due');
+    [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save();
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Failed));
+
+    app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($payment, PaymentStatus::Failed),
+    );
+
+    expect($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
+        ->and($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $module->getKey())
+            ->count())->toBe(0);
+});
