@@ -26,27 +26,23 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - The deployed application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
 **Super Admin catalog implementation on GitHub**
-- The global module catalog at `/admin/modules` now edits localized module names/descriptions, global availability, pricing mode (except Paid), business-type restriction and supported business-type mappings.
+- The global module catalog at `/admin/modules` edits localized module names/descriptions, global availability, pricing mode, business-type restriction and supported business-type mappings.
 - Optional-module price versions can be added and deactivated. The screen preserves price history and shows effective/scheduled/inactive states.
-- Validation blocks overlapping active prices for the same module/currency/period, non-positive amounts, invalid date windows, core-module commercial changes, unsafe business-type restrictions, and pricing-mode changes while active workspace/subscription/entitlement access depends on the module.
+- Paid mode is available only after at least one effective price exists. Catalog settings that would affect a module with a pending purchase are blocked until that checkout resolves.
 - Catalog and price changes are audit logged.
-- Paid mode is deliberately locked because the module purchase and verified payment activation workflow is not implemented.
-- The current verified source commit is `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`. GitHub Actions run [47715721020](https://github.com/mazensabry2712/bookresa/actions/runs/47715721020) passed: **662 passed, 1 skipped, 3,730 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful.
 
-**Workspace module catalog on GitHub**
-- The Workspace module page now filters the catalog according to configured business-type restrictions.
-- Eligible Free modules can be activated from the Workspace by users with `settings.manage`; activation is rate-limited, validated by `ModuleEntitlementService`, and audit logged.
-- The page distinguishes Included-in-plan, Free Catalog, Admin Grant and active Paid Add-on access states. Active entitlements remain selectable alongside subscription snapshot modules.
-- Saving module settings validates against active entitlements as well as the subscription snapshot, preventing free/admin/paid entitlements from being treated as unavailable merely because they are not in the base plan.
-- Feature tests cover free activation alongside a plan-included module and reject activation for an unsupported business type.
+**Workspace module catalog and paid add-ons on GitHub**
+- The Workspace module page filters catalog items by configured business-type eligibility and supports self-service Free activation.
+- Eligible Paid modules show effective prices, currency/term selection, current access state and one-time/no-auto-renew terms.
+- Checkout requires an active base subscription and business email, resolves the price on the server and uses the existing PaymentService/Kashier integration.
+- A `ModulePurchase` payable stores the fixed amount, currency, term and immutable price snapshot. Session creation happens after the local purchase transaction commits, and failed provider initialization can retry the same local Payment.
+- Only a server-verified Kashier webhook, server-verified signed return or platform-side server verification can fulfill a purchase. Merchant, order reference, amount and currency are checked before a Paid Add-on entitlement is created.
+- Duplicate payment/webhook handling is idempotent. One-time term extension is supported; full refunds revoke only the corresponding purchase entitlement.
+- Super Admin can inspect the purchase context in payment details and use the existing manual verification/refund controls.
 
-**Still not a complete module marketplace:** the following remain open:
-- Workspace paid-add-on discovery, pricing presentation and checkout/payable workflow;
-- verified Kashier payment-to-entitlement activation and idempotent webhook handling;
-- administrative grant/revoke UI and an entitlement lifecycle/operations view;
-- automatic add-on renewal, expiry, suspension, refund, chargeback and cancellation orchestration.
+**Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund policy and real Kashier sandbox end-to-end evidence remain open. Production paid sales must not be enabled before the new source and `module_purchases` migration are deployed and sandbox edge cases are verified.
 
-The latest Super Admin and Workspace module-management implementation is on GitHub `main`; it has **not** been deployed to production at this snapshot. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+The current verified source commit is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed: **673 passed, 1 skipped, 3,818 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful. These changes are committed to GitHub `main` but have **not** been deployed to production. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3`.
 
 ## 2. Supported business types
 
@@ -231,7 +227,7 @@ All capabilities in this section are **proposed until separately implemented, re
 
 ## 8. Pricing and packaging policy
 
-The schema supports four pricing modes. The Super Admin catalog UI now manages Included Only, Free and Admin Only modes for optional modules, supported business-type mappings, and versioned prices. Paid mode remains locked until checkout and verified payment activation are released.
+The schema supports four pricing modes. The Super Admin catalog manages Included Only, Free, Paid and Admin Only modes for optional modules, supported business-type mappings and versioned prices. Paid mode can be selected only after an effective price is configured; purchase fulfillment is tied to the verified payment lifecycle.
 
 Recommended commercial principles for the next implementation:
 - Keep the core booking workspace inside the base plan.
@@ -284,30 +280,35 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Offer self-service activation for eligible Free catalog modules; server-side service validation is authoritative and activation is audit logged.
 - Preserve entitlement access when saving the module enable/disable choices; eligibility and entitlement are checked server-side.
 
-### Workspace commercial store — still required
-- Paid add-on discovery and effective-price presentation with currency, billing period and renewal/cancellation terms.
-- A pending purchase state and hosted checkout flow; browser return URLs must never grant paid access.
-- Clear locked/unavailable states and dependency explanations.
+### Workspace commercial store — implemented in source
+- Paid add-on discovery presents active effective prices by currency and billing period, current entitlement state and one-time/no-auto-renew terms.
+- `POST /workspace/{tenant}/dashboard/modules/{module}/purchase` is authenticated, workspace-scoped, permission-protected and rate-limited.
+- Server-side checkout validates the active plan, business email, module mode/activity, business-type eligibility and active price. The browser submits only a price ID.
+- A pending `ModulePurchase` and immutable snapshot are committed before the gateway session is created. Retry reuses the Payment row and local idempotency key.
+- Kashier signed webhooks reconcile the session/order, merchant, amount and currency before fulfillment. The signed return performs server-side session verification; browser status is not trusted.
+- Payment verification and full-refund actions in the platform payment console synchronize the purchase. Duplicate fulfillment is idempotent and a full refund revokes only its own entitlement.
+- Automatic renewal is off; another successful one-time purchase extends the current paid term.
 
-The global Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant/revoke workflow and scheduled expiry reconciliation are implemented in source commit `b56e0d7d2633e03a6c1e8387d327843f03316c0d` and passed CI run 47716413964: **663 passed, 1 skipped, 3,740 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle history and paid-payment/renewal reconciliation remain open.
+The global Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, scheduled expiry and Kashier paid-purchase integration are implemented in source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618` and passed CI run 47724746945: **673 passed, 1 skipped, 3,818 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle/purchase history, add-on financial reporting, recurring renewal/dunning and real provider sandbox E2E remain open.
 
 ## 10. Paid add-on payment and lifecycle requirements
 
-Do not activate a `paid_addon` entitlement from a browser redirect or client-supplied amount.
+Do not activate a `paid_addon` entitlement from a browser redirect or client-supplied amount. The current source code uses a distinct `ModulePurchase` payable and the existing centralized Payment/Kashier pipeline.
 
-Required workflow:
-1. Resolve the tenant from authenticated workspace membership/current tenant context.
-2. Load an active, effective price for an active, eligible module.
-3. Validate currency, billing period, amount, availability and dependency rules server-side.
-4. Create a pending module purchase/payment with a stable idempotency key and immutable price snapshot.
-5. Create a hosted payment session through the existing PaymentGateway contract.
-6. Verify Kashier signature, merchant/order reference, amount and currency server-to-server.
-7. In one database transaction, lock the purchase, confirm that the payment event is not already applied, and create or renew the corresponding `paid_addon` entitlement with a stable provider/payment reference.
-8. Reconcile duplicate webhooks idempotently; a duplicate must not extend an entitlement twice.
-9. Define renewal, grace, failed renewal, suspension, cancellation, partial/full refund, chargeback and expiry behavior.
-10. Keep add-on payments distinct from workspace subscription payments and customer booking payments at the business-rule and reporting level, even if the same gateway adapter is reused.
+### Implemented payment workflow
+1. Resolve the tenant through authenticated workspace membership and current-tenant context.
+2. Load an active, effective price for an active, eligible Paid module; never accept the amount or currency from the browser.
+3. Require a usable base workspace subscription and business email.
+4. Commit a pending purchase with a fixed amount/currency/term and immutable price snapshot before calling the provider.
+5. Create the hosted Kashier session through the existing PaymentGateway/PaymentService; retry can reuse the same local Payment and idempotency key.
+6. Verify signed webhook data and server-side order/session details, including merchant, order reference, amount and currency. The signed browser return performs a server-side session verification and cannot grant access on its own.
+7. Fulfill the purchase transactionally and idempotently, creating one `paid_addon` entitlement. A later one-time purchase extends the active fixed term; automatic renewal is disabled.
+8. Platform-side server verification and full-refund actions also synchronize the purchase; a full refund revokes only its matching entitlement.
 
-The current `tenant_module_entitlements` table can store the source, amount, currency, period, price snapshot, reference and access window. It does not itself constitute a purchase/payable record or recurring billing scheduler. The payment association and lifecycle model still need implementation.
+### Remaining lifecycle and operational policy
+- Real Kashier sandbox evidence for success, decline, timeout, duplicate events, late settlement, partial/full refunds and reversal/chargeback cases.
+- Cross-source entitlement/purchase history, partial-refund accounting, add-on financial reporting, and future recurring-renewal/dunning policy if the product later chooses auto-renew.
+- Dependency/bundle rules and commercial/legal approval before production module sales.
 
 ## 11. Dependencies and module composition
 
@@ -327,7 +328,7 @@ Prefer shared domain services and a single source of truth for customers, staff,
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
 | 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; production deployment pending |
 | 3. Workspace and per-tenant administration | Business-type eligibility, Free activation, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented in source; CI passed (commit `b56e0d7d`); production deployment pending. Paid discovery/checkout and cross-source lifecycle reporting remain open |
-| 4. Paid add-on billing | Purchase/payable model, Kashier checkout and webhook idempotency, activation/refund/renewal | Not implemented; Paid mode remains locked |
+| 4. Paid add-on billing | Purchase/payable model, one-time Kashier checkout, verified webhook/return, idempotent activation and full-refund revocation | Implemented in source; CI passed (commit `d0d7ebcf`); production migration/deployment and real sandbox E2E remain pending. Auto-renew is disabled |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
 | 7. Automation/AI packages | WhatsApp workflows, AI receptionist, analytics and usage billing | Product design/backlog; audit existing assistant/inbox capabilities first |
@@ -351,7 +352,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Latest source baseline: `b56e0d7d2633e03a6c1e8387d327843f03316c0d` (Super Admin catalog, Workspace Free Module Catalog, per-workspace Admin Grant/revoke and scheduled expiry; CI run 47716413964 passed with 663 passed, 1 skipped and 3,740 assertions).
+- Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47724746945 passed with 673 passed, 1 skipped and 3,818 assertions).
 - Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
