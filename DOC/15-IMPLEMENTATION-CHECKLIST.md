@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `b56e0d7d2633e03a6c1e8387d327843f03316c0d` (`Fix module entitlement expiry and grant references`; catalog, Workspace Free Module Catalog, Super Admin grants and scheduled entitlement expiry are included)
+**Reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (`Format module purchase checkout retry test`; catalog, Workspace Free/Paid catalog, Super Admin grants, expiry command and verified Kashier paid add-ons are included)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -202,24 +202,30 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Feature tests for catalog access control, core protection, pricing guard, business-type restrictions, price validation/history and route ownership.
 - [x] Production migration `2026_12_06_212442_create_modular_entitlement_tables` applied and schema verified on 2026-12-06 (foundation release only).
 
-### Still required before paid module sales
-- [ ] Decide and seed the actual Free/Included/Admin catalog and supported business-type mappings for each registered optional/vertical module; the UI allows configuration, but no commercial catalog policy is approved by this document.
-- [ ] Cross-source entitlement history/search across Free Catalog, Admin Grant and Paid Add-on, with lifecycle filters and pagination; the current Super Admin history view covers Admin Grant records only.
-- [ ] Suspension/reactivation, renewal, grace, failed-renewal, cancellation, refund/chargeback and financial reconciliation lifecycle.
-- [ ] Paid module purchase/payable model and immutable order/price snapshot.
-- [ ] Kashier checkout + verified webhook activation + idempotent duplicate handling.
-- [ ] Renewal, grace, failed renewal, cancellation, refund/chargeback, expiry and revocation lifecycle.
+### Implemented paid add-on checkout in source
+- [x] `ModulePurchase` payable model and `module_purchases` migration with immutable module/price/term snapshot and one-time, no-auto-renew terms.
+- [x] Workspace paid catalog displays effective prices and term selection only for active, eligible modules; checkout requires an active workspace plan and business email.
+- [x] Server-side purchase validation resolves the price from the database, checks business-type eligibility and rejects permanent-entitlement overlap.
+- [x] Existing `PaymentService` and centralized Kashier adapter are reused; checkout creation runs after the purchase transaction commits and retry reuses the same local Payment/idempotency key.
+- [x] Signed Kashier webhook reconciliation and signed browser return both verify provider-side merchant/order/amount/currency before paid fulfillment; browser query parameters alone never activate access.
+- [x] Paid fulfillment creates one `paid_addon` entitlement from the immutable purchase snapshot, enables the workspace module and supports one-time term extension.
+- [x] Duplicate paid events do not duplicate entitlements or extend a term twice; failed checkout initialization retains purchase/payment rows for same-payment retry.
+- [x] Platform payment verification and full-refund handling synchronize purchases; a full refund revokes only the entitlement tied to that purchase.
+- [x] English/Arabic workspace catalog and payment detail labels are implemented.
+
+### Still required before live commercial enablement
+- [ ] Approve and configure actual module prices, supported business types, free/included/admin policy and terms. No default prices are seeded by this release.
+- [ ] Cross-source entitlement and purchase history/search with filters and pagination; the current Super Admin workspace history focuses on Admin Grants, and the Workspace page shows current active add-on state rather than a complete purchase ledger.
+- [ ] Decide future recurring renewal, grace/dunning, cancellation, tax/invoice and partial-refund policy. Current add-ons are one-time fixed-term purchases with no automatic renewal.
+- [ ] Add-on revenue reporting separated from base subscriptions, booking payments and refunds.
 - [ ] Module dependency/bundle rules.
-- [ ] Add-on financial reporting separated from base subscription and booking payments.
-- [ ] End-to-end sandbox tests and production commercial/legal approval before enabling real add-on sales.
+- [ ] Complete real Kashier sandbox E2E evidence (success, decline, timeout, duplicate delivery, late settlement, full/partial refund and reversal) and obtain commercial/legal approval before live add-on sales.
 
 ### Verified source CI and production evidence
-- Source commit: `b56e0d7d2633e03a6c1e8387d327843f03316c0d`.
-- GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964): **663 passed, 1 skipped, 3,740 assertions**.
+- Source commit: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`.
+- GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945): **673 passed, 1 skipped, 3,818 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; catalog, Workspace Free Module Catalog, Super Admin grant controls and scheduled entitlement expiry are source-verified but not yet deployed. This slice adds no migration.
-- Production migration: `2026_12_06_212442_create_modular_entitlement_tables`, status Ran, batch 12.
-- Production checks: three new tables and two module columns verified; maintenance mode cleared; homepage HTTP 200.
-- Production backup archive passed SHA-256 and gzip integrity checks; restore drill remains outstanding.
+- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
+- Production migration `2026_12_06_212442_create_modular_entitlement_tables` remains Ran, batch 12. New migration `2026_12_07_000001_create_module_purchases_table` is pending and has not been run in production.
 
 See DOC/23 for detailed design, current registry and complete business-type module proposal.
