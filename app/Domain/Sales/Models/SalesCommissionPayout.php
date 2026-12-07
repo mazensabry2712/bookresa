@@ -21,6 +21,14 @@ class SalesCommissionPayout extends Model
         'notes',
         'created_by',
         'paid_at',
+        'status',
+        'reviewed_by',
+        'reviewed_at',
+        'review_notes',
+        'proof_path',
+        'proof_original_name',
+        'proof_mime_type',
+        'proof_size_bytes',
     ];
 
     protected function casts(): array
@@ -28,6 +36,8 @@ class SalesCommissionPayout extends Model
         return [
             'total_amount_minor' => 'integer',
             'paid_at' => 'immutable_datetime',
+            'reviewed_at' => 'immutable_datetime',
+            'proof_size_bytes' => 'integer',
         ];
     }
 
@@ -41,6 +51,12 @@ class SalesCommissionPayout extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     /** @return HasMany<SalesRepresentativePayablePayoutItem, $this> */

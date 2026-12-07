@@ -349,3 +349,22 @@ The source adds representative-specific, effective-dated commission policies and
 - The command only considers collected subscription and Workspace Feature Invoice payments attached to non-lost sales leads. It does not fabricate missing attribution or reopen a lost lead. Inactive representatives are currently skipped by the accrual service; review inactive/terminated representative agreements before running historical accrual.
 
 This source change is not a production migration or backfill. Run local tests and exact-SHA CI first. Before executing a historical backfill on production, take and restore-test a database backup, dry-run by small date range, export candidate counts, reconcile sample payments to lead attribution and approved agreements, then execute in approved windows. Never enable Feature Invoice commissions merely to backfill: their historical effective policy must explicitly allow them.
+
+
+## Consolidated Finance payout review — source implementation update (2026-12-08)
+
+New pending migration: `2026_12_08_000005_add_sales_payout_review_and_proof.php`.
+
+The Finance payout composer now accepts selected earned commissions and positive manual representative payables in the same payout, provided all selected items belong to the same representative and currency. Partial allocations are supported. Rows are locked during request creation and active pending/review/processing allocations are reserved so a second request cannot overbook the same balance.
+
+Manual external-transfer workflow:
+1. Finance performs the bank/mobile-wallet/cash transfer using the approved external channel.
+2. Finance submits one batch with the actual external transfer reference, method, transfer date/time, item allocations, notes and a PDF/JPG/PNG proof file.
+3. The file is stored on the private local disk; downloads require Finance payout-management/review permission and are never exposed through a public storage URL.
+4. A different Finance user reviews the evidence. The payout creator cannot approve or reject their own request.
+5. Only approval updates paid amounts on commission and manual payable rows. Rejection changes the payout to `requires_correction` and keeps the allocation reserved; the original submitter must replace the proof and resubmit. This prevents accidental duplicate payments while an already-executed external transfer is being reconciled.
+6. Every submit, review, rejection and proof resubmission is audited.
+
+Legacy direct-payout endpoints have been removed from the Sales controller/routes so a Finance user cannot mark items paid through the old single-item path without the proof/review workflow. Historical payout rows are retained with status `transferred`.
+
+This is an auditable manual payout workflow, not an automated bank transfer. Do not treat a proof upload as a provider confirmation. Kashier payout API credentials, Transfer permission, outbound IP allow-list, webhook endpoint configuration and sandbox evidence are separate gates. Production migration and manual Finance smoke tests are still required.

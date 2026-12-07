@@ -471,3 +471,17 @@ New pending migration:
 - `2026_12_08_000004_create_sales_representative_commission_policies.php`.
 
 This tranche still requires a green CI run on its exact commit and production migration/backup/restore gates in DOC/17. Do not run the backfill in production before reconciling candidate payment history, attribution and signed representative terms. Feature Invoice eligibility remains off unless the effective policy and approved commercial terms explicitly enable it.
+
+
+## Consolidated Finance payout workflow — source implementation update (2026-12-08)
+
+The Finance payout screen now selects commission accruals and manual representative payables together into one payout request. A payout remains limited to one representative and one currency, supports partial allocations and uses row locks plus reservations to prevent duplicate allocation.
+
+For manual external transfers, the Finance maker records the executed transfer reference, method, actual transfer time, notes and a private PDF/JPG/PNG proof. Proof download is permission-controlled. A different Finance user must review it; the maker cannot review their own request. Only an approved request updates commission/payable paid balances.
+
+A rejected proof moves to `requires_correction`; its allocated amounts remain reserved until the original submitter uploads corrected evidence and resubmits. It does not silently release an already-transferred amount for another payout. All request, review, correction and approval actions are audited.
+
+New pending migration:
+- `2026_12_08_000005_add_sales_payout_review_and_proof.php`.
+
+Important boundary: this workflow records and reviews an external transfer; it does not initiate bank or wallet transfers. A real automatic payout requires a separately enabled provider API, secure beneficiary data, real test credentials, webhook verification and end-to-end sandbox approval. The provider adapter must remain disabled until those conditions are met.

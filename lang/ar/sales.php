@@ -201,4 +201,9 @@ return [
     'rep_policy_effective' => 'السياسة الحالية سارية من:',
     'rep_policy_inherits_global' => 'لا توجد سياسة فردية سارية؛ المندوب يرث السياسة العامة وأي نسب قديمة محفوظة له.',
 
+    'payout_status_requires_correction' => 'مطلوب تصحيح الإثبات — المبلغ ما زال محجوزًا',
+    'resubmit_payout_proof' => 'إعادة إرسال إثبات التحويل',
+    'awaiting_payout_correction' => 'بانتظار منشئ الطلب لتصحيح الإثبات',
+    'payout_proof_resubmitted' => 'تم إعادة إرسال إثبات التحويل إلى Finance للمراجعة.',
+    'transferred_at' => 'تاريخ ووقت التحويل الخارجي',
 ];

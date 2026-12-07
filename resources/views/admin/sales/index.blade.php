@@ -606,18 +606,68 @@
             </div>
             <div class="mt-4"><button type="submit" class="br-sales-primary">{{ __('sales.create_payable') }}</button></div>
         </form>
+        @if ($canManagePayouts)
+        <form id="sales-payout-form" method="POST" action="{{ route('admin.sales.payouts.store') }}" enctype="multipart/form-data" class="br-sales-form mb-5">
+            @csrf
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_reference') }}</span>
+                    <input name="payout_reference" type="text" minlength="4" maxlength="128" value="{{ old('payout_reference') }}" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_method') }}</span>
+                    <select name="payout_method" required>
+                        @foreach (['bank_transfer', 'mobile_wallet', 'cash', 'other'] as $method)
+                            <option value="{{ $method }}" @selected(old('payout_method', 'bank_transfer') === $method)>{{ __('sales.'.$method) }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="br-sales-field sm:col-span-2">
+                    <span>{{ __('sales.payout_notes') }}</span>
+                    <input name="notes" type="text" maxlength="1000" value="{{ old('notes') }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.transferred_at') }}</span>
+                    <input name="transferred_at" type="datetime-local" max="{{ now(config('app.timezone'))->format('Y-m-d\\TH:i') }}" value="{{ old('transferred_at', now(config('app.timezone'))->format('Y-m-d\\TH:i')) }}">
+                </label>
+                <label class="br-sales-field sm:col-span-2 xl:col-span-4">
+                    <span>{{ __('sales.transfer_proof') }}</span>
+                    <input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                    <small>{{ __('sales.transfer_proof_hint') }}</small>
+                </label>
+            </div>
+            <p class="br-sales-muted mt-3">{{ __('sales.payout_review_hint') }}</p>
+        </form>
+        @endif
         <div class="br-sales-table-wrap">
             <table class="br-sales-table">
                 <thead><tr>
+                    @if ($canManagePayouts)<th>{{ __('sales.select_for_payout') }}</th>@endif
                     <th>{{ __('sales.assigned_representative') }}</th><th>{{ __('sales.payable_description') }}</th>
                     <th>{{ __('sales.payable_amount') }}</th><th>{{ __('sales.paid_amount') }}</th>
                     <th>{{ __('sales.remaining_balance') }}</th><th>{{ __('sales.payout_status') }}</th>
-                    <th>{{ __('sales.record_payout') }}</th>
+                    @if ($canManagePayouts)<th>{{ __('sales.selected_payout_amount') }}</th>@endif
                 </tr></thead>
                 <tbody>
                     @forelse ($payables as $payable)
-                        @php $remainingPayableMinor = max((int) $payable->amount_minor - (int) $payable->paid_amount_minor, 0); @endphp
+                        @php
+                            $reservedPayableMinor = (int) ($reservedPayableAmounts[$payable->getKey()] ?? 0);
+                            $remainingPayableMinor = max(
+                                (int) $payable->amount_minor - (int) $payable->paid_amount_minor - $reservedPayableMinor,
+                                0,
+                            );
+                        @endphp
                         <tr>
+                            @if ($canManagePayouts)
+                                <td>
+                                    @if (in_array($payable->status, ['pending', 'partially_paid'], true) && $remainingPayableMinor > 0)
+                                        <input form="sales-payout-form" type="checkbox" name="payable_ids[]" value="{{ $payable->id }}" aria-label="{{ __('sales.select_for_payout') }} {{ $payable->id }}">
+                                        <input form="sales-payout-form" name="payable_amounts[{{ $payable->id }}]" type="number" min="0.01" max="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" class="mt-1 w-28">
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                            @endif
                             <td><strong>{{ $payable->representative?->name ?? '—' }}</strong></td>
                             <td><strong>{{ __('sales.payable_'.$payable->type) }}</strong><span>{{ $payable->description }}</span>@if ($payable->notes)<small>{{ $payable->notes }}</small>@endif</td>
                             <td>{{ number_format($payable->amount_minor / 100, 2) }} {{ $payable->currency }}</td>
@@ -625,26 +675,15 @@
                             <td><strong>{{ number_format($remainingPayableMinor / 100, 2) }} {{ $payable->currency }}</strong></td>
                             <td><span class="br-sales-badge">{{ __('sales.'.$payable->status) }}</span></td>
                             <td>
-                                @if (in_array($payable->status, ['pending', 'partially_paid'], true) && $remainingPayableMinor > 0)
-                                    <form method="POST" action="{{ route('admin.sales.payables.payout', $payable) }}" class="grid min-w-64 gap-2">
-                                        @csrf
-                                        <input name="amount" type="number" min="0.01" max="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" required>
-                                        <input name="payout_reference" type="text" minlength="4" maxlength="128" placeholder="{{ __('sales.payout_reference') }}" required>
-                                        <select name="payout_method" required>
-                                            @foreach (['bank_transfer', 'mobile_wallet', 'cash', 'other'] as $method)
-                                                <option value="{{ $method }}">{{ __('sales.'.$method) }}</option>
-                                            @endforeach
-                                        </select>
-                                        <input name="notes" type="text" maxlength="1000" placeholder="{{ __('sales.payout_notes') }}">
-                                        <button type="submit" class="br-sales-secondary">{{ __('sales.record_payout') }}</button>
-                                    </form>
+                                @if ($reservedPayableMinor > 0)
+                                    <span class="br-sales-muted">{{ __('sales.reserved_for_review') }}: {{ number_format($reservedPayableMinor / 100, 2) }} {{ $payable->currency }}</span>
                                 @else
                                     —
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="br-sales-empty">{{ __('sales.no_payables') }}</td></tr>
+                        <tr><td colspan="{{ $canManagePayouts ? 8 : 7 }}" class="br-sales-empty">{{ __('sales.no_payables') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -700,27 +739,6 @@
         </form>
 
         @if ($canManagePayouts)
-        <form method="POST" action="{{ route('admin.sales.payouts.store') }}" class="br-sales-form mb-4">
-            @csrf
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <label class="br-sales-field">
-                    <span>{{ __('sales.payout_reference') }}</span>
-                    <input name="payout_reference" type="text" minlength="4" maxlength="128" required>
-                </label>
-                <label class="br-sales-field">
-                    <span>{{ __('sales.payout_method') }}</span>
-                    <select name="payout_method" required>
-                        <option value="bank_transfer">{{ __('sales.bank_transfer') }}</option>
-                        <option value="mobile_wallet">{{ __('sales.mobile_wallet') }}</option>
-                        <option value="cash">{{ __('sales.cash') }}</option>
-                        <option value="other">{{ __('sales.other') }}</option>
-                    </select>
-                </label>
-                <label class="br-sales-field sm:col-span-2">
-                    <span>{{ __('sales.payout_notes') }}</span>
-                    <input name="notes" type="text" maxlength="1000">
-                </label>
-            </div>
             <p class="br-sales-muted mt-3">{{ __('sales.partial_payout_hint') }}</p>
         @endif
 
@@ -744,14 +762,18 @@
                 <tbody>
                     @forelse ($commissions as $commission)
                         @php
-                            $remainingMinor = max((int) $commission->amount_minor - (int) $commission->paid_amount_minor, 0);
+                            $reservedCommissionMinor = (int) ($reservedCommissionAmounts[$commission->getKey()] ?? 0);
+                            $remainingMinor = max(
+                                (int) $commission->amount_minor - (int) $commission->paid_amount_minor - $reservedCommissionMinor,
+                                0,
+                            );
                         @endphp
                         <tr>
                             @if ($canManagePayouts)
                                 <td>
                                     @if (in_array($commission->status, ['pending', 'partially_paid'], true) && $remainingMinor > 0)
-                                        <input type="checkbox" name="commission_ids[]" value="{{ $commission->id }}" aria-label="{{ __('sales.select_for_payout') }} {{ $commission->id }}">
-                                        <input name="amounts[{{ $commission->id }}]" type="number" min="0.01" max="{{ number_format($remainingMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingMinor / 100, 2, '.', '') }}" class="mt-1 w-28">
+                                        <input form="sales-payout-form" type="checkbox" name="commission_ids[]" value="{{ $commission->id }}" aria-label="{{ __('sales.select_for_payout') }} {{ $commission->id }}">
+                                        <input form="sales-payout-form" name="amounts[{{ $commission->id }}]" type="number" min="0.01" max="{{ number_format($remainingMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingMinor / 100, 2, '.', '') }}" class="mt-1 w-28">
                                     @else
                                         —
                                     @endif
@@ -796,10 +818,10 @@
         </div>
 
         @if ($canManagePayouts)
-            <div class="mt-4">
-                <button type="submit" class="br-sales-primary">{{ __('sales.record_selected_payout') }}</button>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button type="submit" form="sales-payout-form" class="br-sales-primary">{{ __('sales.record_selected_payout') }}</button>
+                <span class="br-sales-muted">{{ __('sales.unified_payout_selection_hint') }}</span>
             </div>
-        </form>
         @endif
 
         <div class="br-sales-pagination">{{ $commissions->links() }}</div>
@@ -820,21 +842,75 @@
                             <th>{{ __('sales.assigned_representative') }}</th>
                             <th>{{ __('sales.payout_reference') }}</th>
                             <th>{{ __('sales.payout_method') }}</th>
+                            <th>{{ __('sales.payout_items') }}</th>
                             <th>{{ __('sales.commission') }}</th>
+                            <th>{{ __('sales.payout_status') }}</th>
                             <th>{{ __('sales.paid_at') }}</th>
+                            <th>{{ __('sales.finance_review') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($payouts as $payout)
+                            @php
+                                $canReviewPayout = auth()->user()?->platformAdmin?->hasPlatformPermission('sales.payouts.review') === true;
+                                $canReviewThisPayout = $canReviewPayout && $payout->status === 'pending_review'
+                                    && (int) $payout->created_by !== (int) auth()->id();
+                            @endphp
                             <tr>
-                                <td><strong>{{ $payout->representative?->name ?? '—' }}</strong></td>
-                                <td>{{ $payout->payout_reference }} <span>{{ $payout->items->count() }} {{ __('sales.commission_records') }}</span></td>
+                                <td>
+                                    <strong>{{ $payout->representative?->name ?? '—' }}</strong>
+                                    <span>{{ __('sales.created_by') }}: {{ $payout->creator?->name ?? '—' }}</span>
+                                    @if ($payout->reviewer)
+                                        <span>{{ __('sales.reviewed_by') }}: {{ $payout->reviewer->name }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    {{ $payout->payout_reference }}
+                                    @if ($payout->proof_path)
+                                        <a href="{{ route('admin.sales.payouts.proof', $payout) }}" class="br-sales-reference">{{ __('sales.view_transfer_proof') }}</a>
+                                    @endif
+                                </td>
                                 <td>{{ __('sales.'.$payout->payout_method) }}</td>
-                                <td>{{ number_format($payout->total_amount_minor / 100, 2) }} {{ $payout->currency }}</td>
+                                <td>
+                                    {{ $payout->items->count() }} {{ __('sales.commission_records') }}
+                                    <span>{{ $payout->payableItems->count() }} {{ __('sales.manual_payables') }}</span>
+                                </td>
+                                <td><strong>{{ number_format($payout->total_amount_minor / 100, 2) }} {{ $payout->currency }}</strong></td>
+                                <td><span class="br-sales-badge">{{ __('sales.payout_status_'.$payout->status) }}</span></td>
                                 <td>{{ $payout->paid_at?->timezone(config('app.timezone'))->format('Y-m-d H:i') ?? '—' }}</td>
+                                <td>
+                                    @if ($canReviewThisPayout)
+                                        <form method="POST" action="{{ route('admin.sales.payouts.review', $payout) }}" class="grid min-w-64 gap-2">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input name="review_notes" type="text" minlength="8" maxlength="1000" placeholder="{{ __('sales.review_notes') }}">
+                                            <div class="flex flex-wrap gap-2">
+                                                <button name="decision" value="approve" type="submit" class="br-sales-secondary">{{ __('sales.approve_payout') }}</button>
+                                                <button name="decision" value="reject" type="submit" class="br-sales-copy">{{ __('sales.reject_payout') }}</button>
+                                            </div>
+                                        </form>
+                                    @elseif ($payout->status === 'requires_correction' && (int) $payout->created_by === (int) auth()->id())
+                                        <form method="POST" action="{{ route('admin.sales.payouts.proof.update', $payout) }}" enctype="multipart/form-data" class="grid min-w-64 gap-2">
+                                            @csrf
+                                            @method('PATCH')
+                                            <small>{{ $payout->review_notes }}</small>
+                                            <input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                                            <input name="notes" type="text" maxlength="1000" placeholder="{{ __('sales.payout_notes') }}">
+                                            <button type="submit" class="br-sales-secondary">{{ __('sales.resubmit_payout_proof') }}</button>
+                                        </form>
+                                    @elseif ($payout->status === 'requires_correction')
+                                        <span class="br-sales-muted">{{ __('sales.awaiting_payout_correction') }}</span>
+                                    @elseif ($payout->status === 'pending_review')
+                                        <span class="br-sales-muted">{{ __('sales.pending_review') }}</span>
+                                    @elseif ($payout->review_notes)
+                                        <small>{{ $payout->review_notes }}</small>
+                                    @else
+                                        —
+                                    @endif
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="br-sales-empty">{{ __('sales.no_payouts') }}</td></tr>
+                            <tr><td colspan="8" class="br-sales-empty">{{ __('sales.no_payouts') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

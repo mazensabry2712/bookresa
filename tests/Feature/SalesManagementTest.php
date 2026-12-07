@@ -47,6 +47,15 @@ function salesManagementAdmin(string $role = 'sales_admin'): User
     return $user;
 }
 
+function salesTransferProof(): \Illuminate\Http\UploadedFile
+{
+    return \Illuminate\Http\UploadedFile::fake()->create(
+        'bank-transfer-proof.pdf',
+        80,
+        'application/pdf',
+    );
+}
+
 function salesManagementWorkspace(string $slug, string $email): Tenant
 {
     $tenant = Tenant::query()->create([
@@ -446,23 +455,53 @@ test('sales team can manage leads but only finance can record commission payouts
     salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
 
     $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+    \Illuminate\Support\Facades\Storage::fake('local');
     $salesAdmin = salesManagementAdmin('sales_admin');
-    $financeAdmin = salesManagementAdmin('finance_admin');
+    $financeMaker = salesManagementAdmin('finance_admin');
+    $financeReviewer = salesManagementAdmin('finance_admin');
 
     $this->actingAs($salesAdmin)
-        ->patch(route('admin.sales.commissions.paid', $commission), [
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '50.00'],
             'payout_reference' => 'BANK-SALES-ROLE-001',
+            'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
         ])
         ->assertForbidden();
 
-    $this->actingAs($financeAdmin)
-        ->patch(route('admin.sales.commissions.paid', $commission), [
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '50.00'],
             'payout_reference' => 'BANK-SALES-ROLE-001',
+            'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertRedirect();
+
+    $payout = SalesCommissionPayout::query()->firstOrFail();
+
+    expect($commission->fresh()->status)->toBe('pending')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(0)
+        ->and($payout->status)->toBe('pending_review');
+
+    $this->actingAs($financeMaker)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'approve',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'approve',
         ])
         ->assertRedirect();
 
     expect($commission->fresh()->status)->toBe('paid')
-        ->and($commission->fresh()->payout_reference)->toBe('BANK-SALES-ROLE-001');
+        ->and($commission->fresh()->payout_reference)->toBe('BANK-SALES-ROLE-001')
+        ->and($payout->fresh()->status)->toBe('transferred')
+        ->and($payout->fresh()->reviewed_by)->toBe($financeReviewer->getKey());
 
     $this->actingAs($salesAdmin)
         ->get(route('admin.sales.index'))
@@ -739,7 +778,9 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
 });
 
 
-test('finance can record a partial payout and settle the remaining commission without duplicate payment', function (): void {
+test('finance can reserve and independently approve partial payouts without duplicate allocation', function (): void {
+    \Illuminate\Support\Facades\Storage::fake('local');
+
     $representative = salesManagementRepresentative('BR-PARTIAL-PAYOUT');
     $tenant = salesManagementWorkspace('sales-partial-payout-workspace', 'partial-payout@example.test');
     $owner = User::factory()->create(['email' => 'partial-payout@example.test']);
@@ -749,32 +790,63 @@ test('finance can record a partial payout and settle the remaining commission wi
     $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-PARTIAL-PAYOUT');
     salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
     $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
-    $financeAdmin = salesManagementAdmin('finance_admin');
+    $financeMaker = salesManagementAdmin('finance_admin');
+    $financeReviewer = salesManagementAdmin('finance_admin');
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
         ->post(route('admin.sales.payouts.store'), [
             'commission_ids' => [$commission->getKey()],
             'amounts' => [$commission->getKey() => '10.00'],
             'payout_reference' => 'BANK-SALES-PARTIAL-001',
             'payout_method' => 'bank_transfer',
             'notes' => 'First installment',
+            'proof' => salesTransferProof(),
         ])
         ->assertRedirect();
 
-    $commission->refresh();
+    $firstPayout = SalesCommissionPayout::query()->firstOrFail();
 
-    expect($commission->status)->toBe('partially_paid')
-        ->and($commission->paid_amount_minor)->toBe(1000)
-        ->and($commission->amount_minor)->toBe(5000)
-        ->and(SalesCommissionPayout::query()->count())->toBe(1)
-        ->and(SalesCommissionPayout::query()->firstOrFail()->total_amount_minor)->toBe(1000);
+    expect($commission->fresh()->status)->toBe('pending')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(0)
+        ->and($firstPayout->status)->toBe('pending_review')
+        ->and($firstPayout->total_amount_minor)->toBe(1000);
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '45.00'],
+            'payout_reference' => 'BANK-SALES-PARTIAL-OVERBOOK',
+            'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertUnprocessable();
+
+    expect(SalesCommissionPayout::query()->count())->toBe(1);
+
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $firstPayout), [
+            'decision' => 'approve',
+        ])
+        ->assertRedirect();
+
+    expect($commission->fresh()->status)->toBe('partially_paid')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(1000);
+
+    $this->actingAs($financeMaker)
         ->post(route('admin.sales.payouts.store'), [
             'commission_ids' => [$commission->getKey()],
             'amounts' => [$commission->getKey() => '40.00'],
             'payout_reference' => 'BANK-SALES-PARTIAL-002',
             'payout_method' => 'mobile_wallet',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertRedirect();
+
+    $secondPayout = SalesCommissionPayout::query()->where('payout_reference', 'BANK-SALES-PARTIAL-002')->firstOrFail();
+
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $secondPayout), [
+            'decision' => 'approve',
         ])
         ->assertRedirect();
 
@@ -783,12 +855,13 @@ test('finance can record a partial payout and settle the remaining commission wi
         ->and(SalesCommissionPayout::query()->count())->toBe(2)
         ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(5000);
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
         ->post(route('admin.sales.payouts.store'), [
             'commission_ids' => [$commission->getKey()],
             'amounts' => [$commission->getKey() => '1.00'],
             'payout_reference' => 'BANK-SALES-PARTIAL-003',
             'payout_method' => 'cash',
+            'proof' => salesTransferProof(),
         ])
         ->assertUnprocessable();
 
@@ -834,6 +907,7 @@ test('sales admins cannot record payouts and a payout cannot mix different repre
             ],
             'payout_reference' => 'BANK-SALES-MIXED-01',
             'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
         ])
         ->assertUnprocessable();
 
@@ -962,11 +1036,14 @@ test('representative-specific commission rates override effective global rates a
 });
 
 
-test('finance can create a manual representative payable and settle it in partial payouts', function (): void {
-    $representative = salesManagementRepresentative('BR-MANUAL-PAYABLE');
-    $financeAdmin = salesManagementAdmin('finance_admin');
+test('finance can create and independently approve partial manual payable payouts', function (): void {
+    \Illuminate\Support\Facades\Storage::fake('local');
 
-    $this->actingAs($financeAdmin)
+    $representative = salesManagementRepresentative('BR-MANUAL-PAYABLE');
+    $financeMaker = salesManagementAdmin('finance_admin');
+    $financeReviewer = salesManagementAdmin('finance_admin');
+
+    $this->actingAs($financeMaker)
         ->post(route('admin.sales.payables.store'), [
             'representative_id' => $representative->getKey(),
             'type' => 'bonus',
@@ -985,27 +1062,50 @@ test('finance can create a manual representative payable and settle it in partia
         ->and($payable->status)->toBe('pending')
         ->and($payable->representative_id)->toBe($representative->getKey());
 
-    $this->actingAs($financeAdmin)
-        ->post(route('admin.sales.payables.payout', $payable), [
-            'amount' => '45.00',
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'payable_ids' => [$payable->getKey()],
+            'payable_amounts' => [$payable->getKey() => '45.00'],
             'payout_reference' => 'BANK-MANUAL-PAYABLE-001',
             'payout_method' => 'bank_transfer',
             'notes' => 'First installment already transferred.',
+            'proof' => salesTransferProof(),
         ])
-        ->assertRedirect(route('admin.sales.index', ['section' => 'payables']));
+        ->assertRedirect();
 
-    $payable->refresh();
+    $firstPayout = SalesCommissionPayout::query()->firstOrFail();
 
-    expect($payable->status)->toBe('partially_paid')
-        ->and($payable->paid_amount_minor)->toBe(4500)
-        ->and(SalesCommissionPayout::query()->count())->toBe(1)
+    expect($payable->fresh()->status)->toBe('pending')
+        ->and($payable->fresh()->paid_amount_minor)->toBe(0)
+        ->and($firstPayout->status)->toBe('pending_review')
         ->and(SalesRepresentativePayablePayoutItem::query()->sum('amount_minor'))->toBe(4500);
 
-    $this->actingAs($financeAdmin)
-        ->post(route('admin.sales.payables.payout', $payable), [
-            'amount' => '75.00',
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $firstPayout), [
+            'decision' => 'approve',
+        ])
+        ->assertRedirect();
+
+    expect($payable->fresh()->status)->toBe('partially_paid')
+        ->and($payable->fresh()->paid_amount_minor)->toBe(4500);
+
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'payable_ids' => [$payable->getKey()],
+            'payable_amounts' => [$payable->getKey() => '75.00'],
             'payout_reference' => 'BANK-MANUAL-PAYABLE-002',
             'payout_method' => 'mobile_wallet',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertRedirect();
+
+    $secondPayout = SalesCommissionPayout::query()
+        ->where('payout_reference', 'BANK-MANUAL-PAYABLE-002')
+        ->firstOrFail();
+
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $secondPayout), [
+            'decision' => 'approve',
         ])
         ->assertRedirect();
 
@@ -1014,11 +1114,13 @@ test('finance can create a manual representative payable and settle it in partia
         ->and(SalesCommissionPayout::query()->count())->toBe(2)
         ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(12000);
 
-    $this->actingAs($financeAdmin)
-        ->post(route('admin.sales.payables.payout', $payable), [
-            'amount' => '0.01',
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'payable_ids' => [$payable->getKey()],
+            'payable_amounts' => [$payable->getKey() => '0.01'],
             'payout_reference' => 'BANK-MANUAL-PAYABLE-003',
             'payout_method' => 'cash',
+            'proof' => salesTransferProof(),
         ])
         ->assertUnprocessable();
 
@@ -1125,4 +1227,157 @@ test('sales commission backfill is dry-run by default and idempotent when explic
     ])->assertExitCode(0);
 
     expect(SalesCommission::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+});
+
+
+test('one finance payout can combine commissions and manual payables with private proof and dual approval', function (): void {
+    \Illuminate\Support\Facades\Storage::fake('local');
+
+    $representative = salesManagementRepresentative('BR-UNIFIED-PAYOUT');
+    $tenant = salesManagementWorkspace('sales-unified-payout-workspace', 'unified-payout@example.test');
+    $owner = User::factory()->create(['email' => 'unified-payout@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-UNIFIED-PAYOUT');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    $financeMaker = salesManagementAdmin('finance_admin');
+    $financeReviewer = salesManagementAdmin('finance_admin');
+    $salesAdmin = salesManagementAdmin('sales_admin');
+
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payables.store'), [
+            'representative_id' => $representative->getKey(),
+            'type' => 'performance_reward',
+            'description' => 'December target reward',
+            'amount' => '30.00',
+            'currency' => 'EGP',
+        ])
+        ->assertRedirect();
+
+    $payable = SalesRepresentativePayable::query()->firstOrFail();
+
+    $this->actingAs($financeMaker)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '50.00'],
+            'payable_ids' => [$payable->getKey()],
+            'payable_amounts' => [$payable->getKey() => '30.00'],
+            'payout_reference' => 'BANK-SALES-UNIFIED-001',
+            'payout_method' => 'bank_transfer',
+            'notes' => 'Combined monthly settlement.',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertRedirect();
+
+    $payout = SalesCommissionPayout::query()->firstOrFail();
+
+    expect($payout->total_amount_minor)->toBe(8000)
+        ->and($payout->items()->count())->toBe(1)
+        ->and($payout->payableItems()->count())->toBe(1)
+        ->and($commission->fresh()->paid_amount_minor)->toBe(0)
+        ->and($payable->fresh()->paid_amount_minor)->toBe(0)
+        ->and($payout->status)->toBe('pending_review');
+
+    $this->actingAs($salesAdmin)
+        ->get(route('admin.sales.payouts.proof', $payout))
+        ->assertForbidden();
+
+    $this->actingAs($financeReviewer)
+        ->get(route('admin.sales.payouts.proof', $payout))
+        ->assertOk();
+
+    $this->actingAs($financeMaker)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'approve',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($financeReviewer)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'approve',
+            'review_notes' => 'Evidence matched the bank statement.',
+        ])
+        ->assertRedirect();
+
+    expect($payout->fresh()->status)->toBe('transferred')
+        ->and($payout->fresh()->reviewed_by)->toBe($financeReviewer->getKey())
+        ->and($commission->fresh()->status)->toBe('paid')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(5000)
+        ->and($payable->fresh()->status)->toBe('paid')
+        ->and($payable->fresh()->paid_amount_minor)->toBe(3000);
+});
+
+test('rejecting a payout preserves balances and releases its reserved allocations', function (): void {
+    \Illuminate\Support\Facades\Storage::fake('local');
+
+    $representative = salesManagementRepresentative('BR-REJECT-PAYOUT');
+    $tenant = salesManagementWorkspace('sales-reject-payout-workspace', 'reject-payout@example.test');
+    $owner = User::factory()->create(['email' => 'reject-payout@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-REJECT-PAYOUT');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    $maker = salesManagementAdmin('finance_admin');
+    $reviewer = salesManagementAdmin('finance_admin');
+
+    $this->actingAs($maker)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '10.00'],
+            'payout_reference' => 'BANK-SALES-REJECT-001',
+            'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertRedirect();
+
+    $payout = SalesCommissionPayout::query()->firstOrFail();
+
+    $this->actingAs($reviewer)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'reject',
+            'review_notes' => 'The beneficiary name does not match.',
+        ])
+        ->assertRedirect();
+
+    expect($payout->fresh()->status)->toBe('requires_correction')
+        ->and($commission->fresh()->status)->toBe('pending')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(0);
+
+    // The original external transfer is still being reconciled; the reservation must not be released.
+    $this->actingAs($maker)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '50.00'],
+            'payout_reference' => 'BANK-SALES-REJECT-002',
+            'payout_method' => 'bank_transfer',
+            'proof' => salesTransferProof(),
+        ])
+        ->assertUnprocessable();
+
+    $this->actingAs($maker)
+        ->patch(route('admin.sales.payouts.proof.update', $payout), [
+            'proof' => salesTransferProof(),
+            'notes' => 'Corrected bank reference and supporting statement.',
+        ])
+        ->assertRedirect();
+
+    expect($payout->fresh()->status)->toBe('pending_review')
+        ->and(SalesCommissionPayout::query()->count())->toBe(1)
+        ->and(SalesCommission::query()->whereKey($commission->getKey())->value('paid_amount_minor'))->toBe(0);
+
+    $this->actingAs($reviewer)
+        ->patch(route('admin.sales.payouts.review', $payout), [
+            'decision' => 'approve',
+            'review_notes' => 'Corrected evidence reconciles to the bank statement.',
+        ])
+        ->assertRedirect();
+
+    expect($payout->fresh()->status)->toBe('transferred')
+        ->and($commission->fresh()->status)->toBe('partially_paid')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(1000);
 });

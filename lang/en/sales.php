@@ -201,4 +201,10 @@ return [
     'rep_policy_effective' => 'Current policy effective from:',
     'rep_policy_inherits_global' => 'No individual policy is active. This representative inherits the global policy and any legacy rate overrides.',
 
+    'payout_status_requires_correction' => 'Correction required — amount remains reserved',
+    'resubmit_payout_proof' => 'Resubmit transfer proof',
+    'awaiting_payout_correction' => 'Awaiting the original submitter to correct the proof',
+    'payout_proof_resubmitted' => 'Updated transfer proof resubmitted for Finance review.',
+
+    'transferred_at' => 'External transfer date and time',
 ];
