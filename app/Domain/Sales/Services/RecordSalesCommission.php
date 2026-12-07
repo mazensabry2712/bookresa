@@ -101,8 +101,8 @@ final class RecordSalesCommission
                 ->values();
 
             $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
-            $renewalLimit = max((int) ($policy?->renewal_limit ?? config('sales.renewal_limit', 6)), 0);
-            $renewalWindowMonths = max((int) ($policy?->renewal_window_months ?? config('sales.renewal_window_months', 6)), 0);
+            $renewalLimit = max((int) ($policy->renewal_limit ?? config('sales.renewal_limit', 6)), 0);
+            $renewalWindowMonths = max((int) ($policy->renewal_window_months ?? config('sales.renewal_window_months', 6)), 0);
 
             if ($priorPayments->isEmpty()) {
                 $type = 'acquisition';
@@ -160,13 +160,13 @@ final class RecordSalesCommission
                     'policy_version' => 'sales-commission-v2',
                     'policy_snapshot' => [
                         'policy_id' => $policy?->getKey(),
-                        'effective_from' => $policy?->effective_from?->toIso8601String(),
-                        'acquisition_rate_basis_points' => (int) ($policy?->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 2500)),
-                        'renewal_rate_basis_points' => (int) ($policy?->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 1000)),
+                        'effective_from' => $policy?->effective_from ? CarbonImmutable::parse($policy->effective_from)->toIso8601String() : null,
+                        'acquisition_rate_basis_points' => (int) ($policy->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 2500)),
+                        'renewal_rate_basis_points' => (int) ($policy->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 1000)),
                         'renewal_limit' => $renewalLimit,
                         'renewal_window_months' => $renewalWindowMonths,
-                        'subscriptions_enabled' => (bool) ($policy?->subscriptions_enabled ?? true),
-                        'feature_invoices_enabled' => (bool) ($policy?->feature_invoices_enabled ?? false),
+                        'subscriptions_enabled' => (bool) ($policy->subscriptions_enabled ?? true),
+                        'feature_invoices_enabled' => (bool) ($policy->feature_invoices_enabled ?? false),
                         'representative_acquisition_override' => $representative->acquisition_rate_basis_points_override,
                         'representative_renewal_override' => $representative->renewal_rate_basis_points_override,
                         'source_payable_type' => $lockedPayment->payable_type,
@@ -196,11 +196,11 @@ final class RecordSalesCommission
         $policy = SalesCommissionPolicy::effectiveAt($paidAt);
 
         if ($payment->payable_type === (new Subscription)->getMorphClass()) {
-            return (bool) ($policy?->subscriptions_enabled ?? true);
+            return (bool) ($policy->subscriptions_enabled ?? true);
         }
 
         if ($payment->payable_type === (new WorkspaceFeatureInvoice)->getMorphClass()) {
-            return (bool) ($policy?->feature_invoices_enabled ?? false);
+            return (bool) ($policy->feature_invoices_enabled ?? false);
         }
 
         return false;

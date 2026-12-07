@@ -136,13 +136,13 @@ final class PlatformSalesController
         $activePolicy = SalesCommissionPolicy::effectiveAt(now('UTC'));
         $commissionPolicy = [
             'id' => $activePolicy?->getKey(),
-            'first_payment_rate_basis_points' => (int) ($activePolicy?->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 0)),
-            'renewal_rate_basis_points' => (int) ($activePolicy?->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 0)),
-            'renewal_limit' => (int) ($activePolicy?->renewal_limit ?? config('sales.renewal_limit', 6)),
-            'renewal_window_months' => (int) ($activePolicy?->renewal_window_months ?? config('sales.renewal_window_months', 6)),
-            'attribution_window_days' => (int) ($activePolicy?->attribution_window_days ?? config('sales.attribution_window_days', 14)),
-            'subscriptions_enabled' => (bool) ($activePolicy?->subscriptions_enabled ?? true),
-            'feature_invoices_enabled' => (bool) ($activePolicy?->feature_invoices_enabled ?? false),
+            'first_payment_rate_basis_points' => (int) ($activePolicy->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 0)),
+            'renewal_rate_basis_points' => (int) ($activePolicy->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 0)),
+            'renewal_limit' => (int) ($activePolicy->renewal_limit ?? config('sales.renewal_limit', 6)),
+            'renewal_window_months' => (int) ($activePolicy->renewal_window_months ?? config('sales.renewal_window_months', 6)),
+            'attribution_window_days' => (int) ($activePolicy->attribution_window_days ?? config('sales.attribution_window_days', 14)),
+            'subscriptions_enabled' => (bool) ($activePolicy->subscriptions_enabled ?? true),
+            'feature_invoices_enabled' => (bool) ($activePolicy->feature_invoices_enabled ?? false),
             'change_reason' => $activePolicy?->change_reason,
         ];
 
@@ -459,7 +459,7 @@ final class PlatformSalesController
         $policy = DB::transaction(function () use ($validated, $effectiveFrom, $request): SalesCommissionPolicy {
             $latest = SalesCommissionPolicy::query()->orderByDesc('effective_from')->lockForUpdate()->first();
 
-            abort_if($latest !== null && $latest->effective_from->greaterThanOrEqualTo($effectiveFrom), 422);
+            abort_if($latest !== null && CarbonImmutable::parse($latest->effective_from)->greaterThanOrEqualTo($effectiveFrom), 422);
 
             if ($latest !== null && $latest->effective_until === null) {
                 $latest->forceFill(['effective_until' => $effectiveFrom])->save();
@@ -481,7 +481,7 @@ final class PlatformSalesController
 
         $audit->log('sales.commission_policy_created', $policy, [
             'policy_id' => (int) $policy->getKey(),
-            'effective_from' => $policy->effective_from?->toIso8601String(),
+            'effective_from' => CarbonImmutable::parse($policy->effective_from)->toIso8601String(),
             'acquisition_rate_basis_points' => (int) $policy->acquisition_rate_basis_points,
             'renewal_rate_basis_points' => (int) $policy->renewal_rate_basis_points,
             'renewal_limit' => (int) $policy->renewal_limit,

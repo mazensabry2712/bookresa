@@ -55,8 +55,10 @@ class SalesCommissionPolicy extends Model
 
     public static function attributionWindowDaysAt(CarbonInterface|string $moment): int
     {
+        $policy = self::effectiveAt($moment);
+
         return max(
-            (int) (self::effectiveAt($moment)?->attribution_window_days ?? config('sales.attribution_window_days', 14)),
+            (int) ($policy->attribution_window_days ?? config('sales.attribution_window_days', 14)),
             1,
         );
     }
