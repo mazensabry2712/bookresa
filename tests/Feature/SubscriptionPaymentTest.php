@@ -635,8 +635,7 @@ test('subscription checkout can retry when provider session creation fails', fun
         CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
     );
 
-    $gateway = new class implements PaymentGateway
-    {
+    $gateway = new class implements PaymentGateway {
         public int $createCalls = 0;
 
         public function createPayment(PaymentRequest $request): PaymentGatewayResult
@@ -756,4 +755,3 @@ test('zero-priced legacy subscription renewal redirects without changing histori
         ->and(Payment::withoutGlobalScopes()->where('payable_type', $subscription->getMorphClass())->where('payable_id', $subscription->getKey())->exists())->toBeFalse()
         ->and($gateway->createCalls)->toBe(0);
 });
-

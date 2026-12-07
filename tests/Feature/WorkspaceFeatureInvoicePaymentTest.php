@@ -239,7 +239,6 @@ test('invoice payment with a mismatched amount is rejected without granting acce
         ->count())->toBe(0);
 });
 
-
 test('a complimentary admin grant preserves an issued invoice but prevents the next paid renewal', function (): void {
     [$tenant, $owner] = workspaceInvoicePaymentTenant('Feature Invoice Admin Grant');
     [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
@@ -324,7 +323,6 @@ test('a fully refunded attempt before invoice settlement leaves the invoice paya
         ->and(data_get($invoice->fresh()->metadata, 'last_refunded_payment_id'))->toBe($payment->getKey())
         ->and(TenantModuleEntitlement::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(0);
 });
-
 
 test('scheduled invoice reconciliation marks an unpaid overdue invoice and its selections past due', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue');

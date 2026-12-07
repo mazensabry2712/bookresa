@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Business;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
-use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
-use App\Domain\Billing\Services\ScheduleWorkspaceFeatureSelectionCancellation;
-use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Services\ScheduleWorkspaceFeatureSelectionCancellation;
+use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -24,9 +24,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\View\View;
 use LogicException;
 use RuntimeException;
-use Illuminate\View\View;
 
 final class BusinessModuleController
 {
@@ -211,7 +211,7 @@ final class BusinessModuleController
             ->firstOrFail();
 
         $actor = $request->user();
-        abort_unless($actor instanceof \App\Models\User, 403);
+        abort_unless($actor instanceof User, 403);
 
         try {
             $selections->select($tenant, $module, $price, $actor);

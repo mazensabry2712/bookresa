@@ -4,14 +4,14 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\Plan;
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
-use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
-use App\Domain\Billing\Models\Plan;
-use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\CreateSubscription;
+use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
@@ -253,7 +253,6 @@ test('platform admin can grant a feature to a different business type without ch
         ->assertOk()
         ->assertSee('Complimentary feature access approved for this clinic.');
 });
-
 
 test('a free administrative grant stops future renewal but preserves an already issued invoice', function (): void {
     $admin = platformModulesAdmin();
