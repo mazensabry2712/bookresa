@@ -310,7 +310,11 @@ For each business, capture:
 - Decision: paid / continue follow-up with permission / lost.
 - Customer quote or result approved for use in a case study (obtain explicit permission before publishing).
 
-## Appendix B — no unsupported assumptions
+## Appendix B — commercial and financial model
+
+Use [DOC/26 — Egypt Unit Economics & 12-Month Operating Model](26-EGYPT-UNIT-ECONOMICS-12-MONTH-MODEL.md) for scenario assumptions and the monthly financial scorecard. The model is not a price approval or production-readiness sign-off. Update it only with verified CRM, invoice, payment, support and expense evidence. Keep its founder-led pilot and no-commission-until-written-approval controls.
+
+## Appendix C — no unsupported assumptions
 
 - No pilot business has been named or contacted by this document.
 - No sales target is a guaranteed result.
