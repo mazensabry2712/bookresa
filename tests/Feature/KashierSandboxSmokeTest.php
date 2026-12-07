@@ -4,7 +4,10 @@ use App\Domain\Payment\Data\PaymentRequest;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Infrastructure\Payments\Kashier\KashierGateway;
 use App\Support\PlatformSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
 
 test('Kashier sandbox API can create and read a real payment session', function (): void {
     if (filter_var(env('KASHIER_E2E', false), FILTER_VALIDATE_BOOL) === false) {
