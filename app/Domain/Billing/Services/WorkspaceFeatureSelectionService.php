@@ -162,7 +162,7 @@ final class WorkspaceFeatureSelectionService
                         $trialing = $subscription?->status?->value === 'trial'
                             && $subscription->end_at?->isFuture() === true;
 
-                        $periodStart = $subscription?->start_at ?? $now;
+                        $periodStart = $subscription->start_at ?? $now;
                         $periodEnd = $subscription?->end_at?->isFuture() === true
                             ? $subscription->end_at
                             : $now;
