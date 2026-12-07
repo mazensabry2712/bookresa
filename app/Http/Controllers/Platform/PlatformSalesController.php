@@ -169,7 +169,7 @@ final class PlatformSalesController
                 $query->selectRaw('1')
                     ->from('payments')
                     ->whereColumn('payments.tenant_id', 'tenants.id')
-                    ->where('payments.payable_type', $subscriptionMorph)
+                    ->whereIn('payments.payable_type', [$subscriptionMorph, (new WorkspaceFeatureInvoice)->getMorphClass()])
                     ->whereIn('payments.status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                     ->whereNotNull('payments.paid_at');
             })

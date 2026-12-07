@@ -57,6 +57,90 @@
     </div>
 
     @if ($canManageSales)
+    <section class="br-sales-section" id="policy">
+        <div class="br-sales-section__heading">
+            <div>
+                <span class="br-sales-section__eyebrow">00 / {{ __('sales.policy_settings') }}</span>
+                <h2>{{ __('sales.policy_settings') }}</h2>
+                <p>{{ __('sales.policy_settings_hint') }}</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ route('admin.sales.policy.store') }}" class="br-sales-form">
+            @csrf
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="br-sales-field">
+                    <span>{{ __('sales.acquisition_rate_percent') }}</span>
+                    <input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" required value="{{ number_format($commissionPolicy['first_payment_rate_basis_points'] / 100, 2, '.', '') }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.renewal_rate_percent') }}</span>
+                    <input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" required value="{{ number_format($commissionPolicy['renewal_rate_basis_points'] / 100, 2, '.', '') }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.renewal_limit') }}</span>
+                    <input name="renewal_limit" type="number" min="0" max="24" required value="{{ $commissionPolicy['renewal_limit'] }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.renewal_window_months') }}</span>
+                    <input name="renewal_window_months" type="number" min="0" max="60" required value="{{ $commissionPolicy['renewal_window_months'] }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.attribution_window_days') }}</span>
+                    <input name="attribution_window_days" type="number" min="1" max="90" required value="{{ $commissionPolicy['attribution_window_days'] }}">
+                </label>
+                <label class="br-sales-field flex items-center gap-3">
+                    <input type="checkbox" name="subscriptions_enabled" value="1" @checked($commissionPolicy['subscriptions_enabled'])>
+                    <span>{{ __('sales.subscriptions_enabled') }}</span>
+                </label>
+                <label class="br-sales-field flex items-center gap-3">
+                    <input type="checkbox" name="feature_invoices_enabled" value="1" @checked($commissionPolicy['feature_invoices_enabled'])>
+                    <span>{{ __('sales.feature_invoices_enabled') }}</span>
+                </label>
+            </div>
+            <label class="br-sales-field mt-4">
+                <span>{{ __('sales.change_reason') }}</span>
+                <textarea name="change_reason" rows="2" minlength="8" maxlength="1000" required>{{ old('change_reason') }}</textarea>
+            </label>
+            <p class="br-sales-muted">{{ __('sales.policy_versioning_note') }}</p>
+            <button type="submit" class="br-sales-primary">{{ __('sales.save_policy') }}</button>
+        </form>
+
+        <div class="br-sales-table-wrap mt-5">
+            <table class="br-sales-table">
+                <thead>
+                    <tr>
+                        <th>{{ __('sales.effective_date') }}</th>
+                        <th>{{ __('sales.acquisition_rate_percent') }}</th>
+                        <th>{{ __('sales.renewal_rate_percent') }}</th>
+                        <th>{{ __('sales.attribution_window_days') }}</th>
+                        <th>{{ __('sales.change_reason') }}</th>
+                        <th>{{ __('sales.created_by') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($policies as $policy)
+                        <tr>
+                            <td>
+                                <strong>{{ $policy->effective_from?->timezone(config('app.timezone'))->format('Y-m-d H:i') ?? '—' }}</strong>
+                                <span>{{ $policy->effective_until?->timezone(config('app.timezone'))->format('Y-m-d H:i') ?? __('sales.current_policy') }}</span>
+                            </td>
+                            <td>{{ number_format($policy->acquisition_rate_basis_points / 100, 2) }}%</td>
+                            <td>{{ number_format($policy->renewal_rate_basis_points / 100, 2) }}%</td>
+                            <td>{{ $policy->attribution_window_days }}</td>
+                            <td>{{ $policy->change_reason }}</td>
+                            <td>{{ $policy->creator?->name ?? '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="br-sales-empty">{{ __('sales.no_policy_history') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @endif
+
+    @if ($canManageSales)
     <section class="br-sales-stats" aria-label="{{ __('sales.title') }}">
         <article class="br-sales-stat">
             <span class="br-sales-stat__label">{{ __('sales.active_representatives') }}</span>
@@ -193,6 +277,13 @@
                             <td>
                                 <strong>{{ $representative->name }}</strong>
                                 <span>{{ $representative->email ?: $representative->phone ?: '—' }}</span>
+                                <form method="POST" action="{{ route('admin.sales.representatives.commission-rates', $representative) }}" class="mt-2 flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" aria-label="{{ __('sales.acquisition_rate_percent') }}" placeholder="{{ __('sales.global_rate') }}" value="{{ $representative->acquisition_rate_basis_points_override === null ? '' : number_format($representative->acquisition_rate_basis_points_override / 100, 2, '.', '') }}" class="w-24">
+                                    <input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" aria-label="{{ __('sales.renewal_rate_percent') }}" placeholder="{{ __('sales.global_rate') }}" value="{{ $representative->renewal_rate_basis_points_override === null ? '' : number_format($representative->renewal_rate_basis_points_override / 100, 2, '.', '') }}" class="w-24">
+                                    <button type="submit" class="br-sales-copy">{{ __('sales.save_rates') }}</button>
+                                </form>
                             </td>
                             <td>
                                 <form method="POST" action="{{ route('admin.sales.representatives.level', $representative) }}" class="br-sales-level-form">
@@ -440,23 +531,64 @@
             @endif
         </form>
 
+        @if ($canManagePayouts)
+        <form method="POST" action="{{ route('admin.sales.payouts.store') }}" class="br-sales-form mb-4">
+            @csrf
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_reference') }}</span>
+                    <input name="payout_reference" type="text" minlength="4" maxlength="128" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_method') }}</span>
+                    <select name="payout_method" required>
+                        <option value="bank_transfer">{{ __('sales.bank_transfer') }}</option>
+                        <option value="mobile_wallet">{{ __('sales.mobile_wallet') }}</option>
+                        <option value="cash">{{ __('sales.cash') }}</option>
+                        <option value="other">{{ __('sales.other') }}</option>
+                    </select>
+                </label>
+                <label class="br-sales-field sm:col-span-2">
+                    <span>{{ __('sales.payout_notes') }}</span>
+                    <input name="notes" type="text" maxlength="1000">
+                </label>
+            </div>
+            <p class="br-sales-muted mt-3">{{ __('sales.partial_payout_hint') }}</p>
+        @endif
+
         <div class="br-sales-table-wrap">
             <table class="br-sales-table br-sales-commission-table">
                 <thead>
                     <tr>
+                        @if ($canManagePayouts)<th>{{ __('sales.select_for_payout') }}</th>@endif
                         <th>{{ __('sales.assigned_representative') }}</th>
                         <th>{{ $canManageSales ? __('sales.business_name') : __('sales.workspace_reference') }}</th>
                         <th>{{ __('sales.commission_records') }}</th>
                         <th>{{ __('sales.base_amount') }}</th>
                         <th>{{ __('sales.rate') }}</th>
                         <th>{{ __('sales.commission') }}</th>
+                        <th>{{ __('sales.paid_amount') }}</th>
+                        <th>{{ __('sales.remaining_balance') }}</th>
                         <th>{{ __('sales.earned_at') }}</th>
                         <th>{{ __('sales.payout_status') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($commissions as $commission)
+                        @php
+                            $remainingMinor = max((int) $commission->amount_minor - (int) $commission->paid_amount_minor, 0);
+                        @endphp
                         <tr>
+                            @if ($canManagePayouts)
+                                <td>
+                                    @if (in_array($commission->status, ['pending', 'partially_paid'], true) && $remainingMinor > 0)
+                                        <input type="checkbox" name="commission_ids[]" value="{{ $commission->id }}" aria-label="{{ __('sales.select_for_payout') }} {{ $commission->id }}">
+                                        <input name="amounts[{{ $commission->id }}]" type="number" min="0.01" max="{{ number_format($remainingMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingMinor / 100, 2, '.', '') }}" class="mt-1 w-28">
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                            @endif
                             <td><strong>{{ $commission->representative?->name ?? '—' }}</strong></td>
                             <td>
                                 @if ($canManageSales)
@@ -470,6 +602,8 @@
                             <td>{{ number_format($commission->base_amount_minor / 100, 2) }} {{ $commission->currency }}</td>
                             <td>{{ number_format($commission->rate_basis_points / 100, 2) }}%</td>
                             <td><strong>{{ number_format($commission->amount_minor / 100, 2) }} {{ $commission->currency }}</strong></td>
+                            <td>{{ number_format($commission->paid_amount_minor / 100, 2) }} {{ $commission->currency }}</td>
+                            <td>{{ number_format($remainingMinor / 100, 2) }} {{ $commission->currency }}</td>
                             <td>{{ $commission->earned_at?->timezone(config('app.timezone'))->format('Y-m-d') ?? '—' }}</td>
                             <td>
                                 @if (! empty($commission->metadata['post_payout_refund_reviews'] ?? []))
@@ -477,29 +611,71 @@
                                 @elseif ($commission->status === 'paid')
                                     <span class="br-sales-badge br-sales-badge--paid">{{ __('sales.paid') }}</span>
                                     <span class="br-sales-reference">{{ $commission->payout_reference }}</span>
+                                @elseif ($commission->status === 'partially_paid')
+                                    <span class="br-sales-badge">{{ __('sales.partially_paid') }}</span>
                                 @elseif ($commission->status === 'void')
                                     <span class="br-sales-badge br-sales-badge--lost">{{ __('sales.void') }}</span>
                                 @else
-                                    @if (auth()->user()?->platformAdmin?->hasPlatformPermission('sales.payouts.manage') === true)
-                                    <form method="POST" action="{{ route('admin.sales.commissions.paid', $commission) }}" class="br-sales-payout-form">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input name="payout_reference" type="text" required minlength="4" maxlength="128" placeholder="{{ __('sales.payout_reference') }}">
-                                        <button type="submit" class="br-sales-primary br-sales-primary--small">{{ __('sales.mark_paid') }}</button>
-                                    </form>
-                                    @else
-                                        <span class="br-sales-badge">{{ __('sales.awaiting_finance') }}</span>
-                                    @endif
+                                    <span class="br-sales-badge">{{ __('sales.pending') }}</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="br-sales-empty">{{ __('sales.no_commissions') }}</td></tr>
+                        <tr><td colspan="{{ $canManagePayouts ? 11 : 10 }}" class="br-sales-empty">{{ __('sales.no_commissions') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+
+        @if ($canManagePayouts)
+            <div class="mt-4">
+                <button type="submit" class="br-sales-primary">{{ __('sales.record_selected_payout') }}</button>
+            </div>
+        </form>
+        @endif
+
         <div class="br-sales-pagination">{{ $commissions->links() }}</div>
+
+        @if ($canManagePayouts)
+        <section class="br-sales-section mt-6" id="payout-history">
+            <div class="br-sales-section__heading">
+                <div>
+                    <span class="br-sales-section__eyebrow">04 / {{ __('sales.payout_history') }}</span>
+                    <h2>{{ __('sales.payout_history') }}</h2>
+                    <p>{{ __('sales.payout_history_hint') }}</p>
+                </div>
+            </div>
+            <div class="br-sales-table-wrap">
+                <table class="br-sales-table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('sales.assigned_representative') }}</th>
+                            <th>{{ __('sales.payout_reference') }}</th>
+                            <th>{{ __('sales.payout_method') }}</th>
+                            <th>{{ __('sales.commission') }}</th>
+                            <th>{{ __('sales.paid_at') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($payouts as $payout)
+                            <tr>
+                                <td><strong>{{ $payout->representative?->name ?? '—' }}</strong></td>
+                                <td>{{ $payout->payout_reference }} <span>{{ $payout->items->count() }} {{ __('sales.commission_records') }}</span></td>
+                                <td>{{ __('sales.'.$payout->payout_method) }}</td>
+                                <td>{{ number_format($payout->total_amount_minor / 100, 2) }} {{ $payout->currency }}</td>
+                                <td>{{ $payout->paid_at?->timezone(config('app.timezone'))->format('Y-m-d H:i') ?? '—' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="br-sales-empty">{{ __('sales.no_payouts') }}</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="br-sales-pagination">{{ $payouts->links() }}</div>
+        </section>
+        @endif
+
+        <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
         <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
     </section>
 </div>
