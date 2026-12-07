@@ -40,7 +40,7 @@ $action=$isEditing?route('inventory.products.update',['tenant'=>$tenant->slug,'p
 @if($type==='adjustment')<p class="text-xs text-slate-500">{{ __('app.inventory_ui.counted_quantity_help') }}</p>@endif
 <label class="block space-y-1 text-sm"><span>{{ __('app.inventory_ui.external_reference') }}</span><input name="external_reference" maxlength="120" value="{{ old('external_reference') }}" class="min-h-11 w-full rounded-lg border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950"></label>
 <label class="block space-y-1 text-sm"><span>{{ __('app.inventory_ui.notes') }}</span><textarea name="notes" rows="2" maxlength="1500" class="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">{{ old('notes') }}</textarea></label>
-<button type="submit" class="min-h-10 w-full rounded-lg bg-{{ $tone }}-700 px-4 text-sm font-bold text-white">{{ __('app.inventory_ui.'.$button) }}</button></form>
+<button type="submit" class="min-h-10 w-full rounded-lg bg-brand-indigo px-4 text-sm font-bold text-white">{{ __('app.inventory_ui.'.$button) }}</button></form>
 @endcan
 @endforeach
 </div></section>

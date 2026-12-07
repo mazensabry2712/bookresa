@@ -8,7 +8,7 @@ class RecordInventoryMovementRequest extends FormRequest {
   return $permission!==null && ($this->user()?->can($permission)??false);
  }
  protected function prepareForValidation(): void {
-  $this->merge(['type'=>trim((string)$this->input('type')),'quantity'=>trim((string)$this->input('quantity')),'counted_quantity'=>trim((string)$this->input('counted_quantity')),'idempotency_key'=>trim((string)$this->input('idempotency_key')),'external_reference'=>trim((string)$this->input('external_reference'))?:null,'notes'=>trim((string)$this->input('notes'))?:null]);
+  $this->merge(['type'=>trim((string)$this->input('type')),'quantity'=>trim((string)$this->input('quantity'))?:null,'counted_quantity'=>trim((string)$this->input('counted_quantity'))?:null,'idempotency_key'=>trim((string)$this->input('idempotency_key')),'external_reference'=>trim((string)$this->input('external_reference'))?:null,'notes'=>trim((string)$this->input('notes'))?:null]);
  }
  public function rules(): array {
   return [
