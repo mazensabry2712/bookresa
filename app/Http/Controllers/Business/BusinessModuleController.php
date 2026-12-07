@@ -7,6 +7,7 @@ use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Billing\Services\ScheduleWorkspaceFeatureSelectionCancellation;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
@@ -116,7 +117,9 @@ final class BusinessModuleController
             ->values();
 
         $featureBillingPeriod = $liveFeatureSelections->first()?->billing_period;
-        $featureBillingCurrency = $billingAccount->currency
+        $featureBillingCurrency = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->value('currency')
             ?? $liveFeatureSelections->first()?->currency;
 
         $paidCatalogModules = $paidCatalogModules
