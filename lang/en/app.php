@@ -70,6 +70,8 @@ return [
         'issued' => 'Issued',
         'due' => 'Due',
         'paid_at' => 'Paid at',
+        'payment_attempts' => 'Payment attempts',
+        'no_payment_attempts' => 'No payment attempts are recorded for this invoice yet.',
         'features' => 'Included features',
         'amount' => 'Invoice total',
         'refunded_amount' => 'Refunded',
