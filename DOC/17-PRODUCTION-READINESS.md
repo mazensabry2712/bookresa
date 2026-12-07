@@ -29,7 +29,7 @@ This CI run verifies the current catalog, grants, expiry lifecycle, paid module 
 The following state was verified from the Hostinger SSH command output supplied for the 2026-12-06 release:
 
 - Application URL: [https://bookresa.com/](https://bookresa.com/)
-- Deployed application commit at release time: `222762a002aa5902254d2c9a99eeb76b36a50f3cc` (`Add modular workspace entitlements`).
+- Deployed application commit at release time: `222762a002aa5902254d2c9a99eeb76b36a50f3c` (`Add modular workspace entitlements`).
 - GitHub `main`, `origin/main`, and production `HEAD` all pointed to this release commit during deployment.
 - Hostinger checkout was detached at the release commit; the Git working tree was clean after deployment.
 - CLI: PHP 8.4.28; Laravel Framework 13.32.0.
