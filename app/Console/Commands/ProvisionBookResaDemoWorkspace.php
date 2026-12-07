@@ -10,6 +10,8 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Identity\Services\TenantRoleProvisioner;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Scheduling\Enums\DayOfWeek;
 use App\Domain\Scheduling\Models\BusinessBreak;
 use App\Domain\Scheduling\Models\BusinessWorkingHour;
@@ -133,6 +135,7 @@ final class ProvisionBookResaDemoWorkspace extends Command
                 $addStaffMember,
                 $syncServiceAssignments,
             ): array {
+                $enabledModules = $this->enableAllActiveModules($tenant);
                 $services = $this->createServices($tenant);
 
                 $staff = $this->createStaff(
@@ -153,6 +156,7 @@ final class ProvisionBookResaDemoWorkspace extends Command
                     'staff' => count($staff),
                     'customers' => count($customers),
                     'bookings' => Booking::query()->count(),
+                    'enabled_modules' => $enabledModules,
                     'viewer' => User::query()->where('email', 'demo@bookresa.com')->firstOrFail(),
                 ];
             });
@@ -177,12 +181,33 @@ final class ProvisionBookResaDemoWorkspace extends Command
                 ['Staff members', (string) $result['staff']],
                 ['Sample customers', (string) $result['customers']],
                 ['Sample bookings', (string) $result['bookings']],
+                ['Enabled modules', (string) $result['enabled_modules']],
             ],
         );
         $this->warn('The password is shown once. Save it securely before closing this terminal.');
         $this->warn('This account is intended for public viewing. Do not assign it owner or administrator permissions.');
 
         return self::SUCCESS;
+    }
+
+    private function enableAllActiveModules(Tenant $tenant): int
+    {
+        $modules = Module::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get(['id']);
+
+        foreach ($modules as $module) {
+            TenantModule::withoutGlobalScopes()->updateOrCreate(
+                [
+                    'tenant_id' => $tenant->getKey(),
+                    'module_id' => $module->getKey(),
+                ],
+                ['enabled' => true],
+            );
+        }
+
+        return $modules->count();
     }
 
     /**
