@@ -261,6 +261,7 @@
                                                 'free_catalog' => __('app.module_ui.free_active'),
                                                 'admin_grant' => __('app.module_ui.admin_granted'),
                                                 'paid_addon' => __('app.module_ui.paid_addon_active'),
+                                                'trial_addon' => __('app.module_ui.trial_addon_active'),
                                                 default => __('app.module_ui.included_in_plan'),
                                             } }}
                                         </span>

@@ -73,6 +73,7 @@
                                 'admin_grant' => __('app.platform_module_ui.admin_grant'),
                                 'free_catalog' => __('app.platform_module_ui.free_catalog'),
                                 'paid_addon' => __('app.platform_module_ui.paid_addon'),
+                                'trial_addon' => __('app.platform_module_ui.trial_addon'),
                                 default => match (true) {
                                     !$module->is_active => __('app.platform_module_ui.inactive'),
                                     !$entitled && $module->business_type_restricted => __('app.platform_module_ui.not_eligible'),
