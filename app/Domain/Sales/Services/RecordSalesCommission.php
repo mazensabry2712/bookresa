@@ -53,6 +53,7 @@ final class RecordSalesCommission
             $netCollectedMinor = max((int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor, 0);
             if ($lockedPayment->status === PaymentStatus::Refunded || $netCollectedMinor === 0) {
                 $this->reconcileUncommissionedRefund($lockedPayment);
+
                 return;
             }
 
@@ -61,7 +62,7 @@ final class RecordSalesCommission
             }
 
             $earnedAt = CarbonImmutable::parse($lockedPayment->paid_at);
-            if (! $this->isEligiblePayment($lockedPayment, $earnedAt)) {
+            if (!$this->isEligiblePayment($lockedPayment, $earnedAt)) {
                 return;
             }
 
@@ -328,7 +329,7 @@ final class RecordSalesCommission
                     fn (Payment $other): bool => $this->isEligiblePayment($other, CarbonImmutable::parse($other->paid_at)),
                 );
 
-                if (! $hasOtherCollectedPayment) {
+                if (!$hasOtherCollectedPayment) {
                     $hasTrial = Subscription::withoutGlobalScopes()
                         ->where('tenant_id', $lead->tenant_id)
                         ->where('status', SubscriptionStatus::Trial->value)
