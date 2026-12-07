@@ -95,6 +95,14 @@
                                     <span class="br-sidebar-label">{{ __('app.customers') }}</span>
                                 </a>
                             @endcan
+                            @can('inventory.view')
+                                @if ($tenant->modules->contains(fn ($module) => $module->key === 'inventory' && (bool) ($module->pivot->enabled ?? false)))
+                                    <a href="{{ route('inventory.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('inventory.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.inventory_ui.title') }}">
+                                        <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21M8 5.3l8 4.5"/></svg></span>
+                                        <span class="br-sidebar-label">{{ __('app.inventory_ui.title') }}</span>
+                                    </a>
+                                @endif
+                            @endcan
                         </div>
                     </section>
 

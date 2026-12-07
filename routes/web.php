@@ -13,6 +13,7 @@ use App\Http\Controllers\Business\WhatsAppIntegrationController;
 use App\Http\Controllers\Business\WhatsAppTeamInboxController;
 use App\Http\Controllers\Calendar\CalendarController;
 use App\Http\Controllers\Customer\CustomerManagementController;
+use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Onboarding\BusinessOnboardingController;
@@ -357,6 +358,49 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
                 ->middleware('permission:settings.manage')
                 ->name('scheduling.staff-availability.destroy');
         });
+    });
+
+Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:inventory'])
+    ->prefix('workspace/{tenant:slug}/dashboard/inventory')
+    ->name('inventory.')
+    ->group(function (): void {
+        Route::get('/', [InventoryController::class, 'index'])
+            ->middleware('permission:inventory.view')
+            ->name('index');
+        Route::get('/products/create', [InventoryController::class, 'create'])
+            ->middleware('permission:inventory.products.manage')
+            ->name('products.create');
+        Route::post('/products', [InventoryController::class, 'store'])
+            ->name('products.store');
+        Route::get('/products/{product}', [InventoryController::class, 'edit'])
+            ->whereNumber('product')
+            ->middleware('permission:inventory.view')
+            ->name('products.edit');
+        Route::put('/products/{product}', [InventoryController::class, 'update'])
+            ->whereNumber('product')
+            ->name('products.update');
+        Route::get('/categories', [InventoryController::class, 'categories'])
+            ->middleware('permission:inventory.view')
+            ->name('categories.index');
+        Route::post('/categories', [InventoryController::class, 'storeCategory'])
+            ->name('categories.store');
+        Route::get('/categories/{category}/edit', [InventoryController::class, 'editCategory'])
+            ->whereNumber('category')
+            ->middleware('permission:inventory.view')
+            ->name('categories.edit');
+        Route::put('/categories/{category}', [InventoryController::class, 'updateCategory'])
+            ->whereNumber('category')
+            ->name('categories.update');
+        Route::delete('/categories/{category}', [InventoryController::class, 'destroyCategory'])
+            ->whereNumber('category')
+            ->name('categories.destroy');
+        Route::get('/movements', [InventoryController::class, 'movements'])
+            ->middleware('permission:inventory.reports.view')
+            ->name('movements.index');
+        Route::post('/products/{product}/movements', [InventoryController::class, 'storeMovement'])
+            ->whereNumber('product')
+            ->middleware('throttle:30,1')
+            ->name('movements.store');
     });
 
 Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:appointments', 'permission:bookings.view'])
