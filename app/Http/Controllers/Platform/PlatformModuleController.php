@@ -373,7 +373,9 @@ final class PlatformModuleController
                 : null,
             ModulePricingMode::Paid => $entitlementSources->contains(ModuleEntitlementSource::PaidAddon->value)
                 ? ModuleEntitlementSource::PaidAddon->value
-                : null,
+                : ($entitlementSources->contains(ModuleEntitlementSource::TrialAddon->value)
+                    ? ModuleEntitlementSource::TrialAddon->value
+                    : null),
             ModulePricingMode::AdminOnly => null,
         };
     }

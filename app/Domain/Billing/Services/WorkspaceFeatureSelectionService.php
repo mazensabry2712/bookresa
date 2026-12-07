@@ -12,7 +12,6 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
-use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -94,19 +93,6 @@ final class WorkspaceFeatureSelectionService
                         ]);
                     }
 
-                    foreach ([
-                        ModuleEntitlementSource::AdminGrant,
-                        ModuleEntitlementSource::FreeCatalog,
-                        ModuleEntitlementSource::PaidAddon,
-                        ModuleEntitlementSource::TrialAddon,
-                    ] as $source) {
-                        if ($this->entitlements->hasActiveEntitlement($tenant, $lockedModule, $source, $now)) {
-                            throw ValidationException::withMessages([
-                                'module' => 'This feature already has complimentary or paid access and cannot be charged again.',
-                            ]);
-                        }
-                    }
-
                     $openStatuses = [
                         WorkspaceFeatureSelectionStatus::PendingInvoice->value,
                         WorkspaceFeatureSelectionStatus::Active->value,
@@ -145,6 +131,19 @@ final class WorkspaceFeatureSelectionService
                         throw ValidationException::withMessages([
                             'module' => 'This feature is already selected. Cancel the current selection before changing its price.',
                         ]);
+                    }
+
+                    foreach ([
+                        ModuleEntitlementSource::AdminGrant,
+                        ModuleEntitlementSource::FreeCatalog,
+                        ModuleEntitlementSource::PaidAddon,
+                        ModuleEntitlementSource::TrialAddon,
+                    ] as $source) {
+                        if ($this->entitlements->hasActiveEntitlement($tenant, $lockedModule, $source, $now)) {
+                            throw ValidationException::withMessages([
+                                'module' => 'This feature already has complimentary or paid access and cannot be charged again.',
+                            ]);
+                        }
                     }
 
                     $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
