@@ -115,13 +115,13 @@ An active `admin_grant` entitlement is checked before the pricing-mode switch. I
 |---|---|---|
 | `free_catalog` | Workspace activated a free catalog item | `activateFreeCatalog()` |
 | `admin_grant` | Platform operator grants workspace access | `grantAdminAccess()` |
-| `paid_addon` | Paid add-on was purchased and verified | Enum/access check exists; no payment-to-entitlement writer is integrated yet |
+| `paid_addon` | Paid add-on was purchased and verified | `SyncModulePurchasePaymentStatus` fulfills a verified `ModulePurchase` idempotently; source-only until production deployment |
 
 ### 4.3 Entitlement statuses
 
 The enum defines `pending`, `active`, `suspended`, `revoked`, and `expired`.
 
-At this baseline, access checks accept only a record that is Active, has reached `starts_at`, has not reached `ends_at`, and has no `revoked_at`. The service creates Active free/admin entitlements and supports revocation. A scheduled status-transition lifecycle for pending/suspended/expired paid add-ons is not implemented.
+Access checks accept only a record that is Active, has reached `starts_at`, has not reached `ends_at`, and has no `revoked_at`. Free/Admin grants and verified Paid Add-ons create Active entitlements; revocation is audited. The `modules:expire-entitlements` command transitions due Active records to `expired` hourly. Suspension/reactivation and automatic recurring-renewal lifecycles are not implemented.
 
 ### 4.4 Effective access decision
 
@@ -327,7 +327,7 @@ Prefer shared domain services and a single source of truth for customers, staff,
 |---|---|---|
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
 | 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; production deployment pending |
-| 3. Workspace and per-tenant administration | Business-type eligibility, Free activation, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented in source; CI passed (commit `b56e0d7d`); production deployment pending. Paid discovery/checkout and cross-source lifecycle reporting remain open |
+| 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented in source; CI run `47725519952` passed; production deployment pending. Cross-source lifecycle/purchase reporting remains open |
 | 4. Paid add-on billing | Purchase/payable model, one-time Kashier checkout, verified webhook/return, idempotent activation and full-refund revocation | Implemented in source baseline `d0d7ebcf`; CI run `47725519952` passed on test commit `7e078be`; production migration/deployment and real sandbox E2E remain pending. Auto-renew is disabled |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
