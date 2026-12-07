@@ -8,7 +8,6 @@ use App\Domain\Billing\Services\CalculateSubscriptionUsage;
 use App\Domain\Billing\Services\CancelSubscription;
 use App\Domain\Billing\Services\ClearPlanChange;
 use App\Domain\Billing\Services\CreateSubscription;
-use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Billing\Services\ReactivateSubscription;
 use App\Domain\Billing\Services\RenewSubscription;
 use App\Domain\Billing\Services\SchedulePlanChange;
@@ -73,8 +72,6 @@ final class SubscriptionBillingController
     public function subscribe(
         Tenant $tenant,
         Plan $plan,
-        CreateSubscription $createSubscription,
-        StartSubscriptionPayment $startPayment,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
         $activeTenant = $currentTenant->get();
@@ -86,30 +83,6 @@ final class SubscriptionBillingController
 
         return to_route('business.modules.index', ['tenant' => $tenant->slug])
             ->with('status', __('app.billing_ui.plans_replaced_by_features'));
-        
-        try {
-            $subscription = $createSubscription->handle($plan);
-
-            if ($subscription->status->value === 'trial') {
-                return to_route('billing.subscription', ['tenant' => $tenant->slug])
-                    ->with('status', __('app.billing_ui.trial_active'));
-            }
-
-            if ((int) $subscription->price_minor === 0) {
-                return to_route('billing.subscription', ['tenant' => $tenant->slug])
-                    ->with('status', __('app.billing_ui.free_plan_active'));
-            }
-
-            $payment = $startPayment->handle($subscription);
-
-            if (blank($payment->checkout_url)) {
-                throw new RuntimeException('Payment checkout could not be started.');
-            }
-
-            return redirect()->away($payment->checkout_url);
-        } catch (RuntimeException|LogicException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
     }
 
     public function checkout(
