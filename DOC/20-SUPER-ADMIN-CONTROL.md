@@ -302,6 +302,7 @@ The command center does not initiate external transfers or replace the finance l
 ### Still not available in the Super Admin experience
 - Consolidated feature invoice history/search/status filtering/pagination is available through the platform Feature Invoices ledger.
 - Cross-workspace Entitlement Ledger is available for Free Catalog, Paid Add-on, Trial Add-on and Admin Grant records, including effective state, workspace/module/source filters, search, actor/reason visibility and pagination. It is read-only and uses the existing entitlement rows; no history tables or grants are modified by the screen.
+- Entitlement finance traceability links paid feature entitlements to their matching consolidated invoice and provider payment, and links historical standalone module purchases to the matching provider payment. Every link is checked against the entitlement workspace and payable morph target. Finance details are rendered only for administrators with `finance.view`; Free Catalog and Admin Grant rows are explicitly identified as no-charge, while Trial Add-on rows are identified as pre-invoice access.
 - Invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback accounting.
 - Add-on revenue reporting separated from legacy subscription revenue and customer booking payments.
 - Verify actual scheduler execution and complete the Kashier sandbox E2E matrix.

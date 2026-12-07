@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Platform;
 
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Payment\Models\Payment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -119,6 +122,122 @@ final class PlatformEntitlementController
             ->paginate(20)
             ->withQueryString();
 
+        $canViewFinance = $request->user()?->platformAdmin?->hasPlatformPermission('finance.view') ?? false;
+        $financialRecords = collect();
+
+        if ($canViewFinance && $entitlements->isNotEmpty()) {
+            $pageRecords = $entitlements->getCollection();
+
+            $invoiceIds = $pageRecords
+                ->map(static fn (TenantModuleEntitlement $record): int => (int) data_get($record->metadata, 'workspace_feature_invoice_id', 0))
+                ->filter(static fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values();
+
+            $purchaseIds = $pageRecords
+                ->map(static fn (TenantModuleEntitlement $record): int => (int) data_get($record->metadata, 'module_purchase_id', 0))
+                ->filter(static fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values();
+
+            $paymentIds = $pageRecords
+                ->map(static fn (TenantModuleEntitlement $record): int => (int) data_get($record->metadata, 'payment_id', 0))
+                ->filter(static fn (int $id): bool => $id > 0)
+                ->unique()
+                ->values();
+
+            $invoices = WorkspaceFeatureInvoice::withoutGlobalScopes()
+                ->whereIn('id', $invoiceIds)
+                ->get(['id', 'tenant_id', 'invoice_number', 'reference', 'status', 'total_minor', 'refunded_minor', 'currency'])
+                ->keyBy('id');
+
+            $purchases = ModulePurchase::withoutGlobalScopes()
+                ->whereIn('id', $purchaseIds)
+                ->get(['id', 'tenant_id', 'reference', 'status', 'amount_minor', 'currency', 'billing_period'])
+                ->keyBy('id');
+
+            $payments = Payment::withoutGlobalScopes()
+                ->whereIn('id', $paymentIds)
+                ->get(['id', 'tenant_id', 'payable_type', 'payable_id', 'reference', 'status', 'amount_minor', 'refunded_amount_minor', 'currency', 'paid_at'])
+                ->keyBy('id');
+
+            $invoiceMorph = (new WorkspaceFeatureInvoice)->getMorphClass();
+            $purchaseMorph = (new ModulePurchase)->getMorphClass();
+
+            $financialRecords = $pageRecords->mapWithKeys(
+                static function (TenantModuleEntitlement $record) use (
+                    $invoices,
+                    $purchases,
+                    $payments,
+                    $invoiceMorph,
+                    $purchaseMorph,
+                ): array {
+                    $tenantId = (int) $record->tenant_id;
+                    $invoiceId = (int) data_get($record->metadata, 'workspace_feature_invoice_id', 0);
+
+                    if ($invoiceId > 0) {
+                        $invoice = $invoices->get($invoiceId);
+
+                        if (! $invoice instanceof WorkspaceFeatureInvoice || (int) $invoice->tenant_id !== $tenantId) {
+                            return [];
+                        }
+
+                        $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
+
+                        if (
+                            ! $payment instanceof Payment
+                            || (int) $payment->tenant_id !== $tenantId
+                            || $payment->payable_type !== $invoiceMorph
+                            || (int) $payment->payable_id !== (int) $invoice->getKey()
+                        ) {
+                            $payment = null;
+                        }
+
+                        return [
+                            $record->getKey() => [
+                                'kind' => 'feature_invoice',
+                                'invoice' => $invoice,
+                                'purchase' => null,
+                                'payment' => $payment,
+                            ],
+                        ];
+                    }
+
+                    $purchaseId = (int) data_get($record->metadata, 'module_purchase_id', 0);
+
+                    if ($purchaseId > 0) {
+                        $purchase = $purchases->get($purchaseId);
+
+                        if (! $purchase instanceof ModulePurchase || (int) $purchase->tenant_id !== $tenantId) {
+                            return [];
+                        }
+
+                        $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
+
+                        if (
+                            ! $payment instanceof Payment
+                            || (int) $payment->tenant_id !== $tenantId
+                            || $payment->payable_type !== $purchaseMorph
+                            || (int) $payment->payable_id !== (int) $purchase->getKey()
+                        ) {
+                            $payment = null;
+                        }
+
+                        return [
+                            $record->getKey() => [
+                                'kind' => 'module_purchase',
+                                'invoice' => null,
+                                'purchase' => $purchase,
+                                'payment' => $payment,
+                            ],
+                        ];
+                    }
+
+                    return [];
+                },
+            );
+        }
+
         return view('admin.entitlements.index', [
             'entitlements' => $entitlements,
             'modules' => Module::query()->orderBy('id')->get(['id', 'key', 'name']),
@@ -127,6 +246,8 @@ final class PlatformEntitlementController
             'activeStatus' => $status,
             'activeModule' => $moduleId,
             'stats' => $stats,
+            'canViewFinance' => $canViewFinance,
+            'financialRecords' => $financialRecords,
             'stateFor' => fn (TenantModuleEntitlement $entitlement): string => $this->stateFor($entitlement, $now),
         ]);
     }

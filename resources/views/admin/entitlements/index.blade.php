@@ -142,6 +142,47 @@
                                     @endif
                                 </p>
                             @endif
+
+                            @if ($canViewFinance)
+                                @php($financial = $financialRecords->get($entitlement->getKey()))
+                                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-950/50">
+                                    <p class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('app.platform_entitlement_ledger_ui.financial_trace') }}</p>
+                                    @if ($financial && $financial['kind'] === 'feature_invoice')
+                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.invoice') }}:</span>
+                                            <a href="{{ route('admin.feature-invoices.index', ['search' => $financial['invoice']->invoice_number]) }}" class="font-bold text-brand-indigo hover:underline">{{ $financial['invoice']->invoice_number }}</a>
+                                            <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.invoice_status') }}: {{ $financial['invoice']->status->value }}</span>
+                                            <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($financial['invoice']->total_minor / 100, 2) }} {{ $financial['invoice']->currency }}</span>
+                                        </div>
+                                    @elseif ($financial && $financial['kind'] === 'module_purchase')
+                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.legacy_purchase') }}:</span>
+                                            <span class="font-mono font-bold text-slate-700 dark:text-slate-200">{{ $financial['purchase']->reference }}</span>
+                                            <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.purchase_status') }}: {{ $financial['purchase']->status->value }}</span>
+                                        </div>
+                                    @elseif ($entitlement->source->value === 'free_catalog')
+                                        <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.no_charge_free') }}</p>
+                                    @elseif ($entitlement->source->value === 'admin_grant')
+                                        <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.no_charge_admin') }}</p>
+                                    @elseif ($entitlement->source->value === 'trial_addon')
+                                        <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.trial_billing_pending') }}</p>
+                                    @else
+                                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ __('app.platform_entitlement_ledger_ui.no_financial_link') }}</p>
+                                    @endif
+
+                                    @if ($financial && $financial['payment'])
+                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-2 text-xs dark:border-slate-700">
+                                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.payment') }}:</span>
+                                            <a href="{{ route('admin.payments.show', $financial['payment']->getKey()) }}" class="break-all font-bold text-brand-indigo hover:underline">{{ $financial['payment']->reference }}</a>
+                                            <span class="text-slate-500">{{ $financial['payment']->status->value }}</span>
+                                            <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($financial['payment']->amount_minor / 100, 2) }} {{ $financial['payment']->currency }}</span>
+                                            @if ($financial['payment']->paid_at)
+                                                <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.paid_at') }}: {{ $financial['payment']->paid_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </article>
