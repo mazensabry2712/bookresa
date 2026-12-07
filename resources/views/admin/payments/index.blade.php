@@ -113,6 +113,7 @@
                         default => 'is-neutral',
                     };
                     $isSubscriptionPayment = $payment->payable_type === (new \App\Domain\Billing\Models\Subscription())->getMorphClass();
+                    $isFeatureInvoicePayment = $payment->payable_type === (new \App\Domain\Billing\Models\WorkspaceFeatureInvoice())->getMorphClass();
                 @endphp
                 <article class="br-payments-card">
                     <div class="br-payments-card__top">
@@ -128,7 +129,7 @@
                         </div>
                         <div class="br-payments-badges">
                             <span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
-                            <span class="br-payments-flow {{ $isSubscriptionPayment ? 'is-subscription' : 'is-booking' }}">{{ $isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking') }}</span>
+                            <span class="br-payments-flow {{ $isSubscriptionPayment ? 'is-subscription' : 'is-booking' }}">{{ $isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking')) }}</span>
                         </div>
                     </div>
 

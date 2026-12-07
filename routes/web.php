@@ -545,6 +545,7 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::patch('/subscriptions/{subscription}/toggle-status', [PlatformFinanceController::class, 'toggleSubscriptionStatus'])
             ->name('subscriptions.toggle-status');
         Route::get('/payments', [PlatformFinanceController::class, 'payments'])->name('payments.index');
+        Route::get('/feature-invoices', [PlatformFinanceController::class, 'featureInvoices'])->name('feature-invoices.index');
         Route::get('/commissions', [PlatformCommissionController::class, 'index'])->name('commissions.index');
         Route::post('/commissions/payouts', [PlatformCommissionController::class, 'storePayout'])->name('commissions.payouts.store');
         Route::post('/commissions/cash-remittances/{allocation}', [PlatformCommissionController::class, 'storeCashRemittance'])

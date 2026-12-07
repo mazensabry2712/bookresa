@@ -1,6 +1,10 @@
 <?php
 
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -44,6 +48,44 @@ function platformPaymentsTenant(string $slug, string $name, string $email): Tena
     });
 
     return $tenant;
+}
+
+function platformPaymentsFeatureInvoice(Tenant $tenant, string $invoiceNumber): WorkspaceFeatureInvoice
+{
+    return app(CurrentTenant::class)->run($tenant, function () use ($tenant, $invoiceNumber): WorkspaceFeatureInvoice {
+        $now = now();
+
+        $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->getKey(),
+            'currency' => 'EGP',
+            'status' => WorkspaceFeatureBillingAccountStatus::Active,
+            'billing_anchor_at' => $now,
+            'current_period_start' => $now->copy()->subMonth(),
+            'current_period_end' => $now,
+            'next_invoice_at' => $now->copy()->addMonth(),
+        ]);
+
+        return WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->getKey(),
+            'billing_account_id' => $account->getKey(),
+            'reference' => 'WFI-'.strtoupper(str_replace(['BRF-', '-'], '', $invoiceNumber)),
+            'invoice_number' => $invoiceNumber,
+            'idempotency_key' => 'payment-test-'.$invoiceNumber,
+            'status' => WorkspaceFeatureInvoiceStatus::Paid,
+            'currency' => 'EGP',
+            'period_start' => $now->copy()->subMonth(),
+            'period_end' => $now,
+            'issued_at' => $now->copy()->subDays(2),
+            'due_at' => $now->copy()->subDay(),
+            'paid_at' => $now,
+            'subtotal_minor' => 25000,
+            'discount_minor' => 0,
+            'tax_minor' => 0,
+            'total_minor' => 25000,
+            'refunded_minor' => 0,
+            'pricing_snapshot' => ['billing_model' => 'consolidated_workspace_invoice'],
+        ]);
+    });
 }
 
 function platformPaymentsRecord(
@@ -196,6 +238,44 @@ test('platform payment details show workspace profile and remaining refund balan
         ->assertSee(__('Verify payment'))
         ->assertSee(__('Refund remaining balance'))
         ->assertSee('Payment metadata');
+});
+
+test('platform payment directory and details identify consolidated feature invoice payments', function (): void {
+    $admin = platformPaymentsAdminUser();
+    $tenant = platformPaymentsTenant('feature-invoice-payment-workspace', 'Feature Invoice Workspace', 'feature-billing@example.test');
+    $invoice = platformPaymentsFeatureInvoice($tenant, 'BRF-PAYMENT-DETAIL-001');
+
+    $payment = app(CurrentTenant::class)->run($tenant, function () use ($invoice, $tenant): Payment {
+        return Payment::query()->create([
+            'tenant_id' => $tenant->getKey(),
+            'payable_type' => $invoice->getMorphClass(),
+            'payable_id' => $invoice->getKey(),
+            'reference' => 'PAY-FEATURE-INVOICE-001',
+            'provider' => 'kashier',
+            'provider_reference' => 'provider-feature-invoice-001',
+            'amount_minor' => 25000,
+            'refunded_amount_minor' => 0,
+            'currency' => 'EGP',
+            'status' => PaymentStatus::Paid,
+            'method' => 'card',
+            'paid_at' => now(),
+            'metadata' => ['centralized_payment' => true],
+        ]);
+    });
+
+    $this->actingAs($admin)
+        ->get(route('admin.payments.index'))
+        ->assertOk()
+        ->assertSee(__('app.feature_invoice_admin_ui.single'))
+        ->assertSee('PAY-FEATURE-INVOICE-001');
+
+    $this->actingAs($admin)
+        ->get(route('admin.payments.show', $payment->getKey()))
+        ->assertOk()
+        ->assertSee(__('app.feature_invoice_admin_ui.single'))
+        ->assertSee('BRF-PAYMENT-DETAIL-001')
+        ->assertSee(__('app.feature_invoice_admin_ui.invoice_status'))
+        ->assertSee(__('app.feature_invoice_admin_ui.status.paid'));
 });
 
 test('finance viewers can review payment records but cannot verify or refund them', function (): void {

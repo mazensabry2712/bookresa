@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
@@ -33,9 +34,18 @@ final class PlatformPaymentController
             ? ModulePurchase::withoutGlobalScopes()->with('module')->whereKey($payment->payable_id)->first()
             : null;
 
+        $featureInvoice = $payment->payable_type === (new WorkspaceFeatureInvoice)->getMorphClass()
+            ? WorkspaceFeatureInvoice::withoutGlobalScopes()
+                ->where('tenant_id', $payment->tenant_id)
+                ->with(['lines' => fn ($query) => $query->withoutGlobalScopes()])
+                ->whereKey($payment->payable_id)
+                ->first()
+            : null;
+
         return view('admin.payments.show', [
             'payment' => $payment,
             'modulePurchase' => $modulePurchase,
+            'featureInvoice' => $featureInvoice,
             'canManagePayments' => request()->user()?->platformAdmin?->hasPlatformPermission('finance.manage') ?? false,
         ]);
     }

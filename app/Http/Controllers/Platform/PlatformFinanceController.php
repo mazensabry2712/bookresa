@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\UsagePeriodStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\UsagePeriod;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Support\AuditLogger;
@@ -225,6 +227,81 @@ final class PlatformFinanceController
                 'failed' => (int) $statusCounts->get(PaymentStatus::Failed->value, 0),
                 'refunded' => (int) $statusCounts->get(PaymentStatus::Refunded->value, 0),
                 'cancelled' => (int) $statusCounts->get(PaymentStatus::Cancelled->value, 0),
+            ],
+        ]);
+    }
+
+    public function featureInvoices(Request $request): View
+    {
+        $status = trim((string) $request->query('status', ''));
+
+        if ($status !== '' && WorkspaceFeatureInvoiceStatus::tryFrom($status) === null) {
+            $status = '';
+        }
+
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $invoiceQuery = WorkspaceFeatureInvoice::withoutGlobalScopes();
+
+        $statusCounts = (clone $invoiceQuery)
+            ->selectRaw('status, COUNT(*) AS aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $invoices = $invoiceQuery
+            ->with([
+                'tenant' => fn ($query) => $query->withTrashed(),
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+                'lines' => fn ($query) => $query->withoutGlobalScopes(),
+            ])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($matches) use ($search): void {
+                    $matches
+                        ->where('invoice_number', 'like', '%'.$search.'%')
+                        ->orWhere('reference', 'like', '%'.$search.'%')
+                        ->orWhere('idempotency_key', 'like', '%'.$search.'%')
+                        ->orWhereHas('tenant', function ($tenantQuery) use ($search): void {
+                            $tenantQuery->withTrashed()
+                                ->where(function ($tenantMatches) use ($search): void {
+                                    $tenantMatches
+                                        ->where('slug', 'like', '%'.$search.'%')
+                                        ->orWhereHas('profile', function ($profileQuery) use ($search): void {
+                                            $profileQuery->withoutGlobalScopes()
+                                                ->where(function ($profileMatches) use ($search): void {
+                                                    $profileMatches
+                                                        ->where('name->en', 'like', '%'.$search.'%')
+                                                        ->orWhere('name->ar', 'like', '%'.$search.'%')
+                                                        ->orWhere('email', 'like', '%'.$search.'%')
+                                                        ->orWhere('phone', 'like', '%'.$search.'%');
+                                                });
+                                        });
+                                });
+                        })
+                        ->orWhereHas('lines', function ($lineQuery) use ($search): void {
+                            $lineQuery->withoutGlobalScopes()
+                                ->where('module_key', 'like', '%'.$search.'%');
+                        });
+                });
+            })
+            ->orderByDesc('issued_at')
+            ->orderByDesc('id')
+            ->paginate(16)
+            ->withQueryString();
+
+        return view('admin.feature-invoices.index', [
+            'invoices' => $invoices,
+            'search' => $search,
+            'activeStatus' => $status,
+            'stats' => [
+                'total' => (int) $statusCounts->sum(),
+                'open' => (int) $statusCounts->get(WorkspaceFeatureInvoiceStatus::Open->value, 0),
+                'paid' => (int) $statusCounts->get(WorkspaceFeatureInvoiceStatus::Paid->value, 0),
+                'refunded' => (int) $statusCounts->get(WorkspaceFeatureInvoiceStatus::Refunded->value, 0),
+                'overdue' => (int) (clone $invoiceQuery)
+                    ->where('status', WorkspaceFeatureInvoiceStatus::Open->value)
+                    ->whereNotNull('due_at')
+                    ->where('due_at', '<=', now())
+                    ->count(),
             ],
         ]);
     }

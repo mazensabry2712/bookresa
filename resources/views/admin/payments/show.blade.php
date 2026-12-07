@@ -8,6 +8,7 @@
     $remainingRefundMinor = max((int) $payment->amount_minor - (int) $payment->refunded_amount_minor, 0);
     $isSubscriptionPayment = $payment->payable_type === (new \App\Domain\Billing\Models\Subscription())->getMorphClass();
     $isModulePurchase = $modulePurchase !== null;
+    $isFeatureInvoicePayment = $featureInvoice !== null;
     $businessName = data_get($payment->tenant?->profile?->name, app()->getLocale())
         ?? data_get($payment->tenant?->profile?->name, 'en')
         ?? data_get($payment->tenant?->profile?->name, 'ar')
@@ -29,7 +30,7 @@
         </div>
         <div class="br-payment-detail-heading__badges">
             <span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
-            <span class="br-payments-flow {{ $isModulePurchase ? 'is-module-addon' : ($isSubscriptionPayment ? 'is-subscription' : 'is-booking') }}">{{ $isModulePurchase ? __('app.module_ui.module_addon_payment') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking')) }}</span>
+            <span class="br-payments-flow {{ $isModulePurchase ? 'is-module-addon' : (($isSubscriptionPayment || $isFeatureInvoicePayment) ? 'is-subscription' : 'is-booking') }}">{{ $isModulePurchase ? __('app.module_ui.module_addon_payment') : ($isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking'))) }}</span>
         </div>
     </div>
 
@@ -61,6 +62,19 @@
                     <div><dt>{{ __('Purchase reference') }}</dt><dd class="br-payments-mono">{{ $modulePurchase->reference }}</dd></div>
                     <div><dt>{{ __('Billing term') }}</dt><dd>{{ __('app.module_ui.billing_periods.'.$modulePurchase->billing_period) }}</dd></div>
                     <div><dt>{{ __('Fulfillment') }}</dt><dd>{{ data_get($modulePurchase->metadata, 'fulfillment_status', 'pending') }}</dd></div>
+                @endif
+
+                @if ($isFeatureInvoicePayment)
+                    <div><dt>{{ __('app.feature_invoice_admin_ui.invoice_number') }}</dt><dd class="br-payments-mono">{{ $featureInvoice->invoice_number }}</dd></div>
+                    <div><dt>{{ __('app.feature_invoice_admin_ui.invoice_status') }}</dt><dd>{{ __('app.feature_invoice_admin_ui.status.'.$featureInvoice->status->value) }}</dd></div>
+                    <div><dt>{{ __('app.feature_invoice_admin_ui.period') }}</dt><dd>{{ $featureInvoice->period_start->locale(app()->getLocale())->translatedFormat('d M Y') }} — {{ $featureInvoice->period_end->locale(app()->getLocale())->translatedFormat('d M Y') }}</dd></div>
+                    <div><dt>{{ __('app.feature_invoice_admin_ui.features') }}</dt><dd>
+                        @forelse ($featureInvoice->lines as $line)
+                            <span class="block">{{ data_get($line->module_name, app()->getLocale()) ?? data_get($line->module_name, 'en') ?? $line->module_key }}</span>
+                        @empty
+                            —
+                        @endforelse
+                    </dd></div>
                 @endif
                 <div><dt>{{ __('Related record') }}</dt><dd>#{{ $payment->payable_id }}</dd></div>
                 <div><dt>{{ __('Created at') }}</dt><dd>{{ $payment->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>

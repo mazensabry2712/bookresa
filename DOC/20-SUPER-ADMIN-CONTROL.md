@@ -300,7 +300,7 @@ The command center does not initiate external transfers or replace the finance l
 - Paid purchases create a `paid_addon` entitlement from the immutable snapshot and enable the workspace module. Additional one-time purchases extend the current fixed term; automatic renewal is disabled.
 
 ### Still not available in the Super Admin experience
-- Cross-source entitlement and consolidated invoice history/search/filter/pagination.
+- Consolidated feature invoice history/search/status filtering/pagination is available through the platform Feature Invoices ledger; cross-source entitlement lifecycle history across Free Catalog, Paid Add-on and Admin Grant is still open.
 - Invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback accounting.
 - Add-on revenue reporting separated from legacy subscription revenue and customer booking payments.
 - Verify actual scheduler execution and complete the Kashier sandbox E2E matrix.

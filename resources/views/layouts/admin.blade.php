@@ -20,7 +20,7 @@
     @if (request()->routeIs('admin.subscriptions.index'))
         <link rel="stylesheet" href="{{ asset('css/platform-subscriptions.css') }}?v=20261204-2">
     @endif
-    @if (request()->routeIs('admin.payments.*'))
+    @if (request()->routeIs('admin.payments.*', 'admin.feature-invoices.*'))
         <link rel="stylesheet" href="{{ asset('css/platform-payments.css') }}?v=20261204-1">
     @endif
     @if (request()->routeIs('admin.usage.index'))
@@ -71,6 +71,7 @@
                             ['route' => 'admin.users.index', 'label' => __('app.users'), 'permission' => 'users.view'],
                             ['route' => 'admin.subscriptions.index', 'label' => __('app.subscriptions'), 'permission' => 'finance.view'],
                             ['route' => 'admin.payments.index', 'label' => __('app.payments'), 'permission' => 'finance.view'],
+                            ['route' => 'admin.feature-invoices.index', 'label' => __('app.feature_invoices'), 'permission' => 'finance.view'],
                             ['route' => 'admin.usage.index', 'label' => __('app.usage'), 'permission' => 'finance.view'],
                             ['route' => 'admin.commissions.index', 'label' => __('Booking commissions & settlements'), 'permission' => 'finance.manage'],
                             ['route' => 'admin.sales.index', 'label' => __('sales.navigation'), 'permission' => 'sales.view'],
