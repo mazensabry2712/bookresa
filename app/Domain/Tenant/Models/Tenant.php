@@ -3,6 +3,9 @@
 namespace App\Domain\Tenant\Models;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
@@ -121,6 +124,24 @@ class Tenant extends Model implements IsTenant
     {
         return $this->belongsToMany(Module::class, 'tenant_modules')
             ->withPivot(['enabled', 'settings'])->withTimestamps();
+    }
+
+    /** @return HasOne<WorkspaceFeatureBillingAccount, $this> */
+    public function featureBillingAccount(): HasOne
+    {
+        return $this->hasOne(WorkspaceFeatureBillingAccount::class);
+    }
+
+    /** @return HasMany<WorkspaceFeatureSelection, $this> */
+    public function featureSelections(): HasMany
+    {
+        return $this->hasMany(WorkspaceFeatureSelection::class);
+    }
+
+    /** @return HasMany<WorkspaceFeatureInvoice, $this> */
+    public function featureInvoices(): HasMany
+    {
+        return $this->hasMany(WorkspaceFeatureInvoice::class);
     }
 
     /** @return HasMany<Subscription, $this> */
