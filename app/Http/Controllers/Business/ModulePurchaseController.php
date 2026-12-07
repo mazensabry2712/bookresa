@@ -37,17 +37,26 @@ final class ModulePurchaseController
                 $request->user(),
             );
         } catch (LogicException|RuntimeException $exception) {
+            report($exception);
+
             return back()->withErrors([
-                'module_purchase' => $exception->getMessage(),
+                'module_purchase' => __('app.module_ui.checkout_unavailable'),
             ]);
         }
 
+        $purchasePayments->handle($payment, $payment->status);
+
         if ($payment->status === PaymentStatus::Paid) {
-            $purchasePayments->handle($payment, $payment->status);
 
             return redirect()
                 ->route('business.modules.index', ['tenant' => $tenant->slug])
                 ->with('status', __('app.module_ui.purchase_already_paid'));
+        }
+
+        if (in_array($payment->status, [PaymentStatus::Failed, PaymentStatus::Cancelled], true)) {
+            return back()->withErrors([
+                'module_purchase' => __('app.module_ui.checkout_unavailable'),
+            ]);
         }
 
         if (blank($payment->checkout_url)) {
