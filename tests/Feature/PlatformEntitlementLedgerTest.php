@@ -286,36 +286,40 @@ test('platform entitlement ledger links consolidated feature entitlements to the
     $tenant = platformEntitlementLedgerTenant('Invoice Trace Workspace');
     $now = CarbonImmutable::now('UTC');
 
-    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
-        'tenant_id' => $tenant->getKey(),
-        'currency' => 'EGP',
-        'status' => WorkspaceFeatureBillingAccountStatus::Active,
-        'billing_anchor_at' => $now,
-        'current_period_start' => $now->subMonth(),
-        'current_period_end' => $now,
-        'next_invoice_at' => $now->addMonth(),
-    ]);
+    [$account, $invoice] = app(CurrentTenant::class)->run($tenant, function () use ($tenant, $now): array {
+        $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->getKey(),
+            'currency' => 'EGP',
+            'status' => WorkspaceFeatureBillingAccountStatus::Active,
+            'billing_anchor_at' => $now,
+            'current_period_start' => $now->subMonth(),
+            'current_period_end' => $now,
+            'next_invoice_at' => $now->addMonth(),
+        ]);
 
-    $invoice = WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
-        'tenant_id' => $tenant->getKey(),
-        'billing_account_id' => $account->getKey(),
-        'reference' => 'WFI-TRACE-202612',
-        'invoice_number' => 'BRF-TRACE-202612',
-        'idempotency_key' => 'trace-ledger-202612',
-        'status' => WorkspaceFeatureInvoiceStatus::Paid,
-        'currency' => 'EGP',
-        'period_start' => $now->subMonth(),
-        'period_end' => $now,
-        'issued_at' => $now->subDays(5),
-        'due_at' => $now->subDays(2),
-        'paid_at' => $now->subDay(),
-        'subtotal_minor' => 25000,
-        'discount_minor' => 0,
-        'tax_minor' => 0,
-        'total_minor' => 25000,
-        'refunded_minor' => 0,
-        'pricing_snapshot' => ['billing_model' => 'consolidated_workspace_invoice'],
-    ]);
+        $invoice = WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+            'tenant_id' => $tenant->getKey(),
+            'billing_account_id' => $account->getKey(),
+            'reference' => 'WFI-TRACE-202612',
+            'invoice_number' => 'BRF-TRACE-202612',
+            'idempotency_key' => 'trace-ledger-202612',
+            'status' => WorkspaceFeatureInvoiceStatus::Paid,
+            'currency' => 'EGP',
+            'period_start' => $now->subMonth(),
+            'period_end' => $now,
+            'issued_at' => $now->subDays(5),
+            'due_at' => $now->subDays(2),
+            'paid_at' => $now->subDay(),
+            'subtotal_minor' => 25000,
+            'discount_minor' => 0,
+            'tax_minor' => 0,
+            'total_minor' => 25000,
+            'refunded_minor' => 0,
+            'pricing_snapshot' => ['billing_model' => 'consolidated_workspace_invoice'],
+        ]);
+
+        return [$account, $invoice];
+    });
 
     $payment = app(CurrentTenant::class)->run($tenant, function () use ($invoice, $tenant, $now): Payment {
         return Payment::query()->create([
