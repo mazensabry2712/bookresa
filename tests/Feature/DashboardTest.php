@@ -1,8 +1,12 @@
 <?php
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
@@ -15,6 +19,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Service\Actions\CreateService;
 use App\Domain\Staff\Enums\StaffStatus;
 use App\Domain\Staff\Models\StaffProfile;
+use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -168,9 +173,11 @@ test('dashboard shows business identity and core operating metrics', function ()
         ->assertSee(__('app.customers'))
         ->assertSee('Customer One')
         ->assertSee('BR-DASH-001')
-        ->assertSee('Dashboard Plan')
-        ->assertSee('data-dashboard-metric="active-staff" data-metric-value="1"', false)
-        ->assertSee('10%');
+        ->assertSee(__('app.module_ui.feature_billing_overview'))
+        ->assertSee(__('app.module_ui.feature_billing_no_selection'))
+        ->assertDontSee('Dashboard Plan')
+        ->assertDontSee(__('app.dashboard_ui.customer_usage'))
+        ->assertSee('data-dashboard-metric="active-staff" data-metric-value="1"', false);
 });
 
 test('dashboard keeps paid revenue separate by currency and subtracts refunds', function (): void {
@@ -216,19 +223,71 @@ test('dashboard keeps paid revenue separate by currency and subtracts refunds', 
         ->assertDontSee('375.00 EGP');
 });
 
-test('dashboard labels a scheduled subscription cancellation accurately', function (): void {
+test('dashboard highlights overdue feature billing instead of legacy package cancellation', function (): void {
     [$user, $tenant] = dashboardWorkspace();
-    $subscription = Subscription::query()->firstOrFail();
-    $subscription->forceFill([
-        'cancelled_at' => $subscription->end_at,
-        'metadata' => array_merge($subscription->metadata ?? [], ['cancel_at_period_end' => true]),
-    ])->save();
+
+    WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
+        'next_invoice_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('dashboard', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee(__('app.dashboard_ui.status_cancellation_scheduled'));
+        ->assertSee(__('app.module_ui.feature_billing_past_due'))
+        ->assertSee(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertDontSee(__('app.dashboard_ui.status_cancellation_scheduled'))
+        ->assertDontSee('Dashboard Plan');
+});
+
+
+test('dashboard shows selected feature count and the next consolidated invoice date', function (): void {
+    [$user, $tenant] = dashboardWorkspace();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $nextInvoiceAt = CarbonImmutable::now('UTC')->addDays(12)->startOfSecond();
+
+    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'current_period_start' => CarbonImmutable::now('UTC')->subMonth(),
+        'current_period_end' => $nextInvoiceAt,
+        'next_invoice_at' => $nextInvoiceAt,
+    ]);
+
+    WorkspaceFeatureSelection::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'module_id' => $module->getKey(),
+        'reference' => 'WFS-DASHBOARD-INVENTORY',
+        'status' => WorkspaceFeatureSelectionStatus::Active,
+        'amount_minor' => 25000,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'price_snapshot' => [
+            'module' => ['id' => (int) $module->getKey(), 'key' => $module->key, 'name' => $module->name],
+            'price' => ['amount_minor' => 25000, 'currency' => 'EGP', 'billing_period' => 'monthly'],
+            'billing_model' => 'consolidated_workspace_invoice',
+        ],
+        'selected_at' => CarbonImmutable::now('UTC')->subDay(),
+        'activated_at' => CarbonImmutable::now('UTC')->subDay(),
+        'current_period_start' => CarbonImmutable::now('UTC')->subDay(),
+        'current_period_end' => $nextInvoiceAt,
+        'next_invoice_at' => $nextInvoiceAt,
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('dashboard', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee(__('app.module_ui.feature_billing_active'))
+        ->assertSee(__('app.module_ui.feature_billing_selected_count'))
+        ->assertSee('>1</p>', false)
+        ->assertSee($nextInvoiceAt->format('Y-m-d'))
+        ->assertDontSee('Dashboard Plan');
 });
 
 test('dashboard excludes terminal bookings from upcoming list', function (): void {
