@@ -54,14 +54,17 @@ final class PlatformModuleController
                 continue;
             }
 
-            if (!$module->is_active || !$entitlements->isEligibleForTenant($tenant, $module)) {
+            $entitlementSources = $sourcesByModule->get($module->id, collect());
+            $hasAdminGrant = $entitlementSources->contains(ModuleEntitlementSource::AdminGrant->value);
+
+            if (!$module->is_active || (!$hasAdminGrant && !$entitlements->isEligibleForTenant($tenant, $module))) {
                 continue;
             }
 
             $source = $this->accessSource(
                 $module,
                 $planKeys,
-                $sourcesByModule->get($module->id, collect()),
+                $entitlementSources,
             );
 
             if ($source !== null) {
@@ -83,7 +86,6 @@ final class PlatformModuleController
         $grantableModules = $modules
             ->filter(fn (Module $module): bool => !$module->is_core
                 && $module->is_active
-                && $entitlements->isEligibleForTenant($tenant, $module)
                 && !in_array((int) $module->getKey(), $currentGrantModuleIds, true))
             ->values();
 
@@ -138,14 +140,19 @@ final class PlatformModuleController
                     return false;
                 }
 
-                if (!$entitlements->isEligibleForTenant($tenant, $module)) {
+                $entitlementSources = $sourcesByModule->get($module->getKey(), collect());
+
+                if (
+                    !$entitlements->isEligibleForTenant($tenant, $module)
+                    && !$entitlementSources->contains(ModuleEntitlementSource::AdminGrant->value)
+                ) {
                     return true;
                 }
 
                 return $this->accessSource(
                     $module,
                     $planKeys,
-                    $sourcesByModule->get($module->getKey(), collect()),
+                    $entitlementSources,
                 ) === null;
             })
             ->pluck('key')

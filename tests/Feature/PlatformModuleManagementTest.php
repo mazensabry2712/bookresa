@@ -204,31 +204,44 @@ test('platform admin can grant and revoke a timed administrative module entitlem
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeFalse();
 });
 
-test('platform admin cannot grant a module restricted to another business type', function (): void {
+test('platform admin can grant a feature to a different business type without charging the workspace', function (): void {
     $admin = platformModulesAdmin();
     $tenant = platformModulesTenant(User::factory()->create(), 'Restricted Grant Clinic');
     $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
     $salon = BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
 
-    $inventory->forceFill(['business_type_restricted' => true])->save();
+    $inventory->forceFill([
+        'business_type_restricted' => true,
+        'pricing_mode' => ModulePricingMode::Paid,
+    ])->save();
     $inventory->businessTypes()->sync([$salon->id]);
 
     $this->actingAs($admin)
         ->from(route('admin.businesses.modules.index', $tenant))
         ->post(route('admin.businesses.modules.grants.store', $tenant), [
             'module_id' => $inventory->id,
-            'reason' => 'Temporary pilot access approved.',
+            'reason' => 'Complimentary feature access approved for this clinic.',
         ])
         ->assertRedirect()
-        ->assertSessionHasErrors('module');
+        ->assertSessionHas('status', __('app.platform_module_ui.grant_created'));
 
-    expect(
-        TenantModuleEntitlement::withoutGlobalScopes()
+    $grant = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('module_id', $inventory->id)
+        ->where('source', ModuleEntitlementSource::AdminGrant->value)
+        ->firstOrFail();
+
+    expect($grant->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeTrue()
+        ->and(TenantModule::withoutGlobalScopes()
             ->where('tenant_id', $tenant->id)
             ->where('module_id', $inventory->id)
-            ->where('source', ModuleEntitlementSource::AdminGrant->value)
-            ->exists(),
-    )->toBeFalse();
+            ->value('enabled'))->toBeTrue();
+
+    $this->actingAs($admin)
+        ->get(route('admin.businesses.modules.index', $tenant))
+        ->assertOk()
+        ->assertSee('Complimentary feature access approved for this clinic.');
 });
 
 test('platform admin cannot revoke an administrative grant belonging to another workspace', function (): void {

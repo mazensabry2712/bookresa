@@ -33,11 +33,7 @@ final class ModuleEntitlementService
     ): bool {
         $at ??= now();
 
-        if (!$module->is_active || !$this->isEligibleForTenant($tenant, $module)) {
-            return false;
-        }
-
-        if (!$this->tenantModuleIsEnabled($tenant, $module)) {
+        if (!$module->is_active || !$this->tenantModuleIsEnabled($tenant, $module)) {
             return false;
         }
 
@@ -48,6 +44,10 @@ final class ModuleEntitlementService
             $at,
         )) {
             return true;
+        }
+
+        if (!$this->isEligibleForTenant($tenant, $module)) {
+            return false;
         }
 
         return match ($module->pricing_mode) {
@@ -306,7 +306,11 @@ final class ModuleEntitlementService
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    $this->assertGrantable($tenant, $lockedModule);
+                    if (!$lockedModule->is_active) {
+                        throw ValidationException::withMessages([
+                            'module' => 'This module is currently unavailable.',
+                        ]);
+                    }
 
                     $existingGrant = TenantModuleEntitlement::withoutGlobalScopes()
                         ->where('tenant_id', $tenant->getKey())
