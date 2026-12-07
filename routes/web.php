@@ -167,6 +167,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->middleware(['permission:subscription.manage', 'throttle:10,1'])
             ->name('business.modules.features.select');
 
+        Route::post('/modules/{module}/cancel-feature', [BusinessModuleController::class, 'cancelFeature'])
+            ->middleware(['permission:subscription.manage', 'throttle:5,1'])
+            ->name('business.modules.features.cancel');
+
         Route::post('/modules/{module}/purchase', [ModulePurchaseController::class, 'store'])
             ->middleware(['permission:subscription.manage', 'throttle:5,1'])
             ->name('business.modules.purchases.store');
