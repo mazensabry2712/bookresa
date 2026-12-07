@@ -150,6 +150,34 @@
                             @endforelse
                         </div>
                     </div>
+
+                    <div class="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                        <p class="text-xs font-bold text-slate-500 dark:text-slate-400">{{ __('app.feature_invoice_admin_ui.payment_attempts') }}</p>
+                        @if ($invoice->payments->isNotEmpty())
+                            <div class="mt-2 space-y-2">
+                                @foreach ($invoice->payments as $payment)
+                                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-900/60">
+                                        <div class="min-w-0">
+                                            <a href="{{ route('admin.payments.show', $payment->getKey()) }}" class="break-all text-xs font-bold text-brand-indigo hover:underline">
+                                                {{ $payment->reference }}
+                                            </a>
+                                            <p class="mt-0.5 text-[11px] text-slate-500">
+                                                {{ str($payment->provider)->headline()->toString() }}
+                                                @if ($payment->paid_at)
+                                                    · {{ $payment->paid_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}
+                                                @endif
+                                            </p>
+                                        </div>
+                                        <span class="br-payments-badge {{ $payment->status->value === 'paid' ? 'is-paid' : ($payment->status->value === 'refunded' ? 'is-refunded' : 'is-pending') }}">
+                                            {{ __('app.billing_ui.payment_'.$payment->status->value) }}
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="mt-2 text-xs text-slate-400">{{ __('app.feature_invoice_admin_ui.no_payment_attempts') }}</p>
+                        @endif
+                    </div>
                 </article>
             @endforeach
         </section>

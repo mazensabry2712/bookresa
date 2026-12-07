@@ -5,6 +5,8 @@ use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -120,12 +122,31 @@ test('platform administrators can review consolidated feature invoices across ev
         WorkspaceFeatureInvoiceStatus::Open,
         CarbonImmutable::now('UTC')->subDay(),
     );
-    platformFeatureInvoiceDirectoryRecord(
+    $paidInvoice = platformFeatureInvoiceDirectoryRecord(
         $nile,
         'BRF-NILE-PAID',
         WorkspaceFeatureInvoiceStatus::Paid,
         CarbonImmutable::now('UTC')->subDays(3),
     );
+
+    app(CurrentTenant::class)->run($nile, function () use ($paidInvoice, $nile): void {
+        Payment::query()->create([
+            'tenant_id' => $nile->getKey(),
+            'payable_type' => $paidInvoice->getMorphClass(),
+            'payable_id' => $paidInvoice->getKey(),
+            'reference' => 'PAY-FEATURE-INVOICE-LEDGER-001',
+            'provider' => 'kashier',
+            'provider_reference' => 'provider-feature-invoice-ledger-001',
+            'amount_minor' => 25000,
+            'refunded_amount_minor' => 0,
+            'currency' => 'EGP',
+            'status' => PaymentStatus::Paid,
+            'method' => 'card',
+            'paid_at' => now(),
+            'metadata' => ['centralized_payment' => true],
+        ]);
+    });
+
     platformFeatureInvoiceDirectoryRecord(
         $nile,
         'BRF-NILE-VOID',
@@ -140,6 +161,8 @@ test('platform administrators can review consolidated feature invoices across ev
         ->assertSee('Nile Clinic')
         ->assertSee('BRF-CEDAR-OPEN')
         ->assertSee('BRF-NILE-PAID')
+        ->assertSee('PAY-FEATURE-INVOICE-LEDGER-001')
+        ->assertSee(route('admin.payments.show', Payment::withoutGlobalScopes()->where('reference', 'PAY-FEATURE-INVOICE-LEDGER-001')->value('id')), false)
         ->assertViewHas('stats', fn (array $stats): bool => $stats['total'] === 3
             && $stats['open'] === 1
             && $stats['paid'] === 1

@@ -252,6 +252,21 @@ final class PlatformFinanceController
                 'tenant' => fn ($query) => $query->withTrashed(),
                 'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
                 'lines' => fn ($query) => $query->withoutGlobalScopes(),
+                'payments' => fn ($query) => $query->withoutGlobalScopes()
+                    ->select([
+                        'id',
+                        'tenant_id',
+                        'payable_type',
+                        'payable_id',
+                        'reference',
+                        'provider',
+                        'amount_minor',
+                        'currency',
+                        'status',
+                        'paid_at',
+                        'created_at',
+                    ])
+                    ->orderByDesc('id'),
             ])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($search !== '', function ($query) use ($search): void {
