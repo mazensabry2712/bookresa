@@ -38,6 +38,8 @@ Deprioritize a business that has no recurring appointments, cannot identify a de
 
 Do not promise specific revenue increases, no-show reductions, integrations, automated payments, custom features or capabilities unless they have been verified in the live product.
 
+Use [DOC/25 — Egypt Salon & Barber Competitive Landscape](25-EGYPT-SALON-COMPETITIVE-LANDSCAPE.md) as the approved capability/claims comparison. A competitor's feature is not a BookResa feature; distinguish implemented, registered, proposed and production-verified scope.
+
 The first demo should show only the relevant workflow:
 
 1. A customer-facing booking page.
