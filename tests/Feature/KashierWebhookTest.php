@@ -24,10 +24,15 @@ use App\Infrastructure\Payments\Kashier\KashierWebhookVerifier;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ModuleSeeder;
+use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed(ModuleSeeder::class);
+});
 
 afterEach(function (): void {
     app(CurrentTenant::class)->clear();
