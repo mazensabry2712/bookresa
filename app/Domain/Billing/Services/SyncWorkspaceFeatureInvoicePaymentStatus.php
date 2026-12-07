@@ -1,0 +1,379 @@
+<?php
+
+namespace App\Domain\Billing\Services;
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Module\Services\ModuleEntitlementService;
+use App\Domain\Payment\Enums\PaymentStatus;
+use App\Domain\Payment\Models\Payment;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+final class SyncWorkspaceFeatureInvoicePaymentStatus
+{
+    public function __construct(
+        private readonly CurrentTenant $currentTenant,
+        private readonly ModuleEntitlementService $entitlements,
+        private readonly AuditLogger $audit,
+    ) {
+    }
+
+    public function handle(Payment $payment, PaymentStatus $status): void
+    {
+        if ($payment->payable_type !== (new WorkspaceFeatureInvoice)->getMorphClass()) {
+            return;
+        }
+
+        if ($this->currentTenant->idOrFail() !== (int) $payment->tenant_id) {
+            throw new LogicException('Workspace feature invoice payment does not belong to the current workspace.');
+        }
+
+        DB::transaction(function () use ($payment, $status): void {
+            Tenant::query()
+                ->whereKey($payment->tenant_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $invoice = WorkspaceFeatureInvoice::withoutGlobalScopes()
+                ->where('tenant_id', $payment->tenant_id)
+                ->whereKey($payment->payable_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                (int) $invoice->total_minor !== (int) $payment->amount_minor
+                || strtoupper((string) $invoice->currency) !== strtoupper((string) $payment->currency)
+            ) {
+                throw new LogicException('Workspace feature invoice and provider payment amounts do not match.');
+            }
+
+            $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+                ->where('tenant_id', $invoice->tenant_id)
+                ->whereKey($invoice->billing_account_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($status === PaymentStatus::Paid) {
+                $this->fulfillPaidInvoice($invoice, $account, $payment);
+
+                return;
+            }
+
+            if ($status === PaymentStatus::Refunded) {
+                $this->reverseRefundedInvoice($invoice, $account, $payment);
+
+                return;
+            }
+
+            if (in_array($status, [PaymentStatus::Failed, PaymentStatus::Cancelled], true)) {
+                $this->recordFailedAttempt($invoice, $account, $payment, $status);
+            }
+        }, 3);
+    }
+
+    private function fulfillPaidInvoice(
+        WorkspaceFeatureInvoice $invoice,
+        WorkspaceFeatureBillingAccount $account,
+        Payment $payment,
+    ): void {
+        $paidPaymentId = (int) data_get($invoice->metadata, 'paid_payment_id', 0);
+
+        if ($invoice->status === WorkspaceFeatureInvoiceStatus::Paid) {
+            if ($paidPaymentId !== (int) $payment->getKey()) {
+                throw new LogicException('This workspace feature invoice has already been paid by another payment.');
+            }
+
+            $refundedMinor = (int) $payment->refunded_amount_minor;
+
+            if ($refundedMinor !== (int) $invoice->refunded_minor) {
+                $invoice->forceFill(['refunded_minor' => $refundedMinor])->save();
+            }
+
+            return;
+        }
+
+        if ($invoice->status !== WorkspaceFeatureInvoiceStatus::Open) {
+            throw new LogicException('Only an open workspace feature invoice can be fulfilled.');
+        }
+
+        $lines = $invoice->lines()->orderBy('id')->get();
+
+        if (
+            $lines->isEmpty()
+            || (int) $lines->sum('amount_minor') !== (int) $invoice->total_minor
+            || $lines->pluck('billing_period')->unique()->count() !== 1
+            || $lines->map(static fn ($line): string => strtoupper((string) $line->currency))->unique()->count() !== 1
+        ) {
+            throw new LogicException('Workspace feature invoice lines do not reconcile with the invoice total.');
+        }
+
+        $period = PlanBillingPeriod::tryFrom((string) $lines->first()->billing_period);
+
+        if (
+            $period === null
+            || strtoupper((string) $lines->first()->currency) !== strtoupper((string) $invoice->currency)
+        ) {
+            throw new LogicException('Workspace feature invoice billing period or currency is invalid.');
+        }
+
+        $paidAt = CarbonImmutable::instance($payment->paid_at ?? now())->utc();
+        $serviceStartsAt = $invoice->period_start->greaterThan($paidAt)
+            ? $invoice->period_start
+            : $paidAt;
+        $serviceEndsAt = $serviceStartsAt->addMonths($period->months());
+        $blockedSelections = [];
+
+        foreach ($lines as $line) {
+            $selection = WorkspaceFeatureSelection::withoutGlobalScopes()
+                ->where('tenant_id', $invoice->tenant_id)
+                ->whereKey($line->selection_id)
+                ->lockForUpdate()
+                ->first();
+
+            $module = $line->module_id === null
+                ? null
+                : Module::query()->find((int) $line->module_id);
+
+            if (
+                ! $selection instanceof WorkspaceFeatureSelection
+                || (int) $selection->module_id !== (int) $line->module_id
+                || (int) $selection->amount_minor !== (int) $line->amount_minor
+                || strtoupper((string) $selection->currency) !== strtoupper((string) $line->currency)
+                || ! $module instanceof Module
+                || ! $module->is_active
+                || $module->pricing_mode !== ModulePricingMode::Paid
+                || ! $this->entitlements->isEligibleForTenant($this->currentTenant->get(), $module)
+                || in_array($selection->status, [
+                    WorkspaceFeatureSelectionStatus::Cancelled,
+                ], true)
+            ) {
+                $blockedSelections[] = (int) $line->selection_id;
+
+                if ($selection instanceof WorkspaceFeatureSelection) {
+                    $selection->forceFill([
+                        'status' => WorkspaceFeatureSelectionStatus::PastDue,
+                        'metadata' => array_merge($selection->metadata ?? [], [
+                            'fulfillment_blocked_at' => now()->toIso8601String(),
+                            'fulfillment_block_reason' => 'The selected feature is no longer eligible for automatic activation.',
+                            'invoice_id' => (int) $invoice->getKey(),
+                        ]),
+                    ])->save();
+                }
+
+                continue;
+            }
+
+            $entitlementReference = sprintf(
+                'workspace-feature-invoice:%d:selection:%d',
+                $invoice->getKey(),
+                $selection->getKey(),
+            );
+
+            $this->entitlements->grantPaidWorkspaceFeatureAccess(
+                tenant: $this->currentTenant->get(),
+                module: $module,
+                reference: $entitlementReference,
+                amountMinor: (int) $line->amount_minor,
+                currency: (string) $line->currency,
+                billingPeriod: (string) $line->billing_period,
+                priceSnapshot: $line->price_snapshot,
+                startsAt: $serviceStartsAt,
+                endsAt: $serviceEndsAt,
+                invoiceId: (int) $invoice->getKey(),
+                paymentId: (int) $payment->getKey(),
+                provider: (string) $payment->provider,
+                providerReference: $payment->provider_reference,
+            );
+
+            $selection->forceFill([
+                'status' => $selection->cancel_at_period_end
+                    ? WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd
+                    : WorkspaceFeatureSelectionStatus::Active,
+                'activated_at' => $selection->activated_at ?? $paidAt,
+                'current_period_start' => $serviceStartsAt,
+                'current_period_end' => $serviceEndsAt,
+                'next_invoice_at' => $serviceEndsAt,
+                'metadata' => array_merge($selection->metadata ?? [], [
+                    'last_paid_invoice_id' => (int) $invoice->getKey(),
+                    'last_paid_payment_id' => (int) $payment->getKey(),
+                    'service_period_start' => $serviceStartsAt->toIso8601String(),
+                    'service_period_end' => $serviceEndsAt->toIso8601String(),
+                ]),
+            ])->save();
+        }
+
+        $blocked = $blockedSelections !== [];
+
+        $invoice->forceFill([
+            'status' => WorkspaceFeatureInvoiceStatus::Paid,
+            'paid_at' => $payment->paid_at ?? now(),
+            'refunded_minor' => (int) $payment->refunded_amount_minor,
+            'metadata' => array_merge($invoice->metadata ?? [], [
+                'paid_payment_id' => (int) $payment->getKey(),
+                'paid_provider' => $payment->provider,
+                'paid_provider_reference' => $payment->provider_reference,
+                'fulfillment_status' => $blocked ? 'manual_review' : 'fulfilled',
+                'fulfillment_blocked_selection_ids' => $blockedSelections,
+                'service_period_start' => $serviceStartsAt->toIso8601String(),
+                'service_period_end' => $serviceEndsAt->toIso8601String(),
+            ]),
+        ])->save();
+
+        $account->forceFill([
+            'status' => $blocked
+                ? WorkspaceFeatureBillingAccountStatus::PastDue
+                : WorkspaceFeatureBillingAccountStatus::Active,
+            'current_period_start' => $serviceStartsAt,
+            'current_period_end' => $serviceEndsAt,
+            'next_invoice_at' => $serviceEndsAt,
+            'last_invoice_at' => $payment->paid_at ?? now(),
+        ])->save();
+
+        $this->audit->log(
+            $blocked ? 'workspace.feature_invoice_paid_manual_review' : 'workspace.feature_invoice_paid',
+            $invoice,
+            [
+                'tenant_id' => (int) $invoice->tenant_id,
+                'invoice_id' => (int) $invoice->getKey(),
+                'payment_id' => (int) $payment->getKey(),
+                'total_minor' => (int) $invoice->total_minor,
+                'currency' => $invoice->currency,
+                'fulfilled_selection_count' => $lines->count() - count($blockedSelections),
+                'blocked_selection_ids' => $blockedSelections,
+            ],
+        );
+    }
+
+    private function recordFailedAttempt(
+        WorkspaceFeatureInvoice $invoice,
+        WorkspaceFeatureBillingAccount $account,
+        Payment $payment,
+        PaymentStatus $status,
+    ): void {
+        if ($invoice->status !== WorkspaceFeatureInvoiceStatus::Open) {
+            return;
+        }
+
+        $metadata = array_merge($invoice->metadata ?? [], [
+            'last_payment_status' => $status->value,
+            'last_payment_id' => (int) $payment->getKey(),
+            'last_payment_attempt_at' => now()->toIso8601String(),
+        ]);
+
+        $invoice->forceFill(['metadata' => $metadata])->save();
+
+        if ($invoice->due_at !== null && $invoice->due_at->lessThanOrEqualTo(now())) {
+            $account->forceFill([
+                'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
+            ])->save();
+
+            WorkspaceFeatureSelection::withoutGlobalScopes()
+                ->where('tenant_id', $invoice->tenant_id)
+                ->whereIn('id', $invoice->lines()->pluck('selection_id'))
+                ->whereNotIn('status', [
+                    WorkspaceFeatureSelectionStatus::Cancelled->value,
+                    WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd->value,
+                ])
+                ->update(['status' => WorkspaceFeatureSelectionStatus::PastDue->value]);
+        }
+    }
+
+    private function reverseRefundedInvoice(
+        WorkspaceFeatureInvoice $invoice,
+        WorkspaceFeatureBillingAccount $account,
+        Payment $payment,
+    ): void {
+        if ($invoice->status === WorkspaceFeatureInvoiceStatus::Uncollectible) {
+            return;
+        }
+
+        if (
+            $invoice->status !== WorkspaceFeatureInvoiceStatus::Paid
+            || (int) data_get($invoice->metadata, 'paid_payment_id', 0) !== (int) $payment->getKey()
+            || (int) $payment->refunded_amount_minor !== (int) $invoice->total_minor
+        ) {
+            throw new LogicException('A full refund can only reverse the payment that settled this workspace feature invoice.');
+        }
+
+        $now = CarbonImmutable::now('UTC');
+        $lines = $invoice->lines()->get();
+        $selectionIds = $lines->pluck('selection_id');
+
+        foreach ($lines as $line) {
+            $reference = sprintf(
+                'workspace-feature-invoice:%d:selection:%d',
+                $invoice->getKey(),
+                $line->selection_id,
+            );
+
+            TenantModuleEntitlement::withoutGlobalScopes()
+                ->where('tenant_id', $invoice->tenant_id)
+                ->where('module_id', $line->module_id)
+                ->where('source', ModuleEntitlementSource::PaidAddon->value)
+                ->where('reference', $reference)
+                ->where('status', ModuleEntitlementStatus::Active->value)
+                ->lockForUpdate()
+                ->get()
+                ->each(function (TenantModuleEntitlement $entitlement) use ($now, $payment): void {
+                    $entitlement->forceFill([
+                        'status' => ModuleEntitlementStatus::Revoked,
+                        'revoked_at' => $now,
+                        'reason' => 'The consolidated workspace feature invoice was fully refunded.',
+                        'metadata' => array_merge($entitlement->metadata ?? [], [
+                            'revocation_reason' => 'The consolidated workspace feature invoice was fully refunded.',
+                            'refunded_at' => $now->toIso8601String(),
+                            'refund_payment_id' => (int) $payment->getKey(),
+                        ]),
+                    ])->save();
+                });
+        }
+
+        WorkspaceFeatureSelection::withoutGlobalScopes()
+            ->where('tenant_id', $invoice->tenant_id)
+            ->whereIn('id', $selectionIds)
+            ->whereNotIn('status', [WorkspaceFeatureSelectionStatus::Cancelled->value])
+            ->update(['status' => WorkspaceFeatureSelectionStatus::PastDue->value]);
+
+        $invoice->forceFill([
+            'status' => WorkspaceFeatureInvoiceStatus::Uncollectible,
+            'refunded_minor' => (int) $payment->refunded_amount_minor,
+            'metadata' => array_merge($invoice->metadata ?? [], [
+                'refund_payment_id' => (int) $payment->getKey(),
+                'refunded_at' => $now->toIso8601String(),
+                'fulfillment_status' => 'refunded',
+            ]),
+        ])->save();
+
+        $account->forceFill([
+            'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
+            'next_invoice_at' => $invoice->period_start,
+        ])->save();
+
+        $this->audit->log(
+            'workspace.feature_invoice_refunded',
+            $invoice,
+            [
+                'tenant_id' => (int) $invoice->tenant_id,
+                'invoice_id' => (int) $invoice->getKey(),
+                'payment_id' => (int) $payment->getKey(),
+                'refunded_minor' => (int) $payment->refunded_amount_minor,
+                'currency' => $invoice->currency,
+            ],
+        );
+    }
+}
