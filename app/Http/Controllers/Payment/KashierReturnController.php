@@ -137,7 +137,7 @@ final class KashierReturnController
             if ($payable instanceof WorkspaceFeatureInvoice) {
                 return redirect()
                     ->route('business.modules.index', ['tenant' => $tenant->slug])
-                    ->with('payment_notice', $notice);
+                    ->with('status', $notice);
             }
 
             if ($payable instanceof ModulePurchase) {
