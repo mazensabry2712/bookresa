@@ -11,6 +11,7 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -142,6 +143,16 @@ test('workspace feature billing records preserve tenant, selection and invoice s
             'price_snapshot' => ['amount_minor' => 25000, 'currency' => 'EGP'],
         ]);
 
+        $payment = $invoice->payments()->create([
+            'tenant_id' => $tenant->getKey(),
+            'reference' => 'WFI-PAY-000001',
+            'provider' => 'kashier',
+            'amount_minor' => 25000,
+            'currency' => 'EGP',
+            'status' => PaymentStatus::Pending,
+            'metadata' => ['payment_context' => 'workspace_feature_invoice'],
+        ]);
+
         $price->forceFill(['amount_minor' => 35000])->save();
 
         $loadedInvoice = $invoice->fresh(['billingAccount', 'lines.selection', 'payments']);
@@ -153,7 +164,8 @@ test('workspace feature billing records preserve tenant, selection and invoice s
             ->and($loadedInvoice->lines->first()->is($line))->toBeTrue()
             ->and($loadedInvoice->lines->first()->amount_minor)->toBe(25000)
             ->and($loadedInvoice->lines->first()->price_snapshot['amount_minor'])->toBe(25000)
-            ->and($loadedInvoice->payments())->not->toBeNull()
+            ->and($loadedInvoice->payments)->toHaveCount(1)
+            ->and($loadedInvoice->payments->first()->is($payment))->toBeTrue()
             ->and($loadedInvoice->billingAccount->is($account))->toBeTrue();
     });
 });

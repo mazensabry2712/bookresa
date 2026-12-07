@@ -22,8 +22,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property string $invoice_number
  * @property WorkspaceFeatureInvoiceStatus $status
  * @property string $currency
- * @property Carbon\CarbonImmutable $period_start
- * @property Carbon\CarbonImmutable $period_end
+ * @property CarbonImmutable $period_start
+ * @property CarbonImmutable $period_end
  * @property int $subtotal_minor
  * @property int $discount_minor
  * @property int $tax_minor
