@@ -3,6 +3,7 @@
 namespace App\Domain\Payment\Services;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Payment\Data\PaymentGatewayResult;
 use App\Domain\Payment\Enums\PaymentStatus;
@@ -46,6 +47,7 @@ final class HandleKashierWebhook
         private readonly SyncBookingPaymentStatus $bookingPaymentSync,
         private readonly SyncSubscriptionPaymentStatus $subscriptionPaymentSync,
         private readonly SyncModulePurchasePaymentStatus $modulePurchasePaymentSync,
+        private readonly SyncWorkspaceFeatureInvoicePaymentStatus $workspaceFeatureInvoicePaymentSync,
         private readonly PlatformSettings $platformSettings,
     ) {
     }
@@ -236,6 +238,7 @@ final class HandleKashierWebhook
                     $this->bookingPaymentSync->handle($updated, $updated->status);
                     $this->subscriptionPaymentSync->handle($updated, $updated->status);
                     $this->modulePurchasePaymentSync->handle($updated, $updated->status);
+                    $this->workspaceFeatureInvoicePaymentSync->handle($updated, $updated->status);
 
                     return true;
                 });
