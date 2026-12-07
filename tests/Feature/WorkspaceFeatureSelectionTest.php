@@ -160,12 +160,18 @@ test('selection rejects duplicate charges for an admin-granted legacy paid featu
     expect(WorkspaceFeatureSelection::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(0);
 });
 
-test('selection rejects a currency mismatch and a different billing period on the same account', function (): void {
+test('all feature selections in one billing account share currency and billing period', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Currency');
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-    $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
-    $usdPrice = ModulePrice::query()->create([
-        'module_id' => $module->getKey(),
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $branches = Module::query()->where('key', 'branches')->firstOrFail();
+    $payments = Module::query()->where('key', 'payments')->firstOrFail();
+
+    foreach ([$inventory, $branches, $payments] as $module) {
+        $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
+    }
+
+    $monthlyUsdPrice = ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
         'currency' => 'USD',
         'billing_period' => 'monthly',
         'amount_minor' => 2500,
@@ -173,12 +179,33 @@ test('selection rejects a currency mismatch and a different billing period on th
         'starts_at' => CarbonImmutable::now('UTC')->subDay(),
     ]);
 
-    expect(
-        fn () => app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select($tenant, $module, $usdPrice, $owner)),
-    )->not->toThrow(ValidationException::class);
+    $firstSelection = app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+        $tenant,
+        $inventory,
+        $monthlyUsdPrice,
+        $owner,
+    ));
 
-    $differentPeriod = ModulePrice::query()->create([
-        'module_id' => Module::query()->where('key', 'branches')->value('id'),
+    $monthlyEgpPrice = ModulePrice::query()->create([
+        'module_id' => $branches->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 15000,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    expect(
+        fn () => app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+            $tenant,
+            $branches,
+            $monthlyEgpPrice,
+            $owner,
+        )),
+    )->toThrow(ValidationException::class);
+
+    $yearlyUsdPrice = ModulePrice::query()->create([
+        'module_id' => $payments->getKey(),
         'currency' => 'USD',
         'billing_period' => 'yearly',
         'amount_minor' => 25000,
@@ -186,10 +213,14 @@ test('selection rejects a currency mismatch and a different billing period on th
         'starts_at' => CarbonImmutable::now('UTC')->subDay(),
     ]);
 
-    $otherModule = Module::query()->where('key', 'branches')->firstOrFail();
-    $otherModule->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
-
     expect(
-        fn () => app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select($tenant, $otherModule, $differentPeriod, $owner)),
-    )->toThrow(ValidationException::class);
+        fn () => app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+            $tenant,
+            $payments,
+            $yearlyUsdPrice,
+            $owner,
+        )),
+    )->toThrow(ValidationException::class)
+        ->and($firstSelection->currency)->toBe('USD')
+        ->and(WorkspaceFeatureSelection::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(1);
 });

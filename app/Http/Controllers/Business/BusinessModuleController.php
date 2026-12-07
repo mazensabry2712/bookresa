@@ -33,6 +33,15 @@ final class BusinessModuleController
 
         $subscription = $this->usableSubscription($tenant);
         $entitledModuleKeys = $this->subscriptionModuleKeys($subscription);
+        $adminGrantedModuleIds = TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('source', ModuleEntitlementSource::AdminGrant->value)
+            ->where('status', ModuleEntitlementStatus::Active->value)
+            ->whereNull('revoked_at')
+            ->where('starts_at', '<=', now())
+            ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->pluck('module_id')
+            ->map(static fn ($id): int => (int) $id);
 
         $modules = Module::query()
             ->where('is_active', true)
@@ -40,7 +49,8 @@ final class BusinessModuleController
             ->orderByDesc('is_core')
             ->orderBy('id')
             ->get()
-            ->filter(fn (Module $module): bool => $this->isEligibleForTenant($tenant, $module))
+            ->filter(fn (Module $module): bool => $this->isEligibleForTenant($tenant, $module)
+                || $adminGrantedModuleIds->contains((int) $module->getKey()))
             ->values();
 
         $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
@@ -65,7 +75,10 @@ final class BusinessModuleController
         $activePaidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
             ->whereIn('module_id', $paidModuleIds)
-            ->where('source', ModuleEntitlementSource::PaidAddon->value)
+            ->whereIn('source', [
+                ModuleEntitlementSource::PaidAddon->value,
+                ModuleEntitlementSource::TrialAddon->value,
+            ])
             ->where('status', ModuleEntitlementStatus::Active->value)
             ->whereNull('revoked_at')
             ->where('starts_at', '<=', $now)
@@ -259,7 +272,7 @@ final class BusinessModuleController
         $moduleAccessSources = [];
 
         foreach ($modules as $module) {
-            if ($module->is_core || !$this->isEligibleForTenant($tenant, $module)) {
+            if ($module->is_core) {
                 continue;
             }
 
@@ -272,6 +285,10 @@ final class BusinessModuleController
                 continue;
             }
 
+            if (!$this->isEligibleForTenant($tenant, $module)) {
+                continue;
+            }
+
             $sourceForMode = match ($module->pricing_mode) {
                 ModulePricingMode::IncludedOnly => $subscriptionModuleKeys->contains($module->key)
                     ? 'included'
@@ -281,7 +298,9 @@ final class BusinessModuleController
                     : null,
                 ModulePricingMode::Paid => $sources->contains(ModuleEntitlementSource::PaidAddon->value)
                     ? ModuleEntitlementSource::PaidAddon->value
-                    : null,
+                    : ($sources->contains(ModuleEntitlementSource::TrialAddon->value)
+                        ? ModuleEntitlementSource::TrialAddon->value
+                        : null),
                 ModulePricingMode::AdminOnly => null,
             };
 

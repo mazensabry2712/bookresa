@@ -98,6 +98,7 @@ final class WorkspaceFeatureSelectionService
                         ModuleEntitlementSource::AdminGrant,
                         ModuleEntitlementSource::FreeCatalog,
                         ModuleEntitlementSource::PaidAddon,
+                        ModuleEntitlementSource::TrialAddon,
                     ] as $source) {
                         if ($this->entitlements->hasActiveEntitlement($tenant, $lockedModule, $source, $now)) {
                             throw ValidationException::withMessages([
@@ -123,6 +124,21 @@ final class WorkspaceFeatureSelectionService
 
                     if ($existing !== null) {
                         if ((int) $existing->module_price_id === (int) $lockedPrice->getKey()) {
+                            if ($existing->status === WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd) {
+                                $existing->forceFill([
+                                    'status' => WorkspaceFeatureSelectionStatus::Active,
+                                    'cancel_at_period_end' => false,
+                                    'cancellation_requested_at' => null,
+                                    'cancelled_at' => null,
+                                ])->save();
+                            }
+
+                            if ($existing->status === WorkspaceFeatureSelectionStatus::PastDue) {
+                                throw ValidationException::withMessages([
+                                    'module' => 'This feature has an outstanding invoice and cannot be selected again until billing is resolved.',
+                                ]);
+                            }
+
                             return $existing;
                         }
 
@@ -255,7 +271,7 @@ final class WorkspaceFeatureSelectionService
                         ],
                         'selected_at' => $now,
                         'activated_at' => $hasPreInvoiceAccess ? $now : null,
-                        'current_period_start' => $account->current_period_start ?? $now,
+                        'current_period_start' => $now,
                         'current_period_end' => $hasPreInvoiceAccess ? $invoiceAt : null,
                         'next_invoice_at' => $invoiceAt,
                         'metadata' => [
