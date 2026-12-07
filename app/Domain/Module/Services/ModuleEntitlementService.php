@@ -259,6 +259,124 @@ final class ModuleEntitlementService
         );
     }
 
+    public function grantPaidWorkspaceFeatureAccess(
+        Tenant $tenant,
+        Module $module,
+        string $reference,
+        int $amountMinor,
+        string $currency,
+        string $billingPeriod,
+        array $priceSnapshot,
+        CarbonInterface $startsAt,
+        CarbonInterface $endsAt,
+        int $invoiceId,
+        int $paymentId,
+        string $provider,
+        ?string $providerReference,
+    ): TenantModuleEntitlement {
+        return $this->currentTenant->run(
+            $tenant,
+            function () use (
+                $tenant,
+                $module,
+                $reference,
+                $amountMinor,
+                $currency,
+                $billingPeriod,
+                $priceSnapshot,
+                $startsAt,
+                $endsAt,
+                $invoiceId,
+                $paymentId,
+                $provider,
+                $providerReference,
+            ): TenantModuleEntitlement {
+                if (
+                    $reference === ''
+                    || $amountMinor < 1
+                    || trim($currency) === ''
+                    || $startsAt->greaterThanOrEqualTo($endsAt)
+                ) {
+                    throw new \LogicException('Paid workspace feature entitlement details are invalid.');
+                }
+
+                if ($module->pricing_mode !== ModulePricingMode::Paid) {
+                    throw new \LogicException('A consolidated invoice can only fulfill a paid catalog feature.');
+                }
+
+                $this->assertGrantable($tenant, $module);
+
+                return DB::transaction(function () use (
+                    $tenant,
+                    $module,
+                    $reference,
+                    $amountMinor,
+                    $currency,
+                    $billingPeriod,
+                    $priceSnapshot,
+                    $startsAt,
+                    $endsAt,
+                    $invoiceId,
+                    $paymentId,
+                    $provider,
+                    $providerReference,
+                ): TenantModuleEntitlement {
+                    $lockedModule = Module::query()
+                        ->whereKey($module->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if (
+                        !$lockedModule->is_active
+                        || $lockedModule->pricing_mode !== ModulePricingMode::Paid
+                        || !$this->isEligibleForTenant($tenant, $lockedModule)
+                    ) {
+                        throw new \LogicException('The paid feature is no longer available for this workspace.');
+                    }
+
+                    $existing = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+                        ->where('reference', $reference)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($existing !== null) {
+                        return $existing;
+                    }
+
+                    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenant->getKey(),
+                        'module_id' => $lockedModule->getKey(),
+                        'source' => ModuleEntitlementSource::PaidAddon,
+                        'status' => ModuleEntitlementStatus::Active,
+                        'starts_at' => $startsAt,
+                        'ends_at' => $endsAt,
+                        'amount_minor' => $amountMinor,
+                        'currency' => strtoupper(trim($currency)),
+                        'billing_period' => $billingPeriod,
+                        'price_snapshot' => $priceSnapshot,
+                        'reference' => $reference,
+                        'reason' => 'Paid through a consolidated workspace feature invoice.',
+                        'metadata' => [
+                            'access_context' => 'workspace_feature_billing',
+                            'workspace_feature_invoice_id' => $invoiceId,
+                            'payment_id' => $paymentId,
+                            'provider' => $provider,
+                            'provider_reference' => $providerReference,
+                            'auto_renew' => true,
+                        ],
+                    ]);
+
+                    $this->enableTenantModule($tenant, $lockedModule);
+
+                    return $entitlement;
+                }, 3);
+            },
+        );
+    }
+
     public function grantAdminAccess(
         Tenant $tenant,
         Module $module,
