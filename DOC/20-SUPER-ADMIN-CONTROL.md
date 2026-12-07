@@ -291,6 +291,6 @@ The command center does not initiate external transfers or replace the finance l
 ### Verification and deployment boundary
 GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Super Admin catalog, Workspace Free/Paid store, per-workspace Admin Grant controls, scheduled expiry and verified Kashier purchase integration are committed to GitHub `main`, but are not yet production-deployed. Migration `2026_12_07_000001_create_module_purchases_table` is new and pending. The previously verified production application remains at `222762a002aa5902254d2c9a99eeb76b36a50f3cc`.
+The Super Admin catalog, Workspace Free/Paid store, per-workspace Admin Grant controls, scheduled expiry and verified Kashier purchase integration are committed to GitHub `main`, but are not yet production-deployed. Migration `2026_12_07_000001_create_module_purchases_table` is new and pending. The previously verified production application remains at `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.
