@@ -24,7 +24,14 @@ final class PlatformEntitlementController
     {
         $now = now();
         $source = trim((string) $request->query('source', ''));
-        $source = ModuleEntitlementSource::tryFrom($source)?->value ?? '';
+        $validSources = array_map(
+            static fn (ModuleEntitlementSource $sourceCase): string => $sourceCase->value,
+            ModuleEntitlementSource::cases(),
+        );
+
+        if (! in_array($source, $validSources, true)) {
+            $source = '';
+        }
 
         $status = trim((string) $request->query('status', ''));
 
@@ -165,30 +172,30 @@ final class PlatformEntitlementController
         mixed $now,
     ): string {
         if (
-            $entitlement->status === ModuleEntitlementStatus::Revoked
+            $entitlement->status === ModuleEntitlementStatus::Revoked->value
             || $entitlement->revoked_at !== null
         ) {
             return 'revoked';
         }
 
-        if ($entitlement->status === ModuleEntitlementStatus::Suspended) {
+        if ($entitlement->status === ModuleEntitlementStatus::Suspended->value) {
             return 'suspended';
         }
 
         if (
-            $entitlement->status === ModuleEntitlementStatus::Expired
+            $entitlement->status === ModuleEntitlementStatus::Expired->value
             || ($entitlement->ends_at !== null && $entitlement->ends_at->lessThanOrEqualTo($now))
         ) {
             return 'expired';
         }
 
         if (
-            $entitlement->status === ModuleEntitlementStatus::Pending
+            $entitlement->status === ModuleEntitlementStatus::Pending->value
             || $entitlement->starts_at->isFuture()
         ) {
             return 'scheduled';
         }
 
-        return $entitlement->isUsableAt($now) ? 'active' : $entitlement->status->value;
+        return $entitlement->isUsableAt($now) ? 'active' : (string) $entitlement->status;
     }
 }
