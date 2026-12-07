@@ -30,6 +30,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -119,7 +120,7 @@ test('platform admin can view the global module catalog with accurate enabled wo
     $enabledTenant = platformModulesTenant(User::factory()->create(), 'Enabled Module Clinic');
     $disabledTenant = platformModulesTenant(User::factory()->create(), 'Disabled Module Clinic');
 
-    IlluminateSupportFacadesDB::table('tenant_modules')->updateOrInsert(
+    DB::table('tenant_modules')->updateOrInsert(
         [
             'tenant_id' => $enabledTenant->getKey(),
             'module_id' => $appointments->getKey(),
@@ -132,7 +133,7 @@ test('platform admin can view the global module catalog with accurate enabled wo
         ],
     );
 
-    IlluminateSupportFacadesDB::table('tenant_modules')->updateOrInsert(
+    DB::table('tenant_modules')->updateOrInsert(
         [
             'tenant_id' => $disabledTenant->getKey(),
             'module_id' => $appointments->getKey(),
