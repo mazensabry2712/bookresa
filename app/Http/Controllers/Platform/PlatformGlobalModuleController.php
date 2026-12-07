@@ -32,7 +32,7 @@ final class PlatformGlobalModuleController
                     'businessTypes' => fn ($query) => $query->orderBy('business_types.id'),
                     'prices' => fn ($query) => $query->orderByDesc('starts_at')->orderByDesc('id'),
                 ])
-                ->withCount(['tenants as enabled_tenants_count' => fn ($query) => $query->wherePivot('enabled', true)])
+                ->withCount(['tenants as enabled_tenants_count' => fn ($query) => $query->where('tenant_modules.enabled', true)])
                 ->orderByDesc('is_core')
                 ->orderBy('id')
                 ->get(),

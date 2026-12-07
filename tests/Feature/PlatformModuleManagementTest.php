@@ -113,6 +113,45 @@ test('platform admin can view workspace modules', function (): void {
         ->assertSee(__('app.platform_module_ui.not_entitled'));
 });
 
+test('platform admin can view the global module catalog with accurate enabled workspace counts', function (): void {
+    $admin = platformModulesAdmin();
+    $appointments = Module::query()->where('key', 'appointments')->firstOrFail();
+    $enabledTenant = platformModulesTenant(User::factory()->create(), 'Enabled Module Clinic');
+    $disabledTenant = platformModulesTenant(User::factory()->create(), 'Disabled Module Clinic');
+
+    TenantModule::withoutGlobalScopes()->updateOrCreate(
+        [
+            'tenant_id' => $enabledTenant->getKey(),
+            'module_id' => $appointments->getKey(),
+        ],
+        [
+            'enabled' => true,
+            'settings' => [],
+        ],
+    );
+
+    TenantModule::withoutGlobalScopes()->updateOrCreate(
+        [
+            'tenant_id' => $disabledTenant->getKey(),
+            'module_id' => $appointments->getKey(),
+        ],
+        [
+            'enabled' => false,
+            'settings' => [],
+        ],
+    );
+
+    $this->actingAs($admin)
+        ->get(route('admin.modules.index'))
+        ->assertOk()
+        ->assertViewHas('modules', function ($modules) use ($appointments): bool {
+            $catalogModule = $modules->firstWhere('id', $appointments->getKey());
+
+            return $catalogModule !== null
+                && (int) $catalogModule->enabled_tenants_count === 1;
+        });
+});
+
 test('platform admin can update core and entitled optional modules', function (): void {
     $admin = platformModulesAdmin();
     $owner = User::factory()->create();
