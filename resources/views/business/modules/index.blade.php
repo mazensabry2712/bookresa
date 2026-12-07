@@ -501,6 +501,14 @@
                                         <p class="mt-1">{{ __('app.module_ui.feature_access_until', ['date' => $featureSelection->current_period_end->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i')]) }}</p>
                                     @endif
                                 </div>
+                                @if ($featureSelectionStatus !== 'cancel_at_period_end' && auth()->user()?->can('subscription.manage'))
+                                    <form method="POST" action="{{ route('business.modules.features.cancel', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-3">
+                                        @csrf
+                                        <button type="submit" class="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/30">
+                                            {{ __('app.module_ui.feature_cancel') }}
+                                        </button>
+                                    </form>
+                                @endif
                             @elseif ($activePaidEntitlement)
                                 <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                                     <p class="font-bold">{{ __('app.module_ui.feature_legacy_access') }}</p>
