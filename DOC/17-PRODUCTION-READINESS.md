@@ -1,27 +1,28 @@
 # BookResa — Production Readiness Runbook
 
-**Snapshot date:** 2026-12-06  
-**Latest reviewed application-code baseline:** `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`  \n**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
+**Snapshot date:** 2026-12-07
+**Latest reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618`  
+**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3`  
 **Production evidence last checked:** 2026-12-06
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
 ## Latest verified CI gate
 
-GitHub Actions [run 47711965123](https://github.com/mazensabry2712/bookresa/actions/runs/47711965123) completed successfully on source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` on 2026-12-06:
+GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) completed successfully on source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618` on 2026-12-07:
 
-- **657 passed**
+- **673 passed**
 - **1 skipped**
-- **3,683 assertions**
+- **3,818 assertions**
 - PHPStan static analysis passed.
 - Full PHP syntax scan passed.
 - Changed-file Pint check passed.
-- npm audit with high-severity threshold passed with **0 vulnerabilities**.
+- npm audit passed with **0 vulnerabilities**.
 - Vite production build passed and the build artifact was uploaded.
 
-This CI run verifies the Super Admin module catalog implementation and entitlement static-analysis fixes in the source tree. It does not prove that the changes are deployed to Hostinger or that production admin screens have passed authenticated browser QA.
+This CI run verifies the current catalog, grants, expiry lifecycle, paid module checkout and verified payment fulfillment in the source tree. It does not prove production deployment, real Kashier sandbox processing or authenticated production browser QA.
 
-**Source and production are intentionally separate:** GitHub `main` is at `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`; the latest verified Production application commit is still `222762a002aa5902254d2c9a99eeb76b36a50f3c`. The Super Admin catalog enhancements are not yet live on `bookresa.com`.
+**Source and production are intentionally separate:** GitHub `main` is at `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3`. Paid checkout and its purchase migration are not live on `bookresa.com`.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
@@ -194,16 +195,19 @@ The cash ledger records manual receipts and transfers; it is not double-entry ac
 Do not mark an item complete because a config file, route or migration exists. Record evidence from the actual deployed environment.
 
 
-## Modular entitlement production boundary — 2026-12-06
+## Modular entitlement production boundary — updated 2026-12-07
 
-**Verified deployed:** the entitlement schema migration and code-level access foundation described in DOC/23.
+**Verified deployed:** the entitlement foundation schema and code-level access foundation in release `222762a002aa5902254d2c9a99eeb76b36a50f3`. Migration `2026_12_06_212442_create_modular_entitlement_tables` is recorded as Ran in batch 12.
 
-**Not production-enabled as a commercial product:** no Super Admin add-on price editor, per-business-type catalog editor, workspace store, paid module checkout, Kashier webhook-to-entitlement activation, renewal/dunning/refund/cancellation scheduler or add-on financial reporting exists at this baseline.
+**Implemented in GitHub source, not yet production-deployed:** current Super Admin catalog controls, Free/Paid Workspace catalog, per-workspace Admin Grants, scheduled expiry, and paid module checkout/payment fulfillment. The paid flow now includes a `ModulePurchase` payable, immutable amount/term snapshot, server-verified Kashier webhook/return synchronization, idempotent entitlement activation, one-time term extension, and full-refund revocation.
 
-Do not advertise paid modules as purchasable, change catalog modes to Paid, or manually create PaidAddon entitlement records until the purchase verification, support, refund and renewal lifecycle are implemented and tested.
+**New production migration pending:** `2026_12_07_000001_create_module_purchases_table`. It has not been run on Hostinger. The database currently must not be assumed to contain `module_purchases`.
 
-The production database backup archive was integrity-checked before the migration, but no restore to a separate database has been evidenced. Keep the restore-drill gate open.
+Do not enable live module sales yet. The actual prices/business-type catalog policy is not seeded, real Kashier sandbox E2E evidence is outstanding, and cross-source purchase history/add-on financial reports plus partial-refund/chargeback operations need further work. Current add-ons are fixed-term one-time payments with `auto_renew=false`.
 
+The previous deployment preflight stopped at the branch check because Hostinger did not report branch `main`. The script exited before fetch/pull, maintenance mode, migration or cache operations. Production was not changed by that attempt. Inspect the actual Hostinger branch/HEAD/worktree before planning the next deployment; do not reset or overwrite detached-HEAD/server changes.
+
+The production database backup archive was integrity-checked before the earlier entitlement migration, but no restore to a separate database has been evidenced. Create a fresh backup and keep the restore-drill gate open before running the new purchase migration.
 
 ## Super Admin module catalog release gate — 2026-12-06
 
@@ -222,19 +226,38 @@ Paid mode must remain locked and no module add-on sales may be enabled until the
 
 ## Scheduled module entitlement expiry release gate — 2026-12-07
 
-Source commit \`b56e0d7d2633e03a6c1e8387d327843f03316c0d\` adds the \`modules:expire-entitlements\` command and an hourly Laravel schedule with overlap protection. The command processes tenants in their normal current-tenant context, locks and rechecks each due entitlement before changing \`active\` to \`expired\`, stores expiry metadata and writes an audit event.
+The scheduled \`modules:expire-entitlements\` command is included in current source baseline \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\`. It processes tenants in current-tenant context, locks and rechecks due entitlement rows before changing \`active\` to \`expired\`, records expiry metadata and writes an audit event. It is scheduled hourly with overlap protection.
 
-GitHub Actions [run 47716413964](https://github.com/mazensabry2712/bookresa/actions/runs/47716413964) passed: **663 passed, 1 skipped, 3,740 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
+The latest CI run [47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed with **673 passed, 1 skipped, 3,818 assertions**. Production execution of the updated command has not yet been verified; the new source remains undeployed.
 
-This source slice adds **no database migration**. It is on GitHub \`main\` and is **not production-deployed**; the recorded production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3c\`.
+## Paid module checkout and purchase schema release gate — 2026-12-07
 
-Before promotion:
-1. Confirm the production checkout/branch, deployed SHA and clean/dirty state; preserve existing server-side changes.
-2. Back up the production database and verify the archive even though this release adds no migration.
-3. Confirm there are no unrelated pending migrations.
-4. Deploy the code and ensure the host invokes Laravel Scheduler every minute using \`php artisan schedule:run\`.
-5. Verify \`php artisan schedule:list\` includes \`modules:expire-entitlements\` on the hourly cadence.
-6. On a controlled test/staging workspace, create a time-limited grant, run \`php artisan modules:expire-entitlements\` after its end time, and verify status \`expired\`, expiry metadata, and the \`module.entitlement_expired\` audit event.
-7. Verify future, unbounded and already-revoked entitlements remain unchanged, and confirm home/admin HTTP responses plus deployed SHA.
+Source commit \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\` completes the first paid add-on purchase flow in GitHub \`main\`: effective-price Workspace catalog, immutable \`ModulePurchase\` payable, existing PaymentService/Kashier integration, signed webhook and server-verified return fulfillment, platform-side verification/refund synchronization, duplicate-safe entitlement creation, and checkout initialization retry outside the purchase transaction.
 
-The command updates persisted lifecycle status and audit history. Access control continues to enforce \`ends_at\` directly, so an overdue entitlement is denied even before the next scheduled run. Paid module checkout and renewal/refund workflows remain separate and are not enabled by this change.
+GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed: **673 passed, 1 skipped, 3,818 assertions**. PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
+
+### Production boundary
+
+- Latest verified Production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3\`.
+- The entitlement foundation migration \`2026_12_06_212442_create_modular_entitlement_tables\` was applied in production (batch 12).
+- New migration \`2026_12_07_000001_create_module_purchases_table\` is in source only and has **not** run in production.
+- The paid catalog, checkout route, payment-to-entitlement integration and latest Admin/Workspace screens are **not production-deployed**.
+- A previous deployment preflight stopped because Hostinger's checkout did not report branch \`main\`. It exited before fetch/pull, maintenance mode, migration or cache operations. Reinspect branch/HEAD/remotes/worktree before any deployment; do not reset, force-switch or overwrite server changes.
+
+### Before deploying
+
+1. Inspect Hostinger branch, HEAD, remotes and working tree using read-only diagnostics. Preserve detached-HEAD or server-side changes until understood.
+2. Create and verify a fresh database backup outside the web root; run both \`sha256sum -c\` and \`gzip -t\`.
+3. Review the SQL for \`2026_12_07_000001_create_module_purchases_table\` and confirm it is the only expected pending migration.
+4. Deploy the reviewed source without \`git reset --hard\`, force push or unreviewed branch switching; keep a guaranteed maintenance-mode recovery path.
+5. Run the purchase migration only after the fresh backup is verified; then confirm \`module_purchases\` exists and the migration is recorded as Ran.
+6. Verify \`php artisan schedule:list\` includes \`modules:expire-entitlements\`, and confirm Hostinger runs \`php artisan schedule:run\` every minute.
+7. Test the Workspace paid catalog and \`/admin/modules\` in Arabic and English. Use Kashier test credentials first and verify approved, declined, timeout, duplicate webhook, late settlement and full/partial refund behaviors.
+8. Verify platform payment details, purchase-to-entitlement audit records, normal-user permission denial, homepage HTTP 200 and deployed SHA.
+
+### Commercial enablement restrictions
+
+- Paid mode is available in source only after an effective price is configured. Do not configure live prices or announce paid module sales before deployment and real sandbox evidence.
+- Current add-ons are fixed-term, one-time purchases with \`auto_renew=false\`; do not describe them as automatically renewing subscriptions.
+- Full-refund handling revokes the corresponding paid entitlement. Partial-refund accounting, chargeback/late-settlement procedures, cross-source purchase history and add-on revenue reporting still need explicit policy and QA.
+- No real-money production add-on purchase has been verified by this CI run.
