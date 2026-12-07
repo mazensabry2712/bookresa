@@ -1,6 +1,13 @@
 <?php
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\CreateSubscription;
@@ -10,6 +17,7 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -19,6 +27,7 @@ use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -242,6 +251,173 @@ test('platform admin can grant a feature to a different business type without ch
         ->get(route('admin.businesses.modules.index', $tenant))
         ->assertOk()
         ->assertSee('Complimentary feature access approved for this clinic.');
+});
+
+
+test('a free administrative grant stops future renewal but preserves an already issued invoice', function (): void {
+    $admin = platformModulesAdmin();
+    $tenant = platformModulesTenant(User::factory()->create(), 'Grant Stops Feature Renewal');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $price = ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 25000,
+        'is_active' => true,
+        'starts_at' => $now->subMonth(),
+    ]);
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $now,
+        'current_period_start' => $now->subMonth(),
+        'current_period_end' => $now,
+        'next_invoice_at' => $now,
+    ]));
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureSelection::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'module_id' => $inventory->getKey(),
+        'module_price_id' => $price->getKey(),
+        'selected_by_user_id' => $tenant->memberships()->value('user_id'),
+        'reference' => 'WFS-ADMIN-GRANT-OPEN-INVOICE',
+        'status' => WorkspaceFeatureSelectionStatus::PendingInvoice,
+        'amount_minor' => 25000,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'price_snapshot' => [
+            'module' => [
+                'id' => (int) $inventory->getKey(),
+                'key' => $inventory->key,
+                'name' => $inventory->name,
+            ],
+            'price' => [
+                'id' => (int) $price->getKey(),
+                'amount_minor' => 25000,
+                'currency' => 'EGP',
+                'billing_period' => 'monthly',
+            ],
+            'billing_model' => 'consolidated_workspace_invoice',
+        ],
+        'selected_at' => $now->subDay(),
+        'next_invoice_at' => $now,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $now);
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
+        ->and($invoice->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and($invoice->lines)->toHaveCount(1);
+
+    $this->actingAs($admin)
+        ->post(route('admin.businesses.modules.grants.store', $tenant), [
+            'module_id' => $inventory->id,
+            'reason' => 'Complimentary feature access approved by platform support.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', __('app.platform_module_ui.grant_created'));
+
+    $grant = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->where('source', ModuleEntitlementSource::AdminGrant->value)
+        ->firstOrFail();
+
+    expect($grant->status)->toBe(ModuleEntitlementStatus::Active)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd)
+        ->and($selection->fresh()->cancel_at_period_end)->toBeTrue()
+        ->and($selection->fresh()->current_period_end->equalTo($invoice->period_end))->toBeTrue()
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and($invoice->fresh()->lines)->toHaveCount(1)
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeTrue();
+});
+
+test('a free administrative grant immediately cancels a selected feature that has not been invoiced', function (): void {
+    $admin = platformModulesAdmin();
+    $tenant = platformModulesTenant(User::factory()->create(), 'Grant Stops Pending Feature');
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $price = ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 25000,
+        'is_active' => true,
+        'starts_at' => $now->subMonth(),
+    ]);
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $now,
+        'current_period_start' => $now,
+        'current_period_end' => $now,
+        'next_invoice_at' => $now,
+    ]));
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureSelection::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'module_id' => $inventory->getKey(),
+        'module_price_id' => $price->getKey(),
+        'reference' => 'WFS-ADMIN-GRANT-PENDING',
+        'status' => WorkspaceFeatureSelectionStatus::PendingInvoice,
+        'amount_minor' => 25000,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'price_snapshot' => [
+            'module' => [
+                'id' => (int) $inventory->getKey(),
+                'key' => $inventory->key,
+                'name' => $inventory->name,
+            ],
+            'price' => [
+                'id' => (int) $price->getKey(),
+                'amount_minor' => 25000,
+                'currency' => 'EGP',
+                'billing_period' => 'monthly',
+            ],
+            'billing_model' => 'consolidated_workspace_invoice',
+        ],
+        'selected_at' => $now,
+        'next_invoice_at' => $now,
+    ]));
+
+    $this->actingAs($admin)
+        ->post(route('admin.businesses.modules.grants.store', $tenant), [
+            'module_id' => $inventory->id,
+            'reason' => 'Complimentary feature access approved by platform support.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', __('app.platform_module_ui.grant_created'));
+
+    expect($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::Cancelled)
+        ->and($selection->fresh()->cancel_at_period_end)->toBeFalse()
+        ->and($selection->fresh()->cancelled_at)->not->toBeNull()
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())->count())->toBe(0)
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $inventory->getKey())
+            ->where('source', ModuleEntitlementSource::AdminGrant->value)
+            ->exists())->toBeTrue();
 });
 
 test('platform admin cannot revoke an administrative grant belonging to another workspace', function (): void {
