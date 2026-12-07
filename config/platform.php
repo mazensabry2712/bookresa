@@ -233,6 +233,7 @@ return [
         'admin.subscriptions.index' => 'finance.view',
         'admin.subscriptions.toggle-status' => 'finance.manage',
         'admin.payments.index' => 'finance.view',
+        'admin.feature-invoices.index' => 'finance.view',
         'admin.payments.show' => 'finance.view',
         'admin.payments.verify' => 'finance.manage',
         'admin.payments.refund' => 'finance.manage',
