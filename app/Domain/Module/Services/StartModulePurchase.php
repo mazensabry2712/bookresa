@@ -28,9 +28,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
+use Throwable;
 
 final class StartModulePurchase
 {
+    private const ABANDONED_INITIALIZATION_MINUTES = 5;
+
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly ModuleEntitlementService $entitlements,
@@ -53,12 +56,22 @@ final class StartModulePurchase
         return $this->currentTenant->run(
             $tenant,
             function () use ($tenant, $module, $modulePriceId, $buyer): Payment {
-                return DB::transaction(function () use (
+                /**
+                 * @var array{
+                 *     existing_payment: Payment|null,
+                 *     purchase: ModulePurchase,
+                 *     module: Module,
+                 *     profile: BusinessProfile,
+                 *     provider: string,
+                 *     is_new_purchase: bool
+                 * } $checkout
+                 */
+                $checkout = DB::transaction(function () use (
                     $tenant,
                     $module,
                     $modulePriceId,
                     $buyer,
-                ): Payment {
+                ): array {
                     Tenant::query()
                         ->whereKey($tenant->getKey())
                         ->lockForUpdate()
@@ -166,7 +179,14 @@ final class StartModulePurchase
                             ->first();
 
                         if ($lastPayment !== null && $lastPayment->status === PaymentStatus::Paid) {
-                            return $lastPayment;
+                            return [
+                                'existing_payment' => $lastPayment,
+                                'purchase' => $pendingPurchase,
+                                'module' => $lockedModule,
+                                'profile' => $profile,
+                                'provider' => $provider,
+                                'is_new_purchase' => false,
+                            ];
                         }
 
                         if ($lastPayment !== null && in_array($lastPayment->status, [
@@ -183,7 +203,14 @@ final class StartModulePurchase
                                 filled($lastPayment->checkout_url)
                                 && ($lastPayment->expires_at === null || $lastPayment->expires_at->isFuture())
                             ) {
-                                return $lastPayment;
+                                return [
+                                    'existing_payment' => $lastPayment,
+                                    'purchase' => $pendingPurchase,
+                                    'module' => $lockedModule,
+                                    'profile' => $profile,
+                                    'provider' => $provider,
+                                    'is_new_purchase' => false,
+                                ];
                             }
 
                             if (
@@ -191,12 +218,14 @@ final class StartModulePurchase
                                 && $lastPayment->provider_reference === null
                                 && filled(data_get($lastPayment->metadata, 'provider_creation_failed_at'))
                             ) {
-                                return $this->startPayment(
-                                    $pendingPurchase,
-                                    $lockedModule,
-                                    $profile,
-                                    $provider,
-                                );
+                                return [
+                                    'existing_payment' => null,
+                                    'purchase' => $pendingPurchase,
+                                    'module' => $lockedModule,
+                                    'profile' => $profile,
+                                    'provider' => $provider,
+                                    'is_new_purchase' => false,
+                                ];
                             }
 
                             throw ValidationException::withMessages([
@@ -204,11 +233,28 @@ final class StartModulePurchase
                             ]);
                         }
 
+                        if (
+                            $lastPayment === null
+                            && $pendingPurchase->created_at?->greaterThan(
+                                $now->subMinutes(self::ABANDONED_INITIALIZATION_MINUTES),
+                            )
+                        ) {
+                            throw ValidationException::withMessages([
+                                'module_purchase' => __('app.module_ui.checkout_verifying'),
+                            ]);
+                        }
+
+                        $endedStatus = $lastPayment?->status === PaymentStatus::Failed
+                            ? ModulePurchaseStatus::Failed
+                            : ModulePurchaseStatus::Cancelled;
+
                         $pendingPurchase->forceFill([
-                            'status' => ModulePurchaseStatus::Cancelled,
+                            'status' => $endedStatus,
                             'metadata' => array_merge($pendingPurchase->metadata ?? [], [
                                 'checkout_superseded_at' => $now->toIso8601String(),
-                                'checkout_superseded_reason' => 'The previous payment session is no longer usable.',
+                                'checkout_superseded_reason' => $lastPayment === null
+                                    ? 'Checkout initialization was abandoned before a payment record was created.'
+                                    : 'The previous payment session is no longer usable.',
                             ]),
                         ])->save();
                     }
@@ -243,30 +289,69 @@ final class StartModulePurchase
                         'metadata' => [
                             'payment_context' => 'module_addon',
                             'fulfillment_status' => 'awaiting_payment',
+                            'checkout_initialization_started_at' => $now->toIso8601String(),
                         ],
                     ]);
 
-                    $payment = $this->startPayment($purchase, $lockedModule, $profile, $provider);
-
-                    $this->audit->log(
-                        'module.purchase_checkout_started',
-                        $purchase,
-                        [
-                            'tenant_id' => (int) $tenant->getKey(),
-                            'module_id' => (int) $lockedModule->getKey(),
-                            'module_key' => $lockedModule->key,
-                            'module_purchase_id' => (int) $purchase->getKey(),
-                            'module_purchase_reference' => $purchase->reference,
-                            'module_price_id' => (int) $price->getKey(),
-                            'amount_minor' => (int) $price->amount_minor,
-                            'currency' => strtoupper((string) $price->currency),
-                            'billing_period' => $period->value,
-                        ],
-                        $buyer,
-                    );
-
-                    return $payment;
+                    return [
+                        'existing_payment' => null,
+                        'purchase' => $purchase,
+                        'module' => $lockedModule,
+                        'profile' => $profile,
+                        'provider' => $provider,
+                        'is_new_purchase' => true,
+                    ];
                 }, 3);
+
+                if ($checkout['existing_payment'] instanceof Payment) {
+                    return $checkout['existing_payment'];
+                }
+
+                try {
+                    $payment = $this->startPayment(
+                        $checkout['purchase'],
+                        $checkout['module'],
+                        $checkout['profile'],
+                        $checkout['provider'],
+                    );
+                } catch (Throwable $exception) {
+                    $checkout['purchase']->forceFill([
+                        'metadata' => array_merge($checkout['purchase']->metadata ?? [], [
+                            'checkout_last_error_at' => now()->toIso8601String(),
+                        ]),
+                    ])->save();
+
+                    throw $exception;
+                }
+
+                $checkout['purchase']->forceFill([
+                    'metadata' => array_merge($checkout['purchase']->metadata ?? [], [
+                        'checkout_last_attempted_at' => now()->toIso8601String(),
+                        'checkout_initialization_completed_at' => now()->toIso8601String(),
+                    ]),
+                ])->save();
+
+                $this->audit->log(
+                    $checkout['is_new_purchase']
+                        ? 'module.purchase_checkout_started'
+                        : 'module.purchase_checkout_retried',
+                    $checkout['purchase'],
+                    [
+                        'tenant_id' => (int) $tenant->getKey(),
+                        'module_id' => (int) $checkout['module']->getKey(),
+                        'module_key' => $checkout['module']->key,
+                        'module_purchase_id' => (int) $checkout['purchase']->getKey(),
+                        'module_purchase_reference' => $checkout['purchase']->reference,
+                        'module_price_id' => (int) $checkout['purchase']->module_price_id,
+                        'amount_minor' => (int) $checkout['purchase']->amount_minor,
+                        'currency' => strtoupper((string) $checkout['purchase']->currency),
+                        'billing_period' => $checkout['purchase']->billing_period,
+                        'payment_id' => (int) $payment->getKey(),
+                    ],
+                    $buyer,
+                );
+
+                return $payment;
             },
         );
     }
