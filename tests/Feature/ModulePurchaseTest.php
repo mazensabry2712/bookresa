@@ -22,8 +22,6 @@ use App\Domain\Payment\Data\PaymentGatewayResult;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentService;
-use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -32,7 +30,9 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Tests\Fakes\FakePaymentGateway;
 
 uses(RefreshDatabase::class);
@@ -286,7 +286,6 @@ test('paid module checkout rejects a module outside the workspace business type'
         ->and(Payment::query()->count())->toBe(0)
         ->and($gateway->createCalls)->toBe(0);
 });
-
 
 test('an expired but unresolved provider session blocks a second checkout attempt', function (): void {
     [$tenant, $buyer] = paidModuleWorkspace('module-purchase-expired-session');
