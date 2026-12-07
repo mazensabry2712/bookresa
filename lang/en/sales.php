@@ -194,7 +194,7 @@ return [
     'payable_bonus' => 'Bonus',
     'payable_reimbursement' => 'Expense reimbursement',
     'payable_performance_reward' => 'Performance reward',
-    'payable_other' => 'Other payable'
+    'payable_other' => 'Other payable',
     'configure_rep_policy' => 'Configure commission policy',
     'save_rep_policy' => 'Save effective-dated policy',
     'representative_policy_saved' => 'A new representative-specific commission policy has been scheduled.',

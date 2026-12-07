@@ -1,7 +1,7 @@
 <?php
 
-use App\Console\Commands\ExpireModuleEntitlementsCommand;
 use App\Console\Commands\BackfillSalesCommissionsCommand;
+use App\Console\Commands\ExpireModuleEntitlementsCommand;
 use App\Console\Commands\ExpirePendingBookingPaymentsCommand;
 use App\Console\Commands\ExpireSubscriptionsCommand;
 use App\Console\Commands\GenerateUsagePeriodsCommand;

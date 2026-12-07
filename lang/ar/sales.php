@@ -194,7 +194,7 @@ return [
     'payable_bonus' => 'مكافأة',
     'payable_reimbursement' => 'بدل مصروفات',
     'payable_performance_reward' => 'مكافأة أداء',
-    'payable_other' => 'مستحق آخر'
+    'payable_other' => 'مستحق آخر',
     'configure_rep_policy' => 'إعداد سياسة عمولة خاصة بالمندوب',
     'save_rep_policy' => 'حفظ سياسة مؤرخة',
     'representative_policy_saved' => 'تمت جدولة سياسة عمولة جديدة خاصة بالمندوب.',

@@ -61,16 +61,31 @@ final class BackfillSalesCommissionsCommand extends Command
             (new WorkspaceFeatureInvoice)->getMorphClass(),
         ];
 
+        foreach ([$from, $to] as $date) {
+            if ($date !== '' && !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
+                $this->error('Dates must use YYYY-MM-DD format.');
+
+                return self::INVALID;
+            }
+        }
+
+        $payableTypes = [
+            (new Subscription)->getMorphClass(),
+            (new WorkspaceFeatureInvoice)->getMorphClass(),
+        ];
+
         $query = Payment::withoutGlobalScopes()
             ->whereIn('payable_type', $payableTypes)
-            ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
+            ->where('status', PaymentStatus::Paid->value)
             ->whereNotNull('paid_at')
             ->whereRaw('amount_minor > refunded_amount_minor')
             ->whereExists(function ($subquery): void {
                 $subquery->selectRaw('1')
                     ->from('sales_leads')
+                    ->join('sales_representatives', 'sales_representatives.id', '=', 'sales_leads.representative_id')
                     ->whereColumn('sales_leads.tenant_id', 'payments.tenant_id')
-                    ->where('sales_leads.status', '<>', 'lost');
+                    ->where('sales_leads.status', '<>', 'lost')
+                    ->where('sales_representatives.status', 'active');
             })
             ->whereNotExists(function ($subquery): void {
                 $subquery->selectRaw('1')
@@ -79,13 +94,13 @@ final class BackfillSalesCommissionsCommand extends Command
             })
             ->when($fromDate !== null, fn ($payments) => $payments->where('paid_at', '>=', $fromDate))
             ->when($toDate !== null, fn ($payments) => $payments->where('paid_at', '<=', $toDate))
-            ->orderBy('id')
-            ->limit($limit);
+            ->orderBy('id');
 
-        $candidateCount = (clone $query)->count();
+        $candidateIds = (clone $query)->limit($limit)->pluck('id');
+        $candidateCount = $candidateIds->count();
 
-        $this->info("Candidate attributed payments: {$candidateCount}");
-        $this->line('Only active representatives and payment sources enabled by the effective policy can accrue a commission.');
+        $this->info("Candidate eligible payments: {$candidateCount} (limit {$limit})");
+        $this->line('Candidates require an active representative, an existing non-lost attribution, an eligible payable type and a confirmed paid payment.');
 
         if (!$execute) {
             $this->comment('Dry run only. No commission rows were created. Add --execute after reviewing this date range.');
@@ -97,7 +112,12 @@ final class BackfillSalesCommissionsCommand extends Command
         $created = 0;
         $errors = 0;
 
-        $query->chunkById(100, function ($payments) use ($recorder, &$processed, &$created, &$errors): void {
+        foreach ($candidateIds->chunk(100) as $paymentIds) {
+            $payments = Payment::withoutGlobalScopes()
+                ->whereIn('id', $paymentIds->all())
+                ->orderBy('id')
+                ->get();
+
             foreach ($payments as $payment) {
                 $processed++;
                 $existed = SalesCommission::query()
@@ -116,7 +136,7 @@ final class BackfillSalesCommissionsCommand extends Command
                     $this->warn("Payment {$payment->getKey()} failed; inspect the application log.");
                 }
             }
-        });
+        }
 
         $this->info("Inspected {$processed} payment(s); created {$created} commission(s); errors {$errors}.");
 
