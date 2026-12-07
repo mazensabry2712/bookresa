@@ -146,7 +146,7 @@ test('active feature cancellation remains effective through the paid period and 
         $periodEnd,
     ));
 
-    $cancelled = app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner);
+    $cancelled = app(CurrentTenant::class)->run($tenant, fn () => app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner));
 
     expect($cancelled->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd)
         ->and($cancelled->cancel_at_period_end)->toBeTrue()
@@ -174,7 +174,7 @@ test('a selected feature that has no issued invoice or access can be cancelled i
         WorkspaceFeatureSelectionStatus::PendingInvoice,
     );
 
-    $cancelled = app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner);
+    $cancelled = app(CurrentTenant::class)->run($tenant, fn () => app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner));
 
     expect($cancelled->status)->toBe(WorkspaceFeatureSelectionStatus::Cancelled)
         ->and($cancelled->cancelled_at)->not->toBeNull()
@@ -194,7 +194,7 @@ test('a feature already listed on an open invoice cannot be silently cancelled',
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC'));
 
     expect($invoice)->not->toBeNull()
-        ->and(fn () => app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner))
+        ->and(fn () => app(CurrentTenant::class)->run($tenant, fn () => app(ScheduleWorkspaceFeatureSelectionCancellation::class)->handle($tenant, $module, $owner)))
         ->toThrow(ValidationException::class);
 
     expect($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice);
