@@ -259,6 +259,18 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
 
         $blocked = $blockedSelections !== [];
 
+        $nextInvoiceAt = WorkspaceFeatureSelection::withoutGlobalScopes()
+            ->where('tenant_id', $invoice->tenant_id)
+            ->where('billing_account_id', $account->getKey())
+            ->whereIn('status', [
+                WorkspaceFeatureSelectionStatus::PendingInvoice->value,
+                WorkspaceFeatureSelectionStatus::Active->value,
+                WorkspaceFeatureSelectionStatus::PastDue->value,
+            ])
+            ->where('cancel_at_period_end', false)
+            ->whereNotNull('next_invoice_at')
+            ->min('next_invoice_at');
+
         $invoice->forceFill([
             'status' => WorkspaceFeatureInvoiceStatus::Paid,
             'paid_at' => $payment->paid_at ?? now(),
@@ -280,7 +292,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 : WorkspaceFeatureBillingAccountStatus::Active,
             'current_period_start' => $serviceStartsAt,
             'current_period_end' => $serviceEndsAt,
-            'next_invoice_at' => $serviceEndsAt,
+            'next_invoice_at' => $nextInvoiceAt,
             'last_invoice_at' => $payment->paid_at ?? now(),
         ])->save();
 
