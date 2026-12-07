@@ -98,7 +98,7 @@ final class TenantModuleAccess
             ->first();
 
         if ($module->is_core || $isCore) {
-            return $tenantModule?->enabled !== false;
+            return false;
         }
 
         if ($module->pricing_mode !== ModulePricingMode::IncludedOnly) {
