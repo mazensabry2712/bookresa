@@ -12,6 +12,7 @@ use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Billing\Services\ReactivateSubscription;
 use App\Domain\Billing\Services\RenewSubscription;
 use App\Domain\Billing\Services\SchedulePlanChange;
+use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\StartSubscriptionPayment;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -23,23 +24,28 @@ use RuntimeException;
 
 final class SubscriptionBillingController
 {
-    public function index(CurrentTenant $currentTenant, CalculateSubscriptionUsage $calculator, PlanCatalog $planCatalog): View
+    public function index(CurrentTenant $currentTenant, CalculateSubscriptionUsage $calculator): View
     {
         $tenant = $currentTenant->get();
 
         abort_unless($tenant !== null, 404);
 
-        $subscription = Subscription::query()
-            ->with(['plan', 'nextPlan'])
+        $legacySubscriptions = Subscription::query()
+            ->with('plan')
             ->latest('start_at')
-            ->first();
+            ->limit(12)
+            ->get();
 
+        $subscription = $legacySubscriptions->first();
         $usageSummary = $subscription ? $calculator->handle($subscription) : null;
         $usagePeriods = $subscription?->usagePeriods()
             ->latest('period_end')
             ->limit(12)
             ->get() ?? collect();
-        $payments = $subscription?->payments()
+
+        $payments = Payment::query()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('payable_type', (new Subscription)->getMorphClass())
             ->latest('id')
             ->limit(20)
             ->get([
@@ -52,35 +58,15 @@ final class SubscriptionBillingController
                 'status',
                 'paid_at',
                 'created_at',
-            ]) ?? collect();
-        $hasUsedTrial = Subscription::withoutGlobalScopes()
-            ->where('tenant_id', $tenant->getKey())
-            ->get(['pricing_snapshot'])
-            ->contains(
-                fn (Subscription $history): bool => (int) data_get(
-                    $history->pricing_snapshot,
-                    'trial_days',
-                    0,
-                ) > 0,
-            );
-
-        $plans = $planCatalog->active();
-
-        if ($hasUsedTrial) {
-            $plans = $plans
-                ->reject(fn ($plan): bool => (int) $plan->trial_days > 0)
-                ->values();
-        }
+            ]);
 
         return view('billing.subscription', [
             'tenant' => $tenant->loadMissing('profile'),
             'subscription' => $subscription,
+            'legacySubscriptions' => $legacySubscriptions,
             'payments' => $payments,
             'usageSummary' => $usageSummary,
             'usagePeriods' => $usagePeriods,
-            'plans' => $plans,
-            'hasUsedTrial' => $hasUsedTrial,
-            'onboardingCompleted' => (bool) data_get($tenant->settings, 'onboarding.completed', false),
         ]);
     }
 
@@ -98,13 +84,9 @@ final class SubscriptionBillingController
             404,
         );
 
-        if (
-            $plan->isSystemTrial()
-            && !(bool) data_get($activeTenant->settings, 'onboarding.completed', false)
-        ) {
-            return back()->withErrors(['billing' => __('app.billing_ui.trial_after_setup_help')]);
-        }
-
+        return to_route('business.modules.index', ['tenant' => $tenant->slug])
+            ->with('status', __('app.billing_ui.plans_replaced_by_features'));
+        
         try {
             $subscription = $createSubscription->handle($plan);
 
