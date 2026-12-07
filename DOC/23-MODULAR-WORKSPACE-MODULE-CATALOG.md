@@ -269,7 +269,7 @@ A single workspace billing account enforces one currency and one billing period 
 - A selected feature cancellation prevents the next renewal invoice. Access remains valid through its already-paid period.
 - A free administrative grant takes precedence over paid access. Existing invoice history is preserved and future renewals are stopped rather than silently deleting a charge or invoice.
 
-No price amounts, taxes or vertical eligibility policies are approved by this document. The Super Admin must explicitly configure the catalogue and business-type eligibility before sales are opened.
+No price amounts, taxes or vertical eligibility policies are approved by this document. The Super Admin must explicitly configure the catalogue and business-type eligibility before sales are opened. For Egypt market positioning, research steps and price-test hypotheses, see [DOC/24 — Egypt Commercial Pricing Strategy](24-EGYPT-COMMERCIAL-PRICING-STRATEGY.md). No experimental price anchor in that document is a live catalogue value.
 
 ## 9. Required Super Admin and Workspace experiences
 

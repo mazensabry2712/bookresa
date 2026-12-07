@@ -52,6 +52,7 @@ Keep the demo to 10–15 minutes. Ask about the current process before opening t
 ## 4. Commercial guardrails
 
 - Use the current public pricing page and active plan terms at the moment of the conversation. Do not quote remembered prices.
+- Apply the pricing research and approval rules in [DOC/24 — Egypt Commercial Pricing Strategy](24-EGYPT-COMMERCIAL-PRICING-STRATEGY.md). Its EGP price anchors are research hypotheses, not approved public prices or live module prices.
 - The StartWorkspaceTrial service starts the system-managed trial only after workspace onboarding is marked complete. The current system trial is designed for 14 days; verify the live production plan and actual start/end dates before promising a date to a prospect.
 - The public demo workspace is a separate read-only sample. Do not use it as a real pilot workspace and do not place a real business's customer data in it.
 - Do not promise a discount, free extension, feature delivery date, payment method or integration without written approval.
