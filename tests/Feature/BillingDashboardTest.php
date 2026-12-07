@@ -353,5 +353,3 @@ test('customer-facing billing history does not expose package sales cards', func
         ->assertDontSee('A complete plan for growing workspaces.')
         ->assertDontSee(__('app.billing_ui.select_plan'));
 });
-
-});
