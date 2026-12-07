@@ -322,7 +322,7 @@ This validates the focused application test paths only. It does not replace the 
 
 None of these migrations has been verified as applied on Hostinger. Do not run this migration in production until the current source has a passing full CI run and the release checklist below is completed.
 
-**CI status at this source checkpoint:** the first full run exposed a migration boot failure caused by a redundant global RuntimeException import. That import was removed in follow-up commit f7b2fb2d856ff669ab93656e082c22e710e7d916. A new full CI result for that exact commit is still required before production release; do not use the previous failed run as passing evidence.
+**CI status as of 2026-12-07:** the first full run exposed a migration boot failure caused by a redundant global `RuntimeException` import; it was removed in commit `f7b2fb2d856ff669ab93656e082c22e710e7d916`. The later workflow attempt for `2f1c64795e4128d9c25da9ced90b6541c34ec78b` ended with `startup_failure` before any job ran, and the latest source commit `28aee094074f956439e7927adfb75691988d1b20` has no completed CI result (commit status pending). **This release is not CI-verified.** Run the full suite, PHPStan, Pint, syntax checks and build on the exact release SHA, and obtain a green CI run before deploying any of the three migrations.
 
 Before production migration/deploy:
 1. Pull the exact reviewed main SHA locally and run the complete test suite, PHPStan, PHP syntax scan and Pint; obtain a green CI run for the exact commit.
