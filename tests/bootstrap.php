@@ -4,6 +4,8 @@
 // environment can still export production variables through the process.
 // Set both getenv()/$_ENV values before the Laravel application is created.
 foreach ([
+    // A deterministic test-only key; never reuse the local or production APP_KEY.
+    'APP_KEY' => 'BookResaTestsOnlyKey0123456789AB',
     'APP_ENV' => 'testing',
     'APP_CONFIG_CACHE' => 'bootstrap/cache/config-testing.php',
     'DB_CONNECTION' => 'sqlite',
