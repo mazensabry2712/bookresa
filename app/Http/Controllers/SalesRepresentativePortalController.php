@@ -51,6 +51,10 @@ final class SalesRepresentativePortalController
             ->latest('earned_at')
             ->paginate(15, ['*'], 'commissions_page');
 
+        $payables = $representative->payables()
+            ->latest('id')
+            ->paginate(15, ['*'], 'payables_page');
+
         $payouts = SalesCommissionPayout::query()
             ->where('representative_id', $representative->getKey())
             ->latest('paid_at')
@@ -61,6 +65,7 @@ final class SalesRepresentativePortalController
             'currencyBalances' => $currencyBalances,
             'leads' => $leads,
             'commissions' => $commissions,
+            'payables' => $payables,
             'payouts' => $payouts,
             'stats' => [
                 'leads' => $representative->leads()->count(),
