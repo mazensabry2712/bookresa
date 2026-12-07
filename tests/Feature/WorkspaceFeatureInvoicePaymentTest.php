@@ -237,6 +237,44 @@ test('invoice payment with a mismatched amount is rejected without granting acce
         ->count())->toBe(0);
 });
 
+
+test('a complimentary admin grant preserves an issued invoice but prevents the next paid renewal', function (): void {
+    [$tenant, $owner] = workspaceInvoicePaymentTenant('Feature Invoice Admin Grant');
+    [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+
+    $grant = app(ModuleEntitlementService::class)->grantAdminAccess(
+        $tenant,
+        $module,
+        $owner,
+        'Complimentary access approved by platform support.',
+    );
+
+    expect($grant->source)->toBe(ModuleEntitlementSource::AdminGrant)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd)
+        ->and($selection->fresh()->cancel_at_period_end)->toBeTrue()
+        ->and($selection->fresh()->current_period_end->equalTo($invoice->period_end))->toBeTrue()
+        ->and($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and($account->fresh()->next_invoice_at)->toBeNull();
+
+    $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
+    $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $payment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt,
+    ])->save();
+
+    app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($payment->fresh(), PaymentStatus::Paid),
+    );
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd)
+        ->and($selection->fresh()->next_invoice_at->equalTo($invoice->period_end))->toBeTrue()
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
+});
+
 test('full invoice refund revokes only its feature entitlements and cancels renewal', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Refund');
     [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
