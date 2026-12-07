@@ -13,6 +13,8 @@ use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesCommissionPayoutItem;
 use App\Domain\Sales\Models\SalesLead;
+use App\Domain\Sales\Models\SalesRepresentativePayable;
+use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -154,6 +156,16 @@ final class PlatformSalesController
                 ->paginate(10, ['*'], 'payouts_page')
                 ->withQueryString()
             : collect();
+        $payables = $canManagePayouts
+            ? SalesRepresentativePayable::query()
+                ->with('representative')
+                ->latest('id')
+                ->paginate(12, ['*'], 'payables_page')
+                ->withQueryString()
+            : collect();
+        $payableRepresentatives = $canManagePayouts
+            ? SalesRepresentative::query()->orderBy('name')->get()
+            : collect();
 
         $subscriptionMorph = (new Subscription)->getMorphClass();
         $availableWorkspaces = Tenant::query()
@@ -187,6 +199,8 @@ final class PlatformSalesController
             'commissionPolicy' => $commissionPolicy,
             'policies' => SalesCommissionPolicy::query()->with('creator')->latest('effective_from')->limit(8)->get(),
             'payouts' => $payouts,
+            'payables' => $payables,
+            'payableRepresentatives' => $payableRepresentatives,
             'canManagePayouts' => $canManagePayouts,
             'representatives' => $representatives,
             'activeRepresentatives' => $activeRepresentatives,
@@ -568,6 +582,85 @@ final class PlatformSalesController
         return back()->with('status', __('sales.commission_rates_updated'));
     }
 
+    public function storePayable(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $this->authorizeSalesPayout();
+
+        $validated = $request->validate([
+            'representative_id' => ['required', 'integer', 'exists:sales_representatives,id'],
+            'type' => ['required', Rule::in(['bonus', 'reimbursement', 'performance_reward', 'other'])],
+            'description' => ['required', 'string', 'min:3', 'max:160'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'currency' => ['required', 'string', 'size:3', 'regex:/^[A-Za-z]{3}$/'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'due_at' => ['nullable', 'date'],
+        ]);
+
+        $amountMinor = $this->decimalToMinor((string) $validated['amount']);
+        abort_unless($amountMinor > 0, 422);
+
+        $payable = SalesRepresentativePayable::query()->create([
+            'representative_id' => (int) $validated['representative_id'],
+            'type' => $validated['type'],
+            'description' => trim($validated['description']),
+            'amount_minor' => $amountMinor,
+            'paid_amount_minor' => 0,
+            'currency' => Str::upper($validated['currency']),
+            'status' => 'pending',
+            'notes' => filled($validated['notes'] ?? null) ? trim((string) $validated['notes']) : null,
+            'due_at' => $validated['due_at'] ?? null,
+            'created_by' => $request->user()?->getKey(),
+        ]);
+
+        $audit->log('sales.representative_payable_created', $payable, [
+            'payable_id' => (int) $payable->getKey(),
+            'representative_id' => (int) $payable->representative_id,
+            'type' => $payable->type,
+            'amount_minor' => (int) $payable->amount_minor,
+            'currency' => $payable->currency,
+        ], $request->user());
+
+        return to_route('admin.sales.index', ['section' => 'payables'])
+            ->with('status', __('sales.payable_created'));
+    }
+
+    public function storePayablePayout(
+        Request $request,
+        SalesRepresentativePayable $payable,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $this->authorizeSalesPayout();
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'payout_reference' => [
+                'required',
+                'string',
+                'min:4',
+                'max:128',
+                Rule::unique('sales_commission_payouts', 'payout_reference'),
+            ],
+            'payout_method' => ['required', Rule::in(['bank_transfer', 'mobile_wallet', 'cash', 'other'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $amountMinor = $this->decimalToMinor((string) $validated['amount']);
+        abort_unless($amountMinor > 0, 422);
+
+        $this->recordManualPayablePayout(
+            $payable,
+            $amountMinor,
+            trim($validated['payout_reference']),
+            $validated['payout_method'],
+            filled($validated['notes'] ?? null) ? trim((string) $validated['notes']) : null,
+            $request,
+            $audit,
+        );
+
+        return to_route('admin.sales.index', ['section' => 'payables'])
+            ->with('status', __('sales.payable_payout_recorded'));
+    }
+
     public function storePayout(Request $request, AuditLogger $audit): RedirectResponse
     {
         $this->authorizeSalesPayout();
@@ -632,6 +725,74 @@ final class PlatformSalesController
         );
 
         return back()->with('status', __('sales.commission_marked_paid'));
+    }
+
+    /**
+     * Record a manual, positive representative payable as an external Finance payout.
+     */
+    private function recordManualPayablePayout(
+        SalesRepresentativePayable $payable,
+        int $amountMinor,
+        string $reference,
+        string $method,
+        ?string $notes,
+        Request $request,
+        AuditLogger $audit,
+    ): SalesCommissionPayout {
+        return DB::transaction(function () use ($payable, $amountMinor, $reference, $method, $notes, $request, $audit): SalesCommissionPayout {
+            $locked = SalesRepresentativePayable::query()
+                ->whereKey($payable->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $remainingMinor = max((int) $locked->amount_minor - (int) $locked->paid_amount_minor, 0);
+
+            abort_unless(
+                in_array($locked->status, ['pending', 'partially_paid'], true)
+                && $remainingMinor > 0
+                && $amountMinor > 0
+                && $amountMinor <= $remainingMinor,
+                422,
+                'The payable is no longer eligible for this payout amount.',
+            );
+
+            $now = now();
+            $payout = SalesCommissionPayout::query()->create([
+                'representative_id' => $locked->representative_id,
+                'currency' => $locked->currency,
+                'total_amount_minor' => $amountMinor,
+                'payout_method' => $method,
+                'payout_reference' => $reference,
+                'notes' => $notes,
+                'created_by' => $request->user()?->getKey(),
+                'paid_at' => $now,
+            ]);
+
+            SalesRepresentativePayablePayoutItem::query()->create([
+                'payout_id' => $payout->getKey(),
+                'payable_id' => $locked->getKey(),
+                'amount_minor' => $amountMinor,
+            ]);
+
+            $paidAmountMinor = (int) $locked->paid_amount_minor + $amountMinor;
+            $locked->forceFill([
+                'paid_amount_minor' => $paidAmountMinor,
+                'status' => $paidAmountMinor >= (int) $locked->amount_minor ? 'paid' : 'partially_paid',
+            ])->save();
+
+            $audit->log('sales.representative_payable_payout_recorded', $payout, [
+                'payout_id' => (int) $payout->getKey(),
+                'payable_id' => (int) $locked->getKey(),
+                'representative_id' => (int) $locked->representative_id,
+                'amount_minor' => $amountMinor,
+                'currency' => $locked->currency,
+                'payout_method' => $method,
+                'payout_reference' => $reference,
+                'remaining_minor' => max((int) $locked->amount_minor - $paidAmountMinor, 0),
+            ], $request->user());
+
+            return $payout;
+        }, 3);
     }
 
     /**

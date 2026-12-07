@@ -68,6 +68,12 @@ class SalesRepresentative extends Model
         return $this->hasMany(SalesCommission::class, 'representative_id');
     }
 
+    /** @return HasMany<SalesRepresentativePayable, $this> */
+    public function payables(): HasMany
+    {
+        return $this->hasMany(SalesRepresentativePayable::class, 'representative_id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {

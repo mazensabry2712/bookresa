@@ -501,6 +501,106 @@
 
     @endif
 
+    @if ($canManagePayouts)
+    <section class="br-sales-section" id="payables">
+        <div class="br-sales-section__heading">
+            <div>
+                <span class="br-sales-section__eyebrow">Finance / {{ __('sales.payables') }}</span>
+                <h2>{{ __('sales.payables') }}</h2>
+                <p>{{ __('sales.payables_hint') }}</p>
+            </div>
+            <span class="br-sales-count">{{ $payables->total() }}</span>
+        </div>
+        <form method="POST" action="{{ route('admin.sales.payables.store') }}" class="br-sales-form mb-5">
+            @csrf
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="br-sales-field">
+                    <span>{{ __('sales.assigned_representative') }}</span>
+                    <select name="representative_id" required>
+                        <option value="">{{ __('sales.choose_representative') }}</option>
+                        @foreach ($payableRepresentatives as $representative)
+                            <option value="{{ $representative->id }}" @selected((string) old('representative_id') === (string) $representative->id)>{{ $representative->name }} · {{ $representative->status === 'active' ? __('sales.active') : __('sales.inactive') }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payable_type') }}</span>
+                    <select name="type" required>
+                        @foreach (['bonus', 'reimbursement', 'performance_reward', 'other'] as $type)
+                            <option value="{{ $type }}" @selected(old('type', 'bonus') === $type)>{{ __('sales.payable_'.$type) }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="br-sales-field sm:col-span-2">
+                    <span>{{ __('sales.payable_description') }}</span>
+                    <input name="description" type="text" minlength="3" maxlength="160" value="{{ old('description') }}" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payable_amount') }}</span>
+                    <input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount') }}" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payable_currency') }}</span>
+                    <input name="currency" type="text" minlength="3" maxlength="3" pattern="[A-Za-z]{3}" value="{{ old('currency', 'EGP') }}" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payable_due_at') }}</span>
+                    <input name="due_at" type="date" value="{{ old('due_at') }}">
+                </label>
+                <label class="br-sales-field sm:col-span-2 xl:col-span-4">
+                    <span>{{ __('sales.payable_notes') }}</span>
+                    <input name="notes" type="text" maxlength="1000" value="{{ old('notes') }}">
+                </label>
+            </div>
+            <div class="mt-4"><button type="submit" class="br-sales-primary">{{ __('sales.create_payable') }}</button></div>
+        </form>
+        <div class="br-sales-table-wrap">
+            <table class="br-sales-table">
+                <thead><tr>
+                    <th>{{ __('sales.assigned_representative') }}</th><th>{{ __('sales.payable_description') }}</th>
+                    <th>{{ __('sales.payable_amount') }}</th><th>{{ __('sales.paid_amount') }}</th>
+                    <th>{{ __('sales.remaining_balance') }}</th><th>{{ __('sales.payout_status') }}</th>
+                    <th>{{ __('sales.record_payout') }}</th>
+                </tr></thead>
+                <tbody>
+                    @forelse ($payables as $payable)
+                        @php $remainingPayableMinor = max((int) $payable->amount_minor - (int) $payable->paid_amount_minor, 0); @endphp
+                        <tr>
+                            <td><strong>{{ $payable->representative?->name ?? '—' }}</strong></td>
+                            <td><strong>{{ __('sales.payable_'.$payable->type) }}</strong><span>{{ $payable->description }}</span>@if ($payable->notes)<small>{{ $payable->notes }}</small>@endif</td>
+                            <td>{{ number_format($payable->amount_minor / 100, 2) }} {{ $payable->currency }}</td>
+                            <td>{{ number_format($payable->paid_amount_minor / 100, 2) }} {{ $payable->currency }}</td>
+                            <td><strong>{{ number_format($remainingPayableMinor / 100, 2) }} {{ $payable->currency }}</strong></td>
+                            <td><span class="br-sales-badge">{{ __('sales.'.$payable->status) }}</span></td>
+                            <td>
+                                @if (in_array($payable->status, ['pending', 'partially_paid'], true) && $remainingPayableMinor > 0)
+                                    <form method="POST" action="{{ route('admin.sales.payables.payout', $payable) }}" class="grid min-w-64 gap-2">
+                                        @csrf
+                                        <input name="amount" type="number" min="0.01" max="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" step="0.01" value="{{ number_format($remainingPayableMinor / 100, 2, '.', '') }}" required>
+                                        <input name="payout_reference" type="text" minlength="4" maxlength="128" placeholder="{{ __('sales.payout_reference') }}" required>
+                                        <select name="payout_method" required>
+                                            @foreach (['bank_transfer', 'mobile_wallet', 'cash', 'other'] as $method)
+                                                <option value="{{ $method }}">{{ __('sales.'.$method) }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input name="notes" type="text" maxlength="1000" placeholder="{{ __('sales.payout_notes') }}">
+                                        <button type="submit" class="br-sales-secondary">{{ __('sales.record_payout') }}</button>
+                                    </form>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="br-sales-empty">{{ __('sales.no_payables') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="br-sales-pagination">{{ $payables->links() }}</div>
+    </section>
+    @endif
+
     <section class="br-sales-section" id="commissions">
         <div class="br-sales-section__heading">
             <div>

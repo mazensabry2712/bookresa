@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Sales\Models\SalesCommission;
 use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,14 +18,30 @@ final class SalesRepresentativePortalController
     {
         $representative = $this->resolveRepresentative($request, $audit);
 
-        $currencyBalances = SalesCommission::query()
+        $commissionBalances = SalesCommission::query()
             ->where('representative_id', $representative->getKey())
             ->select('currency')
             ->selectRaw("SUM(CASE WHEN status IN ('pending', 'partially_paid') AND amount_minor > paid_amount_minor THEN amount_minor - paid_amount_minor ELSE 0 END) as outstanding_minor")
             ->selectRaw('SUM(paid_amount_minor) as paid_minor')
             ->groupBy('currency')
-            ->orderBy('currency')
             ->get();
+
+        $payableBalances = $representative->payables()
+            ->select('currency')
+            ->selectRaw("SUM(CASE WHEN status IN ('pending', 'partially_paid') AND amount_minor > paid_amount_minor THEN amount_minor - paid_amount_minor ELSE 0 END) as outstanding_minor")
+            ->selectRaw('SUM(paid_amount_minor) as paid_minor')
+            ->groupBy('currency')
+            ->get();
+
+        $currencyBalances = $commissionBalances
+            ->concat($payableBalances)
+            ->groupBy('currency')
+            ->map(fn ($balances, string $currency): object => (object) [
+                'currency' => $currency,
+                'outstanding_minor' => (int) $balances->sum('outstanding_minor'),
+                'paid_minor' => (int) $balances->sum('paid_minor'),
+            ])
+            ->values();
 
         $leads = $representative->leads()
             ->latest('id')

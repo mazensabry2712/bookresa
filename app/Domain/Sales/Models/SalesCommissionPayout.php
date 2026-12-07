@@ -43,6 +43,12 @@ class SalesCommissionPayout extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<SalesRepresentativePayablePayoutItem, $this> */
+    public function payableItems(): HasMany
+    {
+        return $this->hasMany(SalesRepresentativePayablePayoutItem::class, 'payout_id');
+    }
+
     /** @return HasMany<SalesCommissionPayoutItem, $this> */
     public function items(): HasMany
     {

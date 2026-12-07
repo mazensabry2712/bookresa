@@ -2,6 +2,7 @@
 
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -30,6 +31,16 @@ test('verified representative can claim the matching enabled account and sees on
         'status' => 'new',
     ]);
 
+    SalesRepresentativePayable::query()->create([
+        'representative_id' => $representative->getKey(),
+        'type' => 'bonus',
+        'description' => 'December activation bonus',
+        'amount_minor' => 15000,
+        'paid_amount_minor' => 0,
+        'currency' => 'EGP',
+        'status' => 'pending',
+    ]);
+
     SalesLead::query()->create([
         'representative_id' => $otherRepresentative->getKey(),
         'business_name' => 'Private Other Clinic',
@@ -47,6 +58,7 @@ test('verified representative can claim the matching enabled account and sees on
         ->get(route('sales.portal.index'))
         ->assertOk()
         ->assertSee('My Assigned Clinic')
+        ->assertSee('December activation bonus')
         ->assertDontSee('Private Other Clinic')
         ->assertSee('BR-PORTAL-001');
 

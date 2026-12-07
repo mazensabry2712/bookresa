@@ -568,6 +568,8 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::post('/sales/policy', [PlatformSalesController::class, 'storeCommissionPolicy'])->name('sales.policy.store');
         Route::patch('/sales/representatives/{representative}/commission-rates', [PlatformSalesController::class, 'updateRepresentativeCommissionRates'])->name('sales.representatives.commission-rates');
         Route::post('/sales/payouts', [PlatformSalesController::class, 'storePayout'])->name('sales.payouts.store');
+        Route::post('/sales/payables', [PlatformSalesController::class, 'storePayable'])->name('sales.payables.store');
+        Route::post('/sales/payables/{payable}/payout', [PlatformSalesController::class, 'storePayablePayout'])->name('sales.payables.payout');
         Route::patch('/commissions/payouts/{payout}/paid', [PlatformCommissionController::class, 'markPayoutPaid'])->name('commissions.payouts.paid');
         Route::patch('/commissions/payouts/{payout}/cancel', [PlatformCommissionController::class, 'cancelPayout'])->name('commissions.payouts.cancel');
         Route::get('/payments/{paymentId}', [PlatformPaymentController::class, 'show'])->name('payments.show');

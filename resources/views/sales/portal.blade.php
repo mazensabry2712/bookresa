@@ -112,6 +112,33 @@
 </section>
 
 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-6"><h2 class="text-lg font-black">{{ __('sales.portal_payables') }}</h2></div>
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-start text-sm">
+            <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-800/70">
+                <tr><th class="px-5 py-3">{{ __('sales.payable_type') }}</th><th class="px-5 py-3">{{ __('sales.payable_description') }}</th><th class="px-5 py-3">{{ __('sales.payable_amount') }}</th><th class="px-5 py-3">{{ __('sales.portal_paid') }}</th><th class="px-5 py-3">{{ __('sales.remaining_balance') }}</th><th class="px-5 py-3">{{ __('sales.payout_status') }}</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                @forelse ($payables as $payable)
+                    @php $remainingPayableMinor = max((int) $payable->amount_minor - (int) $payable->paid_amount_minor, 0); @endphp
+                    <tr>
+                        <td class="px-5 py-4 font-semibold">{{ __('sales.payable_'.$payable->type) }}</td>
+                        <td class="px-5 py-4"><span class="font-semibold">{{ $payable->description }}</span>@if ($payable->notes)<span class="mt-1 block text-xs text-slate-500">{{ $payable->notes }}</span>@endif</td>
+                        <td class="px-5 py-4 font-bold tabular-nums">{{ number_format($payable->amount_minor / 100, 2) }} {{ $payable->currency }}</td>
+                        <td class="px-5 py-4 tabular-nums">{{ number_format($payable->paid_amount_minor / 100, 2) }} {{ $payable->currency }}</td>
+                        <td class="px-5 py-4 tabular-nums">{{ number_format($remainingPayableMinor / 100, 2) }} {{ $payable->currency }}</td>
+                        <td class="px-5 py-4">{{ __('sales.'.$payable->status) }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">{{ __('sales.portal_no_payables') }}</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="border-t border-slate-200 px-5 py-3 dark:border-slate-800">{{ $payables->links() }}</div>
+</section>
+
+<section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-6"><h2 class="text-lg font-black">{{ __('sales.portal_payouts') }}</h2></div>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[620px] text-start text-sm">

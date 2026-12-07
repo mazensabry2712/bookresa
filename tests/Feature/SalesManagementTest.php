@@ -11,6 +11,8 @@ use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Sales\Models\SalesCommission;
 use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesCommissionPayout;
+use App\Domain\Sales\Models\SalesRepresentativePayable;
+use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Sales\Services\CaptureSalesReferral;
@@ -957,4 +959,85 @@ test('representative-specific commission rates override effective global rates a
 
     expect($commission->rate_basis_points)->toBe(4000)
         ->and(data_get($commission->metadata, 'policy_snapshot.representative_acquisition_override'))->toBe(4000);
+});
+
+
+test('finance can create a manual representative payable and settle it in partial payouts', function (): void {
+    $representative = salesManagementRepresentative('BR-MANUAL-PAYABLE');
+    $financeAdmin = salesManagementAdmin('finance_admin');
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payables.store'), [
+            'representative_id' => $representative->getKey(),
+            'type' => 'bonus',
+            'description' => 'December activation bonus',
+            'amount' => '120.00',
+            'currency' => 'EGP',
+            'notes' => 'Approved against the December performance review.',
+            'due_at' => '2026-12-20',
+        ])
+        ->assertRedirect(route('admin.sales.index', ['section' => 'payables']));
+
+    $payable = SalesRepresentativePayable::query()->firstOrFail();
+
+    expect($payable->amount_minor)->toBe(12000)
+        ->and($payable->paid_amount_minor)->toBe(0)
+        ->and($payable->status)->toBe('pending')
+        ->and($payable->representative_id)->toBe($representative->getKey());
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payables.payout', $payable), [
+            'amount' => '45.00',
+            'payout_reference' => 'BANK-MANUAL-PAYABLE-001',
+            'payout_method' => 'bank_transfer',
+            'notes' => 'First installment already transferred.',
+        ])
+        ->assertRedirect(route('admin.sales.index', ['section' => 'payables']));
+
+    $payable->refresh();
+
+    expect($payable->status)->toBe('partially_paid')
+        ->and($payable->paid_amount_minor)->toBe(4500)
+        ->and(SalesCommissionPayout::query()->count())->toBe(1)
+        ->and(SalesRepresentativePayablePayoutItem::query()->sum('amount_minor'))->toBe(4500);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payables.payout', $payable), [
+            'amount' => '75.00',
+            'payout_reference' => 'BANK-MANUAL-PAYABLE-002',
+            'payout_method' => 'mobile_wallet',
+        ])
+        ->assertRedirect();
+
+    expect($payable->fresh()->status)->toBe('paid')
+        ->and($payable->fresh()->paid_amount_minor)->toBe(12000)
+        ->and(SalesCommissionPayout::query()->count())->toBe(2)
+        ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(12000);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payables.payout', $payable), [
+            'amount' => '0.01',
+            'payout_reference' => 'BANK-MANUAL-PAYABLE-003',
+            'payout_method' => 'cash',
+        ])
+        ->assertUnprocessable();
+
+    expect(SalesCommissionPayout::query()->count())->toBe(2);
+});
+
+test('sales administrators cannot create or settle manual payables', function (): void {
+    $representative = salesManagementRepresentative('BR-MANUAL-PAYABLE-DENIED');
+    $salesAdmin = salesManagementAdmin('sales_admin');
+
+    $this->actingAs($salesAdmin)
+        ->post(route('admin.sales.payables.store'), [
+            'representative_id' => $representative->getKey(),
+            'type' => 'reimbursement',
+            'description' => 'Travel expenses',
+            'amount' => '50.00',
+            'currency' => 'EGP',
+        ])
+        ->assertForbidden();
+
+    expect(SalesRepresentativePayable::query()->count())->toBe(0);
 });
