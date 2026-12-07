@@ -28,7 +28,7 @@ use LogicException;
  * @property string $currency
  * @property string|null $external_reference
  * @property string|null $notes
- * @property \Illuminate\Support\CarbonImmutable $recorded_at
+ * @property \Carbon\CarbonImmutable $recorded_at
  */
 class InventoryStockMovement extends Model
 {
