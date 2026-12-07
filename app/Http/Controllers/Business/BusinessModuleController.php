@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
+use App\Domain\Billing\Services\ScheduleWorkspaceFeatureSelectionCancellation;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
@@ -224,6 +225,35 @@ final class BusinessModuleController
         }
 
         return back()->with('status', __('app.module_ui.feature_selected'));
+    }
+
+    public function cancelFeature(
+        Request $request,
+        Tenant $tenant,
+        Module $module,
+        CurrentTenant $currentTenant,
+        ScheduleWorkspaceFeatureSelectionCancellation $cancellations,
+    ): RedirectResponse {
+        abort_unless($currentTenant->get()?->is($tenant), 404);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $selection = $cancellations->handle($tenant, $module, $actor);
+        } catch (LogicException|RuntimeException $exception) {
+            report($exception);
+
+            return back()->withErrors([
+                'feature_cancellation' => __('app.module_ui.feature_cancellation_unavailable'),
+            ]);
+        }
+
+        $message = $selection->status === WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd
+            ? __('app.module_ui.feature_cancellation_scheduled')
+            : __('app.module_ui.feature_cancelled');
+
+        return back()->with('status', $message);
     }
 
     public function update(
