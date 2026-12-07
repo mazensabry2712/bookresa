@@ -153,13 +153,19 @@
                                             <a href="{{ route('admin.feature-invoices.index', ['search' => $financial['invoice']->invoice_number]) }}" class="font-bold text-brand-indigo hover:underline">{{ $financial['invoice']->invoice_number }}</a>
                                             <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.invoice_status') }}: {{ $financial['invoice']->status->value }}</span>
                                             <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($financial['invoice']->total_minor / 100, 2) }} {{ $financial['invoice']->currency }}</span>
+                                            @if ($financial['invoice']->refunded_minor > 0)
+                                                <span class="text-rose-700 dark:text-rose-300">{{ __('app.platform_entitlement_ledger_ui.refunded') }}: {{ number_format($financial['invoice']->refunded_minor / 100, 2) }} {{ $financial['invoice']->currency }}</span>
+                                            @endif
                                         </div>
                                     @elseif ($financial && $financial['kind'] === 'module_purchase')
                                         <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                                             <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.legacy_purchase') }}:</span>
                                             <span class="font-mono font-bold text-slate-700 dark:text-slate-200">{{ $financial['purchase']->reference }}</span>
                                             <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.purchase_status') }}: {{ $financial['purchase']->status->value }}</span>
+                                            <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($financial['purchase']->amount_minor / 100, 2) }} {{ $financial['purchase']->currency }}</span>
                                         </div>
+                                    @elseif ($financial && $financial['kind'] === 'trial_selection')
+                                        <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.trial_billing_pending') }}</p>
                                     @elseif ($entitlement->source->value === 'free_catalog')
                                         <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.no_charge_free') }}</p>
                                     @elseif ($entitlement->source->value === 'admin_grant')
@@ -170,16 +176,63 @@
                                         <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ __('app.platform_entitlement_ledger_ui.no_financial_link') }}</p>
                                     @endif
 
-                                    @if ($financial && $financial['payment'])
-                                        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-2 text-xs dark:border-slate-700">
-                                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('app.platform_entitlement_ledger_ui.payment') }}:</span>
-                                            <a href="{{ route('admin.payments.show', $financial['payment']->getKey()) }}" class="break-all font-bold text-brand-indigo hover:underline">{{ $financial['payment']->reference }}</a>
-                                            <span class="text-slate-500">{{ $financial['payment']->status->value }}</span>
-                                            <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($financial['payment']->amount_minor / 100, 2) }} {{ $financial['payment']->currency }}</span>
-                                            @if ($financial['payment']->paid_at)
-                                                <span class="text-slate-500">{{ __('app.platform_entitlement_ledger_ui.paid_at') }}: {{ $financial['payment']->paid_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
-                                            @endif
+                                    @if ($financial && $financial['selection'])
+                                        <div class="mt-3 rounded-lg border border-slate-200 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/60">
+                                            <p class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ __('app.platform_entitlement_ledger_ui.selection_history') }}</p>
+                                            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                                <span>{{ __('app.platform_entitlement_ledger_ui.selection_reference') }}: <span class="font-mono font-semibold">{{ $financial['selection']->reference }}</span></span>
+                                                <span>{{ __('app.platform_entitlement_ledger_ui.selection_status') }}: {{ $financial['selection']->status->value }}</span>
+                                                <span>{{ __('app.platform_entitlement_ledger_ui.selected_by') }}: {{ $financial['selection']->selectedBy?->name ?? '—' }}</span>
+                                                <span>{{ __('app.platform_entitlement_ledger_ui.selected_at') }}: {{ $financial['selection']->selected_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</span>
+                                                @if ($financial['selection']->activated_at)
+                                                    <span>{{ __('app.platform_entitlement_ledger_ui.activated_at') }}: {{ $financial['selection']->activated_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
+                                                @endif
+                                                @if ($financial['selection']->current_period_start || $financial['selection']->current_period_end)
+                                                    <span>{{ __('app.platform_entitlement_ledger_ui.service_period') }}: {{ $financial['selection']->current_period_start?->locale(app()->getLocale())->translatedFormat('d M Y') ?? '—' }} — {{ $financial['selection']->current_period_end?->locale(app()->getLocale())->translatedFormat('d M Y') ?? '—' }}</span>
+                                                @endif
+                                                @if ($financial['selection']->cancel_at_period_end)
+                                                    <span class="font-semibold text-amber-700 dark:text-amber-300">{{ __('app.platform_entitlement_ledger_ui.cancel_at_period_end') }}</span>
+                                                @endif
+                                                @if ($financial['selection']->cancellation_requested_at)
+                                                    <span>{{ __('app.platform_entitlement_ledger_ui.cancellation_requested_at') }}: {{ $financial['selection']->cancellation_requested_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
+                                                @endif
+                                                @if ($financial['selection']->cancelled_at)
+                                                    <span>{{ __('app.platform_entitlement_ledger_ui.cancelled_at') }}: {{ $financial['selection']->cancelled_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
+                                                @endif
+                                            </div>
                                         </div>
+                                    @endif
+
+                                    @if ($financial && $financial['payments']->isNotEmpty())
+                                        <div class="mt-3 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+                                            <p class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                                {{ __('app.platform_entitlement_ledger_ui.payment_attempts') }} ({{ number_format($financial['payments']->count()) }})
+                                            </p>
+                                            @foreach ($financial['payments'] as $attempt)
+                                                <div class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/60 sm:flex-row sm:items-center sm:justify-between">
+                                                    <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                                        <a href="{{ route('admin.payments.show', $attempt->getKey()) }}" class="break-all font-bold text-brand-indigo hover:underline">{{ $attempt->reference }}</a>
+                                                        <span class="rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ $attempt->status->value }}</span>
+                                                        <span class="text-slate-500">{{ strtoupper($attempt->provider) }}</span>
+                                                        @if ($financial['payment'] && (int) $financial['payment']->getKey() === (int) $attempt->getKey())
+                                                            <span class="rounded-full bg-emerald-50 px-2 py-1 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ __('app.platform_entitlement_ledger_ui.fulfillment_payment') }}</span>
+                                                        @endif
+                                                    </div>
+                                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                                                        <span class="font-bold text-slate-700 dark:text-slate-200">{{ number_format($attempt->amount_minor / 100, 2) }} {{ $attempt->currency }}</span>
+                                                        @if ($attempt->refunded_amount_minor > 0)
+                                                            <span>{{ __('app.platform_entitlement_ledger_ui.refunded') }}: {{ number_format($attempt->refunded_amount_minor / 100, 2) }} {{ $attempt->currency }}</span>
+                                                        @endif
+                                                        <span>{{ $attempt->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</span>
+                                                        @if ($attempt->paid_at)
+                                                            <span>{{ __('app.platform_entitlement_ledger_ui.paid_at') }}: {{ $attempt->paid_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @elseif ($financial && in_array($financial['kind'], ['feature_invoice', 'module_purchase'], true))
+                                        <p class="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">{{ __('app.platform_entitlement_ledger_ui.no_payment_attempts') }}</p>
                                     @endif
                                 </div>
                             @endif

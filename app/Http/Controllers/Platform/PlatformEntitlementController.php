@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Models\Module;
@@ -127,6 +129,7 @@ final class PlatformEntitlementController
 
         if ($canViewFinance && $entitlements->isNotEmpty()) {
             $pageRecords = $entitlements->getCollection();
+            $tenantIds = $pageRecords->pluck('tenant_id')->map(static fn ($id): int => (int) $id)->unique()->values();
 
             $invoiceIds = $pageRecords
                 ->map(static fn (TenantModuleEntitlement $record): int => (int) data_get($record->metadata, 'workspace_feature_invoice_id', 0))
@@ -140,35 +143,91 @@ final class PlatformEntitlementController
                 ->unique()
                 ->values();
 
-            $paymentIds = $pageRecords
-                ->map(static fn (TenantModuleEntitlement $record): int => (int) data_get($record->metadata, 'payment_id', 0))
-                ->filter(static fn (int $id): bool => $id > 0)
+            $trialSelectionReferences = $pageRecords
+                ->filter(static fn (TenantModuleEntitlement $record): bool => (
+                    $record->source === ModuleEntitlementSource::TrialAddon
+                    && str_starts_with($record->reference, 'feature-trial:')
+                ))
+                ->map(static fn (TenantModuleEntitlement $record): string => substr($record->reference, strlen('feature-trial:')))
+                ->filter()
                 ->unique()
                 ->values();
 
             $invoices = WorkspaceFeatureInvoice::withoutGlobalScopes()
                 ->whereIn('id', $invoiceIds)
-                ->get(['id', 'tenant_id', 'invoice_number', 'reference', 'status', 'total_minor', 'refunded_minor', 'currency'])
+                ->get(['id', 'tenant_id', 'invoice_number', 'reference', 'status', 'total_minor', 'refunded_minor', 'currency', 'metadata'])
                 ->keyBy('id');
 
             $purchases = ModulePurchase::withoutGlobalScopes()
                 ->whereIn('id', $purchaseIds)
-                ->get(['id', 'tenant_id', 'reference', 'status', 'amount_minor', 'currency', 'billing_period'])
+                ->get(['id', 'tenant_id', 'reference', 'status', 'amount_minor', 'currency', 'billing_period', 'starts_at', 'ends_at', 'paid_at'])
                 ->keyBy('id');
 
-            $payments = Payment::withoutGlobalScopes()
-                ->whereIn('id', $paymentIds)
-                ->get(['id', 'tenant_id', 'payable_type', 'payable_id', 'reference', 'status', 'amount_minor', 'refunded_amount_minor', 'currency', 'paid_at'])
-                ->keyBy('id');
+            $invoiceLines = WorkspaceFeatureInvoiceLine::withoutGlobalScopes()
+                ->whereIn('tenant_id', $tenantIds)
+                ->whereIn('invoice_id', $invoiceIds)
+                ->with([
+                    'selection' => fn ($query) => $query->withoutGlobalScopes()->with('selectedBy'),
+                ])
+                ->orderBy('id')
+                ->get()
+                ->groupBy(static fn (WorkspaceFeatureInvoiceLine $line): string => $line->tenant_id.':'.$line->invoice_id);
+
+            $trialSelections = WorkspaceFeatureSelection::withoutGlobalScopes()
+                ->whereIn('tenant_id', $tenantIds)
+                ->whereIn('reference', $trialSelectionReferences)
+                ->with(['selectedBy'])
+                ->get()
+                ->keyBy(static fn (WorkspaceFeatureSelection $selection): string => $selection->tenant_id.':'.$selection->reference);
 
             $invoiceMorph = (new WorkspaceFeatureInvoice)->getMorphClass();
             $purchaseMorph = (new ModulePurchase)->getMorphClass();
+            $payments = collect();
+
+            if ($invoiceIds->isNotEmpty() || $purchaseIds->isNotEmpty()) {
+                $payments = Payment::withoutGlobalScopes()
+                    ->whereIn('tenant_id', $tenantIds)
+                    ->where(function (Builder $query) use ($invoiceIds, $purchaseIds, $invoiceMorph, $purchaseMorph): void {
+                        if ($invoiceIds->isNotEmpty()) {
+                            $query->orWhere(fn (Builder $invoiceQuery) => $invoiceQuery
+                                ->where('payable_type', $invoiceMorph)
+                                ->whereIn('payable_id', $invoiceIds));
+                        }
+
+                        if ($purchaseIds->isNotEmpty()) {
+                            $query->orWhere(fn (Builder $purchaseQuery) => $purchaseQuery
+                                ->where('payable_type', $purchaseMorph)
+                                ->whereIn('payable_id', $purchaseIds));
+                        }
+                    })
+                    ->orderByDesc('id')
+                    ->get([
+                        'id',
+                        'tenant_id',
+                        'payable_type',
+                        'payable_id',
+                        'reference',
+                        'provider',
+                        'status',
+                        'amount_minor',
+                        'refunded_amount_minor',
+                        'currency',
+                        'paid_at',
+                        'created_at',
+                    ]);
+            }
+
+            $paymentsByPayable = $payments->groupBy(
+                static fn (Payment $payment): string => $payment->tenant_id.':'.$payment->payable_type.':'.$payment->payable_id,
+            );
 
             $financialRecords = $pageRecords->mapWithKeys(
                 static function (TenantModuleEntitlement $record) use (
                     $invoices,
                     $purchases,
-                    $payments,
+                    $invoiceLines,
+                    $trialSelections,
+                    $paymentsByPayable,
                     $invoiceMorph,
                     $purchaseMorph,
                 ): array {
@@ -182,23 +241,56 @@ final class PlatformEntitlementController
                             return [];
                         }
 
-                        $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
+                        $line = null;
+                        $selection = null;
 
                         if (
-                            !$payment instanceof Payment
-                            || (int) $payment->tenant_id !== $tenantId
-                            || $payment->payable_type !== $invoiceMorph
-                            || (int) $payment->payable_id !== (int) $invoice->getKey()
+                            preg_match('/^workspace-feature-invoice:(\\d+):selection:(\\d+)$/', $record->reference, $matches) === 1
+                            && (int) $matches[1] === $invoiceId
                         ) {
-                            $payment = null;
+                            $line = $invoiceLines
+                                ->get($tenantId.':'.$invoiceId, collect())
+                                ->first(fn (WorkspaceFeatureInvoiceLine $candidate): bool => (
+                                    (int) $candidate->tenant_id === $tenantId
+                                    && (int) $candidate->selection_id === (int) $matches[2]
+                                    && (int) $candidate->module_id === (int) $record->module_id
+                                ));
+
+                            $candidateSelection = $line?->selection;
+
+                            if (
+                                $candidateSelection instanceof WorkspaceFeatureSelection
+                                && (int) $candidateSelection->tenant_id === $tenantId
+                                && (int) $candidateSelection->module_id === (int) $record->module_id
+                            ) {
+                                $selection = $candidateSelection;
+                            } else {
+                                $line = null;
+                            }
                         }
+
+                        $attempts = $paymentsByPayable->get(
+                            $tenantId.':'.$invoiceMorph.':'.$invoiceId,
+                            collect(),
+                        );
+                        $fulfillmentPaymentId = (int) data_get(
+                            $record->metadata,
+                            'payment_id',
+                            data_get($invoice->metadata, 'paid_payment_id', 0),
+                        );
+                        $fulfillmentPayment = $attempts->first(
+                            static fn (Payment $attempt): bool => (int) $attempt->getKey() === $fulfillmentPaymentId,
+                        );
 
                         return [
                             $record->getKey() => [
                                 'kind' => 'feature_invoice',
                                 'invoice' => $invoice,
                                 'purchase' => null,
-                                'payment' => $payment,
+                                'line' => $line,
+                                'selection' => $selection,
+                                'payments' => $attempts,
+                                'payment' => $fulfillmentPayment,
                             ],
                         ];
                     }
@@ -212,25 +304,52 @@ final class PlatformEntitlementController
                             return [];
                         }
 
-                        $payment = $payments->get((int) data_get($record->metadata, 'payment_id', 0));
-
-                        if (
-                            !$payment instanceof Payment
-                            || (int) $payment->tenant_id !== $tenantId
-                            || $payment->payable_type !== $purchaseMorph
-                            || (int) $payment->payable_id !== (int) $purchase->getKey()
-                        ) {
-                            $payment = null;
-                        }
+                        $attempts = $paymentsByPayable->get(
+                            $tenantId.':'.$purchaseMorph.':'.$purchaseId,
+                            collect(),
+                        );
+                        $fulfillmentPaymentId = (int) data_get($record->metadata, 'payment_id', 0);
+                        $fulfillmentPayment = $attempts->first(
+                            static fn (Payment $attempt): bool => (int) $attempt->getKey() === $fulfillmentPaymentId,
+                        );
 
                         return [
                             $record->getKey() => [
                                 'kind' => 'module_purchase',
                                 'invoice' => null,
                                 'purchase' => $purchase,
-                                'payment' => $payment,
+                                'line' => null,
+                                'selection' => null,
+                                'payments' => $attempts,
+                                'payment' => $fulfillmentPayment,
                             ],
                         ];
+                    }
+
+                    if (
+                        $record->source === ModuleEntitlementSource::TrialAddon
+                        && str_starts_with($record->reference, 'feature-trial:')
+                    ) {
+                        $selectionReference = substr($record->reference, strlen('feature-trial:'));
+                        $selection = $trialSelections->get($tenantId.':'.$selectionReference);
+
+                        if (
+                            $selection instanceof WorkspaceFeatureSelection
+                            && (int) $selection->tenant_id === $tenantId
+                            && (int) $selection->module_id === (int) $record->module_id
+                        ) {
+                            return [
+                                $record->getKey() => [
+                                    'kind' => 'trial_selection',
+                                    'invoice' => null,
+                                    'purchase' => null,
+                                    'line' => null,
+                                    'selection' => $selection,
+                                    'payments' => collect(),
+                                    'payment' => null,
+                                ],
+                            ];
+                        }
                     }
 
                     return [];
