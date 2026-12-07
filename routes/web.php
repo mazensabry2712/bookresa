@@ -163,6 +163,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->middleware(['permission:settings.manage', 'throttle:10,1'])
             ->name('business.modules.free.activate');
 
+        Route::post('/modules/{module}/select-feature', [BusinessModuleController::class, 'selectFeature'])
+            ->middleware(['permission:subscription.manage', 'throttle:10,1'])
+            ->name('business.modules.features.select');
+
         Route::post('/modules/{module}/purchase', [ModulePurchaseController::class, 'store'])
             ->middleware(['permission:subscription.manage', 'throttle:5,1'])
             ->name('business.modules.purchases.store');
