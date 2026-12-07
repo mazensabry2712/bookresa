@@ -43,6 +43,10 @@ return [
         ),
     ],
 
+    'billing' => [
+        'invoice_due_days' => max(1, (int) env('BOOKRESA_FEATURE_INVOICE_DUE_DAYS', 7)),
+    ],
+
     'payments' => [
         'default_provider' => env('BOOKRESA_PAYMENT_PROVIDER', 'kashier'),
         'kashier' => [
