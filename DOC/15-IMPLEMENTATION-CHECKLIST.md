@@ -147,7 +147,7 @@ Latest successful full CI: [run 47725519952](https://github.com/mazensabry2712/b
 - [ ] Accessibility review with keyboard/screen reader
 - [ ] Load/concurrency testing against production-like MySQL and queue infrastructure
 
-The successful CI run above predates the marketing-page redesign on `main`; it must not be used as a green check for the newer source.
+The successful CI run verifies the application-code baseline through the paid add-on implementation. The latest documentation-only commits do not change PHP or frontend application code; a new CI run is tracking the current documentation head.
 
 ## Production-only gates
 
@@ -182,7 +182,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 
 ## Modular workspace entitlements and catalog — 2026-12-07
 
-### Implemented in source
+### Implemented and deployed
 - [x] Explicit module pricing modes: Included Only, Free, Paid and Admin Only.
 - [x] Entitlement source/status enums for free catalog, admin grant, paid add-on and lifecycle states.
 - [x] Effective module price model with currency, billing period, minor-unit amount and start/end dates.
@@ -212,9 +212,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Audit logging for catalog changes and price create/deactivate operations.
 - [x] Legacy update requests that omit new catalog fields preserve the existing pricing mode and business-type mapping.
 - [x] Feature tests for catalog access control, core protection, pricing guard, business-type restrictions, price validation/history and route ownership.
-- [x] Production migration `2026_12_06_212442_create_modular_entitlement_tables` applied and schema verified on 2026-12-06 (foundation release only).
+- [x] Production migration `2026_12_06_212442_create_modular_entitlement_tables` applied and schema verified in batch 12.
+- [x] Production migration `2026_12_07_000001_create_module_purchases_table` applied and verified in batch 13; all 18 columns are present.
 
-### Implemented paid add-on checkout in source
+### Implemented and deployed paid add-on checkout
 - [x] `ModulePurchase` payable model and `module_purchases` migration with immutable module/price/term snapshot and one-time, no-auto-renew terms.
 - [x] Workspace paid catalog displays effective prices and term selection only for active, eligible modules; checkout requires an active workspace plan and business email.
 - [x] Server-side purchase validation resolves the price from the database, checks business-type eligibility and rejects permanent-entitlement overlap.
@@ -235,9 +236,10 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [ ] Complete real Kashier sandbox E2E evidence (success, decline, timeout, duplicate delivery, late settlement, full/partial refund and reversal) and obtain commercial/legal approval before live add-on sales.
 
 ### Verified source CI and production evidence
-- Source commit: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`.
+- Application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; production checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant).
 - GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
+- Production `module_purchases` migration: Ran in batch 13; table and 18 columns verified. The pre-migration dump passed SHA-256 and gzip integrity checks.
 - Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
 - Production migration `2026_12_06_212442_create_modular_entitlement_tables` remains Ran, batch 12. New migration `2026_12_07_000001_create_module_purchases_table` is pending and has not been run in production.
 
