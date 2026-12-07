@@ -52,7 +52,7 @@ final class StopWorkspaceFeatureRenewalForAdminGrant
                         ->lockForUpdate()
                         ->first();
 
-                    if (! $account instanceof WorkspaceFeatureBillingAccount) {
+                    if (!$account instanceof WorkspaceFeatureBillingAccount) {
                         return null;
                     }
 
@@ -70,7 +70,7 @@ final class StopWorkspaceFeatureRenewalForAdminGrant
                         ->lockForUpdate()
                         ->first();
 
-                    if (! $selection instanceof WorkspaceFeatureSelection) {
+                    if (!$selection instanceof WorkspaceFeatureSelection) {
                         return null;
                     }
 
