@@ -14,7 +14,6 @@ use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
-use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;
@@ -25,11 +24,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use LogicException;
 use RuntimeException;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 final class BusinessModuleController
@@ -259,73 +255,13 @@ final class BusinessModuleController
         return back()->with('status', $message);
     }
 
-    public function update(
-        Request $request,
-        CurrentTenant $currentTenant,
-    ): RedirectResponse {
+    public function update(CurrentTenant $currentTenant): RedirectResponse
+    {
         $tenant = $currentTenant->get();
         abort_unless($tenant !== null, 404);
 
-        $validated = $request->validate([
-            'module_ids' => ['nullable', 'array'],
-            'module_ids.*' => [
-                'integer',
-                'distinct',
-                Rule::exists('modules', 'id')->where('is_active', true),
-            ],
-        ]);
-
-        $modules = Module::query()
-            ->where('is_active', true)
-            ->with('businessTypes:id')
-            ->get();
-
-        $subscription = $this->usableSubscription($tenant);
-        $entitledModuleKeys = $this->subscriptionModuleKeys($subscription);
-        $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
-        $manageableModuleKeys = $catalogState['manageable_module_keys'];
-
-        $selectedIds = collect($validated['module_ids'] ?? [])
-            ->map(static fn ($id): int => (int) $id)
-            ->merge(
-                $modules->where('is_core', true)->pluck('id')
-                    ->map(static fn ($id): int => (int) $id),
-            )
-            ->unique()
-            ->values();
-
-        $unavailable = $modules
-            ->where('is_core', false)
-            ->filter(
-                fn (Module $module): bool => $selectedIds->contains((int) $module->getKey())
-                    && !$manageableModuleKeys->contains($module->key),
-            );
-
-        if ($unavailable->isNotEmpty()) {
-            throw ValidationException::withMessages([
-                'module_ids' => __('app.module_ui.unavailable_selection'),
-            ]);
-        }
-
-        $now = now();
-
-        DB::transaction(function () use ($tenant, $modules, $selectedIds, $now): void {
-            $rows = $modules->map(fn (Module $module): array => [
-                'tenant_id' => $tenant->getKey(),
-                'module_id' => $module->getKey(),
-                'enabled' => $selectedIds->contains((int) $module->getKey()),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ])->all();
-
-            TenantModule::withoutGlobalScopes()->upsert(
-                $rows,
-                ['tenant_id', 'module_id'],
-                ['enabled', 'updated_at'],
-            );
-        });
-
-        return back()->with('status', __('app.module_ui.updated'));
+        return to_route('business.modules.index', ['tenant' => $tenant->slug])
+            ->with('status', __('app.module_ui.plans_replaced_by_features'));
     }
 
     private function usableSubscription(Tenant $tenant): ?Subscription
@@ -410,6 +346,10 @@ final class BusinessModuleController
                 continue;
             }
 
+            if ($module->pricing_mode === ModulePricingMode::Free) {
+                $freeCatalogModules->push($module);
+            }
+
             $sourceForMode = match ($module->pricing_mode) {
                 ModulePricingMode::IncludedOnly => $subscriptionModuleKeys->contains($module->key)
                     ? 'included'
@@ -432,9 +372,6 @@ final class BusinessModuleController
                 continue;
             }
 
-            if ($module->pricing_mode === ModulePricingMode::Free) {
-                $freeCatalogModules->push($module);
-            }
         }
 
         return [

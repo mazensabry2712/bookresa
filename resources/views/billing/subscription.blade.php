@@ -80,6 +80,28 @@
             {{ __('app.module_ui.legacy_history_notice') }}
         </div>
 
+        @if ($subscription?->status?->value === 'trial' || ! (bool) data_get($tenant->settings, 'onboarding.completed', false))
+            @php
+                $trialName = data_get($subscription?->pricing_snapshot, 'name.'.app()->getLocale())
+                    ?? data_get($subscription?->pricing_snapshot, 'name.en')
+                    ?? '14-Day Free Trial';
+                $trialDays = (int) data_get($subscription?->pricing_snapshot, 'trial_days', 14);
+            @endphp
+            <section class="br-panel border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20 sm:p-6" aria-labelledby="workspace-trial-title">
+                <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{{ __('app.module_ui.trial_banner_eyebrow') }}</p>
+                <h3 id="workspace-trial-title" class="mt-2 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.trial_banner_title') }}</h3>
+                <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('app.module_ui.trial_banner_help') }}</p>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <span class="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-slate-900 dark:text-emerald-200">{{ $trialName }}</span>
+                    <span class="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-slate-900 dark:text-emerald-200">{{ $trialDays }} {{ __('app.module_ui.trial_days_label') }}</span>
+                </div>
+                <p class="mt-3 text-xs font-semibold text-emerald-800 dark:text-emerald-200">{{ __('app.module_ui.trial_banner_payment_help') }}</p>
+                @if ($subscription?->end_at)
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ __('app.module_ui.trial_ends_on', ['date' => $formatBillingDate($subscription->end_at)]) }}</p>
+                @endif
+            </section>
+        @endif
+
         @if ($usageSummary)
             <section class="br-panel p-5 sm:p-6">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

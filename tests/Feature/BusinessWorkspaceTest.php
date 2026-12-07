@@ -178,10 +178,11 @@ test('workspace modules are managed outside onboarding', function (): void {
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('business.modules.index', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSeeText(__('app.module_ui.modules'))
+        ->assertSeeText(__('app.module_ui.feature_billing_nav'))
         ->assertSeeText(__('app.module_ui.core'))
-        ->assertSeeText(__('app.module_ui.add_ons'))
-        ->assertSeeText(__('app.module_ui.no_subscription'));
+        ->assertSeeText(__('app.module_ui.feature_catalog_title'))
+        ->assertDontSee(__('app.module_ui.no_subscription'))
+        ->assertDontSee('data-bookresa-modules-form', false);
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
@@ -260,8 +261,8 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('billing');
+        ->assertRedirect(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
     expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse();
 
@@ -335,8 +336,8 @@ test('onboarding automatically starts a full 14-day trial when the workspace bec
             'tenant' => $tenant->slug,
             'subscription' => $subscription,
         ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('billing');
+        ->assertRedirect(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
     expect(fn () => app(CurrentTenant::class)->run(
         $tenant,
@@ -395,8 +396,8 @@ test('the internal trial cannot be activated through the customer checkout route
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $trialPlan]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('billing');
+        ->assertRedirect(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
     expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse();
 });

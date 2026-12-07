@@ -1,45 +1,26 @@
 @extends('layouts.dashboard')
 
-@section('title', __('app.module_ui.modules').' — '.config('app.name', 'BookResa'))
-@section('heading', __('app.module_ui.modules'))
+@section('title', __('app.module_ui.feature_billing_nav').' — '.config('app.name', 'BookResa'))
+@section('heading', __('app.module_ui.feature_billing_nav'))
 
 @section('content')
     @php
-        $savedEnabledIds = $tenant->modules
-            ->filter(fn ($module) => (bool) ($module->pivot->enabled ?? false))
-            ->pluck('id')
-            ->map(static fn ($id): int => (int) $id)
-            ->all();
-
-        $selectedModuleIds = collect(old('module_ids', $savedEnabledIds))
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
-
         $coreModules = $modules->where('is_core', true)->values();
-        $allOptionalModules = $modules->where('is_core', false)->values();
-        $freeCatalogModuleIds = $freeCatalogModules
-            ->pluck('id')
-            ->map(static fn ($id): int => (int) $id)
-            ->values();
-        $paidCatalogModuleIds = $paidCatalogModules
-            ->pluck('module.id')
-            ->map(static fn ($id): int => (int) $id)
-            ->values();
-        $optionalModules = $allOptionalModules
-            ->reject(fn ($module) => $freeCatalogModuleIds->contains((int) $module->id))
-            ->values();
-        $availableOptionalModules = $optionalModules
-            ->filter(fn ($module) => $manageableModuleKeys->contains($module->key))
-            ->values();
-        $lockedOptionalModules = $optionalModules
-            ->reject(fn ($module) => $manageableModuleKeys->contains($module->key)
-                || $paidCatalogModuleIds->contains((int) $module->id))
+
+        $adminGrantedModules = $modules
+            ->filter(static fn ($module): bool => ($moduleAccessSources[$module->key] ?? null) === 'admin_grant')
             ->values();
 
-        $selectedOptionalCount = $availableOptionalModules
-            ->filter(fn ($module) => $selectedModuleIds->contains((int) $module->id))
-            ->count();
+        $legacyIncludedModules = $modules
+            ->filter(static fn ($module): bool => ($moduleAccessSources[$module->key] ?? null) === 'included')
+            ->values();
+
+        $isDemoWorkspace = (bool) data_get($tenant->settings, 'demo.enabled', false);
+        $demoFeatureModules = $isDemoWorkspace
+            ? $tenant->modules
+                ->filter(static fn ($module): bool => ! $module->is_core && (bool) ($module->pivot->enabled ?? false))
+                ->values()
+            : collect();
 
         $businessName = data_get($tenant->profile?->name, app()->getLocale())
             ?? data_get($tenant->profile?->name, 'en')
@@ -49,17 +30,24 @@
             ?? ($subscription?->status?->value === 'trial' ? $subscription?->end_at : null);
 
         $hasActiveFeatureSelection = $featureSelections->contains(
-            static fn ($selection): bool => $selection->status !== \App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus::Cancelled,
+            static fn ($selection): bool => $selection->status !== \\App\\Domain\\Billing\\Enums\\WorkspaceFeatureSelectionStatus::Cancelled,
         );
 
         $featureBillingStatus = match (true) {
             $featureBillingAccount?->status?->value === 'past_due' => __('app.module_ui.feature_billing_past_due'),
+            in_array($featureBillingAccount?->status?->value, ['suspended', 'closed'], true) => __('app.module_ui.feature_billing_suspended'),
             $trialEndsAt?->isFuture() === true => __('app.module_ui.feature_billing_trial', [
                 'date' => $trialEndsAt->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i'),
             ]),
             $hasActiveFeatureSelection => __('app.module_ui.feature_billing_active'),
             default => __('app.module_ui.feature_billing_no_selection'),
         };
+
+        $catalogIsConfigured = $demoFeatureModules->isNotEmpty()
+            || $freeCatalogModules->isNotEmpty()
+            || $paidCatalogModules->isNotEmpty()
+            || $adminGrantedModules->isNotEmpty()
+            || $legacyIncludedModules->isNotEmpty();
     @endphp
 
     <div class="space-y-6" data-bookresa-modules-page>
@@ -98,15 +86,15 @@
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-100">
-                            {{ __('app.module_ui.page_eyebrow') }}
+                            {{ __('app.module_ui.feature_catalog_eyebrow') }}
                         </span>
                         <span class="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-100">
                             {{ __('app.module_ui.core_count', ['count' => $coreModules->count()]) }}
                         </span>
                     </div>
 
-                    <h2 class="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.module_ui.modules') }}</h2>
-                    <p class="mt-2 max-w-2xl text-sm leading-7 text-indigo-100/80 sm:text-base">{{ __('app.module_ui.page_help') }}</p>
+                    <h2 class="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.module_ui.feature_catalog_title') }}</h2>
+                    <p class="mt-2 max-w-2xl text-sm leading-7 text-indigo-100/80 sm:text-base">{{ __('app.module_ui.feature_catalog_help') }}</p>
 
                     <div class="mt-5 flex min-w-0 items-center gap-3 border-t border-white/10 pt-4">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-sm font-bold" aria-hidden="true">
@@ -151,34 +139,27 @@
             </div>
 
             <div class="br-panel flex items-center gap-3 px-4 py-4">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300" aria-hidden="true">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5v17M3.5 12h17"/><circle cx="12" cy="12" r="9"/></svg>
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M12 3.5v17M3.5 12h17"/><circle cx="12" cy="12" r="9"/></svg>
                 </span>
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ __('app.module_ui.available_addons') }}</p>
-                    <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $availableOptionalModules->count() }}</p>
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ __('app.module_ui.free_catalog_title') }}</p>
+                    <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $freeCatalogModules->count() }}</p>
                 </div>
             </div>
 
             <div class="br-panel flex items-center gap-3 px-4 py-4">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" aria-hidden="true">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M6 7l1 14h10l1-14"/></svg>
                 </span>
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ __('app.module_ui.enabled_addons') }}</p>
-                    <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-950 dark:text-white" data-bookresa-modules-count data-selected-template="{{ __('app.module_ui.selected_count', ['count' => '__COUNT__']) }}">{{ __('app.module_ui.selected_count', ['count' => $selectedOptionalCount]) }}</p>
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ __('app.module_ui.paid_catalog_title') }}</p>
+                    <p class="mt-0.5 text-xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $paidCatalogModules->count() }}</p>
                 </div>
             </div>
         </div>
 
-        <form method="POST"
-              action="{{ route('business.modules.update', ['tenant' => $tenant->slug]) }}"
-              class="space-y-6"
-              data-bookresa-modules-form>
-            @csrf
-            @method('PUT')
-
-            <section class="br-panel overflow-hidden">
+        <section class="br-panel overflow-hidden">
                 <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.module_ui.included_section') }}</p>
@@ -213,141 +194,74 @@
                 @endif
             </section>
 
+
+
+        @if ($demoFeatureModules->isNotEmpty())
             <section class="br-panel overflow-hidden">
                 <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.module_ui.customize') }}</p>
-                            <h3 class="mt-1.5 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.add_ons') }}</h3>
-                            <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.add_ons_help') }}</p>
-                        </div>
-                        <span class="inline-flex w-fit shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                            {{ __('app.module_ui.available_addons', ['count' => $availableOptionalModules->count() + $freeCatalogModules->count()]) }}
-                        </span>
-                    </div>
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.demo_catalog_eyebrow') }}</p>
+                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.feature_catalog_title') }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.demo_catalog_help') }}</p>
                 </div>
-
-                @if ($optionalModules->isEmpty())
-                    <div class="px-5 py-10 text-center sm:px-6">
-                        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
-                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path stroke-linecap="round" d="M8 12h8"/></svg>
-                        </span>
-                        <p class="mt-3 font-bold text-slate-950 dark:text-white">{{ __('app.module_ui.no_optional_modules') }}</p>
-                    </div>
-                @else
-                    <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
-                        @foreach ($optionalModules as $module)
-                            @php
-                                $isEntitled = $manageableModuleKeys->contains($module->key);
-                                $savedEnabled = in_array((int) $module->id, $savedEnabledIds, true);
-                            @endphp
-
-                            @if ($isEntitled)
-                                <label class="group relative block min-w-0 cursor-pointer">
-                                    <input type="checkbox"
-                                           name="module_ids[]"
-                                           value="{{ $module->id }}"
-                                           @checked($selectedModuleIds->contains((int) $module->id))
-                                           data-bookresa-module-toggle
-                                           data-saved-checked="{{ $savedEnabled ? '1' : '0' }}"
-                                           class="peer sr-only">
-                                    <span class="relative flex h-full min-h-[9.5rem] flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand-indigo/50 hover:shadow-md peer-checked:border-brand-indigo peer-checked:bg-indigo-50/60 peer-checked:shadow-sm peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand-indigo peer-focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-indigo-500/50 dark:peer-checked:border-indigo-500 dark:peer-checked:bg-indigo-950/30 dark:peer-focus-visible:ring-offset-slate-950">
-                                        <span class="flex items-start justify-between gap-3">
-                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-indigo-50 group-hover:text-brand-indigo dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-indigo-950/60 dark:group-hover:text-indigo-200">
-                                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 12h8M12 8v8"/></svg>
-                                            </span>
-                                        </span>
-
-                                        <span class="mt-4 block min-w-0">
-                                            <span class="block truncate text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</span>
-                                            <span class="mt-1 block line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</span>
-                                        </span>
-
-                                        <span class="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
-                                            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
-                                            {{ match($moduleAccessSources[$module->key] ?? 'included') {
-                                                'free_catalog' => __('app.module_ui.free_active'),
-                                                'admin_grant' => __('app.module_ui.admin_granted'),
-                                                'paid_addon' => __('app.module_ui.paid_addon_active'),
-                                                'trial_addon' => __('app.module_ui.trial_addon_active'),
-                                                default => __('app.module_ui.included_in_plan'),
-                                            } }}
-                                        </span>
-                                    </span>
-                                    <span class="pointer-events-none absolute end-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-brand-indigo text-white opacity-0 shadow-sm transition peer-checked:opacity-100 dark:bg-indigo-600" aria-hidden="true">
-                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6"/></svg>
-                                    </span>
-                                </label>
-                            @else
-                                <article class="flex min-h-[9.5rem] min-w-0 flex-col rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/40">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400" aria-hidden="true">
-                                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                                        </span>
-                                        <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-                                            {{ __('app.module_ui.not_in_plan') }}
-                                        </span>
-                                    </div>
-                                    <div class="mt-4 min-w-0">
-                                        <p class="truncate text-sm font-extrabold text-slate-700 dark:text-slate-200">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</p>
-                                        <p class="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</p>
-                                    </div>
-                                </article>
-                            @endif
-                        @endforeach
-                    </div>
-                @endif
-
-                @if ($lockedOptionalModules->isNotEmpty())
-                    <div class="border-t border-slate-200 bg-slate-50/70 px-5 py-5 dark:border-slate-800 dark:bg-slate-900/40 sm:px-6">
-                        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div class="flex min-w-0 items-start gap-3">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-slate-500 shadow-sm dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
-                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 10V7a6 6 0 0 1 12 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="font-bold text-slate-900 dark:text-white">{{ __('app.module_ui.locked_title') }}</p>
-                                    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-                                        {{ $hasSubscription ? __('app.module_ui.locked_help') : __('app.module_ui.unlock_message') }}
-                                    </p>
-                                </div>
-                            </div>
-                            <a href="{{ route('billing.subscription', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 dark:bg-brand-indigo sm:w-auto">
-                                {{ __('app.module_ui.view_plans') }}
-                                <svg class="ms-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
-                            </a>
-                        </div>
-                    </div>
-                @endif
-
-                @if ($availableOptionalModules->isNotEmpty())
-                    <div class="border-t border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-6">
-                        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div class="min-w-0">
-                                <p class="text-sm font-bold text-slate-900 dark:text-white" data-bookresa-modules-status
-                                   data-clean-text="{{ __('app.module_ui.no_changes') }}"
-                                   data-dirty-text="{{ __('app.module_ui.unsaved_changes') }}"
-                                   aria-live="polite">{{ __('app.module_ui.no_changes') }}</p>
-                                <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.save_help') }}</p>
-                            </div>
-                            <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
-                                <button type="button"
-                                        data-bookresa-modules-reset
-                                        class="hidden min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:w-auto">
-                                    {{ __('app.module_ui.reset_changes') }}
-                                </button>
-                                <button type="submit"
-                                        data-bookresa-modules-save
-                                        data-saving-text="{{ __('app.module_ui.saving') }}"
-                                        class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-indigo-600 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-sm dark:focus-visible:ring-offset-slate-950 sm:w-auto">
-                                    {{ __('app.module_ui.save') }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                @endif
+                <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+                    @foreach ($demoFeatureModules as $module)
+                        <article class="rounded-2xl border border-indigo-200/80 bg-white p-4 dark:border-indigo-900/60 dark:bg-slate-950">
+                            <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
+                            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.demo_catalog_help')) }}</p>
+                            <span class="mt-3 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ __('app.module_ui.demo_feature_available') }}</span>
+                        </article>
+                    @endforeach
+                </div>
             </section>
-        </form>
+        @endif
+
+        @if ($adminGrantedModules->isNotEmpty())
+            <section class="br-panel overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{{ __('app.module_ui.admin_granted_eyebrow') }}</p>
+                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.admin_granted_features') }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.admin_granted_features_help') }}</p>
+                </div>
+                <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+                    @foreach ($adminGrantedModules as $module)
+                        <article class="rounded-2xl border border-emerald-200/80 bg-white p-4 dark:border-emerald-900/60 dark:bg-slate-950">
+                            <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
+                            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.admin_granted_features_help')) }}</p>
+                            <span class="mt-3 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ __('app.module_ui.admin_granted') }}</span>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        @if ($legacyIncludedModules->isNotEmpty())
+            <section class="br-panel overflow-hidden">
+                <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.module_ui.retained_access_eyebrow') }}</p>
+                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">
+                        {{ $subscription?->status?->value === 'trial' ? __('app.module_ui.trial_feature_access_title') : __('app.module_ui.retained_feature_access_title') }}
+                    </h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                        {{ $subscription?->status?->value === 'trial' ? __('app.module_ui.trial_feature_access_help') : __('app.module_ui.retained_feature_access_help') }}
+                    </p>
+                </div>
+                <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
+                    @foreach ($legacyIncludedModules as $module)
+                        <article class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                            <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
+                            <span class="mt-3 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ __('app.module_ui.retained_feature_access_badge') }}</span>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        @if (! $catalogIsConfigured && $demoFeatureModules->isEmpty())
+            <section class="br-panel px-5 py-10 text-center sm:px-8">
+                <h3 class="text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.feature_catalog_empty_title') }}</h3>
+                <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_catalog_empty_help') }}</p>
+            </section>
+        @endif
 
         @if ($freeCatalogModules->isNotEmpty())
             <section class="br-panel overflow-hidden">
@@ -367,22 +281,29 @@
                 <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
                     @foreach ($freeCatalogModules as $module)
                         <article class="flex min-w-0 flex-col rounded-2xl border border-emerald-200/80 bg-white p-4 dark:border-emerald-900/60 dark:bg-slate-950">
+                            @php $freeFeatureIsActive = ($moduleAccessSources[$module->key] ?? null) === 'free_catalog'; @endphp
                             <div class="flex items-start justify-between gap-3">
                                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" aria-hidden="true">
                                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 12h8M12 8v8"/></svg>
                                 </span>
-                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{{ __('app.module_ui.free_catalog_badge') }}</span>
+                                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{{ $freeFeatureIsActive ? __('app.module_ui.free_active') : __('app.module_ui.free_catalog_badge') }}</span>
                             </div>
                             <div class="mt-4 min-w-0 flex-1">
                                 <h4 class="truncate text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
                                 <p class="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</p>
                             </div>
-                            <form method="POST" action="{{ route('business.modules.free.activate', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4">
-                                @csrf
-                                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500">
-                                    {{ __('app.module_ui.activate_free') }}
-                                </button>
-                            </form>
+                            @if (! $freeFeatureIsActive && auth()->user()?->can('subscription.manage'))
+                                <form method="POST" action="{{ route('business.modules.free.activate', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4">
+                                    @csrf
+                                    <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-600 dark:hover:bg-emerald-500">
+                                        {{ __('app.module_ui.activate_free') }}
+                                    </button>
+                                </form>
+                            @elseif ($freeFeatureIsActive)
+                                <p class="mt-4 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{{ __('app.module_ui.free_active') }}</p>
+                            @else
+                                <p class="mt-4 text-xs text-slate-500">{{ __('app.module_ui.billing_permission_required') }}</p>
+                            @endif
                         </article>
                     @endforeach
                 </div>

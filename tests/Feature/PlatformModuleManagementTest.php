@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\Plan;
@@ -337,7 +338,7 @@ test('a free administrative grant stops future renewal but preserves an already 
         ->and($selection->fresh()->current_period_end->equalTo($invoice->period_end))->toBeTrue()
         ->and($account->fresh()->next_invoice_at)->toBeNull()
         ->and($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
-        ->and($invoice->fresh()->lines)->toHaveCount(1)
+        ->and(WorkspaceFeatureInvoiceLine::withoutGlobalScopes()->where('invoice_id', $invoice->getKey())->count())->toBe(1)
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory->fresh()))->toBeTrue();
 });
 

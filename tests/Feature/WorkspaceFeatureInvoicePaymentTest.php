@@ -138,7 +138,9 @@ function workspaceInvoicePaymentRecord(
     WorkspaceFeatureInvoice $invoice,
     PaymentStatus $status = PaymentStatus::Processing,
 ): Payment {
-    return Payment::query()->create([
+    $tenant = Tenant::query()->findOrFail((int) $invoice->tenant_id);
+
+    return app(CurrentTenant::class)->run($tenant, fn () => Payment::query()->create([
         'tenant_id' => $invoice->tenant_id,
         'payable_type' => $invoice->getMorphClass(),
         'payable_id' => $invoice->getKey(),
@@ -153,7 +155,7 @@ function workspaceInvoicePaymentRecord(
             'centralized_payment' => true,
         ],
         'paid_at' => $status === PaymentStatus::Paid ? CarbonImmutable::now('UTC') : null,
-    ]);
+    ]));
 }
 
 test('invoice checkout starts one centralized provider payment and reuses an active session', function (): void {
@@ -195,10 +197,10 @@ test('only verified paid invoice payment activates features and repeated settlem
         ->count())->toBe(0);
 
     $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
-    $payment->forceFill([
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
         'status' => PaymentStatus::Paid,
         'paid_at' => $paidAt,
-    ])->save();
+    ])->save());
 
     $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
     $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
@@ -258,10 +260,10 @@ test('a complimentary admin grant preserves an issued invoice but prevents the n
 
     $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
     $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
-    $payment->forceFill([
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
         'status' => PaymentStatus::Paid,
         'paid_at' => $paidAt,
-    ])->save();
+    ])->save());
 
     app(CurrentTenant::class)->run(
         $tenant,
@@ -285,10 +287,10 @@ test('full invoice refund revokes only its feature entitlements and cancels rene
 
     $currentTenant->run($tenant, fn () => $sync->handle($payment, PaymentStatus::Paid));
 
-    $payment->forceFill([
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
         'status' => PaymentStatus::Refunded,
         'refunded_amount_minor' => $invoice->total_minor,
-    ])->save();
+    ])->save());
 
     $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Refunded));
 
@@ -311,7 +313,7 @@ test('a fully refunded attempt before invoice settlement leaves the invoice paya
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Reversed Attempt');
     [, , $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
     $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Refunded));
-    $payment->forceFill(['refunded_amount_minor' => $invoice->total_minor])->save();
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill(['refunded_amount_minor' => $invoice->total_minor])->save());
 
     app(CurrentTenant::class)->run(
         $tenant,
@@ -327,7 +329,7 @@ test('a fully refunded attempt before invoice settlement leaves the invoice paya
 test('scheduled invoice reconciliation marks an unpaid overdue invoice and its selections past due', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue');
     [$account, $selection, $invoice] = workspaceInvoicePaymentFixture($tenant);
-    $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save();
+    app(CurrentTenant::class)->run($tenant, fn () => $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save());
 
     $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle(
         CarbonImmutable::now('UTC'),
@@ -344,7 +346,7 @@ test('scheduled invoice reconciliation marks an unpaid overdue invoice and its s
 test('failed payment marks an overdue invoice and its selections past due without creating entitlements', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Past Due');
     [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
-    $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save();
+    app(CurrentTenant::class)->run($tenant, fn () => $invoice->forceFill(['due_at' => CarbonImmutable::now('UTC')->subMinute()])->save());
     $payment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Failed));
 
     app(CurrentTenant::class)->run(

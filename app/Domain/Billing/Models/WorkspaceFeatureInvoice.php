@@ -98,7 +98,7 @@ class WorkspaceFeatureInvoice extends Model
     /** @return HasMany<WorkspaceFeatureInvoiceLine, $this> */
     public function lines(): HasMany
     {
-        return $this->hasMany(WorkspaceFeatureInvoiceLine::class, 'invoice_id');
+        return $this->hasMany(WorkspaceFeatureInvoiceLine::class, 'invoice_id')->orderBy('id');
     }
 
     /** @return MorphMany<Payment, $this> */

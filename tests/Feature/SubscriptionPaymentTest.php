@@ -215,7 +215,7 @@ test('authorized owner can review legacy billing history but checkout redirects 
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee(__('app.module_ui.legacy_history_notice'))
         ->assertSee('Starter')
         ->assertSee($featuresUrl);
 
@@ -695,7 +695,7 @@ test('subscription checkout can retry when provider session creation fails', fun
         ->and(Payment::query()->count())->toBe(1);
 });
 
-test('paid subscription renewal starts a fresh hosted checkout', function (): void {
+test('paid legacy subscription renewal redirects without creating a new payment', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-paid-renewal', 'renewal-owner@example.com');
     $user = subscriptionPaymentUser($tenant, 'renewal-owner@example.com');
     $subscription = app(CreateSubscription::class)->handle(
@@ -709,6 +709,7 @@ test('paid subscription renewal starts a fresh hosted checkout', function (): vo
 
     $gateway = new FakeSubscriptionGateway;
     $this->app->instance(PaymentGateway::class, $gateway);
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
@@ -716,27 +717,20 @@ test('paid subscription renewal starts a fresh hosted checkout', function (): vo
             'tenant' => $tenant->slug,
             'subscription' => $subscription,
         ]))
-        ->assertRedirect('https://payments.example.test/session/001');
+        ->assertRedirect($featuresUrl)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    app(CurrentTenant::class)->set($tenant);
-
-    $renewed = $subscription->fresh();
-    $payment = Payment::query()->where('payable_id', $subscription->id)->firstOrFail();
-
-    expect($renewed->status)->toBe(SubscriptionStatus::Active)
-        ->and($renewed->payment_status)->toBe(PaymentStatus::Pending)
-        ->and($renewed->isUsable())->toBeFalse()
-        ->and($payment->status)->toBe(PaymentStatus::Processing)
-        ->and($payment->checkout_url)->toBe('https://payments.example.test/session/001')
-        ->and($gateway->createCalls)->toBe(1);
+    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Expired)
+        ->and(Payment::withoutGlobalScopes()->where('payable_type', $subscription->getMorphClass())->where('payable_id', $subscription->getKey())->exists())->toBeFalse()
+        ->and($gateway->createCalls)->toBe(0);
 });
 
-test('zero-priced subscription renewal does not start a payment checkout', function (): void {
+test('zero-priced legacy subscription renewal redirects without changing historical status', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-free-renewal', 'free-renewal-owner@example.com');
     $user = subscriptionPaymentUser($tenant, 'free-renewal-owner@example.com');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(['price_minor' => 0, 'trial_days' => 0]),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::parse('2026-10-01', 'UTC'),
     );
     $subscription->forceFill([
         'status' => SubscriptionStatus::Expired,
@@ -746,6 +740,7 @@ test('zero-priced subscription renewal does not start a payment checkout', funct
 
     $gateway = new FakeSubscriptionGateway;
     $this->app->instance(PaymentGateway::class, $gateway);
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
@@ -753,14 +748,12 @@ test('zero-priced subscription renewal does not start a payment checkout', funct
             'tenant' => $tenant->slug,
             'subscription' => $subscription,
         ]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]))
-        ->assertSessionHas('status', __('app.billing_ui.free_plan_renewed'));
+        ->assertRedirect($featuresUrl)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    app(CurrentTenant::class)->set($tenant);
-
-    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Active)
-        ->and($subscription->fresh()->payment_status)->toBe(PaymentStatus::Paid)
-        ->and($subscription->fresh()->isUsable())->toBeTrue()
-        ->and(Payment::query()->where('payable_id', $subscription->id)->count())->toBe(0)
+    expect($subscription->fresh()->status)->toBe(SubscriptionStatus::Expired)
+        ->and($subscription->fresh()->payment_status)->toBe(PaymentStatus::Pending)
+        ->and(Payment::withoutGlobalScopes()->where('payable_type', $subscription->getMorphClass())->where('payable_id', $subscription->getKey())->exists())->toBeFalse()
         ->and($gateway->createCalls)->toBe(0);
 });
+

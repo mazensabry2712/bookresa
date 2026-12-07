@@ -96,111 +96,91 @@ function premiumBusinessModuleSubscription(Tenant $tenant, array $modules): Subs
     return $subscription;
 }
 
-test('workspace modules page shows core modules and every optional module when no plan is active', function (): void {
+test('workspace modules page explains the individual feature catalog when no optional feature is configured', function (): void {
     [$owner, $tenant] = premiumBusinessModuleWorkspace();
-
     $url = route('business.modules.index', ['tenant' => $tenant->slug]);
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get($url)
         ->assertOk()
-        ->assertSeeText(__('app.module_ui.modules'))
+        ->assertSeeText(__('app.module_ui.feature_billing_nav'))
         ->assertSeeText(__('app.module_ui.core'))
-        ->assertSeeText(__('app.module_ui.add_ons'))
-        ->assertSeeText(__('app.module_ui.no_subscription'))
-        ->assertSeeText('Payments')
-        ->assertSeeText('Invoices')
-        ->assertSeeText('Inventory')
-        ->assertSeeText('Branches')
-        ->assertSeeText(__('app.module_ui.not_in_plan'))
+        ->assertSeeText(__('app.module_ui.feature_catalog_title'))
+        ->assertSeeText(__('app.module_ui.feature_catalog_empty_title'))
         ->assertSee('data-bookresa-modules-page', false)
-        ->assertSee('sm:grid-cols-2', false)
-        ->assertSee('xl:grid-cols-3', false);
+        ->assertDontSee(__('app.module_ui.no_subscription'))
+        ->assertDontSee(__('app.module_ui.not_in_plan'))
+        ->assertDontSee('data-bookresa-modules-form', false);
 });
 
-test('workspace page keeps locked add-ons visible beside included add-ons and saves the selected modules', function (): void {
-    [$owner, $tenant] = premiumBusinessModuleWorkspace('Mixed Modules Workspace');
-
+test('legacy bulk module updates redirect without changing saved access records', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Retained Module Access Workspace');
     $payments = Module::query()->where('key', 'payments')->firstOrFail();
-    $invoices = Module::query()->where('key', 'invoices')->firstOrFail();
-    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
-
     premiumBusinessModuleSubscription($tenant, [$payments]);
 
     $url = route('business.modules.index', ['tenant' => $tenant->slug]);
+    $before = TenantModule::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('module_id', $payments->id)
+        ->value('enabled');
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get($url)
         ->assertOk()
+        ->assertSeeText(__('app.module_ui.feature_billing_nav'))
+        ->assertSeeText(__('app.module_ui.retained_feature_access_title'))
         ->assertSeeText('Payments')
-        ->assertSeeText('Invoices')
-        ->assertSeeText('Inventory')
-        ->assertSeeText(__('app.module_ui.included_in_plan'))
-        ->assertSeeText(__('app.module_ui.not_in_plan'))
-        ->assertSee('data-bookresa-modules-form', false)
-        ->assertSee('data-bookresa-modules-reset', false);
-
-    $updateUrl = route('business.modules.update', ['tenant' => $tenant->slug]);
+        ->assertDontSee('data-bookresa-modules-form', false)
+        ->assertDontSee(__('app.module_ui.not_in_plan'));
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->from($url)
-        ->put($updateUrl, [
+        ->put(route('business.modules.update', ['tenant' => $tenant->slug]), [
             'module_ids' => [$payments->id],
         ])
         ->assertRedirect($url)
-        ->assertSessionHas('status', __('app.module_ui.updated'));
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    $paymentRow = TenantModule::withoutGlobalScopes()
+    expect(TenantModule::withoutGlobalScopes()
         ->where('tenant_id', $tenant->id)
         ->where('module_id', $payments->id)
-        ->firstOrFail();
-
-    $invoiceRow = TenantModule::withoutGlobalScopes()
-        ->where('tenant_id', $tenant->id)
-        ->where('module_id', $invoices->id)
-        ->firstOrFail();
-
-    $inventoryRow = TenantModule::withoutGlobalScopes()
-        ->where('tenant_id', $tenant->id)
-        ->where('module_id', $inventory->id)
-        ->firstOrFail();
-
-    expect((bool) $paymentRow->enabled)->toBeTrue()
-        ->and((bool) $invoiceRow->enabled)->toBeFalse()
-        ->and((bool) $inventoryRow->enabled)->toBeFalse();
+        ->value('enabled'))->toBe($before);
 });
 
-test('workspace modules update rejects add-ons outside the active plan without changing saved settings', function (): void {
-    [$owner, $tenant] = premiumBusinessModuleWorkspace('Restricted Modules Workspace');
-
+test('legacy optional module writes cannot mutate workspace access', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Legacy Module Write Guard');
     $payments = Module::query()->where('key', 'payments')->firstOrFail();
     $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
-
     premiumBusinessModuleSubscription($tenant, [$payments]);
 
-    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
-    $updateUrl = route('business.modules.update', ['tenant' => $tenant->slug]);
+    $before = TenantModule::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->orderBy('module_id')
+        ->get(['module_id', 'enabled'])
+        ->map(static fn ($row): array => [(int) $row->module_id, (bool) $row->enabled])
+        ->all();
 
+    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->from($url)
-        ->followingRedirects()
-        ->put($updateUrl, [
+        ->put(route('business.modules.update', ['tenant' => $tenant->slug]), [
             'module_ids' => [$payments->id, $inventory->id],
         ])
-        ->assertOk()
-        ->assertSeeText(__('app.module_ui.validation_title'))
-        ->assertSeeText(__('app.module_ui.unavailable_selection'));
+        ->assertRedirect($url)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    expect(
-        TenantModule::withoutGlobalScopes()
-            ->where('tenant_id', $tenant->id)
-            ->where('module_id', $payments->id)
-            ->exists()
-    )->toBeFalse();
+    $after = TenantModule::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->orderBy('module_id')
+        ->get(['module_id', 'enabled'])
+        ->map(static fn ($row): array => [(int) $row->module_id, (bool) $row->enabled])
+        ->all();
+
+    expect($after)->toBe($before);
 });
 
 test('workspace module update always keeps core modules enabled when optional selections are empty', function (): void {
@@ -233,13 +213,9 @@ test('workspace module update always keeps core modules enabled when optional se
     )->toBe($coreModuleIds->count());
 });
 
-test('workspace can activate an eligible free catalog module and manage it beside plan modules', function (): void {
+test('workspace can activate an eligible free catalog feature and it becomes immediately available', function (): void {
     [$owner, $tenant] = premiumBusinessModuleWorkspace('Free Catalog Workspace');
-
-    $payments = Module::query()->where('key', 'payments')->firstOrFail();
     $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
-
-    premiumBusinessModuleSubscription($tenant, [$payments]);
 
     $inventory->forceFill([
         'pricing_mode' => ModulePricingMode::Free,
@@ -273,34 +249,21 @@ test('workspace can activate an eligible free catalog module and manage it besid
         ->where('source', ModuleEntitlementSource::FreeCatalog->value)
         ->firstOrFail();
 
-    expect($entitlement->status->value)->toBe('active');
+    expect($entitlement->status->value)->toBe('active')
+        ->and(TenantModule::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('module_id', $inventory->id)
+            ->value('enabled'))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory))->toBeTrue();
 
     $this->actingAs($owner)
         ->withSession(['tenant_id' => $tenant->id])
         ->get($url)
         ->assertOk()
         ->assertSeeText(__('app.module_ui.free_active'))
-        ->assertSeeText(__('app.module_ui.included_in_plan'));
-
-    $this->actingAs($owner)
-        ->withSession(['tenant_id' => $tenant->id])
-        ->from($url)
-        ->put(route('business.modules.update', ['tenant' => $tenant->slug]), [
-            'module_ids' => [$payments->id, $inventory->id],
-        ])
-        ->assertRedirect($url)
-        ->assertSessionHasNoErrors();
-
-    $enabledRows = TenantModule::withoutGlobalScopes()
-        ->where('tenant_id', $tenant->id)
-        ->whereIn('module_id', [$payments->id, $inventory->id])
-        ->where('enabled', true)
-        ->count();
-
-    expect($enabledRows)->toBe(2)
-        ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory))->toBeTrue();
+        ->assertSeeText(__('app.module_ui.free_catalog_title'))
+        ->assertDontSee('data-bookresa-modules-form', false);
 });
-
 
 test('workspace owner selects a paid feature for consolidated invoicing instead of creating a one-off purchase', function (): void {
     [$owner, $tenant] = premiumBusinessModuleWorkspace('Feature Catalog Selection Workspace');
