@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (`Format module purchase checkout retry test`; catalog, Workspace Free/Paid catalog, Super Admin grants, expiry command and verified Kashier paid add-ons are included)
+**Reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (catalog, Workspace Free/Paid catalog, Super Admin grants, expiry command and verified Kashier paid add-ons). **Production deployment:** `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant of the reviewed source)
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -129,16 +129,16 @@ This checklist tracks code in the repository. It does not claim that code is dep
 
 ## QA and repository CI
 
-Latest successful full CI: [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901`.
+Latest successful full CI: [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`.
 
-- [x] Pest suite: **450 passed / 1 skipped / 2,204 assertions**
+- [x] Pest suite: **674 passed / 1 skipped / 3,826 assertions**
 - [x] PHPStan static analysis
 - [x] PHP syntax scan
 - [x] Changed-file Pint check
 - [x] npm audit with high-severity threshold
 - [x] Vite production build
 - [x] Tenant isolation and role/permission tests included in the suite
-- [ ] CI verification for the later marketing redesign commits and current documentation-maintenance head
+- [ ] Verify a CI run for the latest documentation-only production-status correction (the application code is unchanged)
 - [ ] Full-repository Pint cleanliness (CI checks changed PHP files, not every legacy file)
 - [ ] Browser/device QA across desktop and mobile, including the new marketing pages
 - [ ] Full Arabic/English content review
@@ -151,17 +151,29 @@ The successful CI run above predates the marketing-page redesign on `main`; it m
 
 ## Production-only gates
 
-- [ ] Confirm production deployed SHA and environment/runtime versions
-- [ ] Review and apply pending migrations only after backup and explicit release approval
-- [ ] Verify database and uploaded-file backup/restore drill
-- [ ] Verify production HTTPS, cookies and security headers
-- [ ] Verify queue worker supervision and scheduler execution
+- [x] Confirm production deployed SHA and runtime: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`, Laravel `13.32.0`, PHP `8.4.28`, `APP_ENV=production`, `APP_DEBUG=false`, maintenance mode off
+- [x] Create a fresh pre-migration database dump outside the web root and verify its SHA-256 and gzip integrity
+- [x] Review and apply `2026_12_07_000001_create_module_purchases_table`; production records it as Ran in batch 13 and the 18-column table was verified
+- [ ] Verify a database restore drill to a separate database and uploaded-file backup/restore
+- [ ] Verify production HTTPS, cookies and security headers with an explicit HTTP/browser check
+- [ ] Verify queue worker supervision
+- [ ] Verify scheduler execution: Laravel lists `modules:expire-entitlements`, but no entry was found in the account's user crontab; hPanel Cron Jobs have not yet been inspected, so automatic execution is unconfirmed
 - [ ] Verify Redis/cache/locks if selected for the host
 - [ ] Verify OPcache configuration and restart behavior
 - [ ] Verify mail delivery and failed-job monitoring
-- [ ] Verify Kashier sandbox E2E and webhook endpoint before any live payment
+- [ ] Complete real Kashier sandbox E2E and webhook checks before enabling live paid add-on sales
 - [ ] Verify cash and commission reconciliation in a production-like/staging database
 - [ ] Verify rollback procedure and incident logs
+
+### Verified modular deployment evidence — 2026-12-07
+
+- Production Git checkout is detached at `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`; this is also `origin/main`. The checkout is clean. The underlying reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the deployed head adds documentation-only changes.
+- `2026_12_06_212442_create_modular_entitlement_tables` is Ran in batch 12; `2026_12_07_000001_create_module_purchases_table` is Ran in batch 13.
+- Backup: `~/backups/bookresa-pre-module-purchases-20261207T012354Z.sql.gz` (82 KB); 74 table definitions, 40 INSERT statements, completion marker present, `gzip -t` passed and SHA-256 verification passed. A restore drill has not been evidenced.
+- The `module_purchases` table exists and its 18 columns were read successfully.
+- `route:list --path=modules` returned 12 routes. The paid purchase route showed `auth`, `verified`, `tenant`, `demo.readonly`, `permission:subscription.manage` and `throttle:5,1`. Global admin module routes showed `platform` middleware.
+- `schedule:list` includes hourly `modules:expire-entitlements`. A manual `schedule:run` returned `No scheduled commands are ready to run`; that confirms the command can be invoked, not that Hostinger runs it every minute. User crontab had no matching entry. hPanel Cron Jobs remain unchecked.
+- No real Kashier sandbox purchase/refund has been performed or verified on production. Keep paid sales disabled until the sandbox matrix, actual catalog/pricing policy and commercial approval are complete.
 
 ## Workflow
 
