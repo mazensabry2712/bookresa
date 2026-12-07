@@ -29,20 +29,20 @@ final class PlatformEntitlementController
             ModuleEntitlementSource::cases(),
         );
 
-        if (! in_array($source, $validSources, true)) {
+        if (!in_array($source, $validSources, true)) {
             $source = '';
         }
 
         $status = trim((string) $request->query('status', ''));
 
-        if (! in_array($status, self::STATES, true)) {
+        if (!in_array($status, self::STATES, true)) {
             $status = '';
         }
 
         $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
         $moduleId = trim((string) $request->query('module', ''));
 
-        if ($moduleId !== '' && (! ctype_digit($moduleId) || ! Module::query()->whereKey((int) $moduleId)->exists())) {
+        if ($moduleId !== '' && (!ctype_digit($moduleId) || !Module::query()->whereKey((int) $moduleId)->exists())) {
             $moduleId = '';
         }
 
