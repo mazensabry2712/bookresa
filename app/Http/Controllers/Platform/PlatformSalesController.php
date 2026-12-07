@@ -1281,6 +1281,7 @@ final class PlatformSalesController
 
             abort_unless($totalMinor > 0, 422);
 
+            $now = now();
             $payout = SalesCommissionPayout::query()->create([
                 'representative_id' => $representativeId,
                 'currency' => $currency,
