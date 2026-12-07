@@ -194,7 +194,7 @@ test('only verified paid invoice payment activates features and repeated settlem
         ->where('module_id', $module->getKey())
         ->count())->toBe(0);
 
-    $paidAt = CarbonImmutable::now('UTC');
+    $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
     $payment->forceFill([
         'status' => PaymentStatus::Paid,
         'paid_at' => $paidAt,
