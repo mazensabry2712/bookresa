@@ -226,7 +226,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 - Source commit: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`.
 - GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
+- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3cc`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
 - Production migration `2026_12_06_212442_create_modular_entitlement_tables` remains Ran, batch 12. New migration `2026_12_07_000001_create_module_purchases_table` is pending and has not been run in production.
 
 See DOC/23 for detailed design, current registry and complete business-type module proposal.
