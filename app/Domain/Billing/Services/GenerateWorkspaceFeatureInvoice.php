@@ -115,12 +115,12 @@ final class GenerateWorkspaceFeatureInvoice
             ->get();
 
         if ($selections->isEmpty()) {
-            if ($account->status === WorkspaceFeatureBillingAccountStatus::Trialing) {
-                $account->forceFill([
-                    'status' => WorkspaceFeatureBillingAccountStatus::Active,
-                    'next_invoice_at' => null,
-                ])->save();
-            }
+            $account->forceFill([
+                'status' => $account->status === WorkspaceFeatureBillingAccountStatus::Trialing
+                    ? WorkspaceFeatureBillingAccountStatus::Active
+                    : $account->status,
+                'next_invoice_at' => null,
+            ])->save();
 
             return null;
         }
