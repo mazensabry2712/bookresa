@@ -88,8 +88,10 @@ final class StopWorkspaceFeatureRenewalForAdminGrant
                         ->with('invoice')
                         ->first();
 
-                    $periodEnd = $openInvoiceLine?->period_end
-                        ?? $selection->current_period_end;
+                    $openInvoicePeriodEnd = data_get($openInvoiceLine, 'period_end');
+                    $periodEnd = $openInvoicePeriodEnd instanceof CarbonImmutable
+                        ? $openInvoicePeriodEnd
+                        : $selection->current_period_end;
 
                     if ($periodEnd === null) {
                         $entitlementEnd = TenantModuleEntitlement::withoutGlobalScopes()
