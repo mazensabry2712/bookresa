@@ -87,6 +87,13 @@ final class MarkOverdueWorkspaceFeatureInvoices
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if (
+                $account->status === WorkspaceFeatureBillingAccountStatus::PastDue
+                && filled(data_get($invoice->metadata, 'past_due_marked_at'))
+            ) {
+                return 0;
+            }
+
             if (in_array($account->status, [
                 WorkspaceFeatureBillingAccountStatus::Suspended,
                 WorkspaceFeatureBillingAccountStatus::Closed,
