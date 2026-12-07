@@ -11,7 +11,6 @@ use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModuleEntitlement;
-use App\Domain\Module\Models\TenantModule;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -89,8 +88,8 @@ final class StopWorkspaceFeatureRenewalForAdminGrant
                         ->with('invoice')
                         ->first();
 
-                    $periodEnd = $selection->current_period_end
-                        ?? $openInvoiceLine?->period_end;
+                    $periodEnd = $openInvoiceLine?->period_end
+                        ?? $selection->current_period_end;
 
                     if ($periodEnd === null) {
                         $entitlementEnd = TenantModuleEntitlement::withoutGlobalScopes()
