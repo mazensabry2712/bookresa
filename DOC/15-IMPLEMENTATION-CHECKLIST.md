@@ -208,6 +208,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Server-side purchase validation resolves the price from the database, checks business-type eligibility and rejects permanent-entitlement overlap.
 - [x] Existing `PaymentService` and centralized Kashier adapter are reused; checkout creation runs after the purchase transaction commits and retry reuses the same local Payment/idempotency key.
 - [x] Signed Kashier webhook reconciliation and signed browser return both verify provider-side merchant/order/amount/currency before paid fulfillment; browser query parameters alone never activate access.
+- [x] Feature tests exercise both the signed webhook and signed return paths, including server-side session verification and the workspace redirect.
 - [x] Paid fulfillment creates one `paid_addon` entitlement from the immutable purchase snapshot, enables the workspace module and supports one-time term extension.
 - [x] Duplicate paid events do not duplicate entitlements or extend a term twice; failed checkout initialization retains purchase/payment rows for same-payment retry.
 - [x] Platform payment verification and full-refund handling synchronize purchases; a full refund revokes only the entitlement tied to that purchase.
@@ -223,7 +224,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 
 ### Verified source CI and production evidence
 - Source commit: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`.
-- GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945): **673 passed, 1 skipped, 3,818 assertions**.
+- GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
 - Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
 - Production migration `2026_12_06_212442_create_modular_entitlement_tables` remains Ran, batch 12. New migration `2026_12_07_000001_create_module_purchases_table` is pending and has not been run in production.
