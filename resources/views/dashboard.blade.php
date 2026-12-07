@@ -729,7 +729,7 @@
                         <div class="grid grid-cols-2 gap-3 px-5 pb-5">
                             <div class="rounded-xl br-surface-soft p-3">
                                 <p class="text-xs font-semibold text-slate-500">{{ __('app.module_ui.feature_billing_selected_count') }}</p>
-                                <p class="mt-1 text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($featureSelectionCount) }}</p>
+                                <p data-feature-selection-count="{{ $featureSelectionCount }}" class="mt-1 text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($featureSelectionCount) }}</p>
                             </div>
                             <div class="rounded-xl br-surface-soft p-3">
                                 <p class="text-xs font-semibold text-slate-500">{{ __('app.module_ui.feature_billing_next_invoice_label') }}</p>
