@@ -4,6 +4,7 @@ use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Http\Controllers\Auth\EmailVerificationOtpController;
 use App\Http\Controllers\Billing\SubscriptionBillingController;
+use App\Http\Controllers\Billing\WorkspaceFeatureInvoiceController;
 use App\Http\Controllers\Booking\BookingCashMovementController;
 use App\Http\Controllers\Booking\BookingManagementController;
 use App\Http\Controllers\Business\BusinessModuleController;
@@ -165,6 +166,11 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
         Route::post('/modules/{module}/purchase', [ModulePurchaseController::class, 'store'])
             ->middleware(['permission:subscription.manage', 'throttle:5,1'])
             ->name('business.modules.purchases.store');
+
+        Route::post('/billing/feature-invoices/{invoice}/checkout', [WorkspaceFeatureInvoiceController::class, 'checkout'])
+            ->whereNumber('invoice')
+            ->middleware(['permission:subscription.manage', 'throttle:5,1'])
+            ->name('billing.features.invoices.checkout');
 
         Route::get('/whatsapp', [WhatsAppIntegrationController::class, 'index'])
             ->middleware('permission:settings.manage')
