@@ -70,7 +70,7 @@ test('selecting a paid feature during trial creates temporary access and capture
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
     $price = workspaceFeatureSelectionTestPrice($module, 25000);
-    $trialEndsAt = CarbonImmutable::now('UTC')->addDays(10);
+    $trialEndsAt = CarbonImmutable::now('UTC')->addDays(10)->startOfSecond();
 
     $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
         'tenant_id' => $tenant->getKey(),
