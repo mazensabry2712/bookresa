@@ -18,6 +18,8 @@ class SalesRepresentative extends Model
         'phone',
         'referral_code',
         'level',
+        'acquisition_rate_basis_points_override',
+        'renewal_rate_basis_points_override',
         'status',
         'manager_id',
         'created_by',
@@ -29,6 +31,8 @@ class SalesRepresentative extends Model
     {
         return [
             'metadata' => 'array',
+            'acquisition_rate_basis_points_override' => 'integer',
+            'renewal_rate_basis_points_override' => 'integer',
         ];
     }
 

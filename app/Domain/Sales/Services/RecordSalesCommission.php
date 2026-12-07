@@ -4,42 +4,32 @@ namespace App\Domain\Sales\Services;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommission;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
+use App\Domain\Sales\Models\SalesRepresentative;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class RecordSalesCommission
 {
-    public function __construct(
-        private readonly AuditLogger $audit,
-    ) {
+    public function __construct(private readonly AuditLogger $audit)
+    {
     }
 
     public function sync(Payment $payment): void
     {
-        if ($payment->payable_type !== (new Subscription)->getMorphClass()) {
-            return;
-        }
-
         DB::transaction(function () use ($payment): void {
-            $lockedPayment = Payment::withoutGlobalScopes()
-                ->whereKey($payment->getKey())
-                ->lockForUpdate()
-                ->first();
-
+            $lockedPayment = Payment::withoutGlobalScopes()->whereKey($payment->getKey())->lockForUpdate()->first();
             if ($lockedPayment === null) {
                 return;
             }
 
-            $lockedTenant = DB::table('tenants')
-                ->where('id', $lockedPayment->tenant_id)
-                ->lockForUpdate()
-                ->first();
-
+            $lockedTenant = DB::table('tenants')->where('id', $lockedPayment->tenant_id)->lockForUpdate()->first();
             if ($lockedTenant === null) {
                 return;
             }
@@ -60,149 +50,185 @@ final class RecordSalesCommission
                 return;
             }
 
-            $netCollectedMinor = max(
-                (int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor,
-                0,
-            );
-
-            if (
-                $lockedPayment->status === PaymentStatus::Refunded
-                || $netCollectedMinor === 0
-            ) {
+            $netCollectedMinor = max((int) $lockedPayment->amount_minor - (int) $lockedPayment->refunded_amount_minor, 0);
+            if ($lockedPayment->status === PaymentStatus::Refunded || $netCollectedMinor === 0) {
                 $this->reconcileUncommissionedRefund($lockedPayment);
-
                 return;
             }
 
-            if (
-                $lockedPayment->status !== PaymentStatus::Paid
-                || $lockedPayment->paid_at === null
-            ) {
+            if ($lockedPayment->status !== PaymentStatus::Paid || $lockedPayment->paid_at === null) {
                 return;
             }
 
-            $lead = SalesLead::query()
-                ->where('tenant_id', $lockedPayment->tenant_id)
-                ->lockForUpdate()
-                ->first();
+            $earnedAt = CarbonImmutable::parse($lockedPayment->paid_at);
+            if (! $this->isEligiblePayment($lockedPayment, $earnedAt)) {
+                return;
+            }
 
+            $lead = SalesLead::query()->where('tenant_id', $lockedPayment->tenant_id)->lockForUpdate()->first();
             if ($lead === null || $lead->status === 'lost') {
                 return;
             }
 
+            $representative = SalesRepresentative::query()
+                ->whereKey($lead->representative_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($representative === null || $representative->status !== 'active') {
+                return;
+            }
+
+            $payableTypes = [
+                (new Subscription)->getMorphClass(),
+                (new WorkspaceFeatureInvoice)->getMorphClass(),
+            ];
+
             $priorPayments = Payment::withoutGlobalScopes()
                 ->where('tenant_id', $lockedPayment->tenant_id)
-                ->where('payable_type', (new Subscription)->getMorphClass())
+                ->whereIn('payable_type', $payableTypes)
                 ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                 ->whereNotNull('paid_at')
                 ->whereRaw('amount_minor > refunded_amount_minor')
                 ->where('id', '<>', $lockedPayment->getKey())
                 ->orderByRaw('COALESCE(paid_at, created_at) ASC')
                 ->orderBy('id')
-                ->get(['id', 'paid_at', 'created_at']);
+                ->get()
+                ->filter(fn (Payment $prior): bool => $this->isEligiblePayment(
+                    $prior,
+                    CarbonImmutable::parse($prior->paid_at),
+                ))
+                ->values();
 
-            $successfulPriorChargeCount = $priorPayments->count();
-            $earnedAt = CarbonImmutable::parse($lockedPayment->paid_at);
+            $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
+            $renewalLimit = max((int) ($policy?->renewal_limit ?? config('sales.renewal_limit', 6)), 0);
+            $renewalWindowMonths = max((int) ($policy?->renewal_window_months ?? config('sales.renewal_window_months', 6)), 0);
 
-            if ($successfulPriorChargeCount === 0) {
+            if ($priorPayments->isEmpty()) {
                 $type = 'acquisition';
-                $rate = (int) config('sales.first_payment_rate_basis_points', 2500);
+                $rate = $representative->acquisition_rate_basis_points_override
+                    ?? $policy?->acquisition_rate_basis_points
+                    ?? (int) config('sales.first_payment_rate_basis_points', 2500);
             } else {
                 $firstCharge = $priorPayments->first();
                 $firstPaidAt = CarbonImmutable::parse($firstCharge->paid_at);
-                $renewalDeadline = $firstPaidAt->addMonthsNoOverflow(
-                    (int) config('sales.renewal_window_months', 6),
-                );
+                $renewalDeadline = $firstPaidAt->addMonthsNoOverflow($renewalWindowMonths);
 
                 if (
-                    $successfulPriorChargeCount > (int) config('sales.renewal_limit', 6)
+                    $priorPayments->count() > $renewalLimit
+                    || $renewalWindowMonths === 0
                     || $earnedAt->greaterThanOrEqualTo($renewalDeadline)
                 ) {
                     return;
                 }
 
                 $type = 'renewal';
-                $rate = (int) config('sales.renewal_rate_basis_points', 1000);
+                $rate = $representative->renewal_rate_basis_points_override
+                    ?? $policy?->renewal_rate_basis_points
+                    ?? (int) config('sales.renewal_rate_basis_points', 1000);
             }
 
-            $baseAmount = $netCollectedMinor;
-            $commissionAmount = intdiv(($baseAmount * $rate) + 5000, 10000);
+            $commissionAmount = intdiv(($netCollectedMinor * (int) $rate) + 5000, 10000);
 
             if ($type === 'acquisition') {
-                $lead->forceFill([
-                    'status' => 'converted',
-                    'converted_at' => $earnedAt,
-                ])->save();
+                $lead->forceFill(['status' => 'converted', 'converted_at' => $earnedAt])->save();
             }
 
-            if ($rate <= 0 || $rate > 10000 || $commissionAmount <= 0) {
+            if ((int) $rate <= 0 || (int) $rate > 10000 || $commissionAmount <= 0) {
                 return;
             }
 
-            $recordedCommission = SalesCommission::query()->create([
+            $commission = SalesCommission::query()->create([
                 'representative_id' => $lead->representative_id,
                 'lead_id' => $lead->getKey(),
                 'tenant_id' => $lockedPayment->tenant_id,
-                'subscription_id' => $lockedPayment->payable_id,
+                'subscription_id' => $lockedPayment->payable_type === (new Subscription)->getMorphClass()
+                    ? $lockedPayment->payable_id
+                    : null,
+                'payable_type' => $lockedPayment->payable_type,
+                'payable_id' => $lockedPayment->payable_id,
                 'payment_id' => $lockedPayment->getKey(),
                 'commission_type' => $type,
-                'base_amount_minor' => $baseAmount,
-                'rate_basis_points' => $rate,
+                'base_amount_minor' => $netCollectedMinor,
+                'rate_basis_points' => (int) $rate,
                 'amount_minor' => $commissionAmount,
+                'paid_amount_minor' => 0,
                 'currency' => strtoupper($lockedPayment->currency),
                 'status' => 'pending',
                 'earned_at' => $earnedAt,
                 'metadata' => [
-                    'policy_version' => 'sales-commission-v1',
-                    'renewal_window_months' => (int) config('sales.renewal_window_months', 6),
-                    'renewal_limit' => (int) config('sales.renewal_limit', 6),
+                    'policy_version' => 'sales-commission-v2',
+                    'policy_snapshot' => [
+                        'policy_id' => $policy?->getKey(),
+                        'effective_from' => $policy?->effective_from?->toIso8601String(),
+                        'acquisition_rate_basis_points' => (int) ($policy?->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 2500)),
+                        'renewal_rate_basis_points' => (int) ($policy?->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 1000)),
+                        'renewal_limit' => $renewalLimit,
+                        'renewal_window_months' => $renewalWindowMonths,
+                        'subscriptions_enabled' => (bool) ($policy?->subscriptions_enabled ?? true),
+                        'feature_invoices_enabled' => (bool) ($policy?->feature_invoices_enabled ?? false),
+                        'representative_acquisition_override' => $representative->acquisition_rate_basis_points_override,
+                        'representative_renewal_override' => $representative->renewal_rate_basis_points_override,
+                        'source_payable_type' => $lockedPayment->payable_type,
+                        'source_payable_id' => (int) $lockedPayment->payable_id,
+                    ],
                 ],
             ]);
 
-            $this->audit->log('sales.commission_earned', $recordedCommission, [
-                'tenant_id' => (int) $recordedCommission->tenant_id,
-                'commission_id' => (int) $recordedCommission->getKey(),
-                'representative_id' => (int) $recordedCommission->representative_id,
-                'payment_id' => (int) $recordedCommission->payment_id,
-                'commission_type' => $recordedCommission->commission_type,
-                'base_amount_minor' => (int) $recordedCommission->base_amount_minor,
-                'amount_minor' => (int) $recordedCommission->amount_minor,
-                'rate_basis_points' => (int) $recordedCommission->rate_basis_points,
-                'currency' => $recordedCommission->currency,
+            $this->audit->log('sales.commission_earned', $commission, [
+                'tenant_id' => (int) $commission->tenant_id,
+                'commission_id' => (int) $commission->getKey(),
+                'representative_id' => (int) $commission->representative_id,
+                'payment_id' => (int) $commission->payment_id,
+                'payable_type' => $commission->payable_type,
+                'payable_id' => (int) $commission->payable_id,
+                'commission_type' => $commission->commission_type,
+                'base_amount_minor' => (int) $commission->base_amount_minor,
+                'amount_minor' => (int) $commission->amount_minor,
+                'rate_basis_points' => (int) $commission->rate_basis_points,
+                'currency' => $commission->currency,
             ]);
-
         }, 3);
+    }
+
+    private function isEligiblePayment(Payment $payment, CarbonImmutable $paidAt): bool
+    {
+        $policy = SalesCommissionPolicy::effectiveAt($paidAt);
+
+        if ($payment->payable_type === (new Subscription)->getMorphClass()) {
+            return (bool) ($policy?->subscriptions_enabled ?? true);
+        }
+
+        if ($payment->payable_type === (new WorkspaceFeatureInvoice)->getMorphClass()) {
+            return (bool) ($policy?->feature_invoices_enabled ?? false);
+        }
+
+        return false;
     }
 
     private function reconcileUncommissionedRefund(Payment $payment): void
     {
-        $netCollectedMinor = max(
-            (int) $payment->amount_minor - (int) $payment->refunded_amount_minor,
-            0,
-        );
-
-        if ($netCollectedMinor > 0) {
-            return;
-        }
-
-        $hasOtherCollectedPayment = Payment::withoutGlobalScopes()
+        $otherPayments = Payment::withoutGlobalScopes()
             ->where('tenant_id', $payment->tenant_id)
-            ->where('payable_type', (new Subscription)->getMorphClass())
+            ->whereIn('payable_type', [
+                (new Subscription)->getMorphClass(),
+                (new WorkspaceFeatureInvoice)->getMorphClass(),
+            ])
             ->where('id', '<>', $payment->getKey())
             ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
             ->whereNotNull('paid_at')
             ->whereRaw('amount_minor > refunded_amount_minor')
-            ->exists();
+            ->get();
+
+        $hasOtherCollectedPayment = $otherPayments->contains(
+            fn (Payment $other): bool => $this->isEligiblePayment($other, CarbonImmutable::parse($other->paid_at)),
+        );
 
         if ($hasOtherCollectedPayment) {
             return;
         }
 
-        $lead = SalesLead::query()
-            ->where('tenant_id', $payment->tenant_id)
-            ->lockForUpdate()
-            ->first();
-
+        $lead = SalesLead::query()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->first();
         if ($lead === null || $lead->status !== 'converted') {
             return;
         }
@@ -225,70 +251,82 @@ final class RecordSalesCommission
         }
 
         $netBase = max((int) $payment->amount_minor - (int) $payment->refunded_amount_minor, 0);
-        $revisedAmount = intdiv(($netBase * (int) $commission->rate_basis_points) + 5000, 10000);
+        $revisedEarnedAmount = intdiv(($netBase * (int) $commission->rate_basis_points) + 5000, 10000);
+        $paidAmount = max((int) $commission->paid_amount_minor, 0);
 
-        if ($commission->status === 'paid') {
-            $metadata = $commission->metadata ?? [];
-            $reviews = (array) ($metadata['post_payout_refund_reviews'] ?? []);
-            $reviews[] = [
-                'refunded_amount_minor' => (int) $payment->refunded_amount_minor,
-                'revised_commission_minor' => $revisedAmount,
-                'reviewed_at' => now()->toIso8601String(),
-            ];
-            $metadata['post_payout_refund_reviews'] = $reviews;
-            $commission->forceFill(['metadata' => $metadata])->save();
-
-            $this->audit->log('sales.commission_refund_review_required', $commission, [
-                'tenant_id' => (int) $commission->tenant_id,
-                'commission_id' => (int) $commission->getKey(),
-                'payment_id' => (int) $payment->getKey(),
-                'refunded_amount_minor' => (int) $payment->refunded_amount_minor,
-                'revised_commission_minor' => $revisedAmount,
-                'currency' => $commission->currency,
-            ]);
-
-            return;
+        if ($commission->status === 'paid' && $paidAmount === 0) {
+            $paidAmount = (int) $commission->amount_minor;
         }
+
+        $nextStatus = $paidAmount >= $revisedEarnedAmount && $paidAmount > 0
+            ? 'paid'
+            : ($paidAmount > 0 ? 'partially_paid' : ($revisedEarnedAmount > 0 ? 'pending' : 'void'));
 
         $previousAmount = (int) $commission->amount_minor;
         $previousStatus = (string) $commission->status;
+        $metadata = $commission->metadata ?? [];
+
+        if ($paidAmount > $revisedEarnedAmount) {
+            $reviews = (array) ($metadata['post_payout_refund_reviews'] ?? []);
+            $reviews[] = [
+                'refunded_amount_minor' => (int) $payment->refunded_amount_minor,
+                'revised_earned_commission_minor' => $revisedEarnedAmount,
+                'already_paid_minor' => $paidAmount,
+                'unrecoverable_difference_minor' => $paidAmount - $revisedEarnedAmount,
+                'reviewed_at' => now()->toIso8601String(),
+            ];
+            $metadata['post_payout_refund_reviews'] = $reviews;
+        }
+
+        $metadata['refund_reconciled_at'] = now()->toIso8601String();
 
         $commission->forceFill([
             'base_amount_minor' => $netBase,
-            'amount_minor' => $revisedAmount,
-            'status' => $revisedAmount > 0 ? 'pending' : 'void',
-            'metadata' => array_merge($commission->metadata ?? [], [
-                'refund_reconciled_at' => now()->toIso8601String(),
-            ]),
+            'amount_minor' => $revisedEarnedAmount,
+            'paid_amount_minor' => $paidAmount,
+            'status' => $nextStatus,
+            'metadata' => $metadata,
         ])->save();
 
-        if (
-            $previousAmount !== $revisedAmount
-            || $previousStatus !== (string) $commission->status
-        ) {
-            $this->audit->log('sales.commission_refund_reconciled', $commission, [
-                'tenant_id' => (int) $commission->tenant_id,
-                'commission_id' => (int) $commission->getKey(),
-                'payment_id' => (int) $payment->getKey(),
-                'previous_amount_minor' => $previousAmount,
-                'revised_amount_minor' => $revisedAmount,
-                'currency' => $commission->currency,
-                'status' => $commission->status,
-            ]);
+        if ($previousAmount !== $revisedEarnedAmount || $previousStatus !== (string) $commission->status) {
+            $this->audit->log(
+                $paidAmount > $revisedEarnedAmount
+                    ? 'sales.commission_refund_review_required'
+                    : 'sales.commission_refund_reconciled',
+                $commission,
+                [
+                    'tenant_id' => (int) $commission->tenant_id,
+                    'commission_id' => (int) $commission->getKey(),
+                    'payment_id' => (int) $payment->getKey(),
+                    'refunded_amount_minor' => (int) $payment->refunded_amount_minor,
+                    'previous_amount_minor' => $previousAmount,
+                    'revised_earned_commission_minor' => $revisedEarnedAmount,
+                    'already_paid_minor' => $paidAmount,
+                    'outstanding_minor' => max($revisedEarnedAmount - $paidAmount, 0),
+                    'currency' => $commission->currency,
+                    'status' => $commission->status,
+                ],
+            );
         }
 
-        if ($commission->commission_type === 'acquisition' && $revisedAmount === 0) {
+        if ($commission->commission_type === 'acquisition' && $revisedEarnedAmount === 0) {
             $lead = SalesLead::query()->whereKey($commission->lead_id)->first();
-
             if ($lead !== null && $lead->status === 'converted') {
-                $hasOtherCollectedPayment = Payment::withoutGlobalScopes()
+                $otherPayments = Payment::withoutGlobalScopes()
                     ->where('tenant_id', $lead->tenant_id)
-                    ->where('payable_type', (new Subscription)->getMorphClass())
+                    ->whereIn('payable_type', [
+                        (new Subscription)->getMorphClass(),
+                        (new WorkspaceFeatureInvoice)->getMorphClass(),
+                    ])
                     ->where('id', '<>', $payment->getKey())
                     ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                     ->whereNotNull('paid_at')
                     ->whereRaw('amount_minor > refunded_amount_minor')
-                    ->exists();
+                    ->get();
+
+                $hasOtherCollectedPayment = $otherPayments->contains(
+                    fn (Payment $other): bool => $this->isEligiblePayment($other, CarbonImmutable::parse($other->paid_at)),
+                );
 
                 if (! $hasOtherCollectedPayment) {
                     $hasTrial = Subscription::withoutGlobalScopes()

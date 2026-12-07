@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommission;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
+use App\Domain\Sales\Models\SalesCommissionPayout;
+use App\Domain\Sales\Models\SalesCommissionPayoutItem;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +43,7 @@ final class PlatformSalesController
             $leadStatus = '';
         }
 
-        if (!in_array($commissionStatus, ['pending', 'paid', 'void'], true)) {
+        if (!in_array($commissionStatus, ['pending', 'partially_paid', 'paid', 'void'], true)) {
             $commissionStatus = '';
         }
 
@@ -121,18 +126,40 @@ final class PlatformSalesController
 
         $currencySummaries = SalesCommission::query()
             ->select('currency')
-            ->selectRaw("SUM(CASE WHEN status = 'pending' THEN amount_minor ELSE 0 END) as pending_minor")
-            ->selectRaw("SUM(CASE WHEN status = 'paid' THEN amount_minor ELSE 0 END) as paid_minor")
+            ->selectRaw("SUM(CASE WHEN status IN ('pending', 'partially_paid') AND amount_minor > paid_amount_minor THEN amount_minor - paid_amount_minor ELSE 0 END) as pending_minor")
+            ->selectRaw('SUM(paid_amount_minor) as paid_minor')
             ->selectRaw('COUNT(*) as commission_count')
             ->groupBy('currency')
             ->orderBy('currency')
             ->get();
 
+        $activePolicy = SalesCommissionPolicy::effectiveAt(now('UTC'));
+        $commissionPolicy = [
+            'id' => $activePolicy?->getKey(),
+            'first_payment_rate_basis_points' => (int) ($activePolicy?->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 0)),
+            'renewal_rate_basis_points' => (int) ($activePolicy?->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 0)),
+            'renewal_limit' => (int) ($activePolicy?->renewal_limit ?? config('sales.renewal_limit', 6)),
+            'renewal_window_months' => (int) ($activePolicy?->renewal_window_months ?? config('sales.renewal_window_months', 6)),
+            'attribution_window_days' => (int) ($activePolicy?->attribution_window_days ?? config('sales.attribution_window_days', 14)),
+            'subscriptions_enabled' => (bool) ($activePolicy?->subscriptions_enabled ?? true),
+            'feature_invoices_enabled' => (bool) ($activePolicy?->feature_invoices_enabled ?? false),
+            'change_reason' => $activePolicy?->change_reason,
+        ];
+
+        $canManagePayouts = auth()->user()?->platformAdmin?->hasPlatformPermission('sales.payouts.manage') === true;
+        $payouts = $canManagePayouts
+            ? SalesCommissionPayout::query()
+                ->with(['representative', 'creator', 'items'])
+                ->latest('paid_at')
+                ->paginate(10, ['*'], 'payouts_page')
+                ->withQueryString()
+            : collect();
+
         $subscriptionMorph = (new Subscription)->getMorphClass();
         $availableWorkspaces = Tenant::query()
             ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
             ->where('status', TenantStatus::Active->value)
-            ->where('created_at', '>=', now('UTC')->subDays(max((int) config('sales.attribution_window_days', 14), 1)))
+            ->where('created_at', '>=', now('UTC')->subDays(SalesCommissionPolicy::attributionWindowDaysAt(now('UTC'))))
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')
                     ->from('sales_leads')
@@ -157,12 +184,10 @@ final class PlatformSalesController
 
         return view('admin.sales.index', [
             'canManageSales' => $canManageSales,
-            'commissionPolicy' => [
-                'first_payment_rate_basis_points' => max((int) config('sales.first_payment_rate_basis_points', 0), 0),
-                'renewal_rate_basis_points' => max((int) config('sales.renewal_rate_basis_points', 0), 0),
-                'renewal_limit' => max((int) config('sales.renewal_limit', 6), 0),
-                'renewal_window_months' => max((int) config('sales.renewal_window_months', 6), 0),
-            ],
+            'commissionPolicy' => $commissionPolicy,
+            'policies' => SalesCommissionPolicy::query()->with('creator')->latest('effective_from')->limit(8)->get(),
+            'payouts' => $payouts,
+            'canManagePayouts' => $canManagePayouts,
             'representatives' => $representatives,
             'activeRepresentatives' => $activeRepresentatives,
             'teamLeaders' => $teamLeaders,
@@ -368,7 +393,7 @@ final class PlatformSalesController
             abort_unless($tenant->status === TenantStatus::Active, 422);
             abort_if(
                 $tenant->created_at === null
-                    || $tenant->created_at->lt(now('UTC')->subDays(max((int) config('sales.attribution_window_days', 14), 1))),
+                    || $tenant->created_at->lt(now('UTC')->subDays(SalesCommissionPolicy::attributionWindowDaysAt(now('UTC')))),
                 422,
             );
 
@@ -377,7 +402,10 @@ final class PlatformSalesController
 
             $hasPriorCollectedPayment = Payment::withoutGlobalScopes()
                 ->where('tenant_id', $tenant->getKey())
-                ->where('payable_type', (new Subscription)->getMorphClass())
+                ->whereIn('payable_type', [
+                    (new Subscription)->getMorphClass(),
+                    (new WorkspaceFeatureInvoice)->getMorphClass(),
+                ])
                 ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                 ->whereNotNull('paid_at')
                 ->exists();
@@ -411,6 +439,130 @@ final class PlatformSalesController
         return back()->with('status', __('sales.workspace_attached'));
     }
 
+    public function storeCommissionPolicy(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $this->authorizeSalesManage();
+
+        $validated = $request->validate([
+            'acquisition_rate_percent' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'renewal_rate_percent' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'renewal_limit' => ['required', 'integer', 'min:0', 'max:24'],
+            'renewal_window_months' => ['required', 'integer', 'min:0', 'max:60'],
+            'attribution_window_days' => ['required', 'integer', 'min:1', 'max:90'],
+            'subscriptions_enabled' => ['nullable', 'boolean'],
+            'feature_invoices_enabled' => ['nullable', 'boolean'],
+            'change_reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $effectiveFrom = CarbonImmutable::now('UTC');
+
+        $policy = DB::transaction(function () use ($validated, $effectiveFrom, $request): SalesCommissionPolicy {
+            $latest = SalesCommissionPolicy::query()->orderByDesc('effective_from')->lockForUpdate()->first();
+
+            abort_if($latest !== null && $latest->effective_from->greaterThanOrEqualTo($effectiveFrom), 422);
+
+            if ($latest !== null && $latest->effective_until === null) {
+                $latest->forceFill(['effective_until' => $effectiveFrom])->save();
+            }
+
+            return SalesCommissionPolicy::query()->create([
+                'acquisition_rate_basis_points' => $this->percentToBasisPoints($validated['acquisition_rate_percent']),
+                'renewal_rate_basis_points' => $this->percentToBasisPoints($validated['renewal_rate_percent']),
+                'renewal_limit' => (int) $validated['renewal_limit'],
+                'renewal_window_months' => (int) $validated['renewal_window_months'],
+                'attribution_window_days' => (int) $validated['attribution_window_days'],
+                'subscriptions_enabled' => $request->boolean('subscriptions_enabled'),
+                'feature_invoices_enabled' => $request->boolean('feature_invoices_enabled'),
+                'effective_from' => $effectiveFrom,
+                'change_reason' => trim($validated['change_reason']),
+                'created_by' => $request->user()?->getKey(),
+            ]);
+        }, 3);
+
+        $audit->log('sales.commission_policy_created', $policy, [
+            'policy_id' => (int) $policy->getKey(),
+            'effective_from' => $policy->effective_from?->toIso8601String(),
+            'acquisition_rate_basis_points' => (int) $policy->acquisition_rate_basis_points,
+            'renewal_rate_basis_points' => (int) $policy->renewal_rate_basis_points,
+            'renewal_limit' => (int) $policy->renewal_limit,
+            'renewal_window_months' => (int) $policy->renewal_window_months,
+            'attribution_window_days' => (int) $policy->attribution_window_days,
+            'subscriptions_enabled' => (bool) $policy->subscriptions_enabled,
+            'feature_invoices_enabled' => (bool) $policy->feature_invoices_enabled,
+            'change_reason' => $policy->change_reason,
+        ], $request->user());
+
+        return to_route('admin.sales.index', ['section' => 'policy'])
+            ->with('status', __('sales.policy_saved'));
+    }
+
+    public function updateRepresentativeCommissionRates(
+        Request $request,
+        SalesRepresentative $representative,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $this->authorizeSalesManage();
+
+        $validated = $request->validate([
+            'acquisition_rate_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'renewal_rate_percent' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+        ]);
+
+        $acquisition = filled($validated['acquisition_rate_percent'] ?? null)
+            ? $this->percentToBasisPoints($validated['acquisition_rate_percent'])
+            : null;
+        $renewal = filled($validated['renewal_rate_percent'] ?? null)
+            ? $this->percentToBasisPoints($validated['renewal_rate_percent'])
+            : null;
+
+        $representative->forceFill([
+            'acquisition_rate_basis_points_override' => $acquisition,
+            'renewal_rate_basis_points_override' => $renewal,
+        ])->save();
+
+        $audit->log('sales.representative_commission_rates_updated', $representative, [
+            'representative_id' => (int) $representative->getKey(),
+            'acquisition_rate_basis_points_override' => $acquisition,
+            'renewal_rate_basis_points_override' => $renewal,
+        ], $request->user());
+
+        return back()->with('status', __('sales.commission_rates_updated'));
+    }
+
+    public function storePayout(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $this->authorizeSalesPayout();
+
+        $validated = $request->validate([
+            'commission_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'commission_ids.*' => ['required', 'integer', 'distinct', 'exists:sales_commissions,id'],
+            'amounts' => ['required', 'array'],
+            'amounts.*' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'payout_reference' => ['required', 'string', 'min:4', 'max:128', Rule::unique('sales_commission_payouts', 'payout_reference')],
+            'payout_method' => ['required', Rule::in(['bank_transfer', 'mobile_wallet', 'cash', 'other'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $allocations = [];
+        foreach ($validated['commission_ids'] as $commissionId) {
+            $value = $validated['amounts'][$commissionId] ?? null;
+            abort_unless(is_string($value) || is_numeric($value), 422);
+            $allocations[(int) $commissionId] = $this->decimalToMinor((string) $value);
+        }
+
+        $this->recordCommissionPayout(
+            $allocations,
+            trim($validated['payout_reference']),
+            $validated['payout_method'],
+            filled($validated['notes'] ?? null) ? trim((string) $validated['notes']) : null,
+            $request,
+            $audit,
+        );
+
+        return to_route('admin.sales.index', ['section' => 'commissions'])
+            ->with('status', __('sales.payout_recorded'));
+    }
+
     public function markCommissionPaid(
         Request $request,
         SalesCommission $commission,
@@ -419,62 +571,176 @@ final class PlatformSalesController
         $this->authorizeSalesPayout();
 
         $validated = $request->validate([
-            'payout_reference' => ['required', 'string', 'min:4', 'max:128'],
+            'payout_reference' => [
+                'required',
+                'string',
+                'min:4',
+                'max:128',
+                Rule::unique('sales_commission_payouts', 'payout_reference'),
+            ],
         ]);
 
-        DB::transaction(function () use ($commission, $validated, $request, $audit): void {
-            $payment = Payment::withoutGlobalScopes()
-                ->whereKey($commission->payment_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $remaining = max((int) $commission->amount_minor - (int) $commission->paid_amount_minor, 0);
+        abort_if($remaining <= 0, 422);
 
-            $locked = SalesCommission::query()
-                ->whereKey($commission->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $netCollectedMinor = max(
-                (int) $payment->amount_minor - (int) $payment->refunded_amount_minor,
-                0,
-            );
-            $expectedCommissionMinor = intdiv(
-                ($netCollectedMinor * (int) $locked->rate_basis_points) + 5000,
-                10000,
-            );
-
-            abort_unless(
-                $locked->status === 'pending'
-                    && $payment->status === PaymentStatus::Paid
-                    && $payment->paid_at !== null
-                    && $payment->payable_type === (new Subscription)->getMorphClass()
-                    && (int) $payment->payable_id === (int) $locked->subscription_id
-                    && (int) $payment->tenant_id === (int) $locked->tenant_id
-                    && strtoupper((string) $payment->currency) === strtoupper((string) $locked->currency)
-                    && $netCollectedMinor === (int) $locked->base_amount_minor
-                    && $expectedCommissionMinor === (int) $locked->amount_minor
-                    && $expectedCommissionMinor > 0,
-                422,
-            );
-
-            $locked->forceFill([
-                'status' => 'paid',
-                'payout_reference' => trim($validated['payout_reference']),
-                'paid_by' => $request->user()?->getKey(),
-                'paid_at' => now(),
-            ])->save();
-
-            $audit->log('sales.commission_paid', $locked, [
-                'tenant_id' => (int) $locked->tenant_id,
-                'commission_id' => (int) $locked->getKey(),
-                'representative_id' => (int) $locked->representative_id,
-                'payment_id' => (int) $locked->payment_id,
-                'amount_minor' => (int) $locked->amount_minor,
-                'currency' => $locked->currency,
-                'payout_reference' => $locked->payout_reference,
-            ], $request->user());
-        }, 3);
+        $this->recordCommissionPayout(
+            [(int) $commission->getKey() => $remaining],
+            trim($validated['payout_reference']),
+            'other',
+            null,
+            $request,
+            $audit,
+        );
 
         return back()->with('status', __('sales.commission_marked_paid'));
+    }
+
+    /**
+     * @param array<int, int> $allocations Commission IDs mapped to allocated minor currency units.
+     */
+    private function recordCommissionPayout(
+        array $allocations,
+        string $reference,
+        string $method,
+        ?string $notes,
+        Request $request,
+        AuditLogger $audit,
+    ): SalesCommissionPayout {
+        return DB::transaction(function () use ($allocations, $reference, $method, $notes, $request, $audit): SalesCommissionPayout {
+            $ids = array_keys($allocations);
+            sort($ids);
+
+            $commissions = SalesCommission::query()
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            abort_unless($commissions->count() === count($allocations), 404);
+
+            $representativeId = (int) $commissions->first()->representative_id;
+            $currency = strtoupper((string) $commissions->first()->currency);
+
+            abort_unless(
+                $commissions->every(fn (SalesCommission $item): bool =>
+                    (int) $item->representative_id === $representativeId
+                    && strtoupper((string) $item->currency) === $currency
+                ),
+                422,
+                'A payout can contain commissions for one representative and one currency only.',
+            );
+
+            $payments = Payment::withoutGlobalScopes()
+                ->whereIn('id', $commissions->pluck('payment_id')->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $total = 0;
+
+            foreach ($commissions as $item) {
+                $payment = $payments->get($item->payment_id);
+                $paidAmount = max((int) $item->paid_amount_minor, 0);
+                $remaining = max((int) $item->amount_minor - $paidAmount, 0);
+                $amount = (int) ($allocations[(int) $item->getKey()] ?? 0);
+                $netCollectedMinor = $payment instanceof Payment
+                    ? max((int) $payment->amount_minor - (int) $payment->refunded_amount_minor, 0)
+                    : 0;
+                $expectedCommissionMinor = intdiv(($netCollectedMinor * (int) $item->rate_basis_points) + 5000, 10000);
+
+                abort_unless(
+                    in_array($item->status, ['pending', 'partially_paid'], true)
+                    && $remaining > 0
+                    && $amount > 0
+                    && $amount <= $remaining
+                    && $payment instanceof Payment
+                    && $payment->status === PaymentStatus::Paid
+                    && $payment->paid_at !== null
+                    && $payment->payable_type === $item->payable_type
+                    && (int) $payment->payable_id === (int) $item->payable_id
+                    && (int) $payment->tenant_id === (int) $item->tenant_id
+                    && strtoupper((string) $payment->currency) === $currency
+                    && $netCollectedMinor === (int) $item->base_amount_minor
+                    && $expectedCommissionMinor === (int) $item->amount_minor,
+                    422,
+                    'One or more commissions are no longer eligible for payout.',
+                );
+
+                $total += $amount;
+            }
+
+            abort_unless($total > 0, 422);
+
+            $now = now();
+            $payout = SalesCommissionPayout::query()->create([
+                'representative_id' => $representativeId,
+                'currency' => $currency,
+                'total_amount_minor' => $total,
+                'payout_method' => $method,
+                'payout_reference' => $reference,
+                'notes' => $notes,
+                'created_by' => $request->user()?->getKey(),
+                'paid_at' => $now,
+            ]);
+
+            foreach ($commissions as $item) {
+                $amount = (int) ($allocations[(int) $item->getKey()] ?? 0);
+
+                SalesCommissionPayoutItem::query()->create([
+                    'payout_id' => $payout->getKey(),
+                    'commission_id' => $item->getKey(),
+                    'amount_minor' => $amount,
+                ]);
+
+                $paidAmount = (int) $item->paid_amount_minor + $amount;
+                $item->forceFill([
+                    'paid_amount_minor' => $paidAmount,
+                    'status' => $paidAmount >= (int) $item->amount_minor ? 'paid' : 'partially_paid',
+                    'payout_reference' => $reference,
+                    'paid_by' => $request->user()?->getKey(),
+                    'paid_at' => $now,
+                ])->save();
+            }
+
+            $audit->log('sales.commission_payout_recorded', $payout, [
+                'payout_id' => (int) $payout->getKey(),
+                'representative_id' => $representativeId,
+                'currency' => $currency,
+                'total_amount_minor' => $total,
+                'payout_method' => $method,
+                'payout_reference' => $reference,
+                'allocations' => collect($allocations)->map(
+                    fn (int $amount, int|string $commissionId): array => [
+                        'commission_id' => (int) $commissionId,
+                        'amount_minor' => $amount,
+                    ],
+                )->values()->all(),
+            ], $request->user());
+
+            return $payout;
+        }, 3);
+    }
+
+    private function percentToBasisPoints(string|int|float $percent): int
+    {
+        $parts = explode('.', (string) $percent, 2);
+        $whole = (int) ($parts[0] ?? 0);
+        $fraction = (int) str_pad(substr($parts[1] ?? '0', 0, 2), 2, '0');
+        $basisPoints = ($whole * 100) + $fraction;
+
+        abort_unless($basisPoints >= 0 && $basisPoints <= 10000, 422);
+
+        return $basisPoints;
+    }
+
+    private function decimalToMinor(string $amount): int
+    {
+        $parts = explode('.', trim($amount), 2);
+        $whole = (int) ($parts[0] ?? 0);
+        $fraction = (int) str_pad(substr($parts[1] ?? '0', 0, 2), 2, '0');
+
+        return ($whole * 100) + $fraction;
     }
 
     private function leadContactMatchesWorkspace(SalesLead $lead, Tenant $tenant): bool

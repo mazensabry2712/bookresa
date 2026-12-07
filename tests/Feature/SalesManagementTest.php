@@ -9,10 +9,13 @@ use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Sales\Models\SalesCommission;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
+use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Sales\Services\CaptureSalesReferral;
 use App\Domain\Sales\Services\RecordSalesCommission;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -731,4 +734,227 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
         ->assertSessionHasErrors('phone');
 
     expect(SalesLead::query()->count())->toBe(1);
+});
+
+
+test('finance can record a partial payout and settle the remaining commission without duplicate payment', function (): void {
+    $representative = salesManagementRepresentative('BR-PARTIAL-PAYOUT');
+    $tenant = salesManagementWorkspace('sales-partial-payout-workspace', 'partial-payout@example.test');
+    $owner = User::factory()->create(['email' => 'partial-payout@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-PARTIAL-PAYOUT');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+    $financeAdmin = salesManagementAdmin('finance_admin');
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '10.00'],
+            'payout_reference' => 'BANK-SALES-PARTIAL-001',
+            'payout_method' => 'bank_transfer',
+            'notes' => 'First installment',
+        ])
+        ->assertRedirect();
+
+    $commission->refresh();
+
+    expect($commission->status)->toBe('partially_paid')
+        ->and($commission->paid_amount_minor)->toBe(1000)
+        ->and($commission->amount_minor)->toBe(5000)
+        ->and(SalesCommissionPayout::query()->count())->toBe(1)
+        ->and(SalesCommissionPayout::query()->firstOrFail()->total_amount_minor)->toBe(1000);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '40.00'],
+            'payout_reference' => 'BANK-SALES-PARTIAL-002',
+            'payout_method' => 'mobile_wallet',
+        ])
+        ->assertRedirect();
+
+    expect($commission->fresh()->status)->toBe('paid')
+        ->and($commission->fresh()->paid_amount_minor)->toBe(5000)
+        ->and(SalesCommissionPayout::query()->count())->toBe(2)
+        ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(5000);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$commission->getKey()],
+            'amounts' => [$commission->getKey() => '1.00'],
+            'payout_reference' => 'BANK-SALES-PARTIAL-003',
+            'payout_method' => 'cash',
+        ])
+        ->assertUnprocessable();
+
+    expect(SalesCommissionPayout::query()->count())->toBe(2);
+});
+
+test('sales admins cannot record payouts and a payout cannot mix different representatives', function (): void {
+    $firstRepresentative = salesManagementRepresentative('BR-PAYOUT-REP-A');
+    $firstTenant = salesManagementWorkspace('sales-payout-workspace-a', 'payout-a@example.test');
+    $firstOwner = User::factory()->create(['email' => 'payout-a@example.test']);
+    app(CaptureSalesReferral::class)->capture($firstRepresentative->referral_code, $firstTenant, $firstOwner);
+    $firstSubscription = salesManagementSubscription($firstTenant);
+    $firstPayment = salesManagementCharge($firstTenant, $firstSubscription, 'PAY-SALES-PAYOUT-A');
+    salesManagementCollect($firstPayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $firstCommission = SalesCommission::query()->where('payment_id', $firstPayment->getKey())->firstOrFail();
+
+    $secondRepresentative = salesManagementRepresentative('BR-PAYOUT-REP-B');
+    $secondTenant = salesManagementWorkspace('sales-payout-workspace-b', 'payout-b@example.test');
+    $secondOwner = User::factory()->create(['email' => 'payout-b@example.test']);
+    app(CaptureSalesReferral::class)->capture($secondRepresentative->referral_code, $secondTenant, $secondOwner);
+    $secondSubscription = salesManagementSubscription($secondTenant);
+    $secondPayment = salesManagementCharge($secondTenant, $secondSubscription, 'PAY-SALES-PAYOUT-B');
+    salesManagementCollect($secondPayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $secondCommission = SalesCommission::query()->where('payment_id', $secondPayment->getKey())->firstOrFail();
+
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $this->actingAs($salesAdmin)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$firstCommission->getKey()],
+            'amounts' => [$firstCommission->getKey() => '50.00'],
+            'payout_reference' => 'BANK-SALES-DENIED-01',
+            'payout_method' => 'bank_transfer',
+        ])
+        ->assertForbidden();
+
+    $financeAdmin = salesManagementAdmin('finance_admin');
+    $this->actingAs($financeAdmin)
+        ->post(route('admin.sales.payouts.store'), [
+            'commission_ids' => [$firstCommission->getKey(), $secondCommission->getKey()],
+            'amounts' => [
+                $firstCommission->getKey() => '50.00',
+                $secondCommission->getKey() => '50.00',
+            ],
+            'payout_reference' => 'BANK-SALES-MIXED-01',
+            'payout_method' => 'bank_transfer',
+        ])
+        ->assertUnprocessable();
+
+    expect(SalesCommissionPayout::query()->count())->toBe(0);
+});
+
+test('sales admins can create effective-dated commission policy versions without changing earned commission snapshots', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $firstPolicy = SalesCommissionPolicy::query()->create([
+        'acquisition_rate_basis_points' => 2500,
+        'renewal_rate_basis_points' => 1000,
+        'renewal_limit' => 6,
+        'renewal_window_months' => 6,
+        'attribution_window_days' => 14,
+        'subscriptions_enabled' => true,
+        'feature_invoices_enabled' => false,
+        'effective_from' => CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        'change_reason' => 'Initial approved policy.',
+    ]);
+
+    $representative = salesManagementRepresentative('BR-POLICY-SNAPSHOT');
+    $tenant = salesManagementWorkspace('sales-policy-workspace', 'policy@example.test');
+    $owner = User::factory()->create(['email' => 'policy@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-POLICY-SNAPSHOT');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    expect($commission->rate_basis_points)->toBe(2500)
+        ->and(data_get($commission->metadata, 'policy_snapshot.policy_id'))->toBe($firstPolicy->getKey());
+
+    $this->actingAs($salesAdmin)
+        ->post(route('admin.sales.policy.store'), [
+            'acquisition_rate_percent' => '12.50',
+            'renewal_rate_percent' => '5.00',
+            'renewal_limit' => 4,
+            'renewal_window_months' => 8,
+            'attribution_window_days' => 21,
+            'subscriptions_enabled' => '1',
+            'change_reason' => 'Founder approved updated sales economics.',
+        ])
+        ->assertRedirect();
+
+    $firstPolicy->refresh();
+    $newPolicy = SalesCommissionPolicy::query()
+        ->where('id', '<>', $firstPolicy->getKey())
+        ->latest('effective_from')
+        ->firstOrFail();
+
+    expect($firstPolicy->effective_until)->not->toBeNull()
+        ->and($newPolicy->acquisition_rate_basis_points)->toBe(1250)
+        ->and($newPolicy->renewal_rate_basis_points)->toBe(500)
+        ->and($newPolicy->subscriptions_enabled)->toBeTrue()
+        ->and($newPolicy->feature_invoices_enabled)->toBeFalse()
+        ->and($commission->fresh()->rate_basis_points)->toBe(2500);
+});
+
+test('feature invoice payments earn commission only when the active policy enables that payment source', function (): void {
+    $representative = salesManagementRepresentative('BR-FEATURE-INVOICE-COMMISSION');
+    $tenant = salesManagementWorkspace('sales-feature-invoice-workspace', 'feature-invoice@example.test');
+    $owner = User::factory()->create(['email' => 'feature-invoice@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    SalesCommissionPolicy::query()->create([
+        'acquisition_rate_basis_points' => 1500,
+        'renewal_rate_basis_points' => 500,
+        'renewal_limit' => 6,
+        'renewal_window_months' => 6,
+        'attribution_window_days' => 14,
+        'subscriptions_enabled' => true,
+        'feature_invoices_enabled' => true,
+        'effective_from' => CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        'change_reason' => 'Feature invoice commissions enabled for a controlled test.',
+    ]);
+
+    $payment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'payable_type' => (new WorkspaceFeatureInvoice)->getMorphClass(),
+        'payable_id' => 987654,
+        'reference' => 'PAY-SALES-FEATURE-INVOICE',
+        'provider' => 'test',
+        'provider_reference' => 'provider-feature-invoice',
+        'amount_minor' => 10000,
+        'refunded_amount_minor' => 0,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'metadata' => [],
+    ]));
+
+    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
+        $payment->forceFill([
+            'status' => PaymentStatus::Paid,
+            'paid_at' => CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
+        ])->save();
+    });
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    expect($commission->subscription_id)->toBeNull()
+        ->and($commission->payable_type)->toBe((new WorkspaceFeatureInvoice)->getMorphClass())
+        ->and($commission->payable_id)->toBe(987654)
+        ->and($commission->rate_basis_points)->toBe(1500)
+        ->and($commission->amount_minor)->toBe(1500)
+        ->and(data_get($commission->metadata, 'policy_snapshot.feature_invoices_enabled'))->toBeTrue();
+});
+
+test('representative-specific commission rates override effective global rates and are snapshotted', function (): void {
+    $representative = salesManagementRepresentative('BR-REP-RATE-OVERRIDE');
+    $representative->forceFill([
+        'acquisition_rate_basis_points_override' => 4000,
+        'renewal_rate_basis_points_override' => 2000,
+    ])->save();
+
+    $tenant = salesManagementWorkspace('sales-rep-rate-workspace', 'rep-rate@example.test');
+    $owner = User::factory()->create(['email' => 'rep-rate@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-REP-RATE');
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    expect($commission->rate_basis_points)->toBe(4000)
+        ->and(data_get($commission->metadata, 'policy_snapshot.representative_acquisition_override'))->toBe(4000);
 });

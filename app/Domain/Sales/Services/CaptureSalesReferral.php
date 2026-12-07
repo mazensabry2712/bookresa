@@ -4,9 +4,11 @@ namespace App\Domain\Sales\Services;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Models\Tenant;
@@ -51,7 +53,7 @@ final class CaptureSalesReferral
             return;
         }
 
-        $lifetimeDays = max((int) config('sales.attribution_window_days', 14), 1);
+        $lifetimeDays = SalesCommissionPolicy::attributionWindowDaysAt(now('UTC'));
 
         Cookie::queue(cookie(
             self::REFERRAL_COOKIE_NAME,
@@ -131,10 +133,13 @@ final class CaptureSalesReferral
                 return null;
             }
 
-            $subscriptionMorph = (new Subscription)->getMorphClass();
+            $subscriptionMorphs = [
+                (new Subscription)->getMorphClass(),
+                (new WorkspaceFeatureInvoice)->getMorphClass(),
+            ];
             $hasPreviousCollectedSubscriptionPayment = Payment::withoutGlobalScopes()
                 ->where('tenant_id', $tenant->getKey())
-                ->where('payable_type', $subscriptionMorph)
+                ->whereIn('payable_type', $subscriptionMorphs)
                 ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                 ->whereNotNull('paid_at')
                 ->exists();

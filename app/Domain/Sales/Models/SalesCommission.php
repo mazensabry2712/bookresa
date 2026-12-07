@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class SalesCommission extends Model
 {
@@ -19,11 +20,14 @@ class SalesCommission extends Model
         'lead_id',
         'tenant_id',
         'subscription_id',
+        'payable_type',
+        'payable_id',
         'payment_id',
         'commission_type',
         'base_amount_minor',
         'rate_basis_points',
         'amount_minor',
+        'paid_amount_minor',
         'currency',
         'status',
         'payout_reference',
@@ -39,6 +43,7 @@ class SalesCommission extends Model
             'base_amount_minor' => 'integer',
             'rate_basis_points' => 'integer',
             'amount_minor' => 'integer',
+            'paid_amount_minor' => 'integer',
             'earned_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',
             'metadata' => 'array',
@@ -67,6 +72,11 @@ class SalesCommission extends Model
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(Subscription::class);
+    }
+
+    public function payable(): MorphTo
+    {
+        return $this->morphTo();
     }
 
     /** @return BelongsTo<Payment, $this> */
