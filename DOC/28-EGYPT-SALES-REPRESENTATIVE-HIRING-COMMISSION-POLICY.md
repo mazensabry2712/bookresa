@@ -436,3 +436,20 @@ Relevant source areas reviewed on main:
 - tests/Feature/SalesManagementTest.php
 
 Where this policy conflicts with actual production configuration, a signed agreement, accounting requirements or verified payment behavior, stop and reconcile the differences before making a promise or payout.
+
+## Commission controls and Finance payout ledger — source implementation update (2026-12-07)
+
+The current main source now includes:
+- Effective-dated global commission policy versions for acquisition rate, renewal rate, renewal count/window, referral attribution window, and payment-source eligibility.
+- Optional per-representative acquisition and renewal rate overrides. Empty override fields inherit the effective global policy.
+- A policy snapshot on each newly earned commission so later policy edits do not rewrite historical earned rates/rules.
+- Subscription and Workspace Feature Invoice eligibility switches. Feature Invoice commissions default to **disabled** and must not be enabled until Feature Billing production release and signed commercial terms are in place.
+- A Finance payout ledger that can allocate a full or partial amount against selected commission items, records representative/currency/method/reference/notes/actor/time, and preserves the remaining balance for later settlement.
+- Historical rows already marked paid are migrated into legacy payout records, retaining the former payout reference in migration notes.
+- Duplicate payment accrual and duplicate payout references are protected by database uniqueness and row locking; payouts cannot mix representatives or currencies.
+
+**Not included:** representative application login, automated bank/mobile-wallet transfer, payroll, bonuses/manual non-commission payables, arbitrary negative clawback payouts, manager/team override commission, or per-representative effective-dated policy history. Post-payout refunds create an auditable Finance review marker rather than an automatic recovery transfer.
+
+**Release status:** source-only until migration 2026_12_08_000001_create_sales_commission_policies_and_payouts.php is applied and verified in production. The initial CI run failed because the migration imported global RuntimeException unnecessarily; that import was removed in commit f7b2fb2d856ff669ab93656e082c22e710e7d916. A passing full CI run for that exact follow-up commit remains required. See DOC/17 for the production release gate.
+
+**Commercial approval remains separate from technical controls.** The source fallback rates remain the existing 25% first qualifying payment and 10% renewals (maximum six within six months), unless the effective-dated policy or a representative override changes them. These are technical defaults, not a signed compensation agreement. Production environment overrides and the deployed runtime values must be checked before communicating a rate to a representative.

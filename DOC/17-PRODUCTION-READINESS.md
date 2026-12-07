@@ -310,3 +310,22 @@ The following focused suites were run successfully from the Windows development 
 Total: **21 passed, 159 assertions**. The local Git working tree was clean after these runs.
 
 This validates the focused application test paths only. It does not replace the real Kashier Sandbox runbook below or the production release gate above.
+
+## Sales commission policy and payout ledger release gate — 2026-12-07
+
+**Source implementation:** current main adds effective-dated global commission policy versions, optional per-representative acquisition/renewal rate overrides, policy snapshots on each newly earned commission, subscription and feature-invoice payment-source eligibility switches, polymorphic payable references, and a Finance payout ledger with partial allocations and payout history.
+
+**New production migration pending:** 2026_12_08_000001_create_sales_commission_policies_and_payouts.php. It extends sales_commissions, adds sales_commission_policies, sales_commission_payouts and sales_commission_payout_items, and migrates previously-paid commission rows into legacy payout records. It has **not** been verified as applied on Hostinger. Do not run this migration in production until the current source has a passing full CI run and the release checklist below is completed.
+
+**CI status at this source checkpoint:** the first full run exposed a migration boot failure caused by a redundant global RuntimeException import. That import was removed in follow-up commit f7b2fb2d856ff669ab93656e082c22e710e7d916. A new full CI result for that exact commit is still required before production release; do not use the previous failed run as passing evidence.
+
+Before production migration/deploy:
+1. Pull the exact reviewed main SHA locally and run the complete test suite, PHPStan, PHP syntax scan and Pint; obtain a green CI run for the exact commit.
+2. Take and verify a fresh production database backup; complete a restore drill to a separate database.
+3. Confirm the existing production sales tables, foreign keys, paid commission rows, payout references and representative records. Reconcile a sample against payment records before migration.
+4. Apply the migration in a controlled maintenance window only after confirming it is pending. Verify the new policy/payout tables, nullable legacy subscription reference, payable references, and migrated historical payout totals/counts.
+5. Verify commission policy UI, per-representative overrides, policy snapshots, subscription payment accrual, feature invoice accrual while explicitly enabled, refund reconciliation, partial payout, final settlement, duplicate payout rejection, and Finance-vs-Sales permissions.
+6. Keep feature invoice commissions disabled until Feature Billing itself is released and the commercial commission terms are approved. Keep all payouts as manually executed external transfers recorded by Finance; no bank/wallet API transfer is implemented by this ledger.
+7. Verify /admin/sales in Arabic and English, record the exact deployed SHA, and update this document only with observed production evidence.
+
+**Important boundaries:** this is a commission accrual and payout-recording ledger, not payroll, not an employment contract, not automatic money transfer, and not a representative login portal. Sales representatives remain CRM records without login access. Do not promise them application credentials or self-service statements.
