@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Business;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
@@ -97,6 +101,48 @@ final class BusinessModuleController
             ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty())
             ->values();
 
+        $billingAccount = $tenant->featureBillingAccount()->first();
+
+        $featureSelections = $tenant->featureSelections()
+            ->with('module')
+            ->latest('selected_at')
+            ->get();
+
+        $liveFeatureSelections = $featureSelections
+            ->filter(static fn ($selection): bool => $selection->status !== WorkspaceFeatureSelectionStatus::Cancelled)
+            ->values();
+
+        $featureBillingPeriod = $liveFeatureSelections->first()?->billing_period;
+        $featureBillingCurrency = $billingAccount?->currency
+            ?? $liveFeatureSelections->first()?->currency;
+
+        $paidCatalogModules = $paidCatalogModules
+            ->map(function (array $item) use ($featureBillingPeriod, $featureBillingCurrency): array {
+                $item['prices'] = $item['prices']
+                    ->filter(static fn (ModulePrice $price): bool => (
+                        $featureBillingCurrency === null
+                        || strtoupper($price->currency) === strtoupper((string) $featureBillingCurrency)
+                    ) && (
+                        $featureBillingPeriod === null
+                        || $price->billing_period === $featureBillingPeriod
+                    ))
+                    ->values();
+
+                return $item;
+            })
+            ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty())
+            ->values();
+
+        $featureInvoices = $tenant->featureInvoices()
+            ->with('lines')
+            ->latest('issued_at')
+            ->limit(12)
+            ->get();
+
+        $openFeatureInvoice = $featureInvoices->first(
+            static fn ($invoice): bool => $invoice->status === WorkspaceFeatureInvoiceStatus::Open,
+        );
+
         return view('business.modules.index', [
             'tenant' => $tenant->loadMissing(['profile', 'modules']),
             'modules' => $modules,
@@ -107,6 +153,13 @@ final class BusinessModuleController
             'moduleAccessSources' => $catalogState['module_access_sources'],
             'subscription' => $subscription,
             'hasSubscription' => $subscription !== null,
+            'featureBillingAccount' => $billingAccount,
+            'featureSelections' => $featureSelections,
+            'featureSelectionsByModule' => $liveFeatureSelections->keyBy('module_id'),
+            'featureInvoices' => $featureInvoices,
+            'openFeatureInvoice' => $openFeatureInvoice,
+            'featureBillingPeriod' => $featureBillingPeriod,
+            'featureBillingCurrency' => $featureBillingCurrency,
         ]);
     }
 
@@ -136,6 +189,40 @@ final class BusinessModuleController
         );
 
         return back()->with('status', __('app.module_ui.free_activated'));
+    }
+
+    public function selectFeature(
+        Request $request,
+        Tenant $tenant,
+        Module $module,
+        CurrentTenant $currentTenant,
+        WorkspaceFeatureSelectionService $selections,
+    ): RedirectResponse {
+        abort_unless($currentTenant->get()?->is($tenant), 404);
+
+        $validated = $request->validate([
+            'module_price_id' => ['required', 'integer'],
+        ]);
+
+        $price = ModulePrice::query()
+            ->where('module_id', $module->getKey())
+            ->whereKey((int) $validated['module_price_id'])
+            ->firstOrFail();
+
+        $actor = $request->user();
+        abort_unless($actor instanceof \App\Models\User, 403);
+
+        try {
+            $selections->select($tenant, $module, $price, $actor);
+        } catch (\\LogicException|\\RuntimeException $exception) {
+            report($exception);
+
+            return back()->withErrors([
+                'feature_selection' => __('app.module_ui.feature_selection_unavailable'),
+            ]);
+        }
+
+        return back()->with('status', __('app.module_ui.feature_selected'));
     }
 
     public function update(
