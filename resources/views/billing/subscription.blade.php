@@ -1,7 +1,7 @@
 @extends('layouts.dashboard')
 
-@section('title', __('app.billing_ui.legacy_history_title').' — '.config('app.name', 'BookResa'))
-@section('heading', __('app.billing_ui.legacy_history_title'))
+@section('title', __('app.module_ui.legacy_history_title').' — '.config('app.name', 'BookResa'))
+@section('heading', __('app.module_ui.legacy_history_title'))
 
 @section('content')
     @php
@@ -67,24 +67,24 @@
             <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div class="max-w-2xl">
                     <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-200/80">{{ __('app.module_ui.feature_billing_overview') }}</p>
-                    <h2 class="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.billing_ui.legacy_history_title') }}</h2>
-                    <p class="mt-2 text-sm leading-6 text-slate-300">{{ __('app.billing_ui.legacy_history_help') }}</p>
+                    <h2 class="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{{ __('app.module_ui.legacy_history_title') }}</h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-300">{{ __('app.module_ui.legacy_history_help') }}</p>
                 </div>
                 <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-slate-950 shadow-sm transition hover:-translate-y-px hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
-                    {{ __('app.billing_ui.legacy_manage_features') }}
+                    {{ __('app.module_ui.legacy_manage_features') }}
                 </a>
             </div>
         </section>
 
         <div class="rounded-2xl border border-indigo-200 bg-indigo-50/80 px-4 py-3 text-sm leading-6 text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-100" role="status">
-            {{ __('app.billing_ui.legacy_history_notice') }}
+            {{ __('app.module_ui.legacy_history_notice') }}
         </div>
 
         @if ($usageSummary)
             <section class="br-panel p-5 sm:p-6">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.billing_ui.legacy_usage_snapshot') }}</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.module_ui.legacy_usage_snapshot') }}</p>
                         <h3 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
                             {{ number_format($usageSummary->uniqueCustomerCount) }}
                             <span class="text-base font-semibold text-slate-400">/ {{ number_format($usageSummary->includedCustomerLimit) }} {{ __('app.billing_ui.customers') }}</span>
@@ -112,8 +112,8 @@
         <section class="br-panel overflow-hidden">
             <div class="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.billing_ui.legacy_subscription_records') }}</h3>
-                    <p class="mt-1 text-xs text-slate-500">{{ __('app.billing_ui.legacy_history_help') }}</p>
+                    <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.module_ui.legacy_subscription_records') }}</h3>
+                    <p class="mt-1 text-xs text-slate-500">{{ __('app.module_ui.legacy_history_help') }}</p>
                 </div>
                 <span class="text-xs font-semibold text-slate-400">{{ number_format($legacySubscriptions->count()) }}</span>
             </div>
@@ -135,18 +135,18 @@
                                 </span>
                             </div>
                             <p class="mt-1 text-xs leading-5 text-slate-500">
-                                {{ __('app.billing_ui.legacy_subscription_period') }}:
+                                {{ __('app.module_ui.legacy_subscription_period') }}:
                                 {{ $formatBillingDate($history->start_at) }} — {{ $formatBillingDate($history->end_at) }}
                             </p>
                             <p class="mt-1 text-xs text-slate-500">{{ $periodLabel }}</p>
                         </div>
                         <div class="text-start sm:text-end">
-                            <p class="text-[11px] font-semibold text-slate-400">{{ __('app.billing_ui.legacy_subscription_amount') }}</p>
+                            <p class="text-[11px] font-semibold text-slate-400">{{ __('app.module_ui.legacy_subscription_amount') }}</p>
                             <p class="mt-0.5 whitespace-nowrap text-base font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($history->price_minor / 100, 2) }} {{ $history->currency }}</p>
                         </div>
                     </article>
                 @empty
-                    <div class="px-5 py-12 text-center text-sm text-slate-500">{{ __('app.billing_ui.legacy_subscription_empty') }}</div>
+                    <div class="px-5 py-12 text-center text-sm text-slate-500">{{ __('app.module_ui.legacy_subscription_empty') }}</div>
                 @endforelse
             </div>
         </section>
@@ -154,7 +154,7 @@
         <section class="br-panel overflow-hidden">
             <div class="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.billing_ui.legacy_payment_history') }}</h3>
+                    <h3 class="font-semibold text-slate-950 dark:text-white">{{ __('app.module_ui.legacy_payment_history') }}</h3>
                     <p class="mt-1 text-xs text-slate-500">{{ __('app.billing_ui.payment_history_help') }}</p>
                 </div>
                 <span class="text-xs font-semibold text-slate-400">{{ number_format($payments->count()) }}</span>
@@ -185,7 +185,7 @@
                         </div>
                     </article>
                 @empty
-                    <div class="px-5 py-12 text-center text-sm text-slate-500">{{ __('app.billing_ui.legacy_payment_empty') }}</div>
+                    <div class="px-5 py-12 text-center text-sm text-slate-500">{{ __('app.module_ui.legacy_payment_empty') }}</div>
                 @endforelse
             </div>
         </section>
