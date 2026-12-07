@@ -159,7 +159,7 @@ test('trial subscriptions cannot start a paid checkout', function (): void {
         ->toThrow(RuntimeException::class);
 });
 
-test('owner can choose a zero-priced permanent plan without starting checkout', function (): void {
+test('legacy plan selection redirects to feature billing without creating a subscription', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-free-plan');
     $user = subscriptionPaymentUser($tenant, 'free-plan@example.com');
     $plan = subscriptionPaymentPlan([
@@ -173,17 +173,11 @@ test('owner can choose a zero-priced permanent plan without starting checkout', 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscribe', ['tenant' => $tenant->slug, 'plan' => $plan]))
-        ->assertRedirect(route('billing.subscription', ['tenant' => $tenant->slug]))
-        ->assertSessionHas('status', __('app.billing_ui.free_plan_active'));
+        ->assertRedirect(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
 
-    $subscription = Subscription::withoutGlobalScopes()
-        ->where('tenant_id', $tenant->id)
-        ->firstOrFail();
-
-    expect($subscription->status)->toBe(SubscriptionStatus::Active)
-        ->and($subscription->payment_status)->toBe(PaymentStatus::Paid)
-        ->and($subscription->isUsable())->toBeTrue()
-        ->and(Payment::withoutGlobalScopes()->count())->toBe(0)
+    expect(Subscription::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse()
+        ->and(Payment::withoutGlobalScopes()->where('tenant_id', $tenant->id)->exists())->toBeFalse()
         ->and($gateway->createCalls)->toBe(0);
 });
 
@@ -204,27 +198,35 @@ test('subscription billing page requires billing permission', function (): void 
         ->assertForbidden();
 });
 
-test('authorized owner can open subscription billing and start checkout', function (): void {
+test('authorized owner can review legacy billing history but checkout redirects to feature billing', function (): void {
     $tenant = subscriptionPaymentTenant('subscription-dashboard');
     $user = subscriptionPaymentUser($tenant, 'dashboard@example.com');
     $subscription = app(CreateSubscription::class)->handle(
         subscriptionPaymentPlan(),
-        CarbonImmutable::parse('2026-10-01 00:00:00', 'UTC'),
+        CarbonImmutable::parse('2026-10-01', 'UTC'),
     );
 
     $gateway = new FakeSubscriptionGateway;
     $this->app->instance(PaymentGateway::class, $gateway);
 
+    $featuresUrl = route('business.modules.index', ['tenant' => $tenant->slug]);
+
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->get(route('billing.subscription', ['tenant' => $tenant->slug]))
         ->assertOk()
-        ->assertSee('Starter');
+        ->assertSee(__('app.billing_ui.legacy_history_notice'))
+        ->assertSee('Starter')
+        ->assertSee($featuresUrl);
 
     $this->actingAs($user)
         ->withSession(['tenant_id' => $tenant->id])
         ->post(route('billing.subscription.checkout', ['tenant' => $tenant->slug, 'subscription' => $subscription]))
-        ->assertRedirect('https://payments.example.test/session/001');
+        ->assertRedirect($featuresUrl)
+        ->assertSessionHas('status', __('app.module_ui.plans_replaced_by_features'));
+
+    expect($gateway->createCalls)->toBe(0)
+        ->and(Payment::withoutGlobalScopes()->where('payable_type', $subscription->getMorphClass())->where('payable_id', $subscription->getKey())->exists())->toBeFalse();
 });
 
 test('subscription checkout route cannot access another tenant subscription', function (): void {
