@@ -3,6 +3,7 @@
 use App\Domain\Payment\Data\PaymentRequest;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Infrastructure\Payments\Kashier\KashierGateway;
+use App\Support\PlatformSettings;
 use Illuminate\Support\Str;
 
 test('Kashier sandbox API can create and read a real payment session', function (): void {
@@ -12,6 +13,19 @@ test('Kashier sandbox API can create and read a real payment session', function 
 
     if ((string) config('bookresa.payments.kashier.mode', 'test') !== 'test') {
         throw new RuntimeException('Kashier sandbox smoke test must run with KASHIER_MODE=test.');
+    }
+
+    // The Super Admin integration is intentionally Live-only and overrides .env values.
+    // Refuse to run unless the exact configuration resolved by the gateway is Sandbox.
+    $gatewayConfig = app(PlatformSettings::class)->kashierConfig();
+
+    if (
+        strtolower(trim((string) ($gatewayConfig['mode'] ?? ''))) !== 'test'
+        || rtrim((string) ($gatewayConfig['base_url'] ?? ''), '/') !== 'https://test-api.kashier.io'
+    ) {
+        throw new RuntimeException(
+            'Resolved Kashier gateway configuration is not the Sandbox API. No provider request was sent.',
+        );
     }
 
     $merchantRedirect = (string) config('bookresa.payments.kashier.merchant_redirect');

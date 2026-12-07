@@ -14,7 +14,14 @@ The browser redirect is not treated as payment confirmation; BookResa verifies t
 
 ## Required environment
 
-Set these values only in the local .env file or deployment secret store:
+**Important separation between Live Integrations and Sandbox testing:**
+
+- The Super Admin Integrations screen currently configures **Live only**. It fixes the API host to `https://api.kashier.io`, stores the Merchant ID and encrypted API/Secret Keys in `platform_settings`, and generates the webhook URL from the application route. Do not save sandbox credentials into this Live integration form.
+- The database-backed Live integration takes precedence over the environment fallback. For a Sandbox smoke test, use an isolated local/test database that does not contain the saved `kashier_mode` integration record. The test now checks the exact resolved Gateway mode and host and aborts before any provider request if they are not Sandbox.
+- `KASHIER_E2E`, `KASHIER_E2E_CUSTOMER_EMAIL` and `KASHIER_E2E_CUSTOMER_REFERENCE` are test-run controls/data only; they do not belong in the production Integrations screen or production environment.
+- The public test redirect and webhook URLs must point to the dedicated test host/tunnel. Do not route Sandbox callbacks into the Live production integration.
+
+Set these values only in the dedicated local/test .env file or test secret store:
 
     KASHIER_MODE=test
     KASHIER_BASE_URL=https://test-api.kashier.io
