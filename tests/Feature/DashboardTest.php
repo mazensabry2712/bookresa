@@ -4,7 +4,6 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\Plan;
-use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\CreateSubscription;
@@ -285,7 +284,7 @@ test('dashboard shows selected feature count and the next consolidated invoice d
         ->assertOk()
         ->assertSee(__('app.module_ui.feature_billing_active'))
         ->assertSee(__('app.module_ui.feature_billing_selected_count'))
-        ->assertSee('>1</p>', false)
+        ->assertSee('data-feature-selection-count="1"', false)
         ->assertSee($nextInvoiceAt->format('Y-m-d'))
         ->assertDontSee('Dashboard Plan');
 });
