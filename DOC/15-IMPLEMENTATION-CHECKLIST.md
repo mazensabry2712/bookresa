@@ -254,7 +254,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Super Admin consolidated feature invoice ledger with workspace, invoice, status, due-date, and feature filters plus cross-workspace pagination.
 - [x] Cross-workspace Super Admin Entitlement Ledger for Free Catalog, Paid Add-on, Trial Add-on and Admin Grant records, with source/effective-state/module filters, cross-workspace search, lifecycle actor/reason visibility and pagination.
 - [x] Trace paid entitlements to their matching consolidated feature invoice/payment or historical standalone ModulePurchase/payment, with tenant and payable-type validation and `finance.view` visibility gating.
-- [ ] Cross-source payment/purchase ledger linking every entitlement to payment attempts and invoice/selection history; the entitlement ledger remains an access-history view and does not replace financial reconciliation.
+- [x] Cross-source Super Admin entitlement traceability links each paid entitlement to its immutable consolidated invoice line and original workspace feature selection, displays the full provider-payment attempt history (including failed/retried attempts) for consolidated invoices and retained legacy purchases, and shows trial selection/cancellation history. Lookups are tenant/payable validated and all financial details remain gated by `finance.view`; this is an audit trace, not a replacement for financial reconciliation.
 - [ ] Decide invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback policies for consolidated workspace feature invoices. New feature selections renew by issuing the next invoice; off-session automatic card charging is not implemented.
 - [ ] Add-on revenue reporting separated from base subscriptions, booking payments and refunds.
 - [ ] Module dependency/bundle rules.
@@ -269,3 +269,11 @@ Project changes are maintained directly on main. Do not create feature branches 
 - Production migration `2026_12_06_212442_create_modular_entitlement_tables` is documented as Ran in batch 12. Legacy `2026_12_07_000001_create_module_purchases_table` is documented as Ran in batch 13. New migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is pending and must be applied only through the production release checklist.
 
 See DOC/23 for detailed design, current registry and complete business-type module proposal.
+
+### Verified entitlement financial traceability follow-up — 2026-12-07
+
+- Source commit: `7fb57cd1578f5cfeaf50b7a597068957434114d9` on `main`.
+- GitHub Actions CI run [47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191): **714 passed, 1 skipped, 4,116 assertions**.
+- PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build all passed.
+- Added regression coverage for invoice and legacy-purchase payment attempts, selection/actor history and cross-tenant payment isolation.
+- This is a source/CI verification only. It does not deploy the change or authorize applying the pending workspace feature-billing migration to production.

@@ -299,10 +299,10 @@ The command center does not initiate external transfers or replace the finance l
 - Platform payment verification and full-refund actions also synchronize purchases. A full refund revokes only the entitlement tied to that purchase.
 - Paid purchases create a `paid_addon` entitlement from the immutable snapshot and enable the workspace module. Additional one-time purchases extend the current fixed term; automatic renewal is disabled.
 
-### Still not available in the Super Admin experience
+### Entitlement and add-on billing visibility
 - Consolidated feature invoice history/search/status filtering/pagination is available through the platform Feature Invoices ledger.
 - Cross-workspace Entitlement Ledger is available for Free Catalog, Paid Add-on, Trial Add-on and Admin Grant records, including effective state, workspace/module/source filters, search, actor/reason visibility and pagination. It is read-only and uses the existing entitlement rows; no history tables or grants are modified by the screen.
-- Entitlement finance traceability links paid feature entitlements to their matching consolidated invoice and provider payment, and links historical standalone module purchases to the matching provider payment. Every link is checked against the entitlement workspace and payable morph target. Finance details are rendered only for administrators with `finance.view`; Free Catalog and Admin Grant rows are explicitly identified as no-charge, while Trial Add-on rows are identified as pre-invoice access.
+- Entitlement finance traceability links paid feature entitlements to their immutable consolidated invoice line and original workspace selection, including who selected it, when it was activated, the service period and cancellation state. It lists every tenant-owned provider payment attempt for consolidated invoices and retained legacy purchases, identifies the attempt that fulfilled access, and displays refund amounts. Trial Add-on records link back to their pre-invoice workspace selection. Every lookup is validated against the entitlement tenant and payable morph target; financial details are rendered only for administrators with `finance.view`. Free Catalog and Admin Grant rows are explicitly identified as no-charge.
 - Invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback accounting.
 - Add-on revenue reporting separated from legacy subscription revenue and customer booking payments.
 - Verify actual scheduler execution and complete the Kashier sandbox E2E matrix.

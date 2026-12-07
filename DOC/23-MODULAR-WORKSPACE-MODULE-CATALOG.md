@@ -1,7 +1,7 @@
 # BookResa — Modular Workspace Entitlements & Master Module Catalog
 
 **Document status:** Product and technical reference  
-**Current source baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`  
+**Current source baseline:** `7fb57cd1578f5cfeaf50b7a597068957434114d9`  
 **Production migration note:** earlier entitlement and ModulePurchase migrations are documented below; the new workspace feature-billing migration is not yet confirmed on production.  
 **Last reviewed:** 2026-12-07
 
@@ -33,7 +33,7 @@ This section supersedes older customer-facing plan, subscription-purchase and on
 
 ### Current source and release boundary
 
-The current source baseline is `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`. GitHub Actions run 47846991163 passed with **702 passed, 1 skipped and 4,019 assertions**, including PHPStan, PHP syntax, Pint, npm audit and Vite production build.
+The current source baseline is `7fb57cd1578f5cfeaf50b7a597068957434114d9`. GitHub Actions run 47860743191 passed with **714 passed, 1 skipped and 4,116 assertions**, including PHPStan, PHP syntax, Pint, npm audit and Vite production build.
 
 The source migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` creates the new workspace billing account, feature selection, consolidated invoice and invoice-line tables. This migration and the feature-billing application changes have **not** been confirmed as deployed to production. Do not infer production readiness from CI success. DOC/17 remains the production release checklist.
 
@@ -65,7 +65,7 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 - The new workspace feature-billing migration and this application source have not yet been confirmed on production.
 - Real Kashier sandbox evidence for invoice success, decline, timeout, duplicate webhook, late settlement, refund and reversal is still required.
 - Tax calculation, legal invoice numbering/PDF policy, grace/dunning and partial-refund accounting need explicit product/legal/finance decisions before live commercial release.
-- Cross-source entitlement and invoice history, add-on financial reporting and live operational scheduler verification remain release tasks.
+- Cross-workspace entitlement, invoice-line, workspace-selection and all-payment-attempt traceability is implemented in main and CI-verified; it is still part of the unreleased application source. Add-on financial reporting and live operational scheduler verification remain release tasks.
 
 ## 2. Supported business types
 
@@ -297,9 +297,10 @@ No price amounts, taxes or vertical eligibility policies are approved by this do
 - Laravel schedules the command hourly with overlap protection. Entitlement access is still evaluated against the actual date window and does not wait for the scheduled transition.
 - The Super Admin grant history distinguishes Scheduled, Effective, Expired, Revoked and Suspended states.
 
-### Super Admin entitlement lifecycle — still required
-- Cross-source entitlement history/search across Free Catalog, Admin Grant and Paid Add-on with source/status filters and pagination.
-- Suspension/reactivation, renewal, grace, failed-renewal, refund, chargeback and financial reconciliation operations.
+### Super Admin entitlement lifecycle — ledger implemented; operational controls remain
+- [x] Cross-source entitlement history/search across Free Catalog, Admin Grant, Paid Add-on and Trial Add-on, with source/effective-state/module filters, workspace search and pagination.
+- [x] Finance-gated traceability from paid entitlements to immutable invoice lines/selections and every tenant-owned provider-payment attempt; legacy ModulePurchase attempts and trial selection/cancellation history remain visible.
+- [ ] Suspension/reactivation, grace and failed-renewal operations, add-on revenue reporting, refund/chargeback workflows and financial reconciliation.
 
 ### Workspace module catalog — implemented scope
 - Show globally active modules eligible for the tenant's business type when a restriction is configured.
@@ -382,8 +383,8 @@ Prefer shared domain services and a single source of truth for customers, staff,
 |---|---|---|
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
 | 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented and deployed; actual commercial catalog policy still needs approval |
-| 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented and deployed; scheduler automation and cross-source lifecycle/purchase reporting remain open |
-| 4. Workspace feature billing | Individual paid selections, one consolidated invoice per workspace/cycle, verified Kashier settlement, idempotent entitlements, renewal and period-end cancellation | Implemented in main and CI-verified; feature-billing migration and application changes are not yet production-released. Sandbox E2E, tax/invoice policy and scheduler verification remain pending |
+| 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Core workspace controls are deployed; the cross-workspace entitlement and payment-attempt trace ledger is implemented in main and CI-verified but not yet production-released. Scheduler execution, suspension/reactivation and financial reporting remain open |
+| 4. Workspace feature billing | Individual paid selections, one consolidated invoice per workspace/cycle, verified Kashier settlement, idempotent entitlements, renewal and period-end cancellation | Implemented in main and CI-verified (714 passed, 1 skipped, 4,116 assertions); feature-billing migration and application changes are not yet production-released. Sandbox E2E, tax/invoice policy and scheduler verification remain pending |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
 | 7. Automation/AI packages | WhatsApp workflows, AI receptionist, analytics and usage billing | Product design/backlog; audit existing assistant/inbox capabilities first |
