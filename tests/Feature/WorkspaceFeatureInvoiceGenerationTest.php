@@ -144,21 +144,25 @@ test('one consolidated invoice contains every due feature and preserves selectio
 
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC'));
 
-    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
-        ->and($invoice->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
-        ->and($invoice->currency)->toBe('EGP')
-        ->and($invoice->subtotal_minor)->toBe(40000)
-        ->and($invoice->total_minor)->toBe(40000)
-        ->and($invoice->lines)->toHaveCount(2)
-        ->and($invoice->lines->pluck('selection_id')->map(fn ($id) => (int) $id)->all())
-            ->toBe([(int) $first->getKey(), (int) $second->getKey()])
-        ->and($invoice->lines->first()->unit_amount_minor)->toBe(25000)
-        ->and(data_get($invoice->lines->first()->price_snapshot, 'price.amount_minor'))->toBe(25000)
-        ->and(data_get($invoice->lines->first()->module_name, 'en'))->toBe('Stored feature name')
-        ->and(data_get($invoice->lines->last()->module_name, 'en'))->toBe('Historical branch feature')
-        ->and($invoice->period_start->equalTo($dueAt))->toBeTrue()
-        ->and($invoice->period_end->equalTo($dueAt->addMonth()))->toBeTrue()
-        ->and($invoice->idempotency_key)->not->toBeEmpty();
+    $lineSelectionIds = $invoice->lines
+        ->pluck('selection_id')
+        ->map(fn ($id) => (int) $id)
+        ->all();
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class);
+    expect($invoice->status)->toBe(WorkspaceFeatureInvoiceStatus::Open);
+    expect($invoice->currency)->toBe('EGP');
+    expect($invoice->subtotal_minor)->toBe(40000);
+    expect($invoice->total_minor)->toBe(40000);
+    expect($invoice->lines)->toHaveCount(2);
+    expect($lineSelectionIds)->toBe([(int) $first->getKey(), (int) $second->getKey()]);
+    expect($invoice->lines->first()->unit_amount_minor)->toBe(25000);
+    expect(data_get($invoice->lines->first()->price_snapshot, 'price.amount_minor'))->toBe(25000);
+    expect(data_get($invoice->lines->first()->module_name, 'en'))->toBe('Stored feature name');
+    expect(data_get($invoice->lines->last()->module_name, 'en'))->toBe('Historical branch feature');
+    expect($invoice->period_start->equalTo($dueAt))->toBeTrue();
+    expect($invoice->period_end->equalTo($dueAt->addMonth()))->toBeTrue();
+    expect($invoice->idempotency_key)->not->toBeEmpty();
 });
 
 test('invoice generation is idempotent and returns the existing open invoice', function (): void {
@@ -170,11 +174,14 @@ test('invoice generation is idempotent and returns the existing open invoice', f
     $first = $service->handle($account, CarbonImmutable::now('UTC'));
     $second = $service->handle($account, CarbonImmutable::now('UTC'));
 
-    expect($first)->not->toBeNull()
-        ->and($second)->not->toBeNull()
-        ->and($second->is($first))->toBeTrue()
-        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()
-            ->where('billing_account_id', $account->getKey())->count())->toBe(1);
+    $invoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()
+        ->where('billing_account_id', $account->getKey())
+        ->count();
+
+    expect($first)->not->toBeNull();
+    expect($second)->not->toBeNull();
+    expect($second->is($first))->toBeTrue();
+    expect($invoiceCount)->toBe(1);
 });
 
 test('invoice generation does not bill before the workspace trial ends', function (): void {
@@ -202,9 +209,9 @@ test('invoice generation does not bill before the workspace trial ends', functio
 
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC'));
 
-    expect($invoice)->toBeNull()
-        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0)
-        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Trialing);
+    expect($invoice)->toBeNull();
+    expect(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0);
+    expect($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Trialing);
 });
 
 test('invoice generation excludes cancelled feature selections', function (): void {
@@ -222,8 +229,8 @@ test('invoice generation excludes cancelled feature selections', function (): vo
 
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC'));
 
-    expect($invoice)->toBeNull()
-        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0);
+    expect($invoice)->toBeNull();
+    expect(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0);
 });
 
 test('invoice generation refuses mixed billing periods instead of partially billing a workspace', function (): void {
@@ -247,8 +254,11 @@ test('invoice generation refuses mixed billing periods instead of partially bill
         },
     );
 
-    expect(fn () => app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC')))
-        ->toThrow(LogicException::class);
+    $generationAttempt = fn () => app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        CarbonImmutable::now('UTC'),
+    );
 
+    expect($generationAttempt)->toThrow(LogicException::class);
     expect(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0);
 });
