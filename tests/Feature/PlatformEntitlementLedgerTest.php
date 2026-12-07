@@ -1,13 +1,13 @@
 <?php
 
-use App\Domain\Business\Actions\CreateBusiness;
-use App\Domain\Business\Models\BusinessType;
-use App\Domain\Module\Enums\ModuleEntitlementSource;
-use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePurchaseStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePurchase;
@@ -279,7 +279,6 @@ test('platform entitlement ledger requires workspace module visibility permissio
         ->get(route('admin.entitlements.index'))
         ->assertForbidden();
 });
-
 
 test('platform entitlement ledger links consolidated feature entitlements to their tenant invoice and matching payment', function (): void {
     $admin = platformEntitlementLedgerAdmin();

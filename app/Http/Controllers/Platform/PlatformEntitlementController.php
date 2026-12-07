@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
-use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModuleEntitlement;
