@@ -18,6 +18,7 @@ class SalesRepresentative extends Model
         'phone',
         'referral_code',
         'level',
+        'portal_access_enabled',
         'acquisition_rate_basis_points_override',
         'renewal_rate_basis_points_override',
         'status',
@@ -31,9 +32,16 @@ class SalesRepresentative extends Model
     {
         return [
             'metadata' => 'array',
+            'portal_access_enabled' => 'boolean',
             'acquisition_rate_basis_points_override' => 'integer',
             'renewal_rate_basis_points_override' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /** @return BelongsTo<SalesRepresentative, $this> */

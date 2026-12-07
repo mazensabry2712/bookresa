@@ -48,6 +48,7 @@ use App\Http\Controllers\PublicContactController;
 use App\Http\Controllers\PublicPricingController;
 use App\Http\Controllers\Report\ReportController;
 use App\Http\Controllers\SalesReferralController;
+use App\Http\Controllers\SalesRepresentativePortalController;
 use App\Http\Controllers\Scheduling\SchedulingManagementController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\Service\ServiceManagementController;
@@ -109,6 +110,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
     Route::post('/onboarding/business', [BusinessOnboardingController::class, 'store'])
         ->name('onboarding.business.store');
+
+    Route::get('/sales/portal', [SalesRepresentativePortalController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('sales.portal.index');
 });
 
 Route::middleware(['auth', 'verified'])->get('/dashboard', function (Request $request): RedirectResponse {
@@ -553,6 +558,7 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->name('commissions.cash-remittances.store');
         Route::get('/sales', [PlatformSalesController::class, 'index'])->name('sales.index');
         Route::post('/sales/representatives', [PlatformSalesController::class, 'storeRepresentative'])->name('sales.representatives.store');
+        Route::patch('/sales/representatives/{representative}/portal-access', [PlatformSalesController::class, 'updateRepresentativePortalAccess'])->name('sales.representatives.portal-access');
         Route::patch('/sales/representatives/{representative}/status', [PlatformSalesController::class, 'updateRepresentativeStatus'])->name('sales.representatives.status');
         Route::patch('/sales/representatives/{representative}/level', [PlatformSalesController::class, 'updateRepresentativeLevel'])->name('sales.representatives.level');
         Route::post('/sales/leads', [PlatformSalesController::class, 'storeLead'])->name('sales.leads.store');

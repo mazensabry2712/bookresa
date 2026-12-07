@@ -29,8 +29,8 @@
         'manual' => __('sales.manual_source'),
     ];
     $section = request('section', '');
-    $commissionPolicyEnabled = $commissionPolicy['first_payment_rate_basis_points'] > 0
-        || $commissionPolicy['renewal_rate_basis_points'] > 0;
+    $commissionPolicyEnabled = ($commissionPolicy['subscriptions_enabled'] || $commissionPolicy['feature_invoices_enabled'])
+        && ($commissionPolicy['first_payment_rate_basis_points'] > 0 || $commissionPolicy['renewal_rate_basis_points'] > 0);
 @endphp
 
 <div class="br-sales-page space-y-6">
@@ -184,7 +184,7 @@
                     <span class="br-sales-form__icon" aria-hidden="true">＋</span>
                     <div>
                         <h3>{{ __('sales.add_representative') }}</h3>
-                        <p>{{ __('sales.no_login_access') }}</p>
+                        <p>{{ __('sales.portal_access_instructions') }}</p>
                     </div>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -221,6 +221,10 @@
                             @endforeach
                         </select>
                         @error('manager_id') <small>{{ $message }}</small> @enderror
+                    </label>
+                    <label class="br-sales-field sm:col-span-2 flex items-start gap-3">
+                        <input class="mt-1" type="checkbox" name="portal_access_enabled" value="1" @checked(old('portal_access_enabled'))>
+                        <span>{{ __('sales.enable_portal_access') }}</span>
                     </label>
                     <label class="br-sales-field sm:col-span-2">
                         <span>{{ __('sales.notes') }}</span>
@@ -268,6 +272,7 @@
                         <th>{{ __('sales.referral_link') }}</th>
                         <th>{{ __('sales.leads') }}</th>
                         <th>{{ __('sales.commissions') }}</th>
+                        <th>{{ __('sales.portal_access') }}</th>
                         <th>{{ __('sales.active') }}</th>
                     </tr>
                 </thead>
@@ -306,6 +311,17 @@
                             <td>{{ number_format($representative->leads_count) }}</td>
                             <td>{{ number_format($representative->commissions_count) }}</td>
                             <td>
+                                <form method="POST" action="{{ route('admin.sales.representatives.portal-access', $representative) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="enabled" value="{{ $representative->portal_access_enabled ? 0 : 1 }}">
+                                    <button type="submit" class="br-sales-status {{ $representative->portal_access_enabled ? 'is-active' : 'is-inactive' }}" @disabled(blank($representative->email) && ! $representative->portal_access_enabled)>
+                                        {{ $representative->portal_access_enabled ? __('sales.disable_portal_access') : __('sales.enable_portal_access') }}
+                                    </button>
+                                </form>
+                                <span class="mt-1 block text-xs text-slate-500">{{ $representative->user_id ? __('sales.portal_linked') : __('sales.portal_not_linked') }}</span>
+                            </td>
+                            <td>
                                 <form method="POST" action="{{ route('admin.sales.representatives.status', $representative) }}">
                                     @csrf
                                     @method('PATCH')
@@ -317,7 +333,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="br-sales-empty">{{ __('sales.no_representatives') }}</td></tr>
+                        <tr><td colspan="7" class="br-sales-empty">{{ __('sales.no_representatives') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -675,7 +691,6 @@
         </section>
         @endif
 
-        <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
         <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
     </section>
 </div>

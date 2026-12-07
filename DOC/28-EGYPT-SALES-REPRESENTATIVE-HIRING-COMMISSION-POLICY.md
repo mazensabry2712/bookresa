@@ -448,7 +448,9 @@ The current main source now includes:
 - Historical rows already marked paid are migrated into legacy payout records, retaining the former payout reference in migration notes.
 - Duplicate payment accrual and duplicate payout references are protected by database uniqueness and row locking; payouts cannot mix representatives or currencies.
 
-**Not included:** representative application login, automated bank/mobile-wallet transfer, payroll, bonuses/manual non-commission payables, arbitrary negative clawback payouts, manager/team override commission, or per-representative effective-dated policy history. Post-payout refunds create an auditable Finance review marker rather than an automatic recovery transfer.
+**Also implemented:** an optional read-only representative portal. Access is explicitly enabled by a sales administrator, and the representative links an account only after registering and verifying the exact email stored on their CRM record. The portal exposes only that representative's own leads, commission entries and recorded payouts. It does not grant platform administration or tenant/workspace access. Disabling portal access or deactivating the representative revokes subsequent requests.
+
+**Still not included:** automated bank/mobile-wallet transfer, payroll, bonuses/manual non-commission payables, arbitrary negative clawback payouts, manager/team override commission, or per-representative effective-dated policy history. Post-payout refunds create an auditable Finance review marker rather than an automatic recovery transfer.
 
 **Release status:** source-only until migration 2026_12_08_000001_create_sales_commission_policies_and_payouts.php is applied and verified in production. The initial CI run failed because the migration imported global RuntimeException unnecessarily; that import was removed in commit f7b2fb2d856ff669ab93656e082c22e710e7d916. A passing full CI run for that exact follow-up commit remains required. See DOC/17 for the production release gate.
 

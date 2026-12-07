@@ -219,9 +219,16 @@ final class PlatformSalesController
             'email' => ['nullable', 'email', 'max:190', Rule::unique('sales_representatives', 'email')],
             'phone' => ['nullable', 'string', 'max:40'],
             'level' => ['required', Rule::in(['trainee', 'representative', 'senior', 'team_leader'])],
+            'portal_access_enabled' => ['sometimes', 'boolean'],
             'manager_id' => ['nullable', 'integer', 'exists:sales_representatives,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        if ($request->boolean('portal_access_enabled') && blank($validated['email'] ?? null)) {
+            throw ValidationException::withMessages([
+                'email' => __('sales.portal_email_required'),
+            ]);
+        }
 
         if (!empty($validated['manager_id'])) {
             $manager = SalesRepresentative::query()->findOrFail((int) $validated['manager_id']);
@@ -235,6 +242,7 @@ final class PlatformSalesController
         $representative = SalesRepresentative::query()->create([
             ...$validated,
             'referral_code' => $code,
+            'portal_access_enabled' => $request->boolean('portal_access_enabled'),
             'status' => 'active',
             'created_by' => $request->user()?->getKey(),
         ]);
@@ -243,6 +251,7 @@ final class PlatformSalesController
             'representative_id' => (int) $representative->getKey(),
             'level' => $representative->level,
             'referral_code' => $representative->referral_code,
+            'portal_access_enabled' => (bool) $representative->portal_access_enabled,
         ]);
 
         return to_route('admin.sales.index', ['section' => 'representatives'])
@@ -294,6 +303,36 @@ final class PlatformSalesController
         ]);
 
         return back()->with('status', __('sales.representative_status_updated'));
+    }
+
+    public function updateRepresentativePortalAccess(
+        Request $request,
+        SalesRepresentative $representative,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $this->authorizeSalesManage();
+
+        $enabled = $request->validate([
+            'enabled' => ['required', 'boolean'],
+        ])['enabled'];
+
+        if ((bool) $enabled && blank($representative->email)) {
+            throw ValidationException::withMessages([
+                'email' => __('sales.portal_email_required'),
+            ]);
+        }
+
+        $representative->forceFill([
+            'portal_access_enabled' => (bool) $enabled,
+        ])->save();
+
+        $audit->log('sales.representative_portal_access_changed', $representative, [
+            'representative_id' => (int) $representative->getKey(),
+            'portal_access_enabled' => (bool) $enabled,
+            'linked_user_id' => $representative->user_id,
+        ], $request->user());
+
+        return back()->with('status', __('sales.portal_access_updated'));
     }
 
     public function storeLead(Request $request, AuditLogger $audit): RedirectResponse
