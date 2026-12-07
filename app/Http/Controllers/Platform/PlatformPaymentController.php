@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Services\SyncModulePurchasePaymentStatus;
 use App\Domain\Payment\Contracts\PaymentGateway;
@@ -91,6 +92,7 @@ final class PlatformPaymentController
             app(SyncBookingPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncSubscriptionPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncModulePurchasePaymentStatus::class)->handle($updated, $updated->status);
+            app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($updated, $updated->status);
 
             return $updated;
         });
@@ -179,6 +181,7 @@ final class PlatformPaymentController
             app(SyncBookingPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncSubscriptionPaymentStatus::class)->handle($updated, $updated->status);
             app(SyncModulePurchasePaymentStatus::class)->handle($updated, $updated->status);
+            app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($updated, $updated->status);
         });
 
         $audit->log('platform.payment_refunded', $payment, [
