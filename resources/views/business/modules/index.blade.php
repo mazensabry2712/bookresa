@@ -45,9 +45,21 @@
             ?? data_get($tenant->profile?->name, 'en')
             ?? $tenant->slug;
 
-        $planName = data_get($subscription?->plan?->name, app()->getLocale())
-            ?? data_get($subscription?->plan?->name, 'en')
-            ?? __('app.module_ui.active_plan');
+        $trialEndsAt = $featureBillingAccount?->trial_ends_at
+            ?? ($subscription?->status?->value === 'trial' ? $subscription?->end_at : null);
+
+        $hasActiveFeatureSelection = $featureSelections->contains(
+            static fn ($selection): bool => $selection->status !== \\App\\Domain\\Billing\\Enums\\WorkspaceFeatureSelectionStatus::Cancelled,
+        );
+
+        $featureBillingStatus = match (true) {
+            $featureBillingAccount?->status?->value === 'past_due' => __('app.module_ui.feature_billing_past_due'),
+            $trialEndsAt?->isFuture() === true => __('app.module_ui.feature_billing_trial', [
+                'date' => $trialEndsAt->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i'),
+            ]),
+            $hasActiveFeatureSelection => __('app.module_ui.feature_billing_active'),
+            default => __('app.module_ui.feature_billing_no_selection'),
+        };
     @endphp
 
     <div class="space-y-6" data-bookresa-modules-page>
@@ -108,25 +120,21 @@
                 </div>
 
                 <div class="rounded-2xl border border-white/15 bg-white/[0.08] p-4 shadow-lg shadow-slate-950/10 backdrop-blur sm:p-5">
-                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-100/70">{{ __('app.module_ui.current_plan') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-100/70">{{ __('app.module_ui.feature_billing_overview') }}</p>
                     <div class="mt-2 flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="truncate text-lg font-extrabold text-white">
-                                {{ $hasSubscription ? $planName : __('app.module_ui.no_subscription') }}
-                            </p>
-                            <p class="mt-1 text-xs leading-5 text-indigo-100/70">
-                                {{ $hasSubscription ? __('app.module_ui.active_plan_help') : __('app.module_ui.no_subscription_help') }}
-                            </p>
+                            <p class="text-base font-extrabold leading-6 text-white">{{ $featureBillingStatus }}</p>
+                            <p class="mt-2 text-xs leading-5 text-indigo-100/70">{{ __('app.module_ui.feature_billing_help') }}</p>
+                            @if ($featureBillingAccount?->next_invoice_at)
+                                <p class="mt-3 text-xs font-semibold text-indigo-100">
+                                    {{ __('app.module_ui.feature_billing_next_invoice', ['date' => $featureBillingAccount->next_invoice_at->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d')]) }}
+                                </p>
+                            @endif
                         </div>
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-indigo-100" aria-hidden="true">
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/><path stroke-linecap="round" d="M4 9h16M8 15h3"/></svg>
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path stroke-linecap="round" d="M8 8h8M8 12h8M8 16h5"/></svg>
                         </span>
                     </div>
-                    @if (! $hasSubscription)
-                        <a href="{{ route('billing.subscription', ['tenant' => $tenant->slug]) }}" class="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:-translate-y-px hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                            {{ __('app.module_ui.view_plans') }}
-                        </a>
-                    @endif
                 </div>
             </div>
         </section>
