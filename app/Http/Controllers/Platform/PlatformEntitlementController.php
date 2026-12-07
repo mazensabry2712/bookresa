@@ -172,30 +172,30 @@ final class PlatformEntitlementController
         mixed $now,
     ): string {
         if (
-            $entitlement->status === ModuleEntitlementStatus::Revoked->value
+            $entitlement->status === ModuleEntitlementStatus::Revoked
             || $entitlement->revoked_at !== null
         ) {
             return 'revoked';
         }
 
-        if ($entitlement->status === ModuleEntitlementStatus::Suspended->value) {
+        if ($entitlement->status === ModuleEntitlementStatus::Suspended) {
             return 'suspended';
         }
 
         if (
-            $entitlement->status === ModuleEntitlementStatus::Expired->value
+            $entitlement->status === ModuleEntitlementStatus::Expired
             || ($entitlement->ends_at !== null && $entitlement->ends_at->lessThanOrEqualTo($now))
         ) {
             return 'expired';
         }
 
         if (
-            $entitlement->status === ModuleEntitlementStatus::Pending->value
+            $entitlement->status === ModuleEntitlementStatus::Pending
             || $entitlement->starts_at->isFuture()
         ) {
             return 'scheduled';
         }
 
-        return $entitlement->isUsableAt($now) ? 'active' : (string) $entitlement->status;
+        return $entitlement->isUsableAt($now) ? 'active' : (string) $entitlement->getRawOriginal('status');
     }
 }

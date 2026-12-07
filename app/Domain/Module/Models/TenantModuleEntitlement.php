@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
+ * @property ModuleEntitlementSource $source
+ * @property ModuleEntitlementStatus $status
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable|null $ends_at
  * @property CarbonImmutable|null $revoked_at
