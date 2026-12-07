@@ -47,7 +47,7 @@ The documents serve different purposes:
 
 ### Application source
 
-- Latest reviewed application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` — Super Admin catalog, Workspace Free/Paid Module Catalog, per-workspace Admin Grant/revoke, scheduled expiry and verified Kashier paid add-ons. Latest CI verification commit: `7e078be18d2af73839d06125995572e49b1bc045` (run 47725519952). Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Latest reviewed application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` — Super Admin catalog, Workspace Free/Paid Module Catalog, per-workspace Admin Grant/revoke, scheduled expiry and verified Kashier paid add-ons. Latest CI verification commit: `7e078be18d2af73839d06125995572e49b1bc045` (run 47725519952). Production checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant of the reviewed application code).
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
 - Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
@@ -63,7 +63,10 @@ The documents serve different purposes:
 - Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
 - A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
-- The Super Admin catalog, Workspace Free/Paid store, Admin Grant/revoke, expiry command and Paid Add-on payment integration are source-verified but not yet production-deployed. Production still has only the earlier entitlement foundation migration; `2026_12_07_000001_create_module_purchases_table` is pending. A green CI run is not deployment evidence; DOC/17 records the release gate.
+- The Super Admin catalog, Workspace Free/Paid store, Admin Grant/revoke, expiry command and Paid Add-on payment integration are deployed in production. The entitlement foundation migration is Ran in batch 12 and `2026_12_07_000001_create_module_purchases_table` is Ran in batch 13; the `module_purchases` table and 18 columns were verified. Hostinger runtime reports Laravel 13.32.0 / PHP 8.4.28, production, Debug OFF and maintenance OFF.
+- A pre-migration backup at `~/backups/bookresa-pre-module-purchases-20261207T012354Z.sql.gz` passed gzip and SHA-256 checks; a restore drill is still not evidenced.
+- Laravel's hourly entitlement-expiry command is registered. Automatic scheduler execution is unverified: no user-crontab entry was found and hPanel Cron Jobs have not yet been inspected.
+- The paid module flow has not completed a real Kashier sandbox end-to-end test. Actual price/business-type policy, cross-source purchase history, add-on financial reporting, partial-refund/chargeback operations and any automatic renewal remain open. Keep live add-on sales gated until those release checks pass.
 
 ## Frontend direction
 
