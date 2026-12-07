@@ -278,7 +278,7 @@ The command center does not initiate external transfers or replace the finance l
 - Checkout reuses the existing polymorphic `Payment` model, `PaymentService` and centralized Kashier configuration; the amount is never accepted from the browser.
 - Payment session creation occurs outside the purchase database transaction. A provider initialization failure retains the local purchase/payment and allows a retry against the same Payment idempotency key.
 - Signed Kashier webhook processing reconciles provider order/session data and checks merchant, order reference, amount and currency before paid fulfillment.
-- The signed browser return independently verifies the session server-side; it never activates an entitlement from browser status or query fields alone.
+- The signed browser return independently verifies the session server-side; it never activates an entitlement from browser status or query fields alone. Feature coverage exercises the signed return, provider session lookup and redirect to the owning Workspace.
 - Platform payment verification and full-refund actions also synchronize purchases. A full refund revokes only the entitlement tied to that purchase.
 - Paid purchases create a `paid_addon` entitlement from the immutable snapshot and enable the workspace module. Additional one-time purchases extend the current fixed term; automatic renewal is disabled.
 
@@ -289,7 +289,7 @@ The command center does not initiate external transfers or replace the finance l
 - Real Kashier sandbox evidence for success, decline, timeout, duplicate, late settlement and refund edge cases; complete this before enabling production module sales.
 
 ### Verification and deployment boundary
-GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed on source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618`: **673 passed, 1 skipped, 3,818 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
 The Super Admin catalog, Workspace Free/Paid store, per-workspace Admin Grant controls, scheduled expiry and verified Kashier purchase integration are committed to GitHub `main`, but are not yet production-deployed. Migration `2026_12_07_000001_create_module_purchases_table` is new and pending. The previously verified production application remains at `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
