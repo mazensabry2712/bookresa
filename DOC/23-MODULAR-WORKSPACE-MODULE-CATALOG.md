@@ -2,7 +2,7 @@
 
 **Document status:** Product and technical reference  
 **Code baseline reviewed:** `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`  
-**Production migration:** Applied on 2026-12-06 (migration batch 12)  
+**Production migrations:** entitlement foundation applied in batch 12; module purchase table applied in batch 13 on 2026-12-07  
 **Last reviewed:** 2026-12-07
 
 This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's twelve supported business types.
@@ -17,21 +17,22 @@ A proposed capability must never be described as an existing or purchasable feat
 
 ## 1. Executive status
 
-The December 6, 2026 delivery has two distinct checkpoints:
+The December 6–7, 2026 delivery has three distinct checkpoints:
 
 **Production entitlement foundation**
 - Pricing-mode and business-type restriction columns, module price records, module/business-type mappings and tenant entitlement records are implemented.
 - `ModuleEntitlementService` evaluates access, activates free-catalog entitlements, and grants/revokes administrative access.
-- Migration `2026_12_06_212442_create_modular_entitlement_tables` was applied to production in batch 12. The three new tables and two module columns were verified, maintenance mode was cleared, and the website returned HTTP 200.
-- The deployed application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Migration `2026_12_06_212442_create_modular_entitlement_tables` was applied to production in batch 12.
+- Migration `2026_12_07_000001_create_module_purchases_table` was applied to production in batch 13 after a fresh external backup was verified. The `module_purchases` table and all 18 columns were confirmed.
+- Production checkout is `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (a documentation-only descendant of application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`); the working tree is clean.
 
-**Super Admin catalog implementation on GitHub**
+**Super Admin catalog implementation — deployed source**
 - The global module catalog at `/admin/modules` edits localized module names/descriptions, global availability, pricing mode, business-type restriction and supported business-type mappings.
 - Optional-module price versions can be added and deactivated. The screen preserves price history and shows effective/scheduled/inactive states.
 - Paid mode is available only after at least one effective price exists. Catalog settings that would affect a module with a pending purchase are blocked until that checkout resolves.
 - Catalog and price changes are audit logged.
 
-**Workspace module catalog and paid add-ons on GitHub**
+**Workspace module catalog and paid add-ons — deployed source**
 - The Workspace module page filters catalog items by configured business-type eligibility and supports self-service Free activation.
 - Eligible Paid modules show effective prices, currency/term selection, current access state and one-time/no-auto-renew terms.
 - Checkout requires an active base subscription and business email, resolves the price on the server and uses the existing PaymentService/Kashier integration.
@@ -40,7 +41,7 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - Duplicate payment/webhook handling is idempotent. One-time term extension is supported; full refunds revoke only the corresponding purchase entitlement.
 - Super Admin can inspect the purchase context in payment details and use the existing manual verification/refund controls.
 
-**Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund policy and real Kashier sandbox end-to-end evidence remain open. Production paid sales must not be enabled before the new source and `module_purchases` migration are deployed and sandbox edge cases are verified.
+**Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund/chargeback policy and real Kashier sandbox end-to-end evidence remain open. The code and purchase schema are now deployed, but live paid sales must remain disabled until the sandbox matrix, actual catalog/pricing and business-type policy, and commercial approval are completed.
 
 The current verified source commit is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful. These changes are committed to GitHub `main` but have **not** been deployed to production. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 
@@ -90,7 +91,7 @@ The current `ModuleSeeder` registers ten module keys:
 
 The seeder currently marks all ten globally active. The six core entries are protected from global deactivation by the existing Super Admin controller.
 
-Reports, WhatsApp inbox permissions/integration, and AI/assistant capabilities may exist elsewhere in the application, but they are not part of this ten-key module registry at this code baseline. Do not assume they can be purchased through module entitlements.
+Reports, WhatsApp inbox permissions/integration, and AI/assistant capabilities may exist elsewhere in the application, but they are not part of this ten-key module registry at this code baseline. Do not assume they can be purchased through module entitlements. The registered `inventory` and `branches` keys are catalog/entitlement entries; their presence in the registry is not proof that full inventory or multi-branch workflows are implemented.
 
 ## 4. Entitlement vocabulary and rules
 
@@ -248,7 +249,7 @@ No module price amounts or free/paid assignments are approved by this document. 
 ### Super Admin module catalog — implemented controls
 - Create/edit module identity and localized descriptions.
 - Protect core modules from global deactivation and prevent unsafe core-module commercial changes.
-- Configure Included Only, Free and Admin Only modes; Paid remains server-side locked pending a verified purchase lifecycle.
+- Configure Included Only, Free, Paid and Admin Only modes. Paid mode requires an effective price; checkout and server-verified fulfillment are implemented, but live sales remain gated by sandbox evidence and commercial approval.
 - Set supported business types and whether restriction applies.
 - Manage currency, billing period, amount, start/end window and retained price history.
 - See global enabled-workspace counts and audit catalog/price changes.
@@ -289,7 +290,7 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Payment verification and full-refund actions in the platform payment console synchronize the purchase. Duplicate fulfillment is idempotent and a full refund revokes only its own entitlement.
 - Automatic renewal is off; another successful one-time purchase extends the current paid term.
 
-The global Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, scheduled expiry and Kashier paid-purchase integration are implemented in source baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. Latest CI run 47725519952 on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` passed: **674 passed, 1 skipped, 3,826 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. These source changes are not yet deployed to Production. Cross-source lifecycle/purchase history, add-on financial reporting, recurring renewal/dunning and real provider sandbox E2E remain open.
+The global Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, scheduled expiry and Kashier paid-purchase integration are deployed in production checkout `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`). The purchase migration is Ran in batch 13 and the table was verified. CI run 47725519952 on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` passed: **674 passed, 1 skipped, 3,826 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. Cross-source lifecycle/purchase history, add-on financial reporting, recurring renewal/dunning and real provider sandbox E2E remain open.
 
 ## 10. Paid add-on payment and lifecycle requirements
 
@@ -326,9 +327,9 @@ Prefer shared domain services and a single source of truth for customers, staff,
 | Phase | Deliverables | Status at 2026-12-07 |
 |---|---|---|
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
-| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented in source; production deployment pending |
-| 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented in source; CI run `47725519952` passed; production deployment pending. Cross-source lifecycle/purchase reporting remains open |
-| 4. Paid add-on billing | Purchase/payable model, one-time Kashier checkout, verified webhook/return, idempotent activation and full-refund revocation | Implemented in source baseline `d0d7ebcf`; CI run `47725519952` passed on test commit `7e078be`; production migration/deployment and real sandbox E2E remain pending. Auto-renew is disabled |
+| 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented and deployed; actual commercial catalog policy still needs approval |
+| 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented and deployed; scheduler automation and cross-source lifecycle/purchase reporting remain open |
+| 4. Paid add-on billing | Purchase/payable model, one-time Kashier checkout, verified webhook/return, idempotent activation and full-refund revocation | Implemented and deployed; purchase migration Ran in batch 13. Real sandbox E2E, refund/chargeback policy and commercial approval remain pending. Auto-renew is disabled |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
 | 7. Automation/AI packages | WhatsApp workflows, AI receptionist, analytics and usage billing | Product design/backlog; audit existing assistant/inbox capabilities first |
@@ -353,7 +354,8 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 ## 14. Source references
 
 - Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47725519952 passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` with 674 passed, 1 skipped, 3,826 assertions).
-- Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+- Production deployed checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`).
+- Production migrations: entitlement foundation batch 12; module purchases batch 13.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
 - Access and writes: `ModuleEntitlementService.php`, `TenantModuleAccess.php`.
