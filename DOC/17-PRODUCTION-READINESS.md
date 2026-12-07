@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-07
 **Latest reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618`  
-**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3`  
+**Latest verified production application commit:** `222762a002aa5902254d2c9a99eeb76b36a50f3c`  
 **Production evidence last checked:** 2026-12-06
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
@@ -22,14 +22,14 @@ GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/acti
 
 This CI run verifies the current catalog, grants, expiry lifecycle, paid module checkout and verified payment fulfillment in the source tree. It does not prove production deployment, real Kashier sandbox processing or authenticated production browser QA.
 
-**Source and production are intentionally separate:** reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest signed-return test verification is `7e078be18d2af73839d06125995572e49b1bc045`; GitHub `main` has since advanced with documentation-only commits to `4e30d1b5fa2bca9fab8475f2b7e3379e9e581492`. The latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3`. Paid checkout and its purchase migration are not live on `bookresa.com`.
+**Source and production are intentionally separate:** reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest signed-return test verification is `7e078be18d2af73839d06125995572e49b1bc045`; GitHub `main` includes that test-verification commit plus subsequent documentation-only updates. The latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Paid checkout and its purchase migration are not live on `bookresa.com`.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
 The following state was verified from the Hostinger SSH command output supplied for the 2026-12-06 release:
 
 - Application URL: [https://bookresa.com/](https://bookresa.com/)
-- Deployed application commit at release time: `222762a002aa5902254d2c9a99eeb76b36a50f3c` (`Add modular workspace entitlements`).
+- Deployed application commit at release time: `222762a002aa5902254d2c9a99eeb76b36a50f3cc` (`Add modular workspace entitlements`).
 - GitHub `main`, `origin/main`, and production `HEAD` all pointed to this release commit during deployment.
 - Hostinger checkout was detached at the release commit; the Git working tree was clean after deployment.
 - CLI: PHP 8.4.28; Laravel Framework 13.32.0.
@@ -197,7 +197,7 @@ Do not mark an item complete because a config file, route or migration exists. R
 
 ## Modular entitlement production boundary — updated 2026-12-07
 
-**Verified deployed:** the entitlement foundation schema and code-level access foundation in release `222762a002aa5902254d2c9a99eeb76b36a50f3`. Migration `2026_12_06_212442_create_modular_entitlement_tables` is recorded as Ran in batch 12.
+**Verified deployed:** the entitlement foundation schema and code-level access foundation in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Migration `2026_12_06_212442_create_modular_entitlement_tables` is recorded as Ran in batch 12.
 
 **Implemented in GitHub source, not yet production-deployed:** current Super Admin catalog controls, Free/Paid Workspace catalog, per-workspace Admin Grants, scheduled expiry, and paid module checkout/payment fulfillment. The paid flow now includes a `ModulePurchase` payable, immutable amount/term snapshot, server-verified Kashier webhook/return synchronization, idempotent entitlement activation, one-time term extension, and full-refund revocation.
 
@@ -238,7 +238,7 @@ GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/acti
 
 ### Production boundary
 
-- Latest verified Production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3\`.
+- Latest verified Production application SHA remains \`222762a002aa5902254d2c9a99eeb76b36a50f3c\`.
 - The entitlement foundation migration \`2026_12_06_212442_create_modular_entitlement_tables\` was applied in production (batch 12).
 - New migration \`2026_12_07_000001_create_module_purchases_table\` is in source only and has **not** run in production.
 - The paid catalog, checkout route, payment-to-entitlement integration and latest Admin/Workspace screens are **not production-deployed**.
