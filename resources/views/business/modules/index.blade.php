@@ -49,7 +49,7 @@
             ?? ($subscription?->status?->value === 'trial' ? $subscription?->end_at : null);
 
         $hasActiveFeatureSelection = $featureSelections->contains(
-            static fn ($selection): bool => $selection->status !== \\App\\Domain\\Billing\\Enums\\WorkspaceFeatureSelectionStatus::Cancelled,
+            static fn ($selection): bool => $selection->status !== \App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus::Cancelled,
         );
 
         $featureBillingStatus = match (true) {
