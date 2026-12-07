@@ -46,15 +46,7 @@ final class TenantModuleAccess
         $isCore = in_array($moduleKey, config('bookresa.modules.core', []), true);
 
         if ($module === null) {
-            if (!$isCore) {
-                return false;
-            }
-
-            if (!(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
-                return true;
-            }
-
-            return $this->usableSubscriptionExists($tenantId);
+            return $isCore;
         }
 
         if (!$module->is_active) {
@@ -67,15 +59,7 @@ final class TenantModuleAccess
             ->first();
 
         if ($module->is_core || $isCore) {
-            if ($tenantModule?->enabled === false) {
-                return false;
-            }
-
-            if (!(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
-                return true;
-            }
-
-            return $this->usableSubscriptionExists($tenantId);
+            return $tenantModule?->enabled !== false;
         }
 
         return $this->entitlements->allows($tenant, $module);
