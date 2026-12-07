@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
-use App\Domain\Tenant\Models\Tenant;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -29,6 +28,12 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
             ])
             ->whereNotNull('next_invoice_at')
             ->where('next_invoice_at', '<=', now())
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('workspace_feature_invoices')
+                    ->whereColumn('workspace_feature_invoices.billing_account_id', 'workspace_feature_billing_accounts.id')
+                    ->where('workspace_feature_invoices.status', 'open');
+            })
             ->orderBy('id')
             ->chunkById(100, function (Collection $accounts) use ($invoices, &$issued, &$existing, &$skipped): void {
                 /** @var Collection<int, WorkspaceFeatureBillingAccount> $accounts */
