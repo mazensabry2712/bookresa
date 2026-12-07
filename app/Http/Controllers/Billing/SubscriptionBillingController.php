@@ -72,7 +72,7 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        return $this->redirectToFeatures($tenant, $currentTenant);
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
     }
 
     public function renew(
@@ -80,7 +80,7 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        return $this->redirectToFeatures($tenant, $currentTenant);
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
     }
 
     public function changePlan(
@@ -88,7 +88,7 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        return $this->redirectToFeatures($tenant, $currentTenant);
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
     }
 
     public function cancel(
@@ -96,7 +96,7 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        return $this->redirectToFeatures($tenant, $currentTenant);
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
     }
 
     public function reactivate(
@@ -104,7 +104,7 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        return $this->redirectToFeatures($tenant, $currentTenant);
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
     }
 
     public function clearPlanChange(
@@ -112,6 +112,16 @@ final class SubscriptionBillingController
         Subscription $subscription,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
+        return $this->redirectSubscriptionToFeatures($tenant, $subscription, $currentTenant);
+    }
+
+    private function redirectSubscriptionToFeatures(
+        Tenant $tenant,
+        Subscription $subscription,
+        CurrentTenant $currentTenant,
+    ): RedirectResponse {
+        abort_unless((int) $subscription->tenant_id === (int) $tenant->getKey(), 404);
+
         return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
