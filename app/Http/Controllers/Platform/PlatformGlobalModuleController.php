@@ -82,7 +82,7 @@ final class PlatformGlobalModuleController
                 ->unique()
                 ->values();
 
-        if ($module->is_core && ! $nextActive) {
+        if ($module->is_core && !$nextActive) {
             throw ValidationException::withMessages([
                 'is_active' => __('Core modules cannot be disabled globally.'),
             ]);
@@ -97,7 +97,7 @@ final class PlatformGlobalModuleController
         if (
             $nextMode === ModulePricingMode::Paid
             && $module->pricing_mode !== ModulePricingMode::Paid
-            && ! ModulePrice::query()
+            && !ModulePrice::query()
                 ->where('module_id', $module->getKey())
                 ->where('is_active', true)
                 ->where('starts_at', '<=', now())
@@ -333,7 +333,7 @@ final class PlatformGlobalModuleController
         abort_unless((int) $price->module_id === (int) $module->getKey(), 404);
         abort_if($module->is_core, 404);
 
-        if (! $price->is_active) {
+        if (!$price->is_active) {
             return back()->with('status', __('Module price is already inactive.'));
         }
 
@@ -365,7 +365,7 @@ final class PlatformGlobalModuleController
             ->with('plan.modules')
             ->get()
             ->contains(function (Subscription $subscription) use ($module): bool {
-                if (! $subscription->isUsable()) {
+                if (!$subscription->isUsable()) {
                     return false;
                 }
 
