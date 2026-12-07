@@ -205,6 +205,7 @@ return [
         'legacy_payment_empty' => 'No previous subscription payments are available.',
         'legacy_usage_snapshot' => 'Last subscription usage snapshot',
         'legacy_manage_features' => 'Manage features and invoices',
+        'feature_billing_nav' => 'Features & Billing',
         'feature_billing_overview' => 'Feature billing',
         'feature_billing_trial' => 'Free workspace trial until :date. Your selected features will be invoiced after the trial ends.',
         'feature_billing_active' => 'Your selected features are billed together for each cycle.',
