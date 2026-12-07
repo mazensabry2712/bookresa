@@ -39,11 +39,13 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             return;
         }
 
-        if ($this->currentTenant->idOrFail() !== (int) $payment->tenant_id) {
+        $tenant = $this->currentTenant->get();
+
+        if (! $tenant instanceof Tenant || (int) $tenant->getKey() !== (int) $payment->tenant_id) {
             throw new LogicException('Workspace feature invoice payment does not belong to the current workspace.');
         }
 
-        DB::transaction(function () use ($payment, $status): void {
+        DB::transaction(function () use ($payment, $status, $tenant): void {
             Tenant::query()
                 ->whereKey($payment->tenant_id)
                 ->lockForUpdate()
@@ -185,7 +187,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             );
 
             $this->entitlements->grantPaidWorkspaceFeatureAccess(
-                tenant: $this->currentTenant->get(),
+                tenant: $tenant,
                 module: $module,
                 reference: $entitlementReference,
                 amountMinor: (int) $line->amount_minor,
@@ -216,6 +218,25 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 ]),
             ])->save();
         }
+
+        $billedSelectionIds = $lines->pluck('selection_id')->map(static fn ($id): int => (int) $id)->all();
+
+        WorkspaceFeatureSelection::withoutGlobalScopes()
+            ->where('tenant_id', $invoice->tenant_id)
+            ->where('billing_account_id', $account->getKey())
+            ->whereNotIn('id', $billedSelectionIds)
+            ->whereIn('status', [
+                WorkspaceFeatureSelectionStatus::PendingInvoice->value,
+                WorkspaceFeatureSelectionStatus::Active->value,
+                WorkspaceFeatureSelectionStatus::PastDue->value,
+            ])
+            ->where('cancel_at_period_end', false)
+            ->update([
+                'next_invoice_at' => $serviceEndsAt,
+                'metadata' => DB::raw(
+                    "JSON_SET(COALESCE(metadata, JSON_OBJECT()), '$.deferred_after_open_invoice_at', '".$serviceEndsAt->toIso8601String()."')",
+                ),
+            ]);
 
         $blocked = $blockedSelections !== [];
 
@@ -298,7 +319,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         WorkspaceFeatureBillingAccount $account,
         Payment $payment,
     ): void {
-        if ($invoice->status === WorkspaceFeatureInvoiceStatus::Uncollectible) {
+        if ($invoice->status === WorkspaceFeatureInvoiceStatus::Refunded) {
             return;
         }
 
@@ -347,10 +368,29 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             ->where('tenant_id', $invoice->tenant_id)
             ->whereIn('id', $selectionIds)
             ->whereNotIn('status', [WorkspaceFeatureSelectionStatus::Cancelled->value])
-            ->update(['status' => WorkspaceFeatureSelectionStatus::PastDue->value]);
+            ->update([
+                'status' => WorkspaceFeatureSelectionStatus::Cancelled->value,
+                'cancel_at_period_end' => false,
+                'cancelled_at' => $now,
+                'metadata' => DB::raw(
+                    "JSON_SET(COALESCE(metadata, JSON_OBJECT()), '$.cancelled_by_invoice_refund_at', '".$now->toIso8601String()."')",
+                ),
+            ]);
+
+        $nextInvoiceAt = WorkspaceFeatureSelection::withoutGlobalScopes()
+            ->where('tenant_id', $invoice->tenant_id)
+            ->where('billing_account_id', $account->getKey())
+            ->whereIn('status', [
+                WorkspaceFeatureSelectionStatus::PendingInvoice->value,
+                WorkspaceFeatureSelectionStatus::Active->value,
+                WorkspaceFeatureSelectionStatus::PastDue->value,
+            ])
+            ->where('cancel_at_period_end', false)
+            ->whereNotNull('next_invoice_at')
+            ->min('next_invoice_at');
 
         $invoice->forceFill([
-            'status' => WorkspaceFeatureInvoiceStatus::Uncollectible,
+            'status' => WorkspaceFeatureInvoiceStatus::Refunded,
             'refunded_minor' => (int) $payment->refunded_amount_minor,
             'metadata' => array_merge($invoice->metadata ?? [], [
                 'refund_payment_id' => (int) $payment->getKey(),
@@ -360,8 +400,8 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         ])->save();
 
         $account->forceFill([
-            'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
-            'next_invoice_at' => $invoice->period_start,
+            'status' => WorkspaceFeatureBillingAccountStatus::Active,
+            'next_invoice_at' => $nextInvoiceAt,
         ])->save();
 
         $this->audit->log(
