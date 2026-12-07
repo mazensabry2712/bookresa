@@ -16,7 +16,6 @@
             ? '—'
             : number_format($minor / 100, 2).' '.$currency;
 
-        $planName = $localized($subscription?->plan?->name);
 
         $statusLabels = [
             'pending' => __('app.dashboard_ui.status_pending'),
@@ -50,18 +49,6 @@
             'refunded' => 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
         ];
 
-        $subscriptionStatusLabels = [
-            'trial' => __('app.dashboard_ui.status_trial'),
-            'active' => __('app.dashboard_ui.status_active'),
-            'cancellation_scheduled' => __('app.dashboard_ui.status_cancellation_scheduled'),
-        ];
-
-        $subscriptionStatusClasses = [
-            'trial' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200',
-            'active' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-300',
-            'cancellation_scheduled' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200',
-        ];
-
         $summaryMetricCount = 3 + (int) $canViewRevenue + (int) $canViewActiveStaff;
         $summaryGridClass = match ($summaryMetricCount) {
             5 => 'sm:grid-cols-2 xl:grid-cols-5',
@@ -69,7 +56,6 @@
             default => 'sm:grid-cols-2 xl:grid-cols-3',
         };
 
-        $usagePercent = $attention['usagePercent'] ?? 0;
         $bookingUrl = route('public.booking.canonical.show', ['tenant' => $tenant->slug]);
         $bookingLogoUrl = $tenant->profile?->logo_path
             ? \Illuminate\Support\Facades\Storage::disk('public')->url($tenant->profile->logo_path)
@@ -575,9 +561,7 @@
         @if (
             $attention['pendingBookings'] > 0
             || $attention['unpaidBookings'] > 0
-            || $attention['subscriptionNeedsAction']
-            || $attention['usageOverLimit']
-            || (($attention['usagePercent'] ?? 0) >= 80)
+            || $attention['featureBillingNeedsAction']
         )
         <section class="br-panel overflow-hidden" aria-labelledby="attention-title">
             <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -619,56 +603,26 @@
                 @endif
 
                 @can('billing.view')
-                @if ($attention['subscriptionNeedsAction'])
-                    <a href="{{ route('billing.subscription') }}" class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
-                        <div class="flex min-w-0 items-start gap-3">
-                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-navy dark:bg-slate-800 dark:text-indigo-300" aria-hidden="true">
-                                <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path stroke-linecap="round" d="M4 9h16M8 13h8M8 16h5"/></svg>
-                            </span>
-                            <div class="min-w-0">
-                                <p class="font-semibold text-slate-900 dark:text-white">
-                                    @if ($subscription)
-                                        {{ __('app.dashboard_ui.subscription_expires_soon') }}
-                                    @else
-                                        {{ __('app.dashboard_ui.no_active_subscription') }}
-                                    @endif
-                                </p>
-                                <p class="mt-0.5 text-sm text-slate-500">
-                                    @if ($subscription)
-                                        {{ trans_choice('app.dashboard_ui.subscription_days_left', $subscriptionDaysRemaining ?? 0, ['count' => $subscriptionDaysRemaining ?? 0]) }}
-                                    @else
-                                        {{ __('app.dashboard_ui.subscription_action_help') }}
-                                    @endif
-                                </p>
+                    @if ($attention['featureBillingNeedsAction'])
+                        <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
+                            <div class="flex min-w-0 items-start gap-3">
+                                <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" aria-hidden="true">
+                                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path stroke-linecap="round" d="M4 9h16M8 13h8M8 16h5"/></svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-slate-900 dark:text-white">{{ __('app.module_ui.feature_billing_past_due') }}</p>
+                                    <p class="mt-0.5 text-sm text-slate-500">
+                                        @if ($openFeatureInvoice?->due_at)
+                                            {{ __('app.module_ui.feature_invoice_due', ['date' => $openFeatureInvoice->due_at->setTimezone($timezone)->format('Y-m-d')]) }}
+                                        @else
+                                            {{ __('app.module_ui.feature_billing_help') }}
+                                        @endif
+                                    </p>
+                                </div>
                             </div>
-                        </div>
-                        <span class="shrink-0 text-sm font-bold text-brand-indigo">{{ __('app.dashboard_ui.manage') }}</span>
-                    </a>
-                @endif
-
-                @if ($attention['usageOverLimit'] || (($attention['usagePercent'] ?? 0) >= 80))
-                    <a href="{{ route('billing.subscription') }}" class="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-950/40">
-                        <div class="flex min-w-0 items-start gap-3">
-                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300" aria-hidden="true">
-                                <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5 20 19H4L12 3.5Z"/><path stroke-linecap="round" d="M12 9v4M12 16.5v.01"/></svg>
-                            </span>
-                            <div class="min-w-0">
-                                <p class="font-semibold text-slate-900 dark:text-white">
-                                    @if ($attention['usageOverLimit'])
-                                        {{ __('app.dashboard_ui.usage_over_limit') }}
-                                    @else
-                                        {{ __('app.dashboard_ui.usage_high') }}
-                                    @endif
-                                </p>
-                                <p class="mt-0.5 text-sm text-slate-500">
-                                    {{ __('app.dashboard_ui.usage_help', ['percent' => $attention['usagePercent'] ?? 0]) }}
-                                </p>
-                            </div>
-                        </div>
-                        <span class="shrink-0 text-sm font-bold text-brand-indigo">{{ __('app.dashboard_ui.manage') }}</span>
-                    </a>
-                @endif
-
+                            <span class="shrink-0 text-sm font-bold text-brand-indigo">{{ __('app.dashboard_ui.manage') }}</span>
+                        </a>
+                    @endif
                 @endcan
             </div>
         </section>
@@ -750,84 +704,57 @@
 
             <aside class="space-y-6">
                 @if ($canViewBilling)
-                <section class="br-panel p-5" aria-labelledby="subscription-title">
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.dashboard_ui.subscription') }}</p>
-                            <h3 id="subscription-title" class="mt-2 text-xl font-bold text-slate-950 dark:text-white">{{ $planName }}</h3>
+                    @php
+                        $trialEndsAt = $featureBillingAccount?->trial_ends_at;
+                        $featureBillingStatus = match (true) {
+                            $featureBillingAccount?->status?->value === 'past_due' || $featureInvoiceIsOverdue => __('app.module_ui.feature_billing_past_due'),
+                            in_array($featureBillingAccount?->status?->value, ['suspended', 'closed'], true) => __('app.module_ui.feature_billing_suspended'),
+                            $featureBillingAccount?->status?->value === 'trialing' && $trialEndsAt?->isFuture() === true => __('app.module_ui.feature_billing_trial', [
+                                'date' => $trialEndsAt->setTimezone($timezone)->format('Y-m-d H:i'),
+                            ]),
+                            $featureSelectionCount > 0 => __('app.module_ui.feature_billing_active'),
+                            default => __('app.module_ui.feature_billing_no_selection'),
+                        };
+                    @endphp
+                    <section class="br-panel overflow-hidden" aria-labelledby="feature-billing-title">
+                        <div class="flex items-start justify-between gap-4 p-5">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.module_ui.feature_billing_overview') }}</p>
+                                <h3 id="feature-billing-title" class="mt-2 text-lg font-extrabold text-slate-950 dark:text-white">{{ $featureBillingStatus }}</h3>
+                                <p class="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_billing_help') }}</p>
+                            </div>
+                            <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" class="shrink-0 text-sm font-bold text-brand-indigo hover:underline">{{ __('app.module_ui.feature_billing_nav') }}</a>
                         </div>
-                        @can('billing.view')
-                            <a href="{{ route('billing.subscription') }}" class="text-sm font-bold text-brand-indigo hover:underline">{{ __('app.dashboard_ui.manage') }}</a>
-                        @endcan
-                    </div>
 
-                    @if ($subscription)
-                        <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-2 gap-3 px-5 pb-5">
                             <div class="rounded-xl br-surface-soft p-3">
-                                <p class="text-xs font-semibold text-slate-500">{{ __('app.dashboard_ui.subscription_status') }}</p>
-                                @php
-                                    $subscriptionStatusKey = $subscription->cancelled_at !== null
-                                        ? 'cancellation_scheduled'
-                                        : $subscription->status->value;
-                                @endphp
-                                <p class="mt-1">
-                                <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold {{ $subscriptionStatusClasses[$subscriptionStatusKey] ?? 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200' }}">
-                                    {{ $subscriptionStatusLabels[$subscriptionStatusKey] ?? $subscription->status->value }}
-                                </span>
-                            </p>
+                                <p class="text-xs font-semibold text-slate-500">{{ __('app.module_ui.feature_billing_selected_count') }}</p>
+                                <p class="mt-1 text-2xl font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($featureSelectionCount) }}</p>
                             </div>
                             <div class="rounded-xl br-surface-soft p-3">
-                                <p class="text-xs font-semibold text-slate-500">{{ __('app.dashboard_ui.renews') }}</p>
-                                <p class="mt-1 font-bold text-slate-900 dark:text-white">{{ $subscription->end_at->setTimezone($timezone)->locale(app()->getLocale())->isoFormat('D MMM YYYY') }}</p>
-                                @if ($subscriptionDaysRemaining !== null)
-                                    <p class="mt-1 text-xs font-semibold text-slate-400">
-                                        {{ trans_choice('app.dashboard_ui.subscription_days_left', $subscriptionDaysRemaining, ['count' => $subscriptionDaysRemaining]) }}
-                                    </p>
-                                @endif
+                                <p class="text-xs font-semibold text-slate-500">{{ __('app.module_ui.feature_billing_next_invoice_label') }}</p>
+                                <p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">
+                                    {{ $featureBillingAccount?->next_invoice_at?->setTimezone($timezone)->format('Y-m-d') ?? '—' }}
+                                </p>
                             </div>
                         </div>
-                    @else
-                        <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/25 dark:text-amber-200">
-                            {{ __('app.dashboard_ui.no_active_subscription') }}
-                        </p>
-                    @endif
-                </section>
-                @endif
 
-                @can('billing.view')
-                @if ($usageSummary)
-                    <section class="br-panel p-5" aria-labelledby="usage-title">
-                        <div class="flex items-center justify-between gap-4">
-                            <div>
-                                <p class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{{ __('app.dashboard_ui.customer_usage') }}</p>
-                                <h3 id="usage-title" class="mt-2 text-xl font-bold text-slate-950 dark:text-white">
-                                    {{ number_format($usageSummary->uniqueCustomerCount) }} / {{ number_format($usageSummary->includedCustomerLimit) }}
-                                </h3>
+                        @if ($openFeatureInvoice)
+                            <div class="border-t border-slate-200 bg-amber-50/70 px-5 py-4 dark:border-slate-800 dark:bg-amber-950/20">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-bold text-amber-800 dark:text-amber-200">{{ __('app.module_ui.feature_invoice_open') }}</p>
+                                        <p class="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">{{ $openFeatureInvoice->invoice_number }}</p>
+                                        <p class="mt-1 text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($openFeatureInvoice->total_minor / 100, 2) }} {{ strtoupper($openFeatureInvoice->currency) }}</p>
+                                    </div>
+                                    <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-brand-navy px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800">
+                                        {{ __('app.module_ui.feature_invoice_pay') }}
+                                    </a>
+                                </div>
                             </div>
-                            <span class="text-sm font-bold text-slate-600 dark:text-slate-300">{{ $usagePercent }}%</span>
-                        </div>
-
-                        <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
-                             role="progressbar"
-                             aria-valuemin="0"
-                             aria-valuemax="100"
-                             aria-valuenow="{{ $usagePercent }}"
-                             aria-label="{{ __('app.dashboard_ui.usage_help', ['percent' => $usagePercent]) }}">
-                            <div class="h-full rounded-full bg-brand-indigo transition-[width] duration-300" style="width: {{ $usagePercent }}%"></div>
-                        </div>
-
-                        <p class="mt-3 text-sm text-slate-500">
-                            {{ __('app.dashboard_ui.customers_count', ['count' => number_format($usageSummary->uniqueCustomerCount)]) }}
-                        </p>
-
-                        @if ($usageSummary->additionalCustomerCount > 0)
-                            <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/25 dark:text-amber-200">
-                                {{ __('app.dashboard_ui.additional_customers', ['count' => number_format($usageSummary->additionalCustomerCount)]) }}
-                            </p>
                         @endif
                     </section>
                 @endif
-                @endcan
 
                 <section class="br-panel p-5" aria-labelledby="workspace-title">
                     <div class="min-w-0">
