@@ -144,13 +144,11 @@ final class PlanAdminController
             'module_ids.*' => [
                 'integer',
                 Rule::exists('modules', 'id')->where(
-                    fn ($query) => $query
-                        ->where('is_active', true)
-                        ->where(
-                            fn ($moduleQuery) => $moduleQuery
-                                ->where('is_core', true)
-                                ->orWhere('pricing_mode', ModulePricingMode::IncludedOnly->value),
-                        ),
+                    fn ($query) => $query->where(
+                        fn ($moduleQuery) => $moduleQuery
+                            ->where('is_core', true)
+                            ->orWhere('pricing_mode', ModulePricingMode::IncludedOnly->value),
+                    ),
                 ),
             ],
         ]);
