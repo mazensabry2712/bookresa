@@ -4,6 +4,7 @@ namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Models\Plan;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -58,6 +59,10 @@ final class UpsertPlan
             $validModuleIds = Module::query()
                 ->whereIn('id', $moduleIds)
                 ->where('is_active', true)
+                ->where(function ($query): void {
+                    $query->where('is_core', true)
+                        ->orWhere('pricing_mode', ModulePricingMode::IncludedOnly->value);
+                })
                 ->pluck('id')
                 ->all();
 

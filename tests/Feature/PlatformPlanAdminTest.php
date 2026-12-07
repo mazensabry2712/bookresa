@@ -3,6 +3,8 @@
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Services\PlanCatalog;
+use App\Domain\Billing\Services\UpsertPlan;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
@@ -64,6 +66,102 @@ test('platform admin can create and edit a plan with active modules', function (
     $this->actingAs($user)->patch(route('admin.plans.toggle', $plan))->assertSessionHas('status');
 
     expect($plan->fresh()->is_active)->toBeFalse();
+});
+
+test('plan administration only exposes and accepts modules included through plans', function (): void {
+    $user = platformAdminUser();
+
+    $included = Module::query()->create([
+        'key' => 'included_inventory',
+        'name' => ['en' => 'Included Inventory', 'ar' => 'مخزون مشمول'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+    ]);
+
+    $paid = Module::query()->create([
+        'key' => 'paid_inventory',
+        'name' => ['en' => 'Paid Inventory', 'ar' => 'مخزون مدفوع'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::Paid,
+    ]);
+
+    $free = Module::query()->create([
+        'key' => 'free_inventory',
+        'name' => ['en' => 'Free Inventory', 'ar' => 'مخزون مجاني'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::Free,
+    ]);
+
+    $adminOnly = Module::query()->create([
+        'key' => 'admin_inventory',
+        'name' => ['en' => 'Admin Inventory', 'ar' => 'مخزون إداري'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::AdminOnly,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('admin.plans.create'))
+        ->assertOk()
+        ->assertSeeText('Included Inventory')
+        ->assertDontSeeText('Paid Inventory')
+        ->assertDontSeeText('Free Inventory')
+        ->assertDontSeeText('Admin Inventory');
+
+    $before = Plan::query()->count();
+
+    $this->actingAs($user)->post(route('admin.plans.store'), [
+        'name' => ['en' => 'Invalid Mixed Plan', 'ar' => 'خطة غير صالحة'],
+        'description' => ['en' => 'Invalid test', 'ar' => ''],
+        'price' => '199.00',
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'included_customer_limit' => 20,
+        'trial_days' => 0,
+        'is_active' => 1,
+        'module_ids' => [$included->id, $paid->id, $free->id, $adminOnly->id],
+    ])->assertSessionHasErrors([
+        'module_ids.1',
+        'module_ids.2',
+        'module_ids.3',
+    ]);
+
+    expect(Plan::query()->count())->toBe($before);
+});
+
+test('plan persistence filters out optional modules that are not included-only', function (): void {
+    $included = Module::query()->create([
+        'key' => 'plan_included_inventory',
+        'name' => ['en' => 'Included Inventory'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+    ]);
+
+    $paid = Module::query()->create([
+        'key' => 'plan_paid_inventory',
+        'name' => ['en' => 'Paid Inventory'],
+        'is_core' => false,
+        'is_active' => true,
+        'pricing_mode' => ModulePricingMode::Paid,
+    ]);
+
+    $plan = app(UpsertPlan::class)->handle(null, [
+        'name' => ['en' => 'Filtered Plan'],
+        'description' => ['en' => 'Plan persistence guard'],
+        'price_minor' => 19900,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'included_customer_limit' => 20,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 0,
+        'is_active' => true,
+    ], [$included->id, $paid->id]);
+
+    expect($plan->modules->pluck('id')->all())->toBe([$included->id]);
 });
 
 test('platform admin can view plan listing', function (): void {

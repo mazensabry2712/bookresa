@@ -7,8 +7,10 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Services\PlanCatalog;
 use App\Domain\Billing\Services\UpsertPlan;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Support\AuditLogger;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -45,7 +47,7 @@ final class PlanAdminController
     {
         return view('admin.plans.create', [
             'plan' => null,
-            'modules' => Module::query()->where('is_active', true)->orderBy('id')->get(),
+            'modules' => $this->availablePlanModules(),
         ]);
     }
 
@@ -69,7 +71,7 @@ final class PlanAdminController
 
         return view('admin.plans.edit', [
             'plan' => $plan->load('modules'),
-            'modules' => Module::query()->where('is_active', true)->orderBy('id')->get(),
+            'modules' => $this->availablePlanModules(),
         ]);
     }
 
@@ -109,6 +111,21 @@ final class PlanAdminController
             : 'Plan deactivated successfully.');
     }
 
+    /**
+     * @return Collection<int, Module>
+     */
+    private function availablePlanModules(): Collection
+    {
+        return Module::query()
+            ->where('is_active', true)
+            ->where(function ($query): void {
+                $query->where('is_core', true)
+                    ->orWhere('pricing_mode', ModulePricingMode::IncludedOnly->value);
+            })
+            ->orderBy('id')
+            ->get();
+    }
+
     /** @return array<string, mixed> */
     private function validated(Request $request): array
     {
@@ -124,7 +141,18 @@ final class PlanAdminController
             'trial_days' => ['required', 'integer', 'min:0', 'max:3650'],
             'is_active' => ['nullable', 'boolean'],
             'module_ids' => ['nullable', 'array'],
-            'module_ids.*' => ['integer', 'exists:modules,id'],
+            'module_ids.*' => [
+                'integer',
+                Rule::exists('modules', 'id')->where(
+                    fn ($query) => $query
+                        ->where('is_active', true)
+                        ->where(
+                            fn ($moduleQuery) => $moduleQuery
+                                ->where('is_core', true)
+                                ->orWhere('pricing_mode', ModulePricingMode::IncludedOnly->value),
+                        ),
+                ),
+            ],
         ]);
     }
 
