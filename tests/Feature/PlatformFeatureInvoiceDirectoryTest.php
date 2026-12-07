@@ -62,15 +62,23 @@ function platformFeatureInvoiceDirectoryRecord(
     ): WorkspaceFeatureInvoice {
         $now = CarbonImmutable::now('UTC');
 
-        $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
-            'tenant_id' => $tenant->getKey(),
-            'currency' => 'EGP',
-            'status' => WorkspaceFeatureBillingAccountStatus::Active,
-            'billing_anchor_at' => $now,
-            'current_period_start' => $now->subMonth(),
-            'current_period_end' => $now,
-            'next_invoice_at' => $now->addMonth(),
-        ]);
+        $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()->firstOrCreate(
+            ['tenant_id' => $tenant->getKey()],
+            [
+                'currency' => 'EGP',
+                'status' => WorkspaceFeatureBillingAccountStatus::Active,
+                'billing_anchor_at' => $now,
+                'current_period_start' => $now->subMonth(),
+                'current_period_end' => $now,
+                'next_invoice_at' => $now->addMonth(),
+            ],
+        );
+
+        $periodOffset = WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())
+            ->count();
+        $periodStart = $now->subMonths($periodOffset + 1);
+        $periodEnd = $periodStart->addMonth();
 
         return WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
             'tenant_id' => $tenant->getKey(),
@@ -80,8 +88,8 @@ function platformFeatureInvoiceDirectoryRecord(
             'idempotency_key' => 'test-'.$invoiceNumber,
             'status' => $status,
             'currency' => 'EGP',
-            'period_start' => $now->subMonth(),
-            'period_end' => $now,
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
             'issued_at' => $now->subDays(5),
             'due_at' => $dueAt,
             'paid_at' => $status === WorkspaceFeatureInvoiceStatus::Paid ? $now->subDay() : null,
