@@ -5,6 +5,7 @@ namespace App\Domain\Inventory\Models;
 use App\Domain\Inventory\Enums\InventoryMovementType;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,7 +29,7 @@ use LogicException;
  * @property string $currency
  * @property string|null $external_reference
  * @property string|null $notes
- * @property \Carbon\CarbonImmutable $recorded_at
+ * @property CarbonImmutable $recorded_at
  */
 class InventoryStockMovement extends Model
 {
