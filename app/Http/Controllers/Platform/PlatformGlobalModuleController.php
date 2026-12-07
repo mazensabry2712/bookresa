@@ -97,7 +97,7 @@ final class PlatformGlobalModuleController
         if (
             $nextMode === ModulePricingMode::Paid
             && $module->pricing_mode !== ModulePricingMode::Paid
-            && !ModulePrice::query()
+            && ! ModulePrice::query()
                 ->where('module_id', $module->getKey())
                 ->where('is_active', true)
                 ->where('starts_at', '<=', now())
