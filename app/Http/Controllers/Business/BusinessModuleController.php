@@ -132,7 +132,6 @@ final class BusinessModuleController
 
                 return $item;
             })
-            ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty())
             ->values();
 
         $featureInvoices = $tenant->featureInvoices()
