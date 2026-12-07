@@ -63,6 +63,11 @@ final class ModuleEntitlementService
                 $module,
                 ModuleEntitlementSource::PaidAddon,
                 $at,
+            ) || $this->hasActiveEntitlement(
+                $tenant,
+                $module,
+                ModuleEntitlementSource::TrialAddon,
+                $at,
             ),
             ModulePricingMode::AdminOnly => false,
         };
@@ -158,6 +163,91 @@ final class ModuleEntitlementService
                             'starts_at' => $now,
                             'reference' => 'free-catalog:'.Str::uuid(),
                             'reason' => 'Activated from the free module catalog.',
+                        ]);
+                    }
+
+                    $this->enableTenantModule($tenant, $module);
+
+                    return $entitlement;
+                });
+            },
+        );
+    }
+
+    public function grantTrialAddonAccess(
+        Tenant $tenant,
+        Module $module,
+        string $reference,
+        int $amountMinor,
+        string $currency,
+        string $billingPeriod,
+        array $priceSnapshot,
+        CarbonInterface $startsAt,
+        CarbonInterface $endsAt,
+    ): TenantModuleEntitlement {
+        return $this->currentTenant->run(
+            $tenant,
+            function () use (
+                $tenant,
+                $module,
+                $reference,
+                $amountMinor,
+                $currency,
+                $billingPeriod,
+                $priceSnapshot,
+                $startsAt,
+                $endsAt,
+            ): TenantModuleEntitlement {
+                if ($module->pricing_mode !== ModulePricingMode::Paid) {
+                    throw ValidationException::withMessages([
+                        'module' => 'Temporary paid-feature access requires a paid catalog module.',
+                    ]);
+                }
+
+                if ($amountMinor < 1 || trim($reference) === '' || $endsAt->lessThanOrEqualTo($startsAt)) {
+                    throw ValidationException::withMessages([
+                        'module' => 'The temporary feature entitlement details are invalid.',
+                    ]);
+                }
+
+                $this->assertGrantable($tenant, $module);
+
+                return DB::transaction(function () use (
+                    $tenant,
+                    $module,
+                    $reference,
+                    $amountMinor,
+                    $currency,
+                    $billingPeriod,
+                    $priceSnapshot,
+                    $startsAt,
+                    $endsAt,
+                ): TenantModuleEntitlement {
+                    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $module->getKey())
+                        ->where('source', ModuleEntitlementSource::TrialAddon->value)
+                        ->where('reference', $reference)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($entitlement === null) {
+                        $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
+                            'tenant_id' => $tenant->getKey(),
+                            'module_id' => $module->getKey(),
+                            'source' => ModuleEntitlementSource::TrialAddon,
+                            'status' => ModuleEntitlementStatus::Active,
+                            'starts_at' => $startsAt,
+                            'ends_at' => $endsAt,
+                            'amount_minor' => $amountMinor,
+                            'currency' => strtoupper(trim($currency)),
+                            'billing_period' => $billingPeriod,
+                            'price_snapshot' => $priceSnapshot,
+                            'reference' => $reference,
+                            'reason' => 'Temporary selected-feature access before the first consolidated invoice.',
+                            'metadata' => [
+                                'access_context' => 'workspace_feature_billing_trial',
+                            ],
                         ]);
                     }
 
