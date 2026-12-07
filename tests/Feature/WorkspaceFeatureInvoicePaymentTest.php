@@ -269,11 +269,14 @@ test('a complimentary admin grant preserves an issued invoice but prevents the n
         fn () => app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle($payment->fresh(), PaymentStatus::Paid),
     );
 
-    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid)
-        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd)
-        ->and($selection->fresh()->next_invoice_at->equalTo($invoice->period_end))->toBeTrue()
-        ->and($account->fresh()->next_invoice_at)->toBeNull()
-        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
+    $settledSelection = $selection->fresh();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid);
+    expect($settledSelection->status)->toBe(WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd);
+    expect($settledSelection->cancel_at_period_end)->toBeTrue();
+    expect($settledSelection->next_invoice_at->equalTo($settledSelection->current_period_end))->toBeTrue();
+    expect($account->fresh()->next_invoice_at)->toBeNull();
+    expect(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
 });
 
 test('full invoice refund revokes only its feature entitlements and cancels renewal', function (): void {
