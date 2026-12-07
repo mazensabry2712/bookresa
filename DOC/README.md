@@ -59,7 +59,7 @@ The documents serve different purposes:
 
 ### Code verification and production
 
-- Latest verified CI: GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) on `d0d7ebcf7ba46f00c3cc916192db48c00c910618`: **673 passed, 1 skipped, 3,818 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
+- Latest verified CI: GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 - Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
 - A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
