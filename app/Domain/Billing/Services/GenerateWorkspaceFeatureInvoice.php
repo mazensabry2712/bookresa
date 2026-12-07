@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Support\AuditLogger;
@@ -150,11 +151,14 @@ final class GenerateWorkspaceFeatureInvoice
                 || strtoupper($selection->currency) !== strtoupper((string) $account->currency)
                 || ! is_array($selection->price_snapshot)
                 || blank(data_get($selection->price_snapshot, 'module.key'))
+                || (int) data_get($selection->price_snapshot, 'price.amount_minor', -1) !== (int) $selection->amount_minor
+                || strtoupper((string) data_get($selection->price_snapshot, 'price.currency')) !== strtoupper($selection->currency)
+                || (string) data_get($selection->price_snapshot, 'price.billing_period') !== $selection->billing_period
             ) {
                 throw new LogicException('A workspace feature selection has an invalid immutable billing snapshot.');
             }
 
-            if (! $selection->module instanceof \App\Domain\Module\Models\Module) {
+            if (! ($selection->module instanceof Module)) {
                 throw new LogicException('A selected feature is missing its catalog module record.');
             }
         }
