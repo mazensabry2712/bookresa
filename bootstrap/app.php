@@ -4,6 +4,7 @@ use App\Console\Commands\ExpireModuleEntitlementsCommand;
 use App\Console\Commands\ExpirePendingBookingPaymentsCommand;
 use App\Console\Commands\ExpireSubscriptionsCommand;
 use App\Console\Commands\GenerateUsagePeriodsCommand;
+use App\Console\Commands\GenerateWorkspaceFeatureInvoicesCommand;
 use App\Console\Commands\ProvisionBookResaDemoWorkspace;
 use App\Console\Commands\SendBillingNotifications;
 use App\Console\Commands\SendBookingReminders;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ExpireSubscriptionsCommand::class,
         ExpirePendingBookingPaymentsCommand::class,
         GenerateUsagePeriodsCommand::class,
+        GenerateWorkspaceFeatureInvoicesCommand::class,
         ProvisionBookResaDemoWorkspace::class,
         SetPlatformAdminCommand::class,
         SendBookingReminders::class,
@@ -50,6 +52,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule->command('bookresa:generate-usage-periods')
             ->hourlyAt(15)
+            ->withoutOverlapping();
+
+        $schedule->command('bookresa:generate-workspace-feature-invoices')
+            ->hourlyAt(25)
             ->withoutOverlapping();
         $schedule->command('bookresa:send-booking-reminders')
             ->hourly()
