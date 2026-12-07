@@ -3,12 +3,15 @@
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -295,6 +298,60 @@ test('workspace can activate an eligible free catalog module and manage it besid
 
     expect($enabledRows)->toBe(2)
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $inventory))->toBeTrue();
+});
+
+
+test('workspace owner selects a paid feature for consolidated invoicing instead of creating a one-off purchase', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Feature Catalog Selection Workspace');
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => false,
+    ])->save();
+
+    $price = ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 25000,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
+    $selectUrl = route('business.modules.features.select', [
+        'tenant' => $tenant->slug,
+        'module' => $inventory,
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->from($url)
+        ->post($selectUrl, ['module_price_id' => $price->getKey()])
+        ->assertRedirect($url)
+        ->assertSessionHas('status', __('app.module_ui.feature_selected'));
+
+    $selection = WorkspaceFeatureSelection::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->firstOrFail();
+
+    expect($selection->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
+        ->and($selection->amount_minor)->toBe(25000)
+        ->and($selection->currency)->toBe('EGP')
+        ->and(data_get($selection->price_snapshot, 'billing_model'))->toBe('consolidated_workspace_invoice')
+        ->and(WorkspaceFeatureSelection::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(1)
+        ->and(DB::table('module_purchases')->where('tenant_id', $tenant->getKey())->count())->toBe(0)
+        ->and(DB::table('payments')->where('tenant_id', $tenant->getKey())->count())->toBe(0);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get($url)
+        ->assertOk()
+        ->assertSeeText(__('app.module_ui.feature_catalog_title'))
+        ->assertSeeText(__('app.module_ui.feature_pending_invoice'))
+        ->assertDontSee(route('business.modules.purchases.store', ['tenant' => $tenant->slug, 'module' => $inventory]), false);
 });
 
 test('workspace cannot activate a free module restricted to another business type', function (): void {
