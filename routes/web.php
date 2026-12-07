@@ -212,7 +212,6 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->whereNumber('conversation')
             ->name('business.whatsapp.inbox.close');
 
-
         Route::post('/whatsapp/embedded-signup', [WhatsAppIntegrationController::class, 'completeEmbeddedSignup'])
             ->middleware(['permission:settings.manage', 'throttle:5,1'])
             ->name('business.whatsapp.embedded-signup');
