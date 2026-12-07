@@ -204,6 +204,7 @@ return [
         'legacy_payment_empty' => 'لا توجد مدفوعات اشتراكات سابقة.',
         'legacy_usage_snapshot' => 'آخر ملخص لاستخدام الاشتراك',
         'legacy_manage_features' => 'إدارة الميزات والفواتير',
+        'feature_billing_nav' => 'الميزات والفوترة',
         'feature_billing_overview' => 'فوترة الميزات',
         'feature_billing_trial' => 'الفترة التجريبية لمساحة العمل مستمرة حتى :date. ستصدر فاتورة الميزات المختارة بعد انتهاء الفترة التجريبية.',
         'feature_billing_active' => 'تُجمع الميزات التي اخترتها في فاتورة واحدة لكل دورة فوترة.',
