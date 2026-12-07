@@ -5,21 +5,11 @@ namespace App\Http\Controllers\Billing;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\CalculateSubscriptionUsage;
-use App\Domain\Billing\Services\CancelSubscription;
-use App\Domain\Billing\Services\ClearPlanChange;
-use App\Domain\Billing\Services\CreateSubscription;
-use App\Domain\Billing\Services\ReactivateSubscription;
-use App\Domain\Billing\Services\RenewSubscription;
-use App\Domain\Billing\Services\SchedulePlanChange;
 use App\Domain\Payment\Models\Payment;
-use App\Domain\Payment\Services\StartSubscriptionPayment;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
-use LogicException;
-use RuntimeException;
 
 final class SubscriptionBillingController
 {
@@ -74,125 +64,64 @@ final class SubscriptionBillingController
         Plan $plan,
         CurrentTenant $currentTenant,
     ): RedirectResponse {
-        $activeTenant = $currentTenant->get();
-
-        abort_unless(
-            $activeTenant !== null && (int) $activeTenant->getKey() === (int) $tenant->getKey(),
-            404,
-        );
-
-        return to_route('business.modules.index', ['tenant' => $tenant->slug])
-            ->with('status', __('app.module_ui.plans_replaced_by_features'));
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function checkout(
         Tenant $tenant,
         Subscription $subscription,
-        StartSubscriptionPayment $startPayment,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $payment = $startPayment->handle($subscription);
-
-            if ($payment->status->value === 'paid') {
-                return to_route('billing.subscription', ['tenant' => $tenant->slug])
-                    ->with('status', __('app.billing_ui.payment_already_completed'));
-            }
-
-            if (blank($payment->checkout_url)) {
-                throw new RuntimeException('Payment checkout could not be started.');
-            }
-
-            return redirect()->away($payment->checkout_url);
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function renew(
         Tenant $tenant,
         Subscription $subscription,
-        RenewSubscription $renewSubscription,
-        StartSubscriptionPayment $startPayment,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $renewed = $renewSubscription->handle($subscription);
-
-            if ((int) $renewed->price_minor <= 0) {
-                return to_route('billing.subscription', ['tenant' => $tenant->slug])
-                    ->with('status', __('app.billing_ui.free_plan_renewed'));
-            }
-
-            $payment = $startPayment->handle($renewed);
-
-            if (blank($payment->checkout_url)) {
-                throw new RuntimeException('Payment checkout could not be started.');
-            }
-
-            return redirect()->away($payment->checkout_url);
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function changePlan(
-        Request $request,
         Tenant $tenant,
         Subscription $subscription,
-        SchedulePlanChange $schedulePlanChange,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $validated = $request->validate([
-                'plan_id' => ['required', 'integer', 'exists:plans,id'],
-            ]);
-
-            $plan = Plan::query()->findOrFail((int) $validated['plan_id']);
-            $schedulePlanChange->handle($subscription, $plan);
-
-            return back()->with('status', __('app.billing_ui.plan_change_scheduled'));
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function cancel(
         Tenant $tenant,
         Subscription $subscription,
-        CancelSubscription $cancelSubscription,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $cancelSubscription->handle($subscription);
-
-            return back()->with('status', __('app.billing_ui.cancellation_scheduled_flash'));
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function reactivate(
         Tenant $tenant,
         Subscription $subscription,
-        ReactivateSubscription $reactivateSubscription,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $reactivateSubscription->handle($subscription);
-
-            return back()->with('status', __('app.billing_ui.reactivated'));
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+        return $this->redirectToFeatures($tenant, $currentTenant);
     }
 
     public function clearPlanChange(
         Tenant $tenant,
         Subscription $subscription,
-        ClearPlanChange $clearPlanChange,
+        CurrentTenant $currentTenant,
     ): RedirectResponse {
-        try {
-            $clearPlanChange->handle($subscription);
+        return $this->redirectToFeatures($tenant, $currentTenant);
+    }
 
-            return back()->with('status', __('app.billing_ui.change_cleared'));
-        } catch (RuntimeException $exception) {
-            return back()->withErrors(['billing' => $exception->getMessage()]);
-        }
+    private function redirectToFeatures(
+        Tenant $tenant,
+        CurrentTenant $currentTenant,
+    ): RedirectResponse {
+        abort_unless($currentTenant->get()?->is($tenant), 404);
+
+        return to_route('business.modules.index', ['tenant' => $tenant->slug])
+            ->with('status', __('app.module_ui.plans_replaced_by_features'));
     }
 }
