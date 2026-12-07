@@ -36,13 +36,13 @@ The December 6, 2026 delivery has two distinct checkpoints:
 - Eligible Paid modules show effective prices, currency/term selection, current access state and one-time/no-auto-renew terms.
 - Checkout requires an active base subscription and business email, resolves the price on the server and uses the existing PaymentService/Kashier integration.
 - A `ModulePurchase` payable stores the fixed amount, currency, term and immutable price snapshot. Session creation happens after the local purchase transaction commits, and failed provider initialization can retry the same local Payment.
-- Only a server-verified Kashier webhook, server-verified signed return or platform-side server verification can fulfill a purchase. Merchant, order reference, amount and currency are checked before a Paid Add-on entitlement is created.
+- Only a server-verified Kashier webhook, server-verified signed return or platform-side server verification can fulfill a purchase. Merchant, order reference, amount and currency are checked before a Paid Add-on entitlement is created. The signed return path is covered by a feature test that verifies the provider session and Workspace redirect.
 - Duplicate payment/webhook handling is idempotent. One-time term extension is supported; full refunds revoke only the corresponding purchase entitlement.
 - Super Admin can inspect the purchase context in payment details and use the existing manual verification/refund controls.
 
 **Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund policy and real Kashier sandbox end-to-end evidence remain open. Production paid sales must not be enabled before the new source and `module_purchases` migration are deployed and sandbox edge cases are verified.
 
-The current verified source commit is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed: **673 passed, 1 skipped, 3,818 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful. These changes are committed to GitHub `main` but have **not** been deployed to production. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3`.
+The current verified source commit is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful. These changes are committed to GitHub `main` but have **not** been deployed to production. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3`.
 
 ## 2. Supported business types
 
@@ -352,7 +352,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47724746945 passed with 673 passed, 1 skipped and 3,818 assertions).
+- Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47725519952 passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` with 674 passed, 1 skipped, 3,826 assertions).
 - Production entitlement foundation baseline: `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
 - Models: `Module.php`, `ModulePrice.php`, `TenantModuleEntitlement.php`.
