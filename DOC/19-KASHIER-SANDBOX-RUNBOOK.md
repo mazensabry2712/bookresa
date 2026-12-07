@@ -21,7 +21,7 @@ The browser redirect is not treated as payment confirmation; BookResa verifies t
 - `KASHIER_E2E`, `KASHIER_E2E_CUSTOMER_EMAIL` and `KASHIER_E2E_CUSTOMER_REFERENCE` are test-run controls/data only; they do not belong in the production Integrations screen or production environment.
 - The public test redirect and webhook URLs must point to the dedicated test host/tunnel. Do not route Sandbox callbacks into the Live production integration.
 
-Set these values only in the dedicated local/test .env file or test secret store:
+Create a local `.env.testing` file (it is ignored by Git) and place these values there, or inject them through a dedicated test secret store. Do not place Sandbox credentials in `.env` used by the local web app or in the Super Admin Live integration form. The PHPUnit bootstrap forces `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:`, and this test uses `RefreshDatabase`, so its `platform_settings` table is isolated from your normal local database.
 
     KASHIER_MODE=test
     KASHIER_BASE_URL=https://test-api.kashier.io
