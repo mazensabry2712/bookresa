@@ -74,6 +74,8 @@ All values in this section are **illustrative model inputs**, not supplier quota
 
 **Commission guardrail:** the 10% figure is a scenario assumption solely to expose the economics. It is not the code default, a current production setting, an employment offer or an approved policy. DOC/22 requires written commission terms and verified production settings before recruitment or a promise to a representative. The model pays it once, on the first successfully collected invoice, rather than assuming a perpetual share of every renewal.
 
+**Important source reconciliation:** the current config/sales.php fallback is 25% on the first eligible legacy Subscription payment, then 10% on up to six renewals within six months. Environment values may override the two rates and attribution window; actual production values have not been verified here. The current commission service only processes Subscription payables and is not verified for the new WorkspaceFeatureInvoice path. Therefore, this document's one-time 10% assumption is a sensitivity case, not the current code policy or a forecast of actual commission liabilities. See [DOC/28 — Sales Representative Hiring & Commission Policy](28-EGYPT-SALES-REPRESENTATIVE-HIRING-COMMISSION-POLICY.md) and reconcile the model before approving hiring or payouts.
+
 **Sales payroll guardrail:** there is no fixed sales-representative salary in the scenario table. If BookResa hires salaried representatives, add their actual monthly payroll, employer costs, tools, travel and management time to fixed overhead. Do not count the same sales cost again in acquisition CAC.
 
 ## 4. New paid workspace ramp
