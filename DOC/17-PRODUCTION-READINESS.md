@@ -9,11 +9,11 @@ This file is the production release gate. A green repository build does not prov
 
 ## Latest verified CI gate
 
-GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) completed successfully on source commit `d0d7ebcf7ba46f00c3cc916192db48c00c910618` on 2026-12-07:
+GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) completed successfully on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` on 2026-12-07:
 
-- **673 passed**
+- **674 passed**
 - **1 skipped**
-- **3,818 assertions**
+- **3,826 assertions**
 - PHPStan static analysis passed.
 - Full PHP syntax scan passed.
 - Changed-file Pint check passed.
@@ -234,7 +234,7 @@ The latest CI run [47724746945](https://github.com/mazensabry2712/bookresa/actio
 
 Source commit \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\` completes the first paid add-on purchase flow in GitHub \`main\`: effective-price Workspace catalog, immutable \`ModulePurchase\` payable, existing PaymentService/Kashier integration, signed webhook and server-verified return fulfillment, platform-side verification/refund synchronization, duplicate-safe entitlement creation, and checkout initialization retry outside the purchase transaction.
 
-GitHub Actions [run 47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed: **673 passed, 1 skipped, 3,818 assertions**. PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
+GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**. PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build also passed.
 
 ### Production boundary
 
