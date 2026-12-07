@@ -282,13 +282,65 @@
                             <td>
                                 <strong>{{ $representative->name }}</strong>
                                 <span>{{ $representative->email ?: $representative->phone ?: '—' }}</span>
-                                <form method="POST" action="{{ route('admin.sales.representatives.commission-rates', $representative) }}" class="mt-2 flex flex-wrap items-center gap-2">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" aria-label="{{ __('sales.acquisition_rate_percent') }}" placeholder="{{ __('sales.global_rate') }}" value="{{ $representative->acquisition_rate_basis_points_override === null ? '' : number_format($representative->acquisition_rate_basis_points_override / 100, 2, '.', '') }}" class="w-24">
-                                    <input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" aria-label="{{ __('sales.renewal_rate_percent') }}" placeholder="{{ __('sales.global_rate') }}" value="{{ $representative->renewal_rate_basis_points_override === null ? '' : number_format($representative->renewal_rate_basis_points_override / 100, 2, '.', '') }}" class="w-24">
-                                    <button type="submit" class="br-sales-copy">{{ __('sales.save_rates') }}</button>
-                                </form>
+                                @php
+                                    $representativePolicy = $representativeCommissionPolicies->get($representative->getKey());
+                                    $representativeAcquisitionRate = $representativePolicy?->acquisition_rate_basis_points
+                                        ?? $representative->acquisition_rate_basis_points_override
+                                        ?? $commissionPolicy['first_payment_rate_basis_points'];
+                                    $representativeRenewalRate = $representativePolicy?->renewal_rate_basis_points
+                                        ?? $representative->renewal_rate_basis_points_override
+                                        ?? $commissionPolicy['renewal_rate_basis_points'];
+                                @endphp
+                                <details class="mt-2">
+                                    <summary class="cursor-pointer text-sm font-semibold">{{ __('sales.configure_rep_policy') }}</summary>
+                                    <form method="POST" action="{{ route('admin.sales.representatives.commission-policy', $representative) }}" class="mt-3 grid gap-2 rounded-lg border border-slate-200 p-3">
+                                        @csrf
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.acquisition_rate_percent') }}</span>
+                                                <input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeAcquisitionRate / 100, 2, '.', '') }}" required>
+                                            </label>
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.renewal_rate_percent') }}</span>
+                                                <input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeRenewalRate / 100, 2, '.', '') }}" required>
+                                            </label>
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.renewal_limit') }}</span>
+                                                <input name="renewal_limit" type="number" min="0" max="24" value="{{ $representativePolicy?->renewal_limit ?? $commissionPolicy['renewal_limit'] }}" required>
+                                            </label>
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.renewal_window_months') }}</span>
+                                                <input name="renewal_window_months" type="number" min="0" max="60" value="{{ $representativePolicy?->renewal_window_months ?? $commissionPolicy['renewal_window_months'] }}" required>
+                                            </label>
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.attribution_window_days') }}</span>
+                                                <input name="attribution_window_days" type="number" min="1" max="90" value="{{ $representativePolicy?->attribution_window_days ?? $commissionPolicy['attribution_window_days'] }}" required>
+                                            </label>
+                                            <label class="br-sales-field">
+                                                <span>{{ __('sales.effective_date') }}</span>
+                                                <input name="effective_from" type="datetime-local" min="{{ now(config('app.timezone'))->addMinutes(1)->format('Y-m-d\\TH:i') }}" value="{{ now(config('app.timezone'))->addMinutes(5)->format('Y-m-d\\TH:i') }}" required>
+                                            </label>
+                                        </div>
+                                        <label class="br-sales-field flex items-center gap-2">
+                                            <input type="checkbox" name="subscriptions_enabled" value="1" @checked($representativePolicy?->subscriptions_enabled ?? $commissionPolicy['subscriptions_enabled'])>
+                                            <span>{{ __('sales.subscriptions_enabled') }}</span>
+                                        </label>
+                                        <label class="br-sales-field flex items-center gap-2">
+                                            <input type="checkbox" name="feature_invoices_enabled" value="1" @checked($representativePolicy?->feature_invoices_enabled ?? $commissionPolicy['feature_invoices_enabled'])>
+                                            <span>{{ __('sales.feature_invoices_enabled') }}</span>
+                                        </label>
+                                        <label class="br-sales-field">
+                                            <span>{{ __('sales.change_reason') }}</span>
+                                            <input name="change_reason" type="text" minlength="8" maxlength="1000" required>
+                                        </label>
+                                        <button type="submit" class="br-sales-copy">{{ __('sales.save_rep_policy') }}</button>
+                                    </form>
+                                    @if ($representativePolicy)
+                                        <span class="mt-2 block text-xs text-slate-500">{{ __('sales.rep_policy_effective') }} {{ $representativePolicy->effective_from?->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span>
+                                    @else
+                                        <span class="mt-2 block text-xs text-slate-500">{{ __('sales.rep_policy_inherits_global') }}</span>
+                                    @endif
+                                </details>
                             </td>
                             <td>
                                 <form method="POST" action="{{ route('admin.sales.representatives.level', $representative) }}" class="br-sales-level-form">

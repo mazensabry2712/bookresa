@@ -195,4 +195,10 @@ return [
     'payable_reimbursement' => 'بدل مصروفات',
     'payable_performance_reward' => 'مكافأة أداء',
     'payable_other' => 'مستحق آخر'
+    'configure_rep_policy' => 'إعداد سياسة عمولة خاصة بالمندوب',
+    'save_rep_policy' => 'حفظ سياسة مؤرخة',
+    'representative_policy_saved' => 'تمت جدولة سياسة عمولة جديدة خاصة بالمندوب.',
+    'rep_policy_effective' => 'السياسة الحالية سارية من:',
+    'rep_policy_inherits_global' => 'لا توجد سياسة فردية سارية؛ المندوب يرث السياسة العامة وأي نسب قديمة محفوظة له.',
+
 ];

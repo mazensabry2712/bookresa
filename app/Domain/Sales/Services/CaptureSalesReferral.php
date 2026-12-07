@@ -9,6 +9,7 @@ use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommissionPolicy;
+use App\Domain\Sales\Models\SalesRepresentativeCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Models\Tenant;
@@ -53,7 +54,14 @@ final class CaptureSalesReferral
             return;
         }
 
-        $lifetimeDays = SalesCommissionPolicy::attributionWindowDaysAt(now('UTC'));
+        $representativeId = SalesRepresentative::query()
+            ->where('referral_code', $firstTouchCode)
+            ->where('status', 'active')
+            ->value('id');
+
+        $lifetimeDays = $representativeId !== null
+            ? SalesRepresentativeCommissionPolicy::attributionWindowDaysAt((int) $representativeId, now('UTC'))
+            : SalesCommissionPolicy::attributionWindowDaysAt(now('UTC'));
 
         Cookie::queue(cookie(
             self::REFERRAL_COOKIE_NAME,
@@ -119,7 +127,10 @@ final class CaptureSalesReferral
                 return null;
             }
 
-            $attributionDays = max((int) config('sales.attribution_window_days', 14), 1);
+            $attributionDays = SalesRepresentativeCommissionPolicy::attributionWindowDaysAt(
+                (int) $representative->getKey(),
+                now('UTC'),
+            );
 
             if (
                 $lockedTenant->created_at === null

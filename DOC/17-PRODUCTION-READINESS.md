@@ -334,3 +334,18 @@ Before production migration/deploy:
 7. Verify `/admin/sales` and `/sales/portal` in Arabic and English, including first verified-email linking, mismatched-email rejection, disabled/inactive revocation, per-representative data isolation, manual payable creation, partial settlement, final settlement and overpayment rejection. Record the exact deployed SHA and update this document only with observed production evidence.
 
 **Important boundaries:** the representative portal is a read-only sales workspace, not platform administration or workspace/customer access. Portal access must be explicitly enabled by a sales administrator and is linked only after the representative signs up and verifies the exact email stored on their representative record. Disabling portal access or deactivating the representative blocks subsequent portal requests. Finance may create positive manual payables (bonus, reimbursement, performance reward or another approved item) and record full/partial external settlements with a reference. This is separate from earned commissions and cannot rewrite historical commission rules. Neither ledger executes transfers, handles payroll or supports negative clawbacks/deductions; manual items require a clear reason and documented approval.
+
+
+## Sales commission completion tranche — 2026-12-08
+
+The source adds representative-specific, effective-dated commission policies and a controlled historical accrual command.
+
+- Migration pending: `2026_12_08_000004_create_sales_representative_commission_policies.php`.
+- Each representative can have a versioned policy for acquisition/renewal percentages, renewal cap/window, referral attribution window, subscription eligibility and Feature Invoice eligibility.
+- New commissions snapshot both the effective global policy and the representative-specific policy. Existing earned commission rows are not rewritten.
+- Referral-cookie lifetime and manual workspace attribution use the representative's active attribution window, falling back to the global policy when no individual version applies.
+- `php artisan bookresa:backfill-sales-commissions --from=YYYY-MM-DD --to=YYYY-MM-DD` is a dry run and creates nothing.
+- Historical accrual requires an explicit `--execute` flag and an explicit `--from` date. It is idempotent by payment and uses the same eligibility/refund/policy service as live accrual.
+- The command only considers collected subscription and Workspace Feature Invoice payments attached to non-lost sales leads. It does not fabricate missing attribution or reopen a lost lead. Inactive representatives are currently skipped by the accrual service; review inactive/terminated representative agreements before running historical accrual.
+
+This source change is not a production migration or backfill. Run local tests and exact-SHA CI first. Before executing a historical backfill on production, take and restore-test a database backup, dry-run by small date range, export candidate counts, reconcile sample payments to lead attribution and approved agreements, then execute in approved windows. Never enable Feature Invoice commissions merely to backfill: their historical effective policy must explicitly allow them.

@@ -1041,3 +1041,88 @@ test('sales administrators cannot create or settle manual payables', function ()
 
     expect(SalesRepresentativePayable::query()->count())->toBe(0);
 });
+
+
+test('representative policies are versioned and apply every effective rule to new commissions', function (): void {
+    $representative = salesManagementRepresentative('BR-REP-VERSIONED');
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $effectiveFrom = now(config('app.timezone'))->addMinutes(5);
+    $paidAt = CarbonImmutable::parse($effectiveFrom, config('app.timezone'))->utc()->addMinute();
+
+    $this->actingAs($salesAdmin)
+        ->post(route('admin.sales.representatives.commission-policy', $representative), [
+            'acquisition_rate_percent' => '18.50',
+            'renewal_rate_percent' => '7.25',
+            'renewal_limit' => 3,
+            'renewal_window_months' => 4,
+            'attribution_window_days' => 30,
+            'effective_from' => $effectiveFrom->format('Y-m-d\\TH:i'),
+            'subscriptions_enabled' => 1,
+            'change_reason' => 'Signed representative agreement approved.',
+        ])
+        ->assertRedirect(route('admin.sales.index', ['section' => 'representatives']));
+
+    $version = $representative->commissionPolicies()->firstOrFail();
+
+    expect($version->acquisition_rate_basis_points)->toBe(1850)
+        ->and($version->renewal_rate_basis_points)->toBe(725)
+        ->and($version->renewal_limit)->toBe(3)
+        ->and($version->renewal_window_months)->toBe(4)
+        ->and($version->attribution_window_days)->toBe(30)
+        ->and($version->subscriptions_enabled)->toBeTrue()
+        ->and($version->feature_invoices_enabled)->toBeFalse();
+
+    $tenant = salesManagementWorkspace('sales-rep-versioned-policy-workspace', 'rep-versioned@example.test');
+    $owner = User::factory()->create(['email' => 'rep-versioned@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-REP-VERSIONED');
+    salesManagementCollect($payment, $paidAt);
+
+    $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
+
+    expect($commission->rate_basis_points)->toBe(1850)
+        ->and(data_get($commission->metadata, 'policy_snapshot.representative_policy_id'))->toBe($version->getKey())
+        ->and(data_get($commission->metadata, 'policy_snapshot.representative_renewal_limit'))->toBe(3)
+        ->and(data_get($commission->metadata, 'policy_snapshot.representative_attribution_window_days'))->toBe(30);
+});
+
+test('sales commission backfill is dry-run by default and idempotent when explicitly executed', function (): void {
+    $representative = salesManagementRepresentative('BR-BACKFILL');
+    $tenant = salesManagementWorkspace('sales-backfill-workspace', 'backfill@example.test');
+    $owner = User::factory()->create(['email' => 'backfill@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-BACKFILL');
+    $paidAt = CarbonImmutable::parse('2026-12-05 10:00:00', 'UTC');
+    salesManagementCollect($payment, $paidAt);
+
+    SalesCommission::query()->where('payment_id', $payment->getKey())->delete();
+
+    $date = $paidAt->format('Y-m-d');
+
+    $this->artisan('bookresa:backfill-sales-commissions', [
+        '--from' => $date,
+        '--to' => $date,
+    ])
+        ->expectsOutputToContain('Dry run only')
+        ->assertExitCode(0);
+
+    expect(SalesCommission::query()->where('payment_id', $payment->getKey())->exists())->toBeFalse();
+
+    $this->artisan('bookresa:backfill-sales-commissions', [
+        '--from' => $date,
+        '--to' => $date,
+        '--execute' => true,
+    ])->assertExitCode(0);
+
+    expect(SalesCommission::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+
+    $this->artisan('bookresa:backfill-sales-commissions', [
+        '--from' => $date,
+        '--to' => $date,
+        '--execute' => true,
+    ])->assertExitCode(0);
+
+    expect(SalesCommission::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+});

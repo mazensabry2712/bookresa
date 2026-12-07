@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ExpireModuleEntitlementsCommand;
+use App\Console\Commands\BackfillSalesCommissionsCommand;
 use App\Console\Commands\ExpirePendingBookingPaymentsCommand;
 use App\Console\Commands\ExpireSubscriptionsCommand;
 use App\Console\Commands\GenerateUsagePeriodsCommand;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
         ExpireModuleEntitlementsCommand::class,
         ExpireSubscriptionsCommand::class,
+        BackfillSalesCommissionsCommand::class,
         ExpirePendingBookingPaymentsCommand::class,
         GenerateUsagePeriodsCommand::class,
         GenerateWorkspaceFeatureInvoicesCommand::class,

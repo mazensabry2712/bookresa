@@ -255,6 +255,7 @@ return [
         'admin.sales.commissions.paid' => 'sales.payouts.manage',
         'admin.sales.policy.store' => 'sales.manage',
         'admin.sales.representatives.commission-rates' => 'sales.manage',
+        'admin.sales.representatives.commission-policy' => 'sales.manage',
         'admin.sales.payouts.store' => 'sales.payouts.manage',
         'admin.sales.payables.store' => 'sales.payouts.manage',
         'admin.sales.payables.payout' => 'sales.payouts.manage',

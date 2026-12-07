@@ -9,6 +9,7 @@ use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommission;
 use App\Domain\Sales\Models\SalesCommissionPolicy;
+use App\Domain\Sales\Models\SalesRepresentativeCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Support\AuditLogger;
@@ -62,10 +63,6 @@ final class RecordSalesCommission
             }
 
             $earnedAt = CarbonImmutable::parse($lockedPayment->paid_at);
-            if (!$this->isEligiblePayment($lockedPayment, $earnedAt)) {
-                return;
-            }
-
             $lead = SalesLead::query()->where('tenant_id', $lockedPayment->tenant_id)->lockForUpdate()->first();
             if ($lead === null || $lead->status === 'lost') {
                 return;
@@ -77,6 +74,15 @@ final class RecordSalesCommission
                 ->first();
 
             if ($representative === null || $representative->status !== 'active') {
+                return;
+            }
+
+            $representativePolicy = SalesRepresentativeCommissionPolicy::effectiveAt(
+                (int) $representative->getKey(),
+                $earnedAt,
+            );
+
+            if (!$this->isEligiblePayment($lockedPayment, $earnedAt, (int) $representative->getKey())) {
                 return;
             }
 
@@ -98,16 +104,26 @@ final class RecordSalesCommission
                 ->filter(fn (Payment $prior): bool => $this->isEligiblePayment(
                     $prior,
                     CarbonImmutable::parse($prior->paid_at),
+                    (int) $representative->getKey(),
                 ))
                 ->values();
 
             $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
-            $renewalLimit = max((int) ($policy->renewal_limit ?? config('sales.renewal_limit', 6)), 0);
-            $renewalWindowMonths = max((int) ($policy->renewal_window_months ?? config('sales.renewal_window_months', 6)), 0);
+            $renewalLimit = max((int) (
+                $representativePolicy->renewal_limit
+                    ?? $policy->renewal_limit
+                    ?? config('sales.renewal_limit', 6)
+            ), 0);
+            $renewalWindowMonths = max((int) (
+                $representativePolicy->renewal_window_months
+                    ?? $policy->renewal_window_months
+                    ?? config('sales.renewal_window_months', 6)
+            ), 0);
 
             if ($priorPayments->isEmpty()) {
                 $type = 'acquisition';
-                $rate = $representative->acquisition_rate_basis_points_override
+                $rate = $representativePolicy->acquisition_rate_basis_points
+                    ?? $representative->acquisition_rate_basis_points_override
                     ?? $policy->acquisition_rate_basis_points
                     ?? (int) config('sales.first_payment_rate_basis_points', 2500);
             } else {
@@ -124,7 +140,8 @@ final class RecordSalesCommission
                 }
 
                 $type = 'renewal';
-                $rate = $representative->renewal_rate_basis_points_override
+                $rate = $representativePolicy->renewal_rate_basis_points
+                    ?? $representative->renewal_rate_basis_points_override
                     ?? $policy->renewal_rate_basis_points
                     ?? (int) config('sales.renewal_rate_basis_points', 1000);
             }
@@ -168,6 +185,39 @@ final class RecordSalesCommission
                         'renewal_window_months' => $renewalWindowMonths,
                         'subscriptions_enabled' => (bool) ($policy->subscriptions_enabled ?? true),
                         'feature_invoices_enabled' => (bool) ($policy->feature_invoices_enabled ?? false),
+                        'representative_policy_id' => $representativePolicy?->getKey(),
+                        'representative_policy_effective_from' => $representativePolicy?->effective_from
+                            ? CarbonImmutable::parse($representativePolicy->effective_from)->toIso8601String()
+                            : null,
+                        'representative_acquisition_rate_basis_points' => (int) (
+                            $representativePolicy->acquisition_rate_basis_points
+                                ?? $representative->acquisition_rate_basis_points_override
+                                ?? $policy->acquisition_rate_basis_points
+                                ?? config('sales.first_payment_rate_basis_points', 2500)
+                        ),
+                        'representative_renewal_rate_basis_points' => (int) (
+                            $representativePolicy->renewal_rate_basis_points
+                                ?? $representative->renewal_rate_basis_points_override
+                                ?? $policy->renewal_rate_basis_points
+                                ?? config('sales.renewal_rate_basis_points', 1000)
+                        ),
+                        'representative_renewal_limit' => $renewalLimit,
+                        'representative_renewal_window_months' => $renewalWindowMonths,
+                        'representative_attribution_window_days' => (int) (
+                            $representativePolicy->attribution_window_days
+                                ?? $policy->attribution_window_days
+                                ?? config('sales.attribution_window_days', 14)
+                        ),
+                        'representative_subscriptions_enabled' => (bool) (
+                            $representativePolicy->subscriptions_enabled
+                                ?? $policy->subscriptions_enabled
+                                ?? true
+                        ),
+                        'representative_feature_invoices_enabled' => (bool) (
+                            $representativePolicy->feature_invoices_enabled
+                                ?? $policy->feature_invoices_enabled
+                                ?? false
+                        ),
                         'representative_acquisition_override' => $representative->acquisition_rate_basis_points_override,
                         'representative_renewal_override' => $representative->renewal_rate_basis_points_override,
                         'source_payable_type' => $lockedPayment->payable_type,
@@ -192,16 +242,22 @@ final class RecordSalesCommission
         }, 3);
     }
 
-    private function isEligiblePayment(Payment $payment, CarbonImmutable $paidAt): bool
-    {
+    private function isEligiblePayment(
+        Payment $payment,
+        CarbonImmutable $paidAt,
+        ?int $representativeId = null,
+    ): bool {
         $policy = SalesCommissionPolicy::effectiveAt($paidAt);
+        $representativePolicy = $representativeId !== null
+            ? SalesRepresentativeCommissionPolicy::effectiveAt($representativeId, $paidAt)
+            : null;
 
         if ($payment->payable_type === (new Subscription)->getMorphClass()) {
-            return (bool) ($policy->subscriptions_enabled ?? true);
+            return (bool) ($representativePolicy->subscriptions_enabled ?? $policy->subscriptions_enabled ?? true);
         }
 
         if ($payment->payable_type === (new WorkspaceFeatureInvoice)->getMorphClass()) {
-            return (bool) ($policy->feature_invoices_enabled ?? false);
+            return (bool) ($representativePolicy->feature_invoices_enabled ?? $policy->feature_invoices_enabled ?? false);
         }
 
         return false;
@@ -209,6 +265,9 @@ final class RecordSalesCommission
 
     private function reconcileUncommissionedRefund(Payment $payment): void
     {
+        $lead = SalesLead::query()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->first();
+        $representativeId = $lead?->representative_id;
+
         $otherPayments = Payment::withoutGlobalScopes()
             ->where('tenant_id', $payment->tenant_id)
             ->whereIn('payable_type', [
@@ -222,14 +281,17 @@ final class RecordSalesCommission
             ->get();
 
         $hasOtherCollectedPayment = $otherPayments->contains(
-            fn (Payment $other): bool => $this->isEligiblePayment($other, CarbonImmutable::parse($other->paid_at)),
+            fn (Payment $other): bool => $this->isEligiblePayment(
+                $other,
+                CarbonImmutable::parse($other->paid_at),
+                $representativeId,
+            ),
         );
 
         if ($hasOtherCollectedPayment) {
             return;
         }
 
-        $lead = SalesLead::query()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->first();
         if ($lead === null || $lead->status !== 'converted') {
             return;
         }
@@ -326,7 +388,11 @@ final class RecordSalesCommission
                     ->get();
 
                 $hasOtherCollectedPayment = $otherPayments->contains(
-                    fn (Payment $other): bool => $this->isEligiblePayment($other, CarbonImmutable::parse($other->paid_at)),
+                    fn (Payment $other): bool => $this->isEligiblePayment(
+                    $other,
+                    CarbonImmutable::parse($other->paid_at),
+                    (int) $commission->representative_id,
+                ),
                 );
 
                 if (!$hasOtherCollectedPayment) {

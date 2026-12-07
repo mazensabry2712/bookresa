@@ -457,3 +457,17 @@ The current main source now includes:
 **Release status:** source-only until migrations `2026_12_08_000001_create_sales_commission_policies_and_payouts.php`, `2026_12_08_000002_add_sales_representative_portal_access.php` and `2026_12_08_000003_create_sales_representative_payables.php` are applied and verified in production. The initial CI run failed because the migration imported global `RuntimeException` unnecessarily; that import was removed in commit `f7b2fb2d856ff669ab93656e082c22e710e7d916`. The subsequent workflow attempt ended in `startup_failure` before any job ran, and latest source commit `28aee094074f956439e7927adfb75691988d1b20` has no completed CI result. The current sales release is therefore source-only and must not be deployed until the exact release SHA has a green full CI run. See DOC/17 for the production release gate.
 
 **Commercial approval remains separate from technical controls.** The source fallback rates remain the existing 25% first qualifying payment and 10% renewals (maximum six within six months), unless the effective-dated policy or a representative override changes them. These are technical defaults, not a signed compensation agreement. Production environment overrides and the deployed runtime values must be checked before communicating a rate to a representative.
+
+
+## Representative policy history and historical accrual — source update (2026-12-08)
+
+The source now supports an effective-dated policy history per representative. Each version includes acquisition and renewal rates, renewal count and period, attribution window, eligible payment sources, effective start/end and mandatory reason. A representative version takes precedence over legacy per-representative rate overrides and the effective global policy. The earned commission stores a snapshot of the actual effective representative/global policy IDs and values.
+
+The referral cookie lifetime, referral capture and manual workspace-to-lead attachment use the representative's effective attribution window. When no representative-specific policy exists, global policy and legacy rate overrides remain the compatibility fallback.
+
+The `bookresa:backfill-sales-commissions` command is dry-run by default. It requires an explicit date window and `--execute` before it creates any missing commission records. It uses the normal commission accrual service, which applies the policy effective on each payment date, payment-source eligibility, refund net amount, renewal window/count and current representative status. It only finds already-attributed non-lost leads; it does not invent historical referral attribution. Inactive representatives are skipped and must be reviewed against their agreements separately before any manual correction.
+
+New pending migration:
+- `2026_12_08_000004_create_sales_representative_commission_policies.php`.
+
+This tranche still requires a green CI run on its exact commit and production migration/backup/restore gates in DOC/17. Do not run the backfill in production before reconciling candidate payment history, attribution and signed representative terms. Feature Invoice eligibility remains off unless the effective policy and approved commercial terms explicitly enable it.

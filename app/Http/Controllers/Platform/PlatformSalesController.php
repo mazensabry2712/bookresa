@@ -14,6 +14,7 @@ use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesCommissionPayoutItem;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Models\SalesRepresentativeCommissionPolicy;
 use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
 use App\Domain\Tenant\Enums\TenantStatus;
@@ -69,6 +70,18 @@ final class PlatformSalesController
             ->where('level', 'team_leader')
             ->orderBy('name')
             ->get();
+
+        $representativeCommissionPolicies = SalesRepresentativeCommissionPolicy::query()
+            ->whereIn('representative_id', $representatives->getCollection()->modelKeys())
+            ->where('effective_from', '<=', now('UTC'))
+            ->where(function ($query): void {
+                $query->whereNull('effective_until')
+                    ->orWhere('effective_until', '>', now('UTC'));
+            })
+            ->orderByDesc('effective_from')
+            ->get()
+            ->unique('representative_id')
+            ->keyBy('representative_id');
 
         $leads = SalesLead::query()
             ->when(!$canManageSales, fn ($query) => $query->whereRaw('1 = 0'))
@@ -203,6 +216,7 @@ final class PlatformSalesController
             'payableRepresentatives' => $payableRepresentatives,
             'canManagePayouts' => $canManagePayouts,
             'representatives' => $representatives,
+            'representativeCommissionPolicies' => $representativeCommissionPolicies,
             'activeRepresentatives' => $activeRepresentatives,
             'teamLeaders' => $teamLeaders,
             'leads' => $leads,
@@ -444,9 +458,14 @@ final class PlatformSalesController
 
             abort_if($lockedLead->tenant_id !== null || $lockedLead->status === 'lost', 422);
             abort_unless($tenant->status === TenantStatus::Active, 422);
+            $attributionDays = SalesRepresentativeCommissionPolicy::attributionWindowDaysAt(
+                (int) $lockedLead->representative_id,
+                now('UTC'),
+            );
+
             abort_if(
                 $tenant->created_at === null
-                    || $tenant->created_at->lt(now('UTC')->subDays(SalesCommissionPolicy::attributionWindowDaysAt(now('UTC')))),
+                    || $tenant->created_at->lt(now('UTC')->subDays($attributionDays)),
                 422,
             );
 
@@ -580,6 +599,98 @@ final class PlatformSalesController
         ], $request->user());
 
         return back()->with('status', __('sales.commission_rates_updated'));
+    }
+
+
+    public function storeRepresentativeCommissionPolicy(
+        Request $request,
+        SalesRepresentative $representative,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $this->authorizeSalesManage();
+
+        $validated = $request->validate([
+            'acquisition_rate_percent' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'renewal_rate_percent' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'renewal_limit' => ['required', 'integer', 'min:0', 'max:24'],
+            'renewal_window_months' => ['required', 'integer', 'min:0', 'max:60'],
+            'attribution_window_days' => ['required', 'integer', 'min:1', 'max:90'],
+            'effective_from' => ['required', 'date', 'after:now'],
+            'subscriptions_enabled' => ['nullable', 'boolean'],
+            'feature_invoices_enabled' => ['nullable', 'boolean'],
+            'change_reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $effectiveFrom = CarbonImmutable::parse(
+            $validated['effective_from'],
+            config('app.timezone'),
+        )->utc();
+
+        $policy = DB::transaction(function () use (
+            $representative,
+            $validated,
+            $effectiveFrom,
+            $request,
+        ): SalesRepresentativeCommissionPolicy {
+            SalesRepresentative::query()
+                ->whereKey($representative->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $latest = SalesRepresentativeCommissionPolicy::query()
+                ->where('representative_id', $representative->getKey())
+                ->orderByDesc('effective_from')
+                ->lockForUpdate()
+                ->first();
+
+            abort_if(
+                $latest !== null
+                    && CarbonImmutable::parse($latest->effective_from)->greaterThanOrEqualTo($effectiveFrom),
+                422,
+                'A representative policy already exists at or after this effective date.',
+            );
+
+            if (
+                $latest !== null
+                && (
+                    $latest->effective_until === null
+                    || CarbonImmutable::parse($latest->effective_until)->greaterThan($effectiveFrom)
+                )
+            ) {
+                $latest->forceFill(['effective_until' => $effectiveFrom])->save();
+            }
+
+            return SalesRepresentativeCommissionPolicy::query()->create([
+                'representative_id' => $representative->getKey(),
+                'acquisition_rate_basis_points' => $this->percentToBasisPoints($validated['acquisition_rate_percent']),
+                'renewal_rate_basis_points' => $this->percentToBasisPoints($validated['renewal_rate_percent']),
+                'renewal_limit' => (int) $validated['renewal_limit'],
+                'renewal_window_months' => (int) $validated['renewal_window_months'],
+                'attribution_window_days' => (int) $validated['attribution_window_days'],
+                'subscriptions_enabled' => $request->boolean('subscriptions_enabled'),
+                'feature_invoices_enabled' => $request->boolean('feature_invoices_enabled'),
+                'effective_from' => $effectiveFrom,
+                'change_reason' => trim($validated['change_reason']),
+                'created_by' => $request->user()?->getKey(),
+            ]);
+        }, 3);
+
+        $audit->log('sales.representative_commission_policy_created', $policy, [
+            'representative_id' => (int) $representative->getKey(),
+            'policy_id' => (int) $policy->getKey(),
+            'effective_from' => CarbonImmutable::parse($policy->effective_from)->toIso8601String(),
+            'acquisition_rate_basis_points' => (int) $policy->acquisition_rate_basis_points,
+            'renewal_rate_basis_points' => (int) $policy->renewal_rate_basis_points,
+            'renewal_limit' => (int) $policy->renewal_limit,
+            'renewal_window_months' => (int) $policy->renewal_window_months,
+            'attribution_window_days' => (int) $policy->attribution_window_days,
+            'subscriptions_enabled' => (bool) $policy->subscriptions_enabled,
+            'feature_invoices_enabled' => (bool) $policy->feature_invoices_enabled,
+            'change_reason' => $policy->change_reason,
+        ], $request->user());
+
+        return to_route('admin.sales.index', ['section' => 'representatives'])
+            ->with('status', __('sales.representative_policy_saved'));
     }
 
     public function storePayable(Request $request, AuditLogger $audit): RedirectResponse

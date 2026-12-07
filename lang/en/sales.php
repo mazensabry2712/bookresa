@@ -195,4 +195,10 @@ return [
     'payable_reimbursement' => 'Expense reimbursement',
     'payable_performance_reward' => 'Performance reward',
     'payable_other' => 'Other payable'
+    'configure_rep_policy' => 'Configure commission policy',
+    'save_rep_policy' => 'Save effective-dated policy',
+    'representative_policy_saved' => 'A new representative-specific commission policy has been scheduled.',
+    'rep_policy_effective' => 'Current policy effective from:',
+    'rep_policy_inherits_global' => 'No individual policy is active. This representative inherits the global policy and any legacy rate overrides.',
+
 ];
