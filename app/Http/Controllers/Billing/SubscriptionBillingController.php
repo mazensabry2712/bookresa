@@ -82,7 +82,7 @@ final class SubscriptionBillingController
         );
 
         return to_route('business.modules.index', ['tenant' => $tenant->slug])
-            ->with('status', __('app.billing_ui.plans_replaced_by_features'));
+            ->with('status', __('app.module_ui.plans_replaced_by_features'));
     }
 
     public function checkout(
