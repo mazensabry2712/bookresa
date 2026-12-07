@@ -4,6 +4,8 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModule;
 use App\Domain\Scheduling\Models\BusinessWorkingHour;
 use App\Domain\Service\Models\Service;
 use App\Domain\Staff\Models\StaffProfile;
@@ -53,6 +55,13 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->where('tenant_id', $tenant->getKey())
         ->count();
 
+    $enabledModuleCount = TenantModule::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('enabled', true)
+        ->count();
+
+    $activeModuleCount = Module::query()->where('is_active', true)->count();
+
     $counts = app(CurrentTenant::class)->run($tenant, fn (): array => [
         'services' => Service::query()->count(),
         'staff' => StaffProfile::query()->count(),
@@ -67,6 +76,7 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->and($profile->timezone)->toBe('Africa/Cairo')
         ->and($profile->locale)->toBe('ar')
         ->and($subscriptionCount)->toBe(0)
+        ->and($enabledModuleCount)->toBe($activeModuleCount)
         ->and($counts['services'])->toBe(5)
         ->and($counts['staff'])->toBe(2)
         ->and($counts['customers'])->toBe(4)
@@ -78,6 +88,8 @@ test('it provisions a separate public demo workspace with sample data and a read
 
     expect($viewer->hasRole('demo_viewer'))->toBeTrue()
         ->and($viewer->can('business.view'))->toBeTrue()
+        ->and($viewer->can('billing.view'))->toBeTrue()
+        ->and($viewer->can('inventory.view'))->toBeTrue()
         ->and($viewer->can('services.view'))->toBeTrue()
         ->and($viewer->can('staff.view'))->toBeTrue()
         ->and($viewer->can('customers.view'))->toBeTrue()
@@ -89,7 +101,8 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->and($viewer->can('customers.create'))->toBeFalse()
         ->and($viewer->can('bookings.create'))->toBeFalse()
         ->and($viewer->can('settings.manage'))->toBeFalse()
-        ->and($viewer->can('subscription.manage'))->toBeFalse();
+        ->and($viewer->can('subscription.manage'))->toBeFalse()
+        ->and($viewer->can('inventory.products.manage'))->toBeFalse();
 
     $role = Role::query()
         ->where('tenant_id', $tenant->getKey())
@@ -106,6 +119,17 @@ test('it provisions a separate public demo workspace with sample data and a read
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])
         ->get(route('services.index', ['tenant' => $tenant->slug]))
+        ->assertOk();
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('business.modules.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSeeText(__('app.module_ui.feature_catalog_title'));
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.index', ['tenant' => $tenant->slug]))
         ->assertOk();
 
     $this->actingAs($viewer)
