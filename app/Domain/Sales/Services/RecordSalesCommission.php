@@ -107,7 +107,7 @@ final class RecordSalesCommission
             if ($priorPayments->isEmpty()) {
                 $type = 'acquisition';
                 $rate = $representative->acquisition_rate_basis_points_override
-                    ?? $policy?->acquisition_rate_basis_points
+                    ?? $policy->acquisition_rate_basis_points
                     ?? (int) config('sales.first_payment_rate_basis_points', 2500);
             } else {
                 $firstCharge = $priorPayments->first();
@@ -124,7 +124,7 @@ final class RecordSalesCommission
 
                 $type = 'renewal';
                 $rate = $representative->renewal_rate_basis_points_override
-                    ?? $policy?->renewal_rate_basis_points
+                    ?? $policy->renewal_rate_basis_points
                     ?? (int) config('sales.renewal_rate_basis_points', 1000);
             }
 
