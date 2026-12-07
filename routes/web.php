@@ -29,6 +29,7 @@ use App\Http\Controllers\Platform\PlatformBusinessController;
 use App\Http\Controllers\Platform\PlatformCommissionController;
 use App\Http\Controllers\Platform\PlatformCustomerController;
 use App\Http\Controllers\Platform\PlatformDashboardController;
+use App\Http\Controllers\Platform\PlatformEntitlementController;
 use App\Http\Controllers\Platform\PlatformFinanceController;
 use App\Http\Controllers\Platform\PlatformGlobalModuleController;
 use App\Http\Controllers\Platform\PlatformHealthController;
@@ -545,6 +546,7 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->name('subscriptions.toggle-status');
         Route::get('/payments', [PlatformFinanceController::class, 'payments'])->name('payments.index');
         Route::get('/feature-invoices', [PlatformFinanceController::class, 'featureInvoices'])->name('feature-invoices.index');
+        Route::get('/entitlements', [PlatformEntitlementController::class, 'index'])->name('entitlements.index');
         Route::get('/commissions', [PlatformCommissionController::class, 'index'])->name('commissions.index');
         Route::post('/commissions/payouts', [PlatformCommissionController::class, 'storePayout'])->name('commissions.payouts.store');
         Route::post('/commissions/cash-remittances/{allocation}', [PlatformCommissionController::class, 'storeCashRemittance'])

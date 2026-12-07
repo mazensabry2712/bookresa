@@ -207,6 +207,7 @@ return [
         'admin.businesses.members.update' => 'workspaces.members',
         'admin.businesses.members.destroy' => 'workspaces.members',
         'admin.businesses.modules.index' => 'workspaces.modules',
+        'admin.entitlements.index' => 'workspaces.modules',
         'admin.businesses.modules.update' => 'workspaces.modules',
         'admin.businesses.modules.grants.store' => 'workspaces.modules',
         'admin.businesses.modules.grants.destroy' => 'workspaces.modules',

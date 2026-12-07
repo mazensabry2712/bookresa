@@ -252,7 +252,8 @@ Project changes are maintained directly on main. Do not create feature branches 
 ### Still required before live commercial enablement
 - [ ] Approve and configure actual module prices, supported business types, free/included/admin policy and terms. No default prices are seeded by this release.
 - [x] Super Admin consolidated feature invoice ledger with workspace, invoice, status, due-date, and feature filters plus cross-workspace pagination.
-- [ ] Cross-source entitlement and purchase history/search with filters and pagination; the workspace-level Admin Grant history is not yet a complete Free Catalog, Paid Add-on, Admin Grant lifecycle ledger.
+- [x] Cross-workspace Super Admin Entitlement Ledger for Free Catalog, Paid Add-on, Trial Add-on and Admin Grant records, with source/effective-state/module filters, cross-workspace search, lifecycle actor/reason visibility and pagination.
+- [ ] Cross-source payment/purchase ledger linking every entitlement to payment attempts and invoice/selection history; the entitlement ledger remains an access-history view and does not replace financial reconciliation.
 - [ ] Decide invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback policies for consolidated workspace feature invoices. New feature selections renew by issuing the next invoice; off-session automatic card charging is not implemented.
 - [ ] Add-on revenue reporting separated from base subscriptions, booking payments and refunds.
 - [ ] Module dependency/bundle rules.

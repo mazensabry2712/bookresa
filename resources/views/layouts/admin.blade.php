@@ -68,6 +68,7 @@
                             ['route' => 'admin.dashboard', 'label' => __('app.dashboard'), 'permission' => 'dashboard.view'],
                             ['route' => 'admin.two-factor.index', 'label' => __('Account security'), 'permission' => 'dashboard.view'],
                             ['route' => 'admin.businesses.index', 'label' => __('platform.workspaces'), 'permission' => 'workspaces.view'],
+                            ['route' => 'admin.entitlements.index', 'label' => __('app.platform_entitlement_ledger_ui.title'), 'permission' => 'workspaces.modules'],
                             ['route' => 'admin.users.index', 'label' => __('app.users'), 'permission' => 'users.view'],
                             ['route' => 'admin.subscriptions.index', 'label' => __('app.subscriptions'), 'permission' => 'finance.view'],
                             ['route' => 'admin.payments.index', 'label' => __('app.payments'), 'permission' => 'finance.view'],
