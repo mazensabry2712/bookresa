@@ -56,28 +56,29 @@ Branches, inventory, CRM, recurring bookings, advanced analytics, WhatsApp/SMS, 
 ## Exit condition
 The MVP is releasable only when the product workflows are implemented, automated checks are green, payment sandbox verification is complete, and the production readiness gate in DOC/17 is satisfied.
 
-## Modular workspace roadmap — 2026-12-06
+## Modular workspace roadmap — current status 2026-12-07
 
-The entitlement foundation was delivered and deployed in release `222762a002aa5902254d2c9a99eeb76b36a50f3c`. Super Admin catalog controls are now implemented in source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f` and passed GitHub Actions run 47711965123 (657 passed, 1 skipped, 3,683 assertions). The catalog UI source is not yet deployed to production.
+The entitlement foundation, Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, hourly expiry command and one-time paid add-on purchase integration are implemented and deployed. Production checkout is `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`). The purchase migration is Ran in batch 13. The latest verified code CI run is 47725519952 (674 passed, 1 skipped, 3,826 assertions).
 
 | Sequence | Deliverable | Status |
 |---|---|---|
-| M1 | Pricing-mode enums, price records, business-type mapping, tenant entitlement records, access service, free activation and admin grant/revoke | Implemented and deployed |
-| M2 | Super Admin catalog controls for pricing mode, business-type eligibility, versioned price history, validation and audit | Implemented in source; CI green; production deployment pending |
-| M3 | Workspace module store with eligibility, Included/Free/Paid/Admin states, self-service free activation UX and module settings | Not implemented |
-| M4 | Paid add-on purchase/payable, Kashier server verification, webhook idempotency and entitlement activation | Not implemented; Paid mode remains locked |
-| M5 | Renewal, grace, failed payment, cancellation, refunds, expiry, audit and financial reporting | Not implemented |
-| M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog |
-| M7 | Twelve vertical catalogs and domain workflows | Product design/backlog |
-| M8 | WhatsApp/AI commercial packaging after an audit of existing assistant and inbox capabilities | Product design/backlog |
+| M1 | Pricing modes, prices, business-type mapping, tenant entitlements, access service, free activation and Admin Grant/revoke | Implemented and deployed |
+| M2 | Super Admin catalog, versioned prices, eligibility controls, validation and audit | Implemented and deployed; actual business/pricing policy still needs approval |
+| M3 | Workspace Free/Paid store, module settings, per-workspace grants, entitlement history and expiry | Store, settings, grants, revoke and expiry command implemented/deployed; cross-source history and confirmed host scheduler execution remain open |
+| M4 | Paid add-on purchase/payable, one-time Kashier checkout, server verification, webhook/return idempotency and full-refund revocation | Implemented and deployed; purchase migration Ran in batch 13. Real Kashier sandbox E2E, partial-refund/chargeback policy and commercial approval remain open |
+| M5 | Renewal/grace/failed-payment policy, cancellation, refunds, add-on reporting and lifecycle operations | Partially implemented: fixed-term expiry and full-refund revocation exist; auto-renewal, dunning, partial-refund accounting, chargeback operations and add-on financial reporting remain open |
+| M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog; no full shared commercial module should be advertised as complete solely because a registry key exists |
+| M7 | Twelve vertical catalogs and domain workflows | Product design/backlog; implement one complete workflow at a time |
+| M8 | WhatsApp/AI commercial packaging after audit of existing assistant/inbox capabilities | Product design/backlog; existing assistant/WhatsApp capabilities are not automatically purchasable module entitlements |
 
 ### Delivery rules
 - Do not create module-specific applications. Extend the current modular monolith.
-- Deploy M2 only after verifying the exact source commit on Hostinger; no new schema migration is expected for this UI release, but production PHP/cache/Vite checks are still mandatory.
-- Finish the Workspace entitlement UX and paid lifecycle before marketing add-ons as purchasable.
-- Do not populate business-type restrictions or change live module modes until the affected-workspace impact has been reviewed.
-- Do not enable Paid mode without a live effective price and a working verified server-side payment path.
-- Deliver one vertical module end-to-end, including permissions, audit, tests and UX, before expanding the catalog broadly.
+- Keep the six core modules stable and included in the base workspace experience.
+- The current registry has ten keys: six core (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional (`payments`, `invoices`, `inventory`, `branches`). Registry presence does not prove each optional module has a complete operational UI/domain workflow.
+- All twelve business types currently receive the same six default core modules. Do not claim that type-specific module bundles have been configured until the mapping and impact are reviewed.
+- Do not populate business-type restrictions or change production module modes/prices until affected-workspace impact and the commercial policy are approved.
+- Keep live Paid sales disabled until Kashier sandbox success/decline/timeout/duplicate/late settlement/refund paths, real production catalog configuration and legal/commercial approval are evidenced.
+- Deliver one shared module end-to-end, including schema, tenant isolation, permissions, audit, tests, UX and entitlement enforcement, before expanding the catalog broadly.
 - Keep medical/dental modules behind a separate privacy/security and legal review.
 
-See DOC/23 for the full module-by-business-type master catalog.
+See DOC/23 for the full module-by-business-type master catalog and current/proposed distinction.
