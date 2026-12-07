@@ -222,7 +222,7 @@ Before promoting source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`:
 6. Smoke-test module settings save, business-type mapping, add/deactivate price history, audit records and existing plan-based module access.
 7. Verify `https://bookresa.com/` and authenticated admin routes return expected responses, then record the deployed SHA.
 
-Paid mode must remain locked and no module add-on sales may be enabled until the server-verified purchase/webhook lifecycle and its refund/renewal rules are complete.
+This was the release gate at the time of the initial catalog-only source change. The current source now includes server-verified one-time paid checkout, webhook/return fulfillment and full-refund revocation. Production must still keep Paid add-on sales disabled until the new purchase migration is deployed, the real Kashier sandbox matrix passes, actual pricing/business-type policy is approved, and remaining refund/chargeback/reporting operations are signed off.
 
 ## Scheduled module entitlement expiry release gate — 2026-12-07
 
