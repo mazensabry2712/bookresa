@@ -381,18 +381,106 @@
             </section>
         @endif
 
+        @if ($featureInvoices->isNotEmpty())
+            <section class="br-panel overflow-hidden" aria-labelledby="feature-invoices-heading">
+                <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.feature_invoice_history') }}</p>
+                    <h3 id="feature-invoices-heading" class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.feature_invoice_history') }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_invoice_history_help') }}</p>
+                </div>
+                <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                    @foreach ($featureInvoices as $invoice)
+                        @php
+                            $invoiceStatusLabel = match ($invoice->status->value) {
+                                'open' => __('app.module_ui.feature_invoice_open'),
+                                'paid' => __('app.module_ui.feature_invoice_paid'),
+                                'refunded' => __('app.module_ui.feature_invoice_refunded'),
+                                'void' => __('app.module_ui.feature_invoice_void'),
+                                'uncollectible' => __('app.module_ui.feature_invoice_uncollectible'),
+                                default => str($invoice->status->value)->headline()->toString(),
+                            };
+                            $invoiceStatusClass = match ($invoice->status->value) {
+                                'paid' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300',
+                                'open' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200',
+                                'refunded' => 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                                default => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400',
+                            };
+                        @endphp
+                        <article class="grid gap-4 px-5 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h4 class="text-sm font-extrabold text-slate-950 dark:text-white">{{ $invoice->invoice_number }}</h4>
+                                    <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold {{ $invoiceStatusClass }}">{{ $invoiceStatusLabel }}</span>
+                                </div>
+                                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                    {{ __('app.module_ui.feature_invoice_period') }}:
+                                    {{ $invoice->period_start->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d') }}
+                                    —
+                                    {{ $invoice->period_end->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d') }}
+                                    @if ($invoice->due_at && $invoice->status->value === 'open')
+                                        <span class="mx-1">·</span>
+                                        {{ __('app.module_ui.feature_invoice_due', ['date' => $invoice->due_at->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d')]) }}
+                                    @endif
+                                </p>
+                                <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                                    @foreach ($invoice->lines as $line)
+                                        <span class="text-xs text-slate-600 dark:text-slate-300">
+                                            {{ data_get($line->module_name, app()->getLocale()) ?? data_get($line->module_name, 'en') ?? $line->module_key }}
+                                            <span class="text-slate-400">·</span>
+                                            {{ number_format($line->amount_minor / 100, 2) }} {{ strtoupper($line->currency) }}
+                                        </span>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+                                <div class="text-start sm:text-end">
+                                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_invoice_total') }}</p>
+                                    <p class="text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">{{ number_format($invoice->total_minor / 100, 2) }} {{ strtoupper($invoice->currency) }}</p>
+                                </div>
+                                @if ($invoice->status->value === 'open' && auth()->user()?->can('subscription.manage'))
+                                    <form method="POST" action="{{ route('billing.features.invoices.checkout', ['tenant' => $tenant->slug, 'invoice' => $invoice]) }}">
+                                        @csrf
+                                        <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400 sm:w-auto">
+                                            {{ __('app.module_ui.feature_invoice_pay') }}
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         @if ($paidCatalogModules->isNotEmpty())
             <section class="br-panel overflow-hidden">
                 <div class="border-b border-slate-200 px-5 py-5 dark:border-slate-800 sm:px-6">
-                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.paid_catalog_eyebrow') }}</p>
-                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.paid_catalog_title') }}</h3>
-                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.paid_catalog_help') }}</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.feature_catalog_eyebrow') }}</p>
+                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.feature_catalog_title') }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_catalog_help') }}</p>
+                    @if ($featureBillingPeriod && $featureBillingCurrency)
+                        <p class="mt-3 inline-flex rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-200">
+                            {{ __('app.module_ui.feature_billing_terms_locked', [
+                                'period' => __('app.module_ui.billing_periods.'.$featureBillingPeriod),
+                                'currency' => strtoupper($featureBillingCurrency),
+                            ]) }}
+                        </p>
+                    @endif
                 </div>
                 <div class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
                     @foreach ($paidCatalogModules as $catalogItem)
                         @php
                             $module = $catalogItem['module'];
                             $activePaidEntitlement = $catalogItem['active_entitlement'];
+                            $featureSelection = $featureSelectionsByModule->get($module->id);
+                            $featureSelectionStatus = $featureSelection?->status?->value;
+                            $featureSelectionLabel = match ($featureSelectionStatus) {
+                                'pending_invoice' => __('app.module_ui.feature_pending_invoice'),
+                                'active' => __('app.module_ui.feature_active'),
+                                'past_due' => __('app.module_ui.feature_past_due'),
+                                'cancel_at_period_end' => __('app.module_ui.feature_cancel_at_period_end'),
+                                default => null,
+                            };
                         @endphp
                         <article class="flex min-w-0 flex-col rounded-2xl border border-indigo-200/80 bg-white p-4 dark:border-indigo-900/60 dark:bg-slate-950">
                             <div class="flex items-start justify-between gap-3">
@@ -405,36 +493,44 @@
                                 <h4 class="truncate text-sm font-extrabold text-slate-950 dark:text-white">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') ?? $module->key }}</h4>
                                 <p class="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ data_get(__('app.module_descriptions'), $module->key, __('app.module_ui.add_ons_help')) }}</p>
                             </div>
-                            @if ($activePaidEntitlement)
-                                <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
-                                    <p class="font-bold">{{ __('app.module_ui.paid_addon_active') }}</p>
-                                    <p class="mt-0.5">{{ $activePaidEntitlement->ends_at ? __('app.module_ui.active_until', ['date' => $activePaidEntitlement->ends_at->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i')]) : __('app.module_ui.active_no_expiry') }}</p>
+
+                            @if ($featureSelection)
+                                <div class="mt-4 rounded-xl border {{ $featureSelectionStatus === 'past_due' ? 'border-amber-200 bg-amber-50/70 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200' }} px-3 py-2.5 text-xs">
+                                    <p class="font-bold">{{ $featureSelectionLabel }}</p>
+                                    @if ($featureSelection->current_period_end)
+                                        <p class="mt-1">{{ __('app.module_ui.feature_access_until', ['date' => $featureSelection->current_period_end->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i')]) }}</p>
+                                    @endif
                                 </div>
-                            @endif
-                            <form method="POST" action="{{ route('business.modules.purchases.store', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4 space-y-3">
-                                @csrf
-                                <div>
-                                    <label for="module-price-{{ $module->id }}" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ __('app.module_ui.choose_term') }}</label>
-                                    <select id="module-price-{{ $module->id }}" name="module_price_id" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                                        @foreach ($catalogItem['prices'] as $price)
-                                            <option value="{{ $price->id }}" @selected((string) old('module_price_id') === (string) $price->id)>
-                                                {{ __('app.module_ui.billing_periods.'.$price->billing_period) }} · {{ number_format($price->amount_minor / 100, 2) }} {{ strtoupper($price->currency) }}
-                                            </option>
-                                        @endforeach
-                                    </select>
+                            @elseif ($activePaidEntitlement)
+                                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                    <p class="font-bold">{{ __('app.module_ui.feature_legacy_access') }}</p>
+                                    @if ($activePaidEntitlement->ends_at)
+                                        <p class="mt-1">{{ __('app.module_ui.feature_access_until', ['date' => $activePaidEntitlement->ends_at->setTimezone($tenant->profile?->timezone ?? config('app.timezone'))->format('Y-m-d H:i')]) }}</p>
+                                    @endif
                                 </div>
-                                <p class="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.one_time_no_renewal') }}</p>
-                                @if ($hasSubscription && auth()->user()?->can('subscription.manage'))
+                            @elseif ($catalogItem['prices']->isNotEmpty() && auth()->user()?->can('subscription.manage'))
+                                <form method="POST" action="{{ route('business.modules.features.select', ['tenant' => $tenant->slug, 'module' => $module]) }}" class="mt-4 space-y-3">
+                                    @csrf
+                                    <div>
+                                        <label for="feature-price-{{ $module->id }}" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ __('app.module_ui.choose_term') }}</label>
+                                        <select id="feature-price-{{ $module->id }}" name="module_price_id" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                            @foreach ($catalogItem['prices'] as $price)
+                                                <option value="{{ $price->id }}" @selected((string) old('module_price_id') === (string) $price->id)>
+                                                    {{ __('app.module_ui.billing_periods.'.$price->billing_period) }} · {{ number_format($price->amount_minor / 100, 2) }} {{ strtoupper($price->currency) }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <p class="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.feature_catalog_help') }}</p>
                                     <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400">
-                                        {{ $activePaidEntitlement ? __('app.module_ui.extend_paid_addon') : __('app.module_ui.buy_paid_addon') }}
+                                        {{ __('app.module_ui.feature_select') }}
                                     </button>
-                                @elseif (!$hasSubscription)
-                                    <a href="{{ route('billing.subscription', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900">{{ __('app.module_ui.view_plans') }}</a>
-                                    <p class="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.requires_active_plan') }}</p>
-                                @else
-                                    <p class="rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.billing_permission_required') }}</p>
-                                @endif
-                            </form>
+                                </form>
+                            @elseif ($catalogItem['prices']->isEmpty())
+                                <p class="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.feature_no_matching_price') }}</p>
+                            @else
+                                <p class="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.billing_permission_required') }}</p>
+                            @endif
                         </article>
                     @endforeach
                 </div>
