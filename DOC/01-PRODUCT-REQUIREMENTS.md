@@ -1,5 +1,8 @@
 # BookResa — Product Requirements
 
+> **Commercial model update — 2026-12-07:** The new customer journey is Feature Catalog selection, not package/plan purchase. Core workspace modules are included; Free features are activated without charge; Paid features are grouped into one consolidated invoice per workspace/billing cycle. The 14-day trial is retained. Existing Plan/Subscription and standalone ModulePurchase data remain for history and already-started payment reconciliation. See DOC/23 for current implementation and DOC/17 for production release status.
+
+
 ## 1. Product definition
 BookResa is a multi-tenant SaaS platform for small and medium-sized service businesses that need booking, appointments, customers and service management from one place.
 
@@ -12,8 +15,10 @@ Each Business:
 - configures services, staff and working hours;
 - publishes a public booking page;
 - manages customers, bookings and calendar activity;
-- pays a subscription;
-- has a unique-customer usage meter separate from booking counts.
+- selects the features it needs from the Feature Catalog;
+- receives the 14-day onboarding trial;
+- pays one consolidated invoice for its selected paid features per billing cycle, when it has paid selections;
+- keeps customer counts separate from qualifying-booking commission calculations.
 
 The older extra-customer surcharge requirement is superseded by the current product direction shown in Plan Admin: additional-customer surcharges are replaced by booking commissions. The runtime currently applies no extra-customer surcharge. The monthly booking-allocation and commission policy is now implemented in code on main; its cash collection and commission-remittance ledger is also present. Commission remains independently disabled by default, and production migration/provider/legal gates are separate. See DOC/15, DOC/17 and DOC/21.
 
@@ -90,12 +95,13 @@ Initial examples:
 - Payments
 - Notifications
 
-Potential plan-gated modules:
+Optional Feature Catalog examples:
+- Payments
 - Invoices
 - Inventory
 - Multiple Branches
 
-The Dashboard should expose enabled modules and show upgrade options for unavailable plan modules.
+The Dashboard should expose the workspace's enabled features and link to Features & Billing when a paid feature or invoice needs attention. Do not show package/plan purchase options to new customers.
 
 ## 9. Services
 Create, edit, delete, set price, duration, buffer time and active state.
@@ -268,7 +274,7 @@ BookResa is a Business Management Workspace for small and medium service busines
 
 ## 35. Core business model
 
-- **Current implemented billing path:** subscription payments.
+- **Current customer-facing billing path:** individual feature selection and consolidated workspace invoices. Legacy subscription payments remain for the 14-day trial and historical records, not as a new package-purchase flow.
 - **Unique-customer metering:** track included/over-limit customer profiles, but the extra-customer surcharge is currently disabled and the Plan Admin UI says it is replaced by booking commissions.
 - **Booking commission target:** 1,000 qualifying bookings per workspace/calendar month free, then a default 10% commission on eligible excess bookings. This is a target, not the current runtime behavior; see DOC/21.
 - **Future opportunities:** optional premium modules and any additional fee model explicitly re-approved by product decision.
@@ -300,7 +306,7 @@ Every optional module must be governed by:
 Administrative grants must capture actor, reason and optional expiry. A paid entitlement must only be created after server-side verification of the provider transaction. Browser redirects are not payment proof.
 
 ### Commercial boundary
-The entitlement foundation exists in code and is deployed. A module marketplace, pricing administration, business-type catalog UI, paid add-on checkout, Kashier webhook activation and recurring add-on lifecycle are not yet implemented. See DOC/23 for the proposed master catalog and the exact current-vs-planned boundary.
+The Feature Catalog, individual workspace feature selections, consolidated invoice engine, signed Kashier webhook/return settlement and Super Admin grant-overrides are implemented on main and CI-verified. The new workspace feature-billing migration and application release are not confirmed on production. The old standalone ModulePurchase checkout route redirects to Features & Billing; its records and settlement remain for history. See DOC/15, DOC/17 and DOC/23.
 
 ## 38. Vertical-specific product safeguards
 

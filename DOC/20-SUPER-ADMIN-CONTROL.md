@@ -9,6 +9,23 @@ BookResa has two separate administration layers:
 
 The active PlatformAdmin account is the SaaS Super Admin authority in the current architecture.
 
+
+## Current Feature Catalog and consolidated billing policy — 2026-12-07
+
+The customer-facing commercial model is individual feature selection, not package/plan checkout. Core modules remain included; eligible Free features are activated without charge; Paid features are grouped into one consolidated workspace invoice per billing cycle; Admin Grants provide no-charge access and take priority over paid renewal. The 14-day trial remains in place, and the first paid-feature invoice is scheduled after the trial boundary.
+
+Super Admin controls remain:
+- Configure module names/descriptions, global activation, pricing mode, eligible business types and versioned prices.
+- Grant an active optional feature to a specific workspace without charging it, with actor, reason and optional date window.
+- Revoke the Admin Grant with a reason and audit record.
+- A current grant stops future paid renewals for that feature. If the paid feature has an open invoice or current paid period, its financial history is preserved; renewal stops at the correct boundary.
+- Global availability and eligibility remain server-side constraints. UI visibility is not an authorization boundary.
+
+The Workspace bulk module-update form, legacy plan mutation actions and standalone ModulePurchase checkout route are retired from the new customer flow. Those routes redirect to Features & Billing without creating or mutating a new plan purchase, subscription or standalone purchase. Existing Plan, Subscription, ModulePurchase and Payment rows remain for history and already-started provider reconciliation.
+
+The new invoice tables and application code are source-implemented and CI-verified on main, but migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` and the feature-billing application release are not confirmed on production. See DOC/15 and DOC/17 before any release.
+
+
 ## Super Admin scope
 
 A Super Admin can operate across the entire platform:
@@ -251,9 +268,9 @@ The command center does not initiate external transfers or replace the finance l
 - Module settings recognize active plan-included, Free Catalog, Admin Grant and Paid Add-on entitlements and show the corresponding access source for enabled choices.
 - Saving module selections validates against the active subscription snapshot or a current entitlement rather than relying only on plan inclusion; core modules remain enabled.
 - Free activation is audit logged. The Workspace UI is source-implemented and CI-tested, but is not yet production-deployed.
-- Paid modules with active effective prices appear in a separate add-on section with currency, billing term, current access end date and one-time/no-auto-renew terms.
-- Checkout is protected by `subscription.manage` and rate limiting; the server resolves the selected price and revalidates the active plan, module mode/activity and business-type eligibility.
-- The workspace must have an active base plan and a business email before checkout can start.
+- Paid features appear in the Feature Catalog with effective currency/billing-cycle prices and are selected individually.
+- A paid selection is included in the workspace's consolidated feature invoice; there is no standalone customer-facing ModulePurchase checkout.
+- Invoice checkout is tenant-scoped and rate-limited; the server resolves the invoice payable and amount, and the verified Kashier webhook/signed return performs settlement.
 
 ### Per-workspace Super Admin grants — implemented in source
 - On each workspace module page, Super Admin can grant an active optional module that is eligible for the workspace business type.
@@ -273,7 +290,7 @@ The command center does not initiate external transfers or replace the finance l
 - Scheduled hourly with `withoutOverlapping`; access was already denied at the `ends_at` boundary before the persisted status transition.
 - Super Admin history now distinguishes scheduled, effective, expired, revoked and suspended grants.
 
-### Paid add-on purchase and payment lifecycle — implemented in source
+### Legacy ModulePurchase payment reconciliation — retained for existing records
 - `module_purchases` stores the workspace/module/price reference, fixed amount/currency/term, immutable price snapshot, purchase reference and lifecycle status.
 - Checkout reuses the existing polymorphic `Payment` model, `PaymentService` and centralized Kashier configuration; the amount is never accepted from the browser.
 - Payment session creation occurs outside the purchase database transaction. A provider initialization failure retains the local purchase/payment and allows a retry against the same Payment idempotency key.
@@ -283,14 +300,15 @@ The command center does not initiate external transfers or replace the finance l
 - Paid purchases create a `paid_addon` entitlement from the immutable snapshot and enable the workspace module. Additional one-time purchases extend the current fixed term; automatic renewal is disabled.
 
 ### Still not available in the Super Admin experience
-- Cross-source entitlement and purchase history/search/filter/pagination for Free Catalog, Paid Add-on, Admin Grant and all lifecycle statuses.
-- Automatic recurring renewal, grace/dunning, cancellation and tax/invoice orchestration; current add-ons are one-time fixed-term purchases.
-- Add-on revenue reporting separated from subscription and booking payments.
+- Cross-source entitlement and consolidated invoice history/search/filter/pagination.
+- Invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback accounting.
+- Add-on revenue reporting separated from legacy subscription revenue and customer booking payments.
+- Verify actual scheduler execution and complete the Kashier sandbox E2E matrix.
 - Real Kashier sandbox evidence for success, decline, timeout, duplicate, late settlement and refund edge cases; complete this before enabling production module sales.
 
 ### Verification and deployment boundary
 GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Super Admin catalog, Workspace Free/Paid store, per-workspace Admin Grant controls, scheduled expiry and verified Kashier purchase integration are committed to GitHub `main`, but are not yet production-deployed. Migration `2026_12_07_000001_create_module_purchases_table` is new and pending. The previously verified production application remains at `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+The Feature Catalog, workspace feature-selection/invoice engine, Admin Grant renewal override and invoice payment synchronization are committed to GitHub `main` and CI-verified. The new migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is not yet confirmed on production. The legacy ModulePurchase records and previously deployed migrations are retained; see DOC/15 and DOC/17 for release status.
 
 See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.

@@ -24,7 +24,7 @@ The documents serve different purposes:
 | [04 — Tenancy and RBAC](04-TENANCY-RBAC.md) | Tenant context, workspace membership and permissions |
 | [05 — Booking Availability](05-BOOKING-AVAILABILITY.md) | Availability and booking allocation rules |
 | [06 — Payments](06-PAYMENTS.md) | Kashier, booking payments, refunds and cash records |
-| [07 — Subscription and Usage Billing](07-SUBSCRIPTIONS-USAGE-BILLING.md) | Plans, renewals, usage and commission separation |
+| [07 — Legacy Subscription and Feature Billing](07-SUBSCRIPTIONS-USAGE-BILLING.md) | Historical plans/trial, current feature selections and consolidated workspace invoices |
 | [08 — Localization, Theming and SEO](08-LOCALIZATION-THEMING-SEO.md) | EN/AR, RTL, themes and public SEO |
 | [09 — Performance](09-PERFORMANCE.md) | Query, cache, queue and runtime guidance |
 | [10 — Security](10-SECURITY.md) | Authentication, authorization, tenant and payment security |
@@ -47,26 +47,25 @@ The documents serve different purposes:
 
 ### Application source
 
-- Latest reviewed application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` — Super Admin catalog, Workspace Free/Paid Module Catalog, per-workspace Admin Grant/revoke, scheduled expiry and verified Kashier paid add-ons. Latest CI verification commit: `7e078be18d2af73839d06125995572e49b1bc045` (run 47725519952). Production checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant of the reviewed application code).
+- Current main application-code baseline: `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`. GitHub Actions run 47846991163 passed: **702 tests passed, 1 skipped, 4,019 assertions**. PHPStan, full PHP syntax scan, Pint, npm audit and Vite production build passed.
 - Stack: Laravel 13, PHP 8.4, Blade, Alpine.js, Tailwind CSS 4, Vite 8 and MySQL-compatible InnoDB storage.
 - Multi-tenancy: shared database with tenant context, tenant-owned model scopes, membership checks and Spatie Permission Teams.
-- Core booking, calendar, customers, services, staff, notifications, subscriptions, Kashier Payment Core, platform administration and booking commission/cash-ledger domains are documented in DOC/15 and the focused domain references.
-- Current registered module catalog: six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`).
-- Modular entitlement foundation is implemented in code: pricing modes, module price records, business-type mapping records, tenant entitlement records and access/grant/revoke service.
-- Super Admin module catalog controls are deployed: Included/Free/Paid/Admin Only modes, active-price requirement for Paid, business-type restrictions/mappings, versioned price history, pending-checkout protection, validation and audit logging. Workspace users can see eligible Free and Paid modules, choose an effective price term and start one-time checkout with no automatic renewal.
-- Paid add-ons reuse the existing PaymentService and centralized Kashier pipeline through a distinct ModulePurchase payable. Server-verified webhooks/returns fulfill one entitlement idempotently; platform verification and full-refund actions synchronize the matching purchase. Checkout sessions are created outside the database transaction and provider initialization can retry the same Payment. This flow and the `module_purchases` migration are deployed; the table is verified in production (batch 13). See DOC/15, DOC/17, DOC/20 and DOC/23.
-- The Super Admin Admin Grant workflow and scheduled expiry command are deployed. Cross-source entitlement/purchase history, add-on finance reporting, automatic renewal/dunning, partial-refund policy and real Kashier sandbox E2E evidence remain open.
+- Registered module catalogue remains six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`). Registration is not proof of a complete vertical workflow.
+- Core workspace operations remain included. Customers select optional features individually through Features & Billing; paid selections are grouped into one consolidated invoice per workspace/cycle.
+- The 14-day onboarding trial is retained. Admin Grants provide no-charge access and stop future paid renewal for the same feature while preserving existing invoice history.
+- The Demo workspace enables all globally active registered modules for no-charge, read-only exploration.
+- Plan, Subscription and ModulePurchase records remain for legacy history and already-started payment reconciliation. Customer-facing legacy plan mutations and standalone ModulePurchase checkout now redirect to Features & Billing.
+- Workspace feature-billing tables/models, selection/invoice services, scheduled issuance/cancellation, and Kashier signed return/webhook reconciliation are implemented in source and covered by CI. The source migration is `2026_12_07_120000_create_workspace_feature_billing_tables.php`.
+- **Production release boundary:** the current feature-billing application changes and new migration are not confirmed as deployed/applied on production. The previously verified Hostinger release remains the historical production baseline recorded in DOC/17. Do not treat the main branch or CI as proof of production deployment.
 
 ### Code verification and production
 
-- Latest verified CI: GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
-- Production application release verified on 2026-12-06 at commit `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
-- The entitlement migration `2026_12_06_212442_create_modular_entitlement_tables` was applied and verified in production (batch 12); new tables/columns were checked and `https://bookresa.com/` returned HTTP 200 after maintenance mode was cleared.
-- A 46 KB database backup archive was created outside the web root and passed SHA-256 and gzip integrity checks. A restore drill has not been evidenced.
-- The Super Admin catalog, Workspace Free/Paid store, Admin Grant/revoke, expiry command and Paid Add-on payment integration are deployed in production. The entitlement foundation migration is Ran in batch 12 and `2026_12_07_000001_create_module_purchases_table` is Ran in batch 13; the `module_purchases` table and 18 columns were verified. Hostinger runtime reports Laravel 13.32.0 / PHP 8.4.28, production, Debug OFF and maintenance OFF.
-- A pre-migration backup at `~/backups/bookresa-pre-module-purchases-20261207T012354Z.sql.gz` passed gzip and SHA-256 checks; a restore drill is still not evidenced.
-- Laravel's hourly entitlement-expiry command is registered. Automatic scheduler execution is unverified: no user-crontab entry was found and hPanel Cron Jobs have not yet been inspected.
-- The paid module flow has not completed a real Kashier sandbox end-to-end test. Actual price/business-type policy, cross-source purchase history, add-on financial reporting, partial-refund/chargeback operations and any automatic renewal remain open. Keep live add-on sales gated until those release checks pass.
+- Latest code verification: [GitHub Actions run 47846991163](https://github.com/mazensabry2712/bookresa/actions/runs/47846991163) on main commit `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`: **702 passed, 1 skipped, 4,019 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build all passed.
+- Earlier production entitlement and ModulePurchase deployments are historical and remain documented in DOC/17. The new workspace feature-billing migration is pending production release.
+- The current release still requires a production backup/release review, migration application and verification, real Kashier sandbox matrix, Hostinger scheduler verification, invoice tax/legal presentation policy and operational sign-off.
+- Cross-source entitlement history, consolidated invoice financial reporting, grace/dunning and partial-refund/chargeback policy remain open. Live paid-feature sales must not be treated as production-approved until the DOC/17 gates are passed.
+
+
 
 ## Frontend direction
 

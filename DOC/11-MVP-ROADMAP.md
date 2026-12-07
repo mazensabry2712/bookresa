@@ -2,6 +2,12 @@
 
 This roadmap is the product delivery sequence. The detailed architecture lives in DOC/02, functional requirements in DOC/01, backend completion status in DOC/15, production release tasks in DOC/17, and the frontend execution/design contract in DOC/18.
 
+## Current commercial model — 2026-12-07
+
+The customer-facing package/plan-purchase model is superseded by the Feature Catalog. Owners select features individually; paid selections are invoiced together per workspace and billing cycle. Core modules remain included, and the onboarding trial remains 14 days. Legacy plans and subscriptions are retained for the trial, historical records and backward compatibility; their customer-facing mutation actions redirect to Features & Billing.
+
+The consolidated feature-billing source, Kashier reconciliation and Super Admin free-grant renewal override are CI-verified on main. The new workspace feature-billing migration and application changes are not yet confirmed on production. See DOC/15, DOC/17 and DOC/23.
+
 ## Phase 0 — Foundation
 Laravel 13, PHP 8.4, MySQL, authentication foundation, Blade layout, Arabic/English locale, RTL/LTR foundation, light/dark foundation, tenancy foundation, RBAC foundation, module catalog and documentation.
 
@@ -14,8 +20,8 @@ Business types, business profile, modules, tenant modules, services, staff profi
 ## Phase 3 — Booking Engine
 Customers, public business/booking page, service/staff selection, availability, booking lifecycle, calendar, booking reference, rescheduling and concurrency protection.
 
-## Phase 4 — Billing and Usage
-Plans, subscriptions, pricing snapshots, unique customer counting, usage charges, owner usage display, upgrade/downgrade/cancel/reactivate/renewal/expiry lifecycle and plan/module entitlement.
+## Phase 4 — Feature Catalog and Workspace Billing
+Core included modules, Free/Paid/Admin Only feature catalogue, individual workspace selections, 14-day trial, consolidated workspace invoices, invoice payment reconciliation, feature cancellation/renewal and legacy subscription-history compatibility.
 
 ## Phase 5 — Payments and Notifications
 Provider-neutral Payment Core, Kashier adapter, secure checkout/session, signed webhook, server verification, idempotency, booking/subscription payment states and database/email notifications.
@@ -58,14 +64,14 @@ The MVP is releasable only when the product workflows are implemented, automated
 
 ## Modular workspace roadmap — current status 2026-12-07
 
-The entitlement foundation, Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, hourly expiry command and one-time paid add-on purchase integration are implemented and deployed. Production checkout is `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`). The purchase migration is Ran in batch 13. The latest verified code CI run is 47725519952 (674 passed, 1 skipped, 3,826 assertions).
+The modular entitlement foundation and legacy standalone ModulePurchase support remain in the repository. The new Feature Catalog, consolidated workspace invoice flow and Admin Grant renewal override are implemented on main. Latest source CI is run 47846991163 (702 passed, 1 skipped, 4,019 assertions). The new feature-billing migration has not yet been confirmed on production.
 
 | Sequence | Deliverable | Status |
 |---|---|---|
 | M1 | Pricing modes, prices, business-type mapping, tenant entitlements, access service, free activation and Admin Grant/revoke | Implemented and deployed |
 | M2 | Super Admin catalog, versioned prices, eligibility controls, validation and audit | Implemented and deployed; actual business/pricing policy still needs approval |
 | M3 | Workspace Free/Paid store, module settings, per-workspace grants, entitlement history and expiry | Store, settings, grants, revoke and expiry command implemented/deployed; cross-source history and confirmed host scheduler execution remain open |
-| M4 | Paid add-on purchase/payable, one-time Kashier checkout, server verification, webhook/return idempotency and full-refund revocation | Implemented and deployed; purchase migration Ran in batch 13. Real Kashier sandbox E2E, partial-refund/chargeback policy and commercial approval remain open |
+| M4 | Individual paid feature selections, one consolidated workspace invoice per billing cycle, verified Kashier payment, idempotent entitlement fulfilment, renewal and period-end cancellation | Implemented on main and CI-verified; feature-billing migration and app release are not yet production-confirmed. Sandbox E2E, tax/invoice policy and scheduler execution remain open |
 | M5 | Renewal/grace/failed-payment policy, cancellation, refunds, add-on reporting and lifecycle operations | Partially implemented: fixed-term expiry and full-refund revocation exist; auto-renewal, dunning, partial-refund accounting, chargeback operations and add-on financial reporting remain open |
 | M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog; no full shared commercial module should be advertised as complete solely because a registry key exists |
 | M7 | Twelve vertical catalogs and domain workflows | Product design/backlog; implement one complete workflow at a time |

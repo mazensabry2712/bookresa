@@ -2,9 +2,31 @@
 
 **Snapshot date:** 2026-12-07  
 **Source branch:** main  
-**Reviewed application-code baseline:** `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (catalog, Workspace Free/Paid catalog, Super Admin grants, expiry command and verified Kashier paid add-ons). **Production deployment:** `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant of the reviewed source)
+**Current application-code baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`. **Latest CI:** run 47846991163 — 702 passed, 1 skipped, 4,019 assertions. **Production:** the current feature-billing code and migration have not yet been released to production.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
+
+## Current workspace Feature Catalog and billing
+
+- [x] Keep the six core workspace modules included without a new customer-facing package purchase.
+- [x] Replace the customer-facing bulk module checkbox workflow with the individual Feature Catalog.
+- [x] Show separate Core, Free, Paid, Admin Granted, retained legacy and Demo feature states.
+- [x] Keep the 14-day onboarding trial; defer the first consolidated paid-feature invoice until the trial boundary.
+- [x] Persist one workspace billing account and individually selected paid features with immutable price snapshots.
+- [x] Enforce one currency and one billing period across live paid selections in a workspace billing account.
+- [x] Generate one consolidated invoice per workspace account/cycle with immutable invoice lines and idempotency keys.
+- [x] Start invoice checkout through the existing PaymentService/Kashier flow using WorkspaceFeatureInvoice as the payable.
+- [x] Reconcile invoice payments through signed webhook and signed return paths; do not trust browser status.
+- [x] Recalculate the next invoice only from selections still eligible for renewal.
+- [x] Schedule feature cancellations at the end of the paid period and finalize them safely.
+- [x] Preserve an open invoice when a Super Admin grants the same feature free; stop future renewals without deleting financial history.
+- [x] Keep the Demo workspace fully enabled for no-charge, read-only feature exploration.
+- [x] Retire both legacy plan mutation routes and standalone ModulePurchase checkout from the customer-facing flow; preserve historical records and already-started payment reconciliation.
+- [ ] Apply and verify migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` through the production release process.
+- [ ] Complete real Kashier sandbox E2E for consolidated invoice collection, duplicate events, late settlement and refunds.
+- [ ] Finalize tax, legal invoice presentation, grace/dunning and partial-refund/chargeback policies.
+- [ ] Verify the Hostinger/hPanel scheduler actually executes invoice generation and cancellation finalization.
+
 
 ## Foundation and platform
 
@@ -215,7 +237,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 - [x] Production migration `2026_12_06_212442_create_modular_entitlement_tables` applied and schema verified in batch 12.
 - [x] Production migration `2026_12_07_000001_create_module_purchases_table` applied and verified in batch 13; all 18 columns are present.
 
-### Implemented and deployed paid add-on checkout
+### Legacy standalone ModulePurchase checkout — historical compatibility
 - [x] `ModulePurchase` payable model and `module_purchases` migration with immutable module/price/term snapshot and one-time, no-auto-renew terms.
 - [x] Workspace paid catalog displays effective prices and term selection only for active, eligible modules; checkout requires an active workspace plan and business email.
 - [x] Server-side purchase validation resolves the price from the database, checks business-type eligibility and rejects permanent-entitlement overlap.
@@ -230,7 +252,7 @@ Project changes are maintained directly on main. Do not create feature branches 
 ### Still required before live commercial enablement
 - [ ] Approve and configure actual module prices, supported business types, free/included/admin policy and terms. No default prices are seeded by this release.
 - [ ] Cross-source entitlement and purchase history/search with filters and pagination; the current Super Admin workspace history focuses on Admin Grants, and the Workspace page shows current active add-on state rather than a complete purchase ledger.
-- [ ] Decide future recurring renewal, grace/dunning, cancellation, tax/invoice and partial-refund policy. Current add-ons are one-time fixed-term purchases with no automatic renewal.
+- [ ] Decide invoice grace/dunning, tax/legal invoice presentation, partial-refund and chargeback policies for consolidated workspace feature invoices. New feature selections renew by issuing the next invoice; off-session automatic card charging is not implemented.
 - [ ] Add-on revenue reporting separated from base subscriptions, booking payments and refunds.
 - [ ] Module dependency/bundle rules.
 - [ ] Complete real Kashier sandbox E2E evidence (success, decline, timeout, duplicate delivery, late settlement, full/partial refund and reversal) and obtain commercial/legal approval before live add-on sales.
@@ -239,8 +261,8 @@ Project changes are maintained directly on main. Do not create feature branches 
 - Application-code baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; production checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant).
 - GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
-- Production `module_purchases` migration: Ran in batch 13; table and 18 columns verified. The pre-migration dump passed SHA-256 and gzip integrity checks.
-- Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3c`; the latest catalog, grants, expiry command and paid add-on purchase flow are source-verified but not yet deployed.
-- Production migration `2026_12_06_212442_create_modular_entitlement_tables` remains Ran, batch 12. New migration `2026_12_07_000001_create_module_purchases_table` is pending and has not been run in production.
+- Legacy production `module_purchases` migration: documented as Ran in batch 13; the table and 18 columns were previously verified. This table is retained for pre-existing purchases and payment reconciliation, not new customer-facing purchases.
+- The latest feature-billing source on main is CI-verified but not deployed. The previously verified production release remains historical; do not infer that the current feature billing controllers or migration are live.
+- Production migration `2026_12_06_212442_create_modular_entitlement_tables` is documented as Ran in batch 12. Legacy `2026_12_07_000001_create_module_purchases_table` is documented as Ran in batch 13. New migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is pending and must be applied only through the production release checklist.
 
 See DOC/23 for detailed design, current registry and complete business-type module proposal.

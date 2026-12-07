@@ -1,13 +1,28 @@
-# BookResa — Subscription and Usage Billing
+# BookResa — Legacy Subscription, Usage and Current Feature Billing
 
 ## Revenue and implementation status
 
-- **Current implemented billing path:** subscription payments and subscription base pricing.
+- **Current customer-facing billing path:** individual Feature Catalog selections and one consolidated invoice per workspace/billing cycle. The Plan/Subscription domain below is retained for the 14-day trial, historical billing records and backward compatibility; it is not the new customer-facing package purchase flow.
 - **Unique-customer usage:** the app measures unique customer count and over-limit count. At the audited baseline, `CalculateSubscriptionUsage` sets `additionalCustomerPriceMinor = 0` and `usageChargeMinor = 0`, and the current plan-admin save path stores `additional_customer_price_minor = 0`. The current Plan Admin UI explicitly says additional-customer surcharges are replaced by booking commissions. Older specification text describing a per-customer surcharge is stale relative to this current product direction; do not reactivate that surcharge unless explicitly re-approved.
 - **Booking commissions:** a separate monthly booking policy is implemented in code on main: 1,000 free qualifying bookings per workspace/calendar month by default, then a 10% default rate on eligible bookings. The booking policy has its own independent enable switch, off by default, and immutable per-booking policy allocations. Online payments reconcile to the allocation; cash events are recorded in a separate cash ledger. This policy is not a customer surcharge and is not proof that any commission has been collected or deployed to production. See DOC/15, DOC/17 and DOC/21.
 - Optional premium modules and any future fee models require explicit product approval and verified accounting/collection paths.
 
 Do not combine unique-customer usage counts with booking counts, and do not present a planned surcharge or commission as collected revenue.
+
+## Current workspace Feature Billing model — 2026-12-07
+
+- The six core modules are included in the workspace capability; an owner does not buy a base package to keep core booking operations.
+- Eligible Free features can be activated directly from the Feature Catalog.
+- Paid features are selected individually. Each selection snapshots its module, effective price, amount, currency and billing cycle.
+- One workspace billing account groups all due paid selections into one consolidated invoice. Live paid selections must share one currency and billing period.
+- The existing 14-day onboarding trial is preserved. The first paid-feature invoice is scheduled after the active trial ends.
+- Invoice lines retain the price snapshot used at issue time. Later catalogue edits do not alter an issued invoice.
+- Invoice issuance and overdue marking run through the scheduled workspace feature-invoice command. Cancellation finalization is a separate scheduled command.
+- Invoice checkout uses the existing PaymentService/Kashier integration with WorkspaceFeatureInvoice as the payable. Verified webhooks and signed returns synchronize settlement and grant paid feature entitlements.
+- Invoice generation is recurring, but off-session automatic card collection is not implemented. The Workspace Owner starts hosted checkout for each open invoice.
+- Feature cancellation at period end prevents future invoice lines while preserving the paid access window. Super Admin free grants override future paid renewal without deleting existing invoices.
+- The new feature-billing migration and application code are CI-verified on main but have not yet been confirmed on production. See DOC/15, DOC/17 and DOC/23.
+
 
 ## Plan
 - price
@@ -97,7 +112,7 @@ Lifecycle entitlement rules remain:
 - Active + Pending/Failed/Cancelled/Refunded payment: not usable.
 - Expired/Suspended/Cancelled subscription: not usable.
 
-## Optional module add-on billing — 2026-12-06 status
+## Optional feature billing and legacy compatibility — current source
 
 The module entitlement foundation is separate from the base workspace subscription:
 - `included_only` modules are resolved from the usable subscription pricing snapshot (with legacy plan-module fallback for null snapshots);
@@ -108,6 +123,6 @@ The module entitlement foundation is separate from the base workspace subscripti
 
 `module_prices` stores currency, period, amount in minor units and an effective date window. `tenant_module_entitlements` stores source/status, dates, optional amount/currency/period, price snapshot and a unique reference.
 
-**Not implemented:** module purchase/payable integration, Kashier checkout/webhook activation, add-on renewal, dunning/grace, cancellation/refund orchestration, and pricing/catalog UI. Do not combine add-on revenue with base subscription MRR until those flows and their financial reporting are implemented and verified.
+**Implemented in current source:** workspace feature selections, consolidated workspace invoices and invoice lines, hosted Kashier checkout, signed webhook/return settlement, paid entitlement fulfilment, cancellation at period end and Admin Grant renewal override. The old standalone ModulePurchase checkout route redirects to Features & Billing, but ModulePurchase records and settlement remain for historical payments. **Still open:** production migration/release, real sandbox E2E, tax/legal invoice policy, grace/dunning, partial refunds/chargebacks, add-on reporting and verified scheduler execution.
 
 Base subscription lifecycle and existing booking commission remain separate from optional-module entitlements. See DOC/23.

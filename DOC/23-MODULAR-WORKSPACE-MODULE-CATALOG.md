@@ -1,8 +1,8 @@
 # BookResa — Modular Workspace Entitlements & Master Module Catalog
 
 **Document status:** Product and technical reference  
-**Code baseline reviewed:** `1ee8728f8ab468fe7e6164477fb5c10ebbad3a13`  
-**Production migrations:** entitlement foundation applied in batch 12; module purchase table applied in batch 13 on 2026-12-07  
+**Current source baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`  
+**Production migration note:** earlier entitlement and ModulePurchase migrations are documented below; the new workspace feature-billing migration is not yet confirmed on production.  
 **Last reviewed:** 2026-12-07
 
 This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's twelve supported business types.
@@ -15,7 +15,29 @@ It deliberately separates:
 
 A proposed capability must never be described as an existing or purchasable feature.
 
-## 1. Executive status
+## Current customer billing model — authoritative from 2026-12-07
+
+This section supersedes older customer-facing plan, subscription-purchase and one-time module-purchase wording elsewhere in this document.
+
+- **No new customer-facing package/plan purchase:** a Workspace Owner selects individual features from the Feature Catalog. The existing Plan and Subscription records remain for the 14-day trial, historical billing, audit and backward compatibility.
+- **Core is included:** the six core workspace modules remain available as the base workspace capability. Their access must not depend on purchasing an optional feature.
+- **Free features:** the workspace can activate eligible Free Catalog features without a charge. Existing access is retained and shown with its source.
+- **Paid features:** each selection records its own module, price, currency, billing period and immutable price snapshot. Active paid selections in one billing account must share one currency and billing period so they can be invoiced together.
+- **One consolidated invoice:** the billing account issues one invoice containing the due paid feature selections for that workspace and cycle. The invoice and its lines are the financial source of truth; the price catalogue may change later without changing an issued invoice.
+- **14-day trial:** the existing onboarding trial remains. During the trial, paid feature selections can be explored with trial access; the first consolidated paid invoice is scheduled after the trial boundary. No payment is required during the free trial.
+- **Collection method:** invoice issuance is scheduled, but there is no off-session automatic card charge. The workspace owner opens the issued invoice and starts the hosted Kashier checkout. Payment is fulfilled only after verified server-side reconciliation.
+- **Renewal and cancellation:** selected paid features renew by generating the next cycle's consolidated invoice. A cancellation scheduled at period end prevents future invoices while preserving access to the paid period already in force.
+- **Super Admin grants:** an active administrative grant gives no-charge feature access and takes priority over the paid catalogue mode. If a paid selection already has an open invoice or paid service period, the financial history is preserved and future renewal is stopped; a not-yet-invoiced selection can be cancelled immediately.
+- **Demo:** the dedicated demo Workspace enables every globally active registered module for no-charge exploration. Its public demo role remains read-only.
+- **Legacy compatibility:** old Plan, Subscription and ModulePurchase records are not deleted. Customer-facing legacy plan purchase/renew/change/cancel actions and the standalone module purchase endpoint now redirect to Features & Billing. Existing payment webhook/return reconciliation remains available for already-created legacy payments.
+
+### Current source and release boundary
+
+The current source baseline is `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`. GitHub Actions run 47846991163 passed with **702 passed, 1 skipped and 4,019 assertions**, including PHPStan, PHP syntax, Pint, npm audit and Vite production build.
+
+The source migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` creates the new workspace billing account, feature selection, consolidated invoice and invoice-line tables. This migration and the feature-billing application changes have **not** been confirmed as deployed to production. Do not infer production readiness from CI success. DOC/17 remains the production release checklist.
+
+## 1. Historical entitlement and standalone purchase release status
 
 The December 6–7, 2026 delivery has three distinct checkpoints:
 
@@ -32,18 +54,18 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 - Paid mode is available only after at least one effective price exists. Catalog settings that would affect a module with a pending purchase are blocked until that checkout resolves.
 - Catalog and price changes are audit logged.
 
-**Workspace module catalog and paid add-ons — deployed source**
-- The Workspace module page filters catalog items by configured business-type eligibility and supports self-service Free activation.
-- Eligible Paid modules show effective prices, currency/term selection, current access state and one-time/no-auto-renew terms.
-- Checkout requires an active base subscription and business email, resolves the price on the server and uses the existing PaymentService/Kashier integration.
-- A `ModulePurchase` payable stores the fixed amount, currency, term and immutable price snapshot. Session creation happens after the local purchase transaction commits, and failed provider initialization can retry the same local Payment.
-- Only a server-verified Kashier webhook, server-verified signed return or platform-side server verification can fulfill a purchase. Merchant, order reference, amount and currency are checked before a Paid Add-on entitlement is created. The signed return path is covered by a feature test that verifies the provider session and Workspace redirect.
-- Duplicate payment/webhook handling is idempotent. One-time term extension is supported; full refunds revoke only the corresponding purchase entitlement.
-- Super Admin can inspect the purchase context in payment details and use the existing manual verification/refund controls.
+**Legacy standalone ModulePurchase flow — retained for existing records only**
+- The ModulePurchase model, table, immutable purchase snapshots and existing payment reconciliation are retained for records and checkouts that were created before the feature-billing change.
+- The customer-facing standalone purchase route no longer starts a new ModulePurchase or Payment. It redirects to the Feature Catalog.
+- Kashier webhook and signed-return reconciliation still recognizes a legacy ModulePurchase payable so an already-started payment can be settled against its original historical record.
+- Do not use ModulePurchase as the new customer selection or renewal path. New paid feature periods are represented by WorkspaceFeatureSelection and WorkspaceFeatureInvoice.
 
-**Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund/chargeback policy and real Kashier sandbox end-to-end evidence remain open. The code and purchase schema are now deployed, but live paid sales must remain disabled until the sandbox matrix, actual catalog/pricing and business-type policy, and commercial approval are completed.
-
-The current verified application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`, deployed on production at checkout `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant). GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful.
+**Current release gates**
+- The feature-billing source and its automated tests are implemented on main. CI verifies 702 tests passed, 1 skipped and 4,019 assertions on commit 4d59fe85dd0840e0473462cdc2bc0fa3235255f.
+- The new workspace feature-billing migration and this application source have not yet been confirmed on production.
+- Real Kashier sandbox evidence for invoice success, decline, timeout, duplicate webhook, late settlement, refund and reversal is still required.
+- Tax calculation, legal invoice numbering/PDF policy, grace/dunning and partial-refund accounting need explicit product/legal/finance decisions before live commercial release.
+- Cross-source entitlement and invoice history, add-on financial reporting and live operational scheduler verification remain release tasks.
 
 ## 2. Supported business types
 
@@ -84,10 +106,10 @@ The current `ModuleSeeder` registers ten module keys:
 | `services` | Yes | Registered | Core service catalog |
 | `staff` | Yes | Registered | Core staff records |
 | `notifications` | Yes | Registered | Core notifications |
-| `payments` | No | Registered | Optional plan-gated module; checkout limitations remain in DOC/06 |
-| `invoices` | No | Registered | Optional plan-gated module |
-| `inventory` | No | Registered | Optional plan-gated module |
-| `branches` | No | Registered | Optional plan-gated module |
+| `payments` | No | Registered | Optional feature; access is controlled by the configured Feature Catalog entitlement |
+| `invoices` | No | Registered | Optional feature; registration alone is not proof of a complete accounting workflow |
+| `inventory` | No | Registered | Optional feature; registration alone is not proof of a complete inventory workflow |
+| `branches` | No | Registered | Optional feature; registration alone is not proof of a complete multi-branch workflow |
 
 The seeder currently marks all ten globally active. The six core entries are protected from global deactivation by the existing Super Admin controller.
 
@@ -101,7 +123,7 @@ The `ModulePricingMode` enum defines:
 
 | Stored value | Meaning | Access rule |
 |---|---|---|
-| `included_only` | Access is included through a usable workspace subscription snapshot | Module key must be in the current subscription pricing snapshot; a legacy null snapshot falls back to plan modules |
+| `included_only` | Legacy plan-snapshot compatibility | Used to preserve existing subscription-included access; it is not the new customer-facing way to buy/select features |
 | `free` | Available from the free module catalog | Requires an active `free_catalog` entitlement |
 | `paid` | Commercial add-on | Requires an active `paid_addon` entitlement |
 | `admin_only` | Not self-service | Denied unless an eligible administrative grant exists |
@@ -116,7 +138,7 @@ An active `admin_grant` entitlement is checked before the pricing-mode switch. I
 |---|---|---|
 | `free_catalog` | Workspace activated a free catalog item | `activateFreeCatalog()` |
 | `admin_grant` | Platform operator grants workspace access | `grantAdminAccess()` |
-| `paid_addon` | Paid add-on was purchased and verified | `SyncModulePurchasePaymentStatus` fulfills a verified `ModulePurchase` idempotently; source-only until production deployment |
+| `paid_addon` | Paid feature access fulfilled from a verified consolidated invoice, or retained from a legacy purchase | `SyncWorkspaceFeatureInvoicePaymentStatus` fulfills invoice lines idempotently; `SyncModulePurchasePaymentStatus` remains for historical ModulePurchase payments |
 
 ### 4.3 Entitlement statuses
 
@@ -133,7 +155,7 @@ For a non-core optional module, the implemented access evaluation is:
 3. The tenant's `tenant_modules.enabled` flag must be true.
 4. An active administrative grant allows access.
 5. Otherwise, pricing mode is evaluated:
-   - Included Only: usable subscription and module in its pricing snapshot (or legacy plan-module fallback);
+   - Included Only: legacy subscription snapshot and fallback behavior only;
    - Free: active `free_catalog` entitlement;
    - Paid: active `paid_addon` entitlement;
    - Admin Only: denied without an administrative grant.
@@ -226,23 +248,28 @@ All capabilities in this section are **proposed until separately implemented, re
 - Resource booking must prevent overlapping reservations under concurrency, just like appointment slots.
 - WhatsApp/AI automation must respect customer consent, provider policies, opt-out, delivery failures and human handoff.
 
-## 8. Pricing and packaging policy
+## 8. Feature Catalog pricing policy
 
-The schema supports four pricing modes. The Super Admin catalog manages Included Only, Free, Paid and Admin Only modes for optional modules, supported business-type mappings and versioned prices. Paid mode can be selected only after an effective price is configured; purchase fulfillment is tied to the verified payment lifecycle.
+The four pricing modes remain in the global catalog, but the new customer-facing purchase model is selection-based rather than package-based.
 
-Recommended commercial principles for the next implementation:
-- Keep the core booking workspace inside the base plan.
-- Offer selected horizontal modules as Free or Paid add-ons.
-- Restrict vertical modules to relevant business types through `module_business_types`.
-- Keep `admin_only` for internal, pilot, compliance or negotiated capabilities.
-- Use monthly/yearly prices first; reuse the existing platform billing-period vocabulary and validate it at the application layer.
-- Keep prices in minor units and currency-specific records; never compare or aggregate unlike currencies.
-- Snapshot the exact price, currency, period and terms into each entitlement/purchase record.
-- Make plan-included modules and separately purchased add-ons visibly distinct in the UI.
-- Do not silently remove an active add-on after a price change; a new price applies to a future purchase/renewal according to an explicit policy.
-- Define cancellation, renewal, grace period, failed-payment, refund, chargeback and tenant-suspension rules before live billing.
+- **Core:** the six registered core modules are included in the workspace base capability and are not purchased individually.
+- **Free:** eligible Free Catalog features can be activated without a payment. Activation must be idempotent and audited.
+- **Paid:** a Workspace Owner selects a feature and an effective price. The amount, currency, billing cycle, module identity and exact price are snapshotted into the selection.
+- **Admin Only:** the feature is not self-service; a Super Admin can grant it to a specific workspace without adding it to the paid invoice.
+- **Included Only:** retain for historical subscription snapshots and legacy entitlement compatibility. Do not use it as the new package/plan sales workflow.
 
-No module price amounts or free/paid assignments are approved by this document. The Super Admin must explicitly configure them after the pricing decision.
+A single workspace billing account enforces one currency and one billing period across its live paid selections. This makes the consolidated invoice deterministic and prevents combining unlike currencies or billing cycles.
+
+### Invoice and collection rules
+
+- One invoice is generated per workspace billing account and due billing period; invoice number and idempotency key are unique.
+- Each invoice line keeps the selection, module key/name, amount, currency, billing period and immutable price snapshot used at issue time.
+- The account schedules invoice issuance; it does not automatically charge a saved card. The owner starts a hosted Kashier checkout from the open invoice.
+- New price versions affect future selections/renewals only. Issued invoice lines are never recalculated from a mutable catalogue price.
+- A selected feature cancellation prevents the next renewal invoice. Access remains valid through its already-paid period.
+- A free administrative grant takes precedence over paid access. Existing invoice history is preserved and future renewals are stopped rather than silently deleting a charge or invoice.
+
+No price amounts, taxes or vertical eligibility policies are approved by this document. The Super Admin must explicitly configure the catalogue and business-type eligibility before sales are opened.
 
 ## 9. Required Super Admin and Workspace experiences
 
@@ -281,35 +308,62 @@ No module price amounts or free/paid assignments are approved by this document. 
 - Offer self-service activation for eligible Free catalog modules; server-side service validation is authoritative and activation is audit logged.
 - Preserve entitlement access when saving the module enable/disable choices; eligibility and entitlement are checked server-side.
 
-### Workspace commercial store — implemented in source
-- Paid add-on discovery presents active effective prices by currency and billing period, current entitlement state and one-time/no-auto-renew terms.
-- `POST /workspace/{tenant}/dashboard/modules/{module}/purchase` is authenticated, workspace-scoped, permission-protected and rate-limited.
-- Server-side checkout validates the active plan, business email, module mode/activity, business-type eligibility and active price. The browser submits only a price ID.
-- A pending `ModulePurchase` and immutable snapshot are committed before the gateway session is created. Retry reuses the Payment row and local idempotency key.
-- Kashier signed webhooks reconcile the session/order, merchant, amount and currency before fulfillment. The signed return performs server-side session verification; browser status is not trusted.
-- Payment verification and full-refund actions in the platform payment console synchronize the purchase. Duplicate fulfillment is idempotent and a full refund revokes only its own entitlement.
-- Automatic renewal is off; another successful one-time purchase extends the current paid term.
+### Workspace Feature Catalog and consolidated billing — implemented in source
 
-The global Super Admin catalog, Workspace Free/Paid catalog, per-workspace Admin Grant/revoke, scheduled expiry and Kashier paid-purchase integration are deployed in production checkout `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`). The purchase migration is Ran in batch 13 and the table was verified. CI run 47725519952 on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` passed: **674 passed, 1 skipped, 3,826 assertions**. PHPStan, full PHP syntax, Pint, npm audit and Vite production build also passed. Cross-source lifecycle/purchase history, add-on financial reporting, recurring renewal/dunning and real provider sandbox E2E remain open.
+- The Workspace page separates Core, Free Catalog, Paid Catalog, Admin Grants, retained legacy access and the interactive Demo catalogue.
+- The old bulk module checkbox/update workflow is retired. Its route redirects to Features & Billing without changing stored tenant-module access.
+- Free activation is self-service for eligible modules and leaves the feature visible with an Active state.
+- Paid selection records a workspace-owned selection and price snapshot. Currency and billing period are validated against the workspace's existing active selections.
+- A 14-day trial is preserved. When a paid feature is selected during trial, the account schedules its first invoice after the trial boundary rather than charging during the free trial.
+- The invoice generator issues one consolidated invoice for all due paid feature selections in the workspace account. Invoice lines are deterministic and retain the module and price snapshot.
+- The scheduled invoice command also marks overdue invoices; cancellation finalization runs separately with overlap protection.
+- Open feature invoices are payable from the workspace Feature Billing page through StartWorkspaceFeatureInvoicePayment and the existing PaymentService/Kashier gateway.
+- Both HandleKashierWebhook and the signed Kashier return call SyncWorkspaceFeatureInvoicePaymentStatus after server-side verification/reconciliation. Browser status alone never grants access.
+- Successful settlement validates invoice totals and line snapshots, then creates paid feature entitlements idempotently. Refunded invoice payments reverse only their own feature entitlements according to the refund status.
+- Cancellation at period end is finalized after the current service period. No next invoice is scheduled for that selection.
+- Admin Grant operations stop the paid selection's future renewal. An already-issued invoice remains in the ledger; an un-invoiced selection can be cancelled immediately.
+- The dedicated Demo workspace enables every globally active registered module for no-charge exploration; the public demo role remains read-only.
 
-## 10. Paid add-on payment and lifecycle requirements
+### Legacy standalone ModulePurchase flow — historical compatibility
 
-Do not activate a `paid_addon` entitlement from a browser redirect or client-supplied amount. The current source code uses a distinct `ModulePurchase` payable and the existing centralized Payment/Kashier pipeline.
+- The ModulePurchase table and payable model are retained for historical records and provider payments initiated before the feature-billing change.
+- New POST requests to the old standalone module purchase route now redirect to Features & Billing and do not create a ModulePurchase or Payment.
+- Existing ModulePurchase webhook/return synchronization remains available so an already-started payment can settle its original payable. It is not the new customer-facing purchase path.
 
-### Implemented payment workflow
-1. Resolve the tenant through authenticated workspace membership and current-tenant context.
-2. Load an active, effective price for an active, eligible Paid module; never accept the amount or currency from the browser.
-3. Require a usable base workspace subscription and business email.
-4. Commit a pending purchase with a fixed amount/currency/term and immutable price snapshot before calling the provider.
-5. Create the hosted Kashier session through the existing PaymentGateway/PaymentService; retry can reuse the same local Payment and idempotency key.
-6. Verify signed webhook data and server-side order/session details, including merchant, order reference, amount and currency. The signed browser return performs a server-side session verification and cannot grant access on its own.
-7. Fulfill the purchase transactionally and idempotently, creating one `paid_addon` entitlement. A later one-time purchase extends the active fixed term; automatic renewal is disabled.
-8. Platform-side server verification and full-refund actions also synchronize the purchase; a full refund revokes only its matching entitlement.
+## 10. Consolidated workspace feature invoice lifecycle
 
-### Remaining lifecycle and operational policy
-- Real Kashier sandbox evidence for success, decline, timeout, duplicate events, late settlement, partial/full refunds and reversal/chargeback cases.
-- Cross-source entitlement/purchase history, partial-refund accounting, add-on financial reporting, and future recurring-renewal/dunning policy if the product later chooses auto-renew.
-- Dependency/bundle rules and commercial/legal approval before production module sales.
+Never create or fulfill a new paid feature from a browser redirect or client-supplied amount. A new purchase must be a WorkspaceFeatureSelection; the financial document is a WorkspaceFeatureInvoice and its immutable lines.
+
+### Implemented source workflow
+
+1. Resolve the authenticated Workspace and current-tenant context.
+2. Resolve the active, eligible module and effective ModulePrice server-side. The client submits a price ID, not an amount or currency.
+3. Create or reuse the single workspace feature-billing account. If the existing onboarding trial is active, retain the 14-day trial end as the first invoice boundary.
+4. Persist an individually selected paid feature with a unique reference, amount/currency/billing period and an immutable price snapshot.
+5. Generate one idempotent invoice for all due selections in that account and billing period. The database prevents duplicate account/period invoices and duplicate invoice-line selection entries.
+6. Start hosted checkout from the existing PaymentService/Kashier integration. The Payment is polymorphically payable by WorkspaceFeatureInvoice and stores the invoice reference, number, amount and currency.
+7. Reconcile signed webhook events and the signed browser return against provider merchant, order reference, amount and currency. Both paths invoke invoice-payment synchronization under the owning tenant context.
+8. On verified payment, validate that invoice totals equal the immutable invoice-line totals and validate each selection/module/price snapshot before granting access. Duplicate fulfilment is idempotent.
+9. Generate the next cycle's invoice only for selections still eligible for renewal. A cancellation scheduled at period end is excluded from the next invoice.
+10. Full invoice refunds reverse entitlements tied to that invoice. Partial-refund and chargeback rules still require separate financial policy and tests before commercial release.
+
+### Selection cancellation and Super Admin grant interaction
+
+- A workspace owner can schedule paid-feature cancellation at the end of the current paid period.
+- If a feature has no issued invoice and no current paid access, cancellation can take effect immediately.
+- If an open invoice or paid period exists, the invoice/period snapshot is preserved and renewal is stopped. Do not delete an invoice or alter a historical invoice line to simulate free access.
+- A current Admin Grant supersedes future paid renewals. The grant itself is not billed; access checks preserve grant priority, subject to platform module availability and the tenant access policy.
+
+### Legacy subscription and ModulePurchase records
+
+Plan, Subscription, ModulePurchase and their Payments remain stored for audit and reconciliation. Customer-facing legacy plan purchase, renewal, plan change and cancellation actions redirect to Features & Billing without changing those records. The old standalone ModulePurchase route also redirects; webhook and return processing remains for payments already initiated on that legacy payable.
+
+### Remaining commercial release gates
+
+- Complete real Kashier sandbox evidence for new workspace invoice success, decline, timeout, duplicate events, late settlement, refund and reversal.
+- Decide tax calculation, legal invoice fields/numbering/PDF, grace/dunning and partial-refund/chargeback policy.
+- Confirm hPanel/Hostinger scheduler execution for invoice issuance and cancellation finalization.
+- Apply and verify the new feature-billing migration through the production release checklist after backup and code deployment approval.
 
 ## 11. Dependencies and module composition
 
@@ -329,7 +383,7 @@ Prefer shared domain services and a single source of truth for customers, staff,
 | 1. Entitlement foundation | Pricing modes, price records, business-type mapping, tenant entitlement records, access service and tests | Implemented and deployed (release `222762a`) |
 | 2. Catalog administration | Super Admin pricing/mode/business-type UI, price history, validation and audit | Implemented and deployed; actual commercial catalog policy still needs approval |
 | 3. Workspace and per-tenant administration | Business-type eligibility, Free/Paid catalog, active entitlement badges, module settings, Admin Grant/revoke, grant history and scheduled expiry | Implemented and deployed; scheduler automation and cross-source lifecycle/purchase reporting remain open |
-| 4. Paid add-on billing | Purchase/payable model, one-time Kashier checkout, verified webhook/return, idempotent activation and full-refund revocation | Implemented and deployed; purchase migration Ran in batch 13. Real sandbox E2E, refund/chargeback policy and commercial approval remain pending. Auto-renew is disabled |
+| 4. Workspace feature billing | Individual paid selections, one consolidated invoice per workspace/cycle, verified Kashier settlement, idempotent entitlements, renewal and period-end cancellation | Implemented in main and CI-verified; feature-billing migration and application changes are not yet production-released. Sandbox E2E, tax/invoice policy and scheduler verification remain pending |
 | 5. Shared commercial modules | POS, packages, memberships, commissions, queue, advanced reports, resources | Product design/backlog |
 | 6. Vertical modules | Clinic, dental, salon, barber, gym, studio, training, tutor, consultant, photography, repair and agency capabilities | Product design/backlog |
 | 7. Automation/AI packages | WhatsApp workflows, AI receptionist, analytics and usage billing | Product design/backlog; audit existing assistant/inbox capabilities first |
@@ -341,7 +395,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 - Unit/feature tests cover each pricing mode, business-type restriction, tenant-module toggle, active date range, revocation and administrative override.
 - A tenant cannot activate or buy a module for another tenant or an unsupported business type.
 - A globally disabled module is inaccessible even with an existing entitlement.
-- An included module is evaluated from the subscription price snapshot, not mutable current plan data.
+- Legacy Included Only access is evaluated from the subscription price snapshot, not mutable current plan data. New paid selections are invoiced through WorkspaceFeatureInvoice.
 - Free activation is idempotent and cannot be used for a Paid/Admin Only module.
 - Administrative grants require a reason, actor, valid date range and audit record.
 - Paid activation requires a verified provider event with exact merchant/order/amount/currency match.

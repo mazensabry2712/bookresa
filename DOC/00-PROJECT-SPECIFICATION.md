@@ -2,6 +2,21 @@
 
 Source of truth for the intended BookResa product and technical specification. This is a requirements document, not a live implementation report. Use DOC/15 for code-level status and DOC/17 for production verification; historical or planned statements here must not be read as proof that a feature is already deployed.
 
+## Current commercial model decision — 2026-12-07
+
+This update supersedes older package/plan-purchase wording in this specification for the new customer journey:
+
+- A new Workspace Owner does not choose or buy a traditional package. The owner receives a workspace with the six core modules included and selects optional features individually from the Feature Catalog.
+- Free features can be activated without charge. Paid feature selections are grouped into one consolidated invoice per workspace and billing cycle.
+- The 14-day onboarding trial remains. The first paid-feature invoice is scheduled after trial completion.
+- Invoice issuance is scheduled, but automatic off-session card charging is not implemented. The owner starts the hosted payment checkout for an open invoice.
+- Admin Grants provide free access to a specific workspace and take priority over paid renewals. Existing invoices/history are preserved.
+- The dedicated demo enables all globally active registered modules without charge and keeps its public viewer read-only.
+- Existing Plan, Subscription and ModulePurchase tables remain for historical billing, trial compatibility and already-started payment reconciliation. Their customer-facing purchase/mutation endpoints redirect to Features & Billing.
+
+Use DOC/15 for code status, DOC/23 for module/feature architecture, DOC/07 for billing-domain boundaries and DOC/17 for production evidence. The current feature-billing code is CI-verified but its new migration/application release is not confirmed on production.
+
+
 ## Project Name
 BookResa
 
@@ -68,7 +83,7 @@ Permissions are enforced server-side. The frontend may hide unavailable actions,
 ## 6. Business Registration Flow
 Register → Verify Account → Create Business → Select Business Type → Set Services → Set Working Hours → Add Staff → Workspace Ready. Core modules are enabled automatically from the business type; optional modules are managed later from workspace settings.
 
-After onboarding is completed, normal tenant operations require a usable subscription. During unfinished onboarding, the tenant may continue the required core setup flow.
+The 14-day onboarding trial provides an initial free exploration period. After it ends, core workspace operations remain included; paid optional features require a valid feature entitlement and are governed by the consolidated workspace invoice. Legacy subscription records are retained for trial and historical compatibility, not as a new customer-facing package purchase.
 
 ## 7. Business Profile
 Each Business has Business Name, Logo, Cover Image, Description, Business Type, Phone, Email, Location, Address, Social Links, Working Hours and Booking URL.
@@ -78,9 +93,9 @@ Examples: platform.com/ahmed-clinic or platform.com/ahmed-clinic/book.
 ## 8. Modular Workspace
 After Business creation, the Owner selects the modules needed by the Business.
 
-Example modules: Appointments, Calendar, Customers, Services, Staff, Payments, Notifications. Future/plan-gated examples: Invoices, Inventory and Multiple Branches.
+Core modules: Appointments, Calendar, Customers, Services, Staff and Notifications. Optional features (for example Payments, Invoices, Inventory and Branches) appear in the Feature Catalog according to global activation and business-type eligibility.
 
-Dashboard module access is determined by Plan + Tenant Module Configuration + User Permissions.
+Dashboard module access is determined by core inclusion or the feature's source-backed entitlement, tenant module state and user permissions. Legacy Included Only snapshots are compatibility behavior, not the new customer purchase model.
 
 ## 9. Core Modules — Services
 Business Owner can create, edit, delete, price, duration, buffer time and enable/disable services.
@@ -285,11 +300,11 @@ BookResa is a Business Management Workspace for Small and Medium Service Busines
 Businesses create a workspace in minutes, operate bookings, manage customers/services/staff, use the calendar and expand through modules.
 
 ## 37. Basic User Journey
-Business Owner → Create Account → Create Business → Choose Business Type → Select Required Features → Configure Workspace → Add Services → Add Staff → Set Working Hours → Publish Booking Page → Customers Start Booking → Business Manages Bookings → Subscription + Usage Billing.
+Business Owner → Create Account → Create Business → Choose Business Type → Start 14-Day Trial → Explore Core and Optional Features → Select Paid Features if needed → Configure Workspace → Add Services → Add Staff → Set Working Hours → Publish Booking Page → Customers Start Booking → Business Manages Bookings → Pay One Consolidated Feature Invoice per Billing Cycle.
 
 ## 38. Core Business Model
 
-- **Current implemented revenue path:** subscription payments. The application also supports centralized online booking checkout when enabled and cash-at-business booking selection; neither means BookResa commission has already been collected.
+- **Current product billing model:** new workspace commercial billing is based on individual paid feature selections and a consolidated workspace invoice. Legacy subscription payments remain separate for historical records and the 14-day trial. Customer booking payments remain a distinct payable/financial context.
 - **Unique-customer usage meter:** retain the customer count and included-customer limit as separate subscription/workspace metrics. The old specification's extra-customer surcharge is disabled in the current runtime, and the current Plan Admin UI says it is replaced by booking commissions.
 - **Booking commission policy:** the monthly policy in Section 48 is implemented in code on `main`: a separate per-workspace/month qualifying-booking counter, default 1,000-booking allowance, default 10% rate on eligible excess bookings and an independent enable switch that defaults off. It is not calculated from customer-profile ordinal or the subscription customer limit. See DOC/15 and DOC/21 for code-level details and DOC/17 for production gates.
 - **Future opportunities:** optional premium modules and any additional fee model explicitly approved in a future product decision.
