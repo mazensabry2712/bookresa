@@ -127,6 +127,7 @@ final class StopWorkspaceFeatureRenewalForAdminGrant
                             'status' => WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd,
                             'cancel_at_period_end' => true,
                             'current_period_end' => $periodEnd,
+                            'next_invoice_at' => $periodEnd,
                             'cancellation_requested_at' => $now,
                             'metadata' => array_merge($metadata, [
                                 'cancellation_effective_at' => $periodEnd?->toIso8601String(),
