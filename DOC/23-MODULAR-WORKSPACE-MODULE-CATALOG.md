@@ -43,7 +43,7 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 
 **Still not a complete commercial module marketplace:** cross-source entitlement/purchase history, add-on revenue reporting, automatic recurring renewal/dunning, partial-refund/chargeback policy and real Kashier sandbox end-to-end evidence remain open. The code and purchase schema are now deployed, but live paid sales must remain disabled until the sandbox matrix, actual catalog/pricing and business-type policy, and commercial approval are completed.
 
-The current verified source commit is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`. GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful. These changes are committed to GitHub `main` but have **not** been deployed to production. Production remains on `222762a002aa5902254d2c9a99eeb76b36a50f3c`.
+The current verified application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`, deployed on production at checkout `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (documentation-only descendant). GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**, with PHPStan, full PHP syntax, Pint, Node audit (0 vulnerabilities) and Vite production build successful.
 
 ## 2. Supported business types
 
