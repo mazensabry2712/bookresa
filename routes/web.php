@@ -152,7 +152,7 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
         Route::get('/', [DashboardController::class, 'index'])
             ->name('dashboard');
         Route::get('/modules', [BusinessModuleController::class, 'index'])
-            ->middleware('permission:settings.manage')
+            ->middleware('permission:settings.manage|billing.view')
             ->name('business.modules.index');
 
         Route::put('/modules', [BusinessModuleController::class, 'update'])
