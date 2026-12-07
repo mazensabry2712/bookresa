@@ -379,7 +379,7 @@ Every monthly close should record: opening paid workspaces, additions, churn, en
 
 The model does not support hiring a large sales team or spending aggressively before the first cohort is validated. The Base scenario is a useful planning case, not a commitment: it ends month 12 with approximately 38 active paid workspaces and 18.7k EGP MRR on its assumptions, while still requiring working capital and remaining sensitive to founder time, taxes and collection.
 
-The next business-development document should cover channel strategy and a monthly marketing budget only after the pilot's actual conversion and CAC are available. Recruitment policy should follow that evidence, not precede it.
+The launch-stage channel and budget rules are documented in [DOC/27 — Egypt Organic-First Marketing Channel Plan](27-EGYPT-ORGANIC-FIRST-MARKETING-CHANNEL-PLAN.md). Its initial recommendation is organic-only with no paid media; activate a paid test only after the stated pilot and release gates. Recruitment policy should follow actual conversion and CAC evidence, not precede it.
 
 ## 15. Source-of-truth documents
 
