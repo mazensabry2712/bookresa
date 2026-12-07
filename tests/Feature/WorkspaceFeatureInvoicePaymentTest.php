@@ -300,7 +300,7 @@ test('scheduled invoice reconciliation marks an unpaid overdue invoice and its s
         ->and(data_get($invoice->fresh()->metadata, 'past_due_marked_at'))->not->toBeNull()
         ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
         ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue)
-        ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle(CarbonImmutable::now('UTC')))->toBe(1);
+        ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle(CarbonImmutable::now('UTC')))->toBe(0);
 });
 
 test('failed payment marks an overdue invoice and its selections past due without creating entitlements', function (): void {
