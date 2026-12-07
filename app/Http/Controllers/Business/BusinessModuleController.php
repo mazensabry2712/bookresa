@@ -116,7 +116,7 @@ final class BusinessModuleController
             ->values();
 
         $featureBillingPeriod = $liveFeatureSelections->first()?->billing_period;
-        $featureBillingCurrency = $billingAccount?->currency
+        $featureBillingCurrency = $billingAccount->currency
             ?? $liveFeatureSelections->first()?->currency;
 
         $paidCatalogModules = $paidCatalogModules
