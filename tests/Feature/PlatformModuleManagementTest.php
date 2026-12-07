@@ -288,7 +288,6 @@ test('a free administrative grant stops future renewal but preserves an already 
         'billing_account_id' => $account->getKey(),
         'module_id' => $inventory->getKey(),
         'module_price_id' => $price->getKey(),
-        'selected_by_user_id' => $tenant->memberships()->value('user_id'),
         'reference' => 'WFS-ADMIN-GRANT-OPEN-INVOICE',
         'status' => WorkspaceFeatureSelectionStatus::PendingInvoice,
         'amount_minor' => 25000,
