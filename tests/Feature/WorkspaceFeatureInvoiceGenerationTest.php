@@ -239,7 +239,9 @@ test('invoice generation refuses mixed billing periods instead of partially bill
         $second->forceFill([
             'billing_period' => 'yearly',
             'price_snapshot' => $snapshot,
-        ])->save();
+        ]);
+
+        $second->save();
     });
 
     expect(fn () => app(GenerateWorkspaceFeatureInvoice::class)->handle($account, CarbonImmutable::now('UTC')))
