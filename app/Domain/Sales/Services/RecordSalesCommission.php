@@ -271,7 +271,7 @@ final class RecordSalesCommission
             $reviews = (array) ($metadata['post_payout_refund_reviews'] ?? []);
             $reviews[] = [
                 'refunded_amount_minor' => (int) $payment->refunded_amount_minor,
-                'revised_earned_commission_minor' => $revisedEarnedAmount,
+                'revised_commission_minor' => $revisedEarnedAmount,
                 'already_paid_minor' => $paidAmount,
                 'unrecoverable_difference_minor' => $paidAmount - $revisedEarnedAmount,
                 'reviewed_at' => now()->toIso8601String(),
