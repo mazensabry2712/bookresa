@@ -226,7 +226,7 @@ After this pricing framework is reviewed and the first validation cohort is reco
 
 1. [Competitive landscape and feature-by-feature positioning for salons/barbers](25-EGYPT-SALON-COMPETITIVE-LANDSCAPE.md).
 2. [Unit economics and 12-month operating model](26-EGYPT-UNIT-ECONOMICS-12-MONTH-MODEL.md) (MRR, ARPA, CAC, LTV, churn, support cost, cash collection and funding gap).
-3. Marketing channel plan and monthly budget.
+3. [Egypt organic-first marketing channel plan and monthly budget](27-EGYPT-ORGANIC-FIRST-MARKETING-CHANNEL-PLAN.md).
 4. Sales representative hiring, territory, targets and commission agreement.
 5. Customer Success, activation, retention, churn and referral playbooks.
 6. Clinic go-to-market plan after the salon pilot.
