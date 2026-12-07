@@ -16,7 +16,7 @@ return new class extends Migration {
    $table->char('currency',3)->default('EGP'); $table->decimal('stock_on_hand',14,3)->unsigned()->default(0);
    $table->decimal('reorder_level',14,3)->unsigned()->default(0); $table->boolean('is_active')->default(true); $table->timestamps();
    $table->unique(['id','tenant_id']); $table->unique(['tenant_id','sku']); $table->unique(['tenant_id','barcode']);
-   $table->index(['tenant_id','category_id','is_active']); $table->index(['tenant_id','is_active','stock_on_hand','reorder_level']);
+   $table->index(['tenant_id','category_id','is_active']); $table->index(['tenant_id','is_active','stock_on_hand','reorder_level'], 'inventory_products_stock_alert_idx');
    $table->foreign(['category_id','tenant_id'],'inventory_products_category_tenant_fk')->references(['id','tenant_id'])->on('inventory_categories')->restrictOnDelete();
   });
   Schema::create('inventory_stock_movements', function (Blueprint $table): void {
@@ -27,7 +27,7 @@ return new class extends Migration {
    $table->json('product_name_snapshot'); $table->string('sku_snapshot',64); $table->unsignedBigInteger('unit_cost_minor')->nullable();
    $table->char('currency',3); $table->string('external_reference',120)->nullable(); $table->text('notes')->nullable(); $table->timestamp('recorded_at'); $table->timestamps();
    $table->unique(['tenant_id','reference']); $table->unique(['tenant_id','idempotency_key']); $table->index(['tenant_id','product_id','recorded_at']);
-   $table->index(['tenant_id','movement_type','recorded_at']); $table->index(['tenant_id','recorded_at']);
+   $table->index(['tenant_id','movement_type','recorded_at'], 'inventory_movements_type_date_idx'); $table->index(['tenant_id','recorded_at']);
    $table->foreign(['product_id','tenant_id'],'inventory_movements_product_tenant_fk')->references(['id','tenant_id'])->on('inventory_products')->restrictOnDelete();
   });
  }
