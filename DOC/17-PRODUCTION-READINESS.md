@@ -22,7 +22,7 @@ GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/acti
 
 This CI run verifies the current catalog, grants, expiry lifecycle, paid module checkout and verified payment fulfillment in the source tree. It does not prove production deployment, real Kashier sandbox processing or authenticated production browser QA.
 
-**Source and production are intentionally separate:** GitHub `main` is at `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3`. Paid checkout and its purchase migration are not live on `bookresa.com`.
+**Source and production are intentionally separate:** reviewed application-code baseline is `d0d7ebcf7ba46f00c3cc916192db48c00c910618`; the latest signed-return test verification is `7e078be18d2af73839d06125995572e49b1bc045`; GitHub `main` has since advanced with documentation-only commits to `4e30d1b5fa2bca9fab8475f2b7e3379e9e581492`. The latest verified Production application commit remains `222762a002aa5902254d2c9a99eeb76b36a50f3`. Paid checkout and its purchase migration are not live on `bookresa.com`.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
@@ -228,7 +228,7 @@ Paid mode must remain locked and no module add-on sales may be enabled until the
 
 The scheduled \`modules:expire-entitlements\` command is included in current source baseline \`d0d7ebcf7ba46f00c3cc916192db48c00c910618\`. It processes tenants in current-tenant context, locks and rechecks due entitlement rows before changing \`active\` to \`expired\`, records expiry metadata and writes an audit event. It is scheduled hourly with overlap protection.
 
-The latest CI run [47724746945](https://github.com/mazensabry2712/bookresa/actions/runs/47724746945) passed with **673 passed, 1 skipped, 3,818 assertions**. Production execution of the updated command has not yet been verified; the new source remains undeployed.
+The latest CI run [47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed with **674 passed, 1 skipped, 3,826 assertions**. Production execution of the updated command has not yet been verified; the new source remains undeployed.
 
 ## Paid module checkout and purchase schema release gate — 2026-12-07
 
