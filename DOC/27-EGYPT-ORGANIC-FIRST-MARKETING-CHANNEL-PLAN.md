@@ -475,6 +475,7 @@ The marketing plan should be revised from actual performance, not impressions or
 - DOC/24 — Egypt Commercial Pricing Strategy: unapproved price anchors and pricing-validation rules.
 - DOC/25 — Egypt Salon & Barber Competitive Landscape: verified product boundaries and approved claims.
 - DOC/26 — Egypt Unit Economics & 12-Month Operating Model: CAC, support cost, cash collection and scenario assumptions.
+- DOC/28 — Egypt Sales Representative Hiring & Commission Policy: representative stage gates, CRM attribution, commission eligibility and payout controls.
 
 ### External sources checked on 2026-12-07
 
