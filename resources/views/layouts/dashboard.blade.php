@@ -116,9 +116,9 @@
                                         <span class="br-sidebar-label">{{ __('app.payments') }}</span>
                                     </a>
                                 @endif
-                                <a href="{{ route('billing.subscription', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('billing.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.billing') }}">
-                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M7 15h5M7 9h10"/></svg></span>
-                                    <span class="br-sidebar-label">{{ __('app.billing') }}</span>
+                                <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.modules.*') || request()->routeIs('billing.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.module_ui.feature_billing_nav') }}">
+                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M7 8h10M7 12h10M7 16h5"/></svg></span>
+                                    <span class="br-sidebar-label">{{ __('app.module_ui.feature_billing_nav') }}</span>
                                 </a>
                             @endcan
                         </div>
@@ -155,12 +155,6 @@
                                 <a href="{{ route('business.profile.edit', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.profile.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.business') }}">
                                     <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M19 13.2a1.8 1.8 0 0 0 .3 1.95l.05.05-1.7 1.7-.05-.05a1.8 1.8 0 0 0-1.95-.3 1.8 1.8 0 0 0-1.25 1.7V20h-2.4v-.05a1.8 1.8 0 0 0-1.25-1.7 1.8 1.8 0 0 0-1.95.3l-.05.05-1.7-1.7.05-.05A1.8 1.8 0 0 0 6 13.2a1.8 1.8 0 0 0-1.7-1.25H4v-2.4h.3A1.8 1.8 0 0 0 6 8.3a1.8 1.8 0 0 0-.3-1.95l-.05-.05 1.7-1.7.05.05A1.8 1.8 0 0 0 9.35 5a1.8 1.8 0 0 0 1.25-1.7V3h2.4v.3A1.8 1.8 0 0 0 14.25 5a1.8 1.8 0 0 0 1.95-.3l-.05-.05 1.7 1.7-.05.05A1.8 1.8 0 0 0 17.7 8.3c.2.47.63.8 1.15.8H20v2.4h-.3c-.5 0-.95.32-1.15.8Z"/></svg></span>
                                     <span class="br-sidebar-label">{{ __('app.business') }}</span>
-                                </a>
-                            @endcan
-                            @can('settings.manage')
-                                <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.modules.*') ? 'true' : 'false' }}" class="br-nav-link" title="{{ __('app.modules') }}">
-                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 5h16M4 9h16M4 13h10M4 17h7"/></svg></span>
-                                    <span class="br-sidebar-label">{{ __('app.modules') }}</span>
                                 </a>
                             @endcan
                             @can('settings.manage')
