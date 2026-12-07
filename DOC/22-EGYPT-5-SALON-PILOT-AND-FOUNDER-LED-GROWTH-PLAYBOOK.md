@@ -59,7 +59,7 @@ Keep the demo to 10–15 minutes. Ask about the current process before opening t
 - The public demo workspace is a separate read-only sample. Do not use it as a real pilot workspace and do not place a real business's customer data in it.
 - Do not promise a discount, free extension, feature delivery date, payment method or integration without written approval.
 - Keep subscription charges separate from any payment-provider fees or booking charges.
-- The source config has default sales commission rates, but production environment overrides and the approved commercial policy have not been verified in this playbook. Do not recruit or promise commissions using code defaults. Confirm live settings, eligibility, refund handling and a written agreement first.
+- The current config/sales.php source fallback is 25% on the first eligible legacy Subscription payment, then 10% on up to six renewals within six months; environment overrides and live production values are not verified here. The current commission service only handles legacy Subscription payables and is not verified for new WorkspaceFeatureInvoice payments. Do not recruit or promise commissions using code defaults. Complete the technical, Finance and legal gates in [DOC/28 — Sales Representative Hiring & Commission Policy](28-EGYPT-SALES-REPRESENTATIVE-HIRING-COMMISSION-POLICY.md) first.
 - A trial is not a paid customer. A registration is not an activated business.
 
 ## 5. CRM operating model — use the existing BookResa Sales CRM
