@@ -119,25 +119,29 @@ test('platform admin can view the global module catalog with accurate enabled wo
     $enabledTenant = platformModulesTenant(User::factory()->create(), 'Enabled Module Clinic');
     $disabledTenant = platformModulesTenant(User::factory()->create(), 'Disabled Module Clinic');
 
-    TenantModule::withoutGlobalScopes()->updateOrCreate(
+    IlluminateSupportFacadesDB::table('tenant_modules')->updateOrInsert(
         [
             'tenant_id' => $enabledTenant->getKey(),
             'module_id' => $appointments->getKey(),
         ],
         [
             'enabled' => true,
-            'settings' => [],
+            'settings' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
         ],
     );
 
-    TenantModule::withoutGlobalScopes()->updateOrCreate(
+    IlluminateSupportFacadesDB::table('tenant_modules')->updateOrInsert(
         [
             'tenant_id' => $disabledTenant->getKey(),
             'module_id' => $appointments->getKey(),
         ],
         [
             'enabled' => false,
-            'settings' => [],
+            'settings' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
         ],
     );
 
