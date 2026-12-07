@@ -22,6 +22,8 @@ use App\Domain\Payment\Data\PaymentGatewayResult;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Payment\Services\PaymentService;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -333,4 +335,35 @@ test('a permanent paid entitlement blocks a new paid checkout before charging', 
     expect(ModulePurchase::query()->count())->toBe(0)
         ->and(Payment::query()->count())->toBe(0)
         ->and($gateway->createCalls)->toBe(0);
+});
+
+test('provider checkout runs after the purchase transaction commits and failed initialization retries the same payment', function (): void {
+    [$tenant, $buyer] = paidModuleWorkspace('module-purchase-provider-retry');
+    [$module, $price] = paidModuleCatalogItem($tenant);
+
+    $gateway = new FakePaymentGateway;
+    $gateway->createException = new RuntimeException('Temporary provider failure.');
+    $this->app->instance(PaymentGateway::class, $gateway);
+
+    $transactionLevel = DB::transactionLevel();
+
+    expect(fn () => paidModuleCheckout($tenant, $buyer, $module, $price))
+        ->toThrow(RuntimeException::class);
+
+    $purchase = ModulePurchase::query()->firstOrFail();
+    $firstPayment = Payment::query()->firstOrFail();
+
+    expect($gateway->transactionLevelOnCreate)->toBe($transactionLevel)
+        ->and($purchase->status)->toBe(ModulePurchaseStatus::Pending)
+        ->and(data_get($firstPayment->metadata, 'provider_creation_failed_at'))->not->toBeNull()
+        ->and($firstPayment->status)->toBe(PaymentStatus::Pending);
+
+    $retriedPayment = paidModuleCheckout($tenant, $buyer, $module, $price);
+
+    expect($retriedPayment->id)->toBe($firstPayment->id)
+        ->and($retriedPayment->status)->toBe(PaymentStatus::Processing)
+        ->and($retriedPayment->checkout_url)->toBe('https://payments.example.test/checkout/'.$firstPayment->reference)
+        ->and($gateway->createCalls)->toBe(2)
+        ->and(ModulePurchase::query()->count())->toBe(1)
+        ->and(Payment::query()->count())->toBe(1);
 });
