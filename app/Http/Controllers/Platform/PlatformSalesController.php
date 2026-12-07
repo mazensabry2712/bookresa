@@ -13,9 +13,9 @@ use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesCommissionPayoutItem;
 use App\Domain\Sales\Models\SalesLead;
+use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
-use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Support\AuditLogger;
@@ -796,7 +796,7 @@ final class PlatformSalesController
     }
 
     /**
-     * @param array<int, int> $allocations Commission IDs mapped to allocated minor currency units.
+     * @param  array<int, int>  $allocations  Commission IDs mapped to allocated minor currency units.
      */
     private function recordCommissionPayout(
         array $allocations,
@@ -911,10 +911,12 @@ final class PlatformSalesController
                 'payout_method' => $method,
                 'payout_reference' => $reference,
                 'allocations' => collect($allocations)->map(
-                    fn (int $amount, int|string $commissionId): array => [
-                        'commission_id' => (int) $commissionId,
-                        'amount_minor' => $amount,
-                    ],
+                    function (int $amount, int|string $commissionId): array {
+                        return [
+                            'commission_id' => (int) $commissionId,
+                            'amount_minor' => $amount,
+                        ];
+                    },
                 )->values()->all(),
             ], $request->user());
 

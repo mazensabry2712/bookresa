@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Domain\Sales\Models\SalesCommission;
 use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesRepresentative;
-use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +81,7 @@ final class SalesRepresentativePortalController
         abort_unless(
             $user !== null
             && $user->email_verified_at !== null
-            && ! $user->platformAdmin()->exists(),
+            && !$user->platformAdmin()->exists(),
             403,
             __('sales.portal_access_denied'),
         );
