@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Billing\Enums\SubscriptionStatus;
-use App\Domain\Billing\Models\Subscription;
-use App\Domain\Billing\Services\CalculateSubscriptionUsage;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Enums\PaymentStatus as BookingPaymentStatus;
 use App\Domain\Booking\Models\Booking;
@@ -19,7 +20,7 @@ use Illuminate\View\View;
 
 final class DashboardController
 {
-    public function index(CurrentTenant $currentTenant, CalculateSubscriptionUsage $usageCalculator): View
+    public function index(CurrentTenant $currentTenant): View
     {
         $tenant = $currentTenant->get();
         abort_unless($tenant !== null, 404);
@@ -145,26 +146,30 @@ final class DashboardController
                 ->count();
         }
 
-        $subscription = $canViewBilling
-            ? Subscription::query()
-                ->with(['plan'])
-                ->whereIn('status', [
-                    SubscriptionStatus::Trial->value,
-                    SubscriptionStatus::Active->value,
-                ])
-                ->where('end_at', '>', $nowUtc)
-                ->where(function ($query): void {
-                    $query->where('status', SubscriptionStatus::Trial->value)
-                        ->orWhere(function ($query): void {
-                            $query->where('status', SubscriptionStatus::Active->value)
-                                ->where('payment_status', PaymentStatus::Paid->value);
-                        });
-                })
-                ->latest('start_at')
+        $featureBillingAccount = $canViewBilling
+            ? $tenant->featureBillingAccount()->first()
+            : null;
+
+        $featureSelections = $canViewBilling
+            ? $tenant->featureSelections()
+                ->where('status', '<>', WorkspaceFeatureSelectionStatus::Cancelled->value)
+                ->get()
+            : collect();
+
+        $openFeatureInvoice = $canViewBilling
+            ? $tenant->featureInvoices()
+                ->where('status', WorkspaceFeatureInvoiceStatus::Open->value)
+                ->oldest('issued_at')
                 ->first()
             : null;
 
-        $usageSummary = $subscription ? $usageCalculator->handle($subscription) : null;
+        $featureInvoiceIsOverdue = $openFeatureInvoice?->due_at !== null
+            && $openFeatureInvoice->due_at->lessThanOrEqualTo($nowUtc);
+
+        $featureBillingNeedsAction = $canViewBilling && (
+            $featureBillingAccount?->status === WorkspaceFeatureBillingAccountStatus::PastDue
+            || $featureInvoiceIsOverdue
+        );
 
         $customerCountQuery = Customer::query();
 
@@ -175,8 +180,7 @@ final class DashboardController
             );
         }
 
-        $totalCustomers = $usageSummary->uniqueCustomerCount
-            ?? $customerCountQuery->count();
+        $totalCustomers = $customerCountQuery->count();
 
         $onboardingCompleted = (bool) data_get($tenant->settings, 'onboarding.completed', false);
         $onboardingStep = (string) data_get($tenant->settings, 'onboarding.step', 'services');
@@ -196,28 +200,6 @@ final class DashboardController
             ?? data_get($tenant->profile?->name, 'ar')
             ?? $tenant->slug
         );
-
-        $usagePercent = null;
-
-        if ($usageSummary !== null) {
-            $usageLimit = (int) $usageSummary->includedCustomerLimit;
-
-            $usagePercent = $usageLimit > 0
-                ? min(100, (int) round(($usageSummary->uniqueCustomerCount / $usageLimit) * 100))
-                : ($usageSummary->uniqueCustomerCount > 0 ? 100 : 0);
-        }
-
-        $subscriptionDaysRemaining = null;
-
-        if ($subscription?->end_at !== null) {
-            $subscriptionDaysRemaining = max(
-                0,
-                (int) $todayStart->diffInDays(
-                    $subscription->end_at->setTimezone($timezone)->startOfDay(),
-                    false,
-                ),
-            );
-        }
 
         return view('dashboard', [
             'tenant' => $tenant,
@@ -247,14 +229,12 @@ final class DashboardController
             'attention' => [
                 'pendingBookings' => (int) $pendingBookings,
                 'unpaidBookings' => (int) $unpaidBookings,
-                'usagePercent' => $usagePercent,
-                'usageOverLimit' => (bool) ($usageSummary?->additionalCustomerCount > 0),
-                'subscriptionNeedsAction' => $canViewBilling
-                    && ($subscription === null || ($subscriptionDaysRemaining !== null && $subscriptionDaysRemaining <= 7)),
+                'featureBillingNeedsAction' => $featureBillingNeedsAction,
             ],
-            'subscription' => $subscription,
-            'subscriptionDaysRemaining' => $subscriptionDaysRemaining,
-            'usageSummary' => $usageSummary,
+            'featureBillingAccount' => $featureBillingAccount,
+            'featureSelectionCount' => $featureSelections->count(),
+            'openFeatureInvoice' => $openFeatureInvoice,
+            'featureInvoiceIsOverdue' => $featureInvoiceIsOverdue,
         ]);
     }
 }
