@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\MarkOverdueWorkspaceFeatureInvoices;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -14,8 +15,11 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
 
     protected $description = 'Issue due consolidated invoices for selected workspace features.';
 
-    public function handle(GenerateWorkspaceFeatureInvoice $invoices): int
-    {
+    public function handle(
+        GenerateWorkspaceFeatureInvoice $invoices,
+        MarkOverdueWorkspaceFeatureInvoices $overdueInvoices,
+    ): int {
+        $markedPastDue = $overdueInvoices->handle();
         $issued = 0;
         $existing = 0;
         $skipped = 0;
@@ -54,7 +58,7 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
                 }
             });
 
-        $this->info("Issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s).");
+        $this->info("Marked {$markedPastDue} overdue invoice(s); issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s).");
 
         return self::SUCCESS;
     }
