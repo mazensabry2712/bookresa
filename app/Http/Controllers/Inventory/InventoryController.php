@@ -208,10 +208,11 @@ final class InventoryController
     ): RedirectResponse {
         abort_unless($currentTenant->get()?->is($tenant), 404);
         $movement = $recordMovement->handle($product, $request->validated(), $request->user()?->getKey());
-        $message = match ($movement->movement_type) {
-            InventoryMovementType::Receipt => __('app.inventory_ui.receipt_recorded'),
-            InventoryMovementType::Issue => __('app.inventory_ui.issue_recorded'),
-            InventoryMovementType::Adjustment => __('app.inventory_ui.adjustment_recorded'),
+        $message = match ($movement->getRawOriginal('movement_type')) {
+            InventoryMovementType::Receipt->value => __('app.inventory_ui.receipt_recorded'),
+            InventoryMovementType::Issue->value => __('app.inventory_ui.issue_recorded'),
+            InventoryMovementType::Adjustment->value => __('app.inventory_ui.adjustment_recorded'),
+            default => __('app.inventory_ui.adjustment_recorded'),
         };
         return to_route('inventory.products.edit', ['tenant' => $tenant->slug, 'product' => $product])
             ->with('status', $message);
