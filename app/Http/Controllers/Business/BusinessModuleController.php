@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Business;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
-use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
@@ -18,6 +17,7 @@ use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
 use App\Support\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +25,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use LogicException;
+use RuntimeException;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -214,7 +216,7 @@ final class BusinessModuleController
 
         try {
             $selections->select($tenant, $module, $price, $actor);
-        } catch (\\LogicException|\\RuntimeException $exception) {
+        } catch (LogicException|RuntimeException $exception) {
             report($exception);
 
             return back()->withErrors([
