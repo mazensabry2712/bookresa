@@ -6,12 +6,12 @@ BookResa is a multi-tenant SaaS platform for service businesses. This folder con
 
 The documents serve different purposes:
 
-- **Product intent:** DOC/00 and DOC/01 describe what the product should do. They are requirements, not proof that every feature is implemented.
+- **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the approved industry-based modular commercial model. Requirements are not proof that every feature is implemented.
 - **Technical design:** DOC/02–DOC/14 explain architecture and domain behavior.
 - **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
-- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 is the canonical modular entitlement and master catalog reference.
+- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the target industry-based commercial catalog and pricing behavior.
 
 ## Document index
 
@@ -47,7 +47,7 @@ The documents serve different purposes:
 | [26 — Egypt Unit Economics & 12-Month Operating Model](26-EGYPT-UNIT-ECONOMICS-12-MONTH-MODEL.md) | Scenario-based MRR, ARPA, CAC, LTV, churn, break-even, cash collection and working-capital model |
 | [27 — Egypt Organic-First Marketing Channel Plan](27-EGYPT-ORGANIC-FIRST-MARKETING-CHANNEL-PLAN.md) | Salon/barber acquisition channels, organic content cadence, monthly budget caps, CRM funnel and paid-media gates |
 | [28 — Egypt Sales Representative Hiring & Commission Policy](28-EGYPT-SALES-REPRESENTATIVE-HIRING-COMMISSION-POLICY.md) | Hiring gates, existing CRM/commission implementation, attribution, proposed compensation and payout controls |
-| [29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) | Current verified baseline, ordered remaining work, production evidence and acceptance criteria |
+| [29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) | Current verified baseline, ordered remaining work, production evidence and acceptance criteria |\n| [30 — Industry-Based Modular Commercial Catalog & Pricing Control](30-INDUSTRY-BASED-MODULAR-COMMERCIAL-CATALOG.md) | Mandatory base price per industry, essential/optional modules, Super Admin module and group-price control, unified billing requirements and implementation gaps |
 
 ## Latest operational checkpoint — 2026-12-08
 
@@ -107,4 +107,4 @@ Keep runtime dependencies focused. Use Laravel/Blade/Alpine/Tailwind for the cur
 
 ## Source-of-truth rule
 
-Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for product requirements, and DOC/23 for the modular entitlement foundation and master module catalog. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
+Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for general product requirements, DOC/23 for the modular entitlement foundation and master module catalog, and DOC/30 as the authoritative commercial pricing model. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
