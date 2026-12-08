@@ -43,12 +43,22 @@ final class FindOrCreateCustomer
                     : null);
 
             if ($customer !== null) {
-                $customer->fill([
+                $updates = [
                     'name' => $name,
-                    'phone' => $phone,
-                    'email' => $normalizedEmail,
                     'last_seen_at' => CarbonImmutable::now('UTC'),
-                ])->save();
+                ];
+
+                if ($phone !== null && $normalizedPhone === $customer->normalized_phone) {
+                    $updates['phone'] = $phone;
+                }
+
+                // A repeat booking must not silently replace an established email
+                // identity. Workspace staff can correct contact details explicitly.
+                if (blank($customer->email) && $normalizedEmail !== null) {
+                    $updates['email'] = $normalizedEmail;
+                }
+
+                $customer->fill($updates)->save();
 
                 return $customer;
             }

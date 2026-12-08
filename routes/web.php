@@ -14,6 +14,9 @@ use App\Http\Controllers\Business\WhatsAppIntegrationController;
 use App\Http\Controllers\Business\WhatsAppTeamInboxController;
 use App\Http\Controllers\Calendar\CalendarController;
 use App\Http\Controllers\Customer\CustomerManagementController;
+use App\Http\Controllers\CustomerPortal\CustomerPortalAuthController;
+use App\Http\Controllers\CustomerPortal\CustomerPortalClaimController;
+use App\Http\Controllers\CustomerPortal\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\NotificationController;
@@ -62,6 +65,46 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
+
+Route::prefix('customer-portal')->name('customer.portal.')->group(function (): void {
+    Route::middleware('guest:customer')->group(function (): void {
+        Route::get('/login', [CustomerPortalAuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [CustomerPortalAuthController::class, 'login'])
+            ->middleware('throttle:5,1')
+            ->name('login.store');
+
+        Route::get('/forgot-password', [CustomerPortalAuthController::class, 'showForgotPassword'])
+            ->name('password.request');
+        Route::post('/forgot-password', [CustomerPortalAuthController::class, 'sendPasswordResetLink'])
+            ->middleware('throttle:5,1')
+            ->name('password.email');
+        Route::get('/reset-password/{token}', [CustomerPortalAuthController::class, 'showResetPassword'])
+            ->name('password.reset');
+        Route::post('/reset-password', [CustomerPortalAuthController::class, 'resetPassword'])
+            ->middleware('throttle:5,1')
+            ->name('password.update');
+    });
+
+    Route::get('/claim/{tenant:slug}/{booking}', [CustomerPortalClaimController::class, 'show'])
+        ->middleware(['signed', 'throttle:10,1'])
+        ->name('claim');
+    Route::post('/claim/{tenant:slug}/{booking}', [CustomerPortalClaimController::class, 'store'])
+        ->middleware(['signed', 'throttle:10,1'])
+        ->name('claim.submit');
+
+    Route::middleware('auth:customer')->group(function (): void {
+        Route::get('/claim/resume', [CustomerPortalClaimController::class, 'resume'])
+            ->name('claim.resume');
+        Route::get('/', [CustomerPortalController::class, 'dashboard'])
+            ->name('dashboard');
+        Route::get('/bookings', [CustomerPortalController::class, 'bookings'])
+            ->name('bookings');
+        Route::post('/logout', [CustomerPortalAuthController::class, 'logout'])
+            ->name('logout');
+    });
+});
+
+
 
 Route::view('/features', 'public.site', ['page' => 'features'])->name('features');
 Route::get('/pricing', PublicPricingController::class)->name('pricing');

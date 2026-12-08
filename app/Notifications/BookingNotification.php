@@ -3,11 +3,13 @@
 namespace App\Notifications;
 
 use App\Domain\Booking\Models\Booking;
+use App\Domain\Customer\Models\Customer;
 use App\Domain\Service\Models\Service;
 use App\Domain\Tenant\Models\Tenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Notifications\Notification;
 
 final class BookingNotification extends Notification implements ShouldQueue
@@ -69,13 +71,35 @@ final class BookingNotification extends Notification implements ShouldQueue
     {
         $content = $this->content();
 
-        return (new MailMessage)
+        $message = (new MailMessage)
             ->subject($content['title_en'].' · '.$this->booking->booking_reference)
             ->greeting('BookResa')
             ->line($content['message_en'])
             ->line('Booking: '.$this->booking->booking_reference)
             ->line('Service: '.($this->serviceName['en'] ?? $this->serviceName['ar'] ?? 'Service'))
             ->line('Starts: '.\Carbon\CarbonImmutable::parse($this->startsAt)->setTimezone($this->timezone)->format('Y-m-d H:i'));
+
+        if ($this->kind === 'created' && $notifiable instanceof Customer && filled($notifiable->email)) {
+            $tenant = Tenant::query()->find($this->booking->tenant_id);
+
+            if ($tenant !== null) {
+                $claimUrl = URL::temporarySignedRoute(
+                    'customer.portal.claim',
+                    now()->addHours(72),
+                    [
+                        'tenant' => $tenant->slug,
+                        'booking' => $this->booking->booking_reference,
+                    ],
+                );
+
+                $message
+                    ->line(__('customer_portal.claim_email_invitation'))
+                    ->action(__('customer_portal.claim_email_action'), $claimUrl)
+                    ->line(__('customer_portal.claim_email_expiry'));
+            }
+        }
+
+        return $message;
     }
 
     private function content(): array
