@@ -10,8 +10,10 @@ return new class extends Migration
     {
         Schema::create('sales_representative_commission_policies', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('representative_id')
-                ->constrained('sales_representatives')
+            $table->foreignId('representative_id');
+            $table->foreign('representative_id', 'sales_rep_comm_policy_rep_fk')
+                ->references('id')
+                ->on('sales_representatives')
                 ->restrictOnDelete();
             $table->unsignedSmallInteger('acquisition_rate_basis_points');
             $table->unsignedSmallInteger('renewal_rate_basis_points');
