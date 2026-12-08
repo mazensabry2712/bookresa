@@ -5,7 +5,7 @@
 **Latest application-code commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
 **Application CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
 **Documentation follow-up CI checkpoint (before this E2E evidence refresh):** 48085539595 — successful  
-**Verified production release commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6  
+**Verified production release commit at latest read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06)  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
@@ -141,7 +141,7 @@ Work through one phase at a time. The first incomplete phase is the current task
 |---:|---|---|---|---|
 | 1 | Customer Portal production E2E | P0 | Core production E2E complete; additional cross-account/multi-workspace negative cases covered by CI, not live browser QA | Signed invite received, account created, profile linked, portal/login/reset verified; satisfied for the core journey |
 | 2 | Queue backlog and notification operations | P0 | New customer/owner notification path processed and delivered; 16 legacy default jobs still held; scheduler cadence/due-command evidence remains open | Old jobs individually dispositioned and scheduler/worker operations monitored |
-| 3 | Full production migration audit | P0 | Portal migration batch 16; remaining migration status not fully rechecked | Every migration classified as Ran/Pending with reviewed release plan |
+| 3 | Full production migration audit | P0 | Current source migration audit completed 2026-12-08: 77/77 source migration files Ran, zero pending; 15 legacy migration-history rows have no current source files and are preserved for provenance review | Current source migrations and expected schema are reconciled; legacy history rows remain documented; restore drill is tracked separately |
 | 4 | Kashier and payment E2E | P1 | Code and automated tests exist; real sandbox E2E pending | Success, decline, duplicate, late settlement, retry and refund matrix passes |
 | 5 | Feature Billing and sales payout release gates | P1 | Application features exist; production schema/status and commercial gates need verification | Migrations, invoice/payment flows, audit and finance approval verified |
 | 6 | Vertical-specific product modules | P2 | Some catalogue entries exist; specialist workflows remain incomplete | Approved module scope implemented and accepted per target business type |
@@ -226,28 +226,30 @@ Verify each command's required production tables before its due time. In particu
 
 ## 6. Phase 3 — Production migration audit
 
-Before any broad migration command:
+**Read-only migration and schema audit completed on 2026-12-08.** No migration command was run to change production.
 
-1. Run php artisan migrate:status with the verified PHP 8.4 CLI and save the complete result securely.
-2. Compare every pending migration on production to the exact main commit and its release notes.
-3. Review SQL, foreign keys, indexes, unique constraints, table locks, backfills and compatibility with the deployed code.
-4. Confirm a fresh database backup and checksum; complete a restore rehearsal to a separate database before high-impact schema work.
-5. Identify whether storage uploads and private files are included in the recovery plan.
-6. Confirm routes/commands depending on each new table are not exposed before that table exists.
-7. Apply only the reviewed migration set in an approved deployment window, then verify each table, constraint, migration batch and application route.
+Verified evidence:
 
-Migrations requiring explicit status verification from the current source tree include:
-- 2026_12_07_000002_create_inventory_tables.php
-- 2026_12_07_120000_create_workspace_feature_billing_tables.php
-- 2026_12_08_000001_create_sales_commission_policies_and_payouts.php
-- 2026_12_08_000002_add_sales_representative_portal_access.php
-- 2026_12_08_000003_create_sales_representative_payables.php
-- 2026_12_08_000004_create_sales_representative_commission_policies.php
-- 2026_12_08_000005_add_sales_payout_review_and_proof.php
+- Laravel reported 92 migration-history rows in the production database.
+- All 77 migration files present in the current source tree were recorded as Ran; no current source migration was pending.
+- Fifteen migration-history names had no matching file in the current source tree. They are legacy provenance records and must be preserved, not deleted.
+- All 43 expected application tables were present.
+- The reviewed schema showed 133 foreign-key column mappings and 124 constraints.
+- The checked product/category/company and tenant relationship integrity queries returned zero orphans.
+- Workspace feature-billing tables were present but empty; module pricing, tenant entitlements and legacy module purchase records were empty at the time of the audit.
+- The audit verified schema presence and selected referential integrity only. It did not verify a database restore, live payment collection, scheduler operation or commercial readiness.
 
-This list is not a claim that every migration is pending. It is the explicit comparison list for the next production migration audit. Customer Portal migration 2026_12_08_000001_create_customer_account_tables.php is already recorded as Ran in batch 16.
+The 15 historical migration names without current source files are recorded in DOC/17. Do not delete migration-history records, drop retained legacy tables or re-run old migrations as part of this review.
 
-Do not run all migrations merely to see what happens. Do not run production seeders. Preserve the production database and user-uploaded files.
+### Remaining recovery work
+
+1. Keep a fresh database backup and checksum for the next approved application release.
+2. Restore the backup into a separate database and prove the application can read the restored schema.
+3. Verify uploaded and private files are included in a separate recovery/restore exercise.
+4. Keep the production migration audit evidence and any future migration set tied to the exact source commit.
+5. Do not run broad production migrations or seeders without a reviewed release plan and explicit approval.
+
+The schema audit is complete; the database and file restore drill remains open.
 
 ## 7. Phase 4 — Kashier and financial end-to-end verification
 
