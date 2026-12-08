@@ -3,7 +3,6 @@
 namespace App\Domain\Billing\Models;
 
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
-use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
@@ -116,12 +115,6 @@ class WorkspaceFeatureInvoiceLine extends Model
     public function businessTypePrice(): BelongsTo
     {
         return $this->belongsTo(BusinessTypePrice::class);
-    }
-
-    /** @return BelongsTo<BusinessTypeModulePrice, $this> */
-    public function businessTypeModulePrice(): BelongsTo
-    {
-        return $this->belongsTo(BusinessTypeModulePrice::class);
     }
 
     /** @return BelongsTo<Module, $this> */
