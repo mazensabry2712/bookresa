@@ -305,7 +305,6 @@ test('one customer account can link another workspace profile with a different v
     ]);
 });
 
-
 test('customer portal redirects guests and signed-in customers to the correct guard pages', function (): void {
     $this->get(route('customer.portal.dashboard'))
         ->assertRedirect(route('customer.portal.login'));
