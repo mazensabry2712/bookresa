@@ -630,6 +630,7 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::get('/health', [PlatformHealthController::class, 'index'])->name('health.index');
         Route::get('/modules', [PlatformGlobalModuleController::class, 'index'])->name('modules.index');
         Route::get('/commercial-catalog', [PlatformCommercialCatalogController::class, 'index'])->name('commercial-catalog.index');
+        Route::post('/commercial-catalog/{businessType}/preview', [PlatformCommercialCatalogController::class, 'previewQuote'])->name('commercial-catalog.preview');
         Route::post('/commercial-catalog/{businessType}/base-prices', [PlatformCommercialCatalogController::class, 'storeBasePrice'])->name('commercial-catalog.base-prices.store');
         Route::delete('/commercial-catalog/{businessType}/base-prices/{price}', [PlatformCommercialCatalogController::class, 'deactivateBasePrice'])->name('commercial-catalog.base-prices.destroy');
         Route::put('/commercial-catalog/{businessType}/modules/{module}/rule', [PlatformCommercialCatalogController::class, 'storeModuleRule'])->name('commercial-catalog.modules.rule');
