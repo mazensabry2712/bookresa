@@ -216,6 +216,7 @@ return [
         'admin.businesses.payment-account.update' => 'workspaces.payment_accounts',
         'admin.modules.index' => 'modules.manage',
         'admin.commercial-catalog.index' => 'modules.manage',
+        'admin.commercial-catalog.preview' => 'modules.manage',
         'admin.commercial-catalog.base-prices.store' => 'modules.manage',
         'admin.commercial-catalog.base-prices.destroy' => 'modules.manage',
         'admin.commercial-catalog.modules.rule' => 'modules.manage',
