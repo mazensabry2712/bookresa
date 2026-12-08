@@ -114,33 +114,47 @@ final class PlatformCommercialCatalogController
 
         [$startsAt, $endsAt] = $this->dateWindow($validated);
         $currency = strtoupper($validated['currency']);
-        $this->assertNoOverlappingWindow(
-            BusinessTypePrice::query()
-                ->where('business_type_id', $businessType->getKey())
-                ->where('currency', $currency)
-                ->where('billing_period', $validated['billing_period'])
-                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+        $price = DB::transaction(function () use (
+            $businessType,
+            $currency,
+            $validated,
             $startsAt,
             $endsAt,
-            'A base price already overlaps this currency, billing period and application scope. Deactivate it or choose a non-overlapping effective date.',
-        );
+            $amountMinor,
+            $isComplimentary,
+            $reason,
+            $request,
+        ): BusinessTypePrice {
+            BusinessType::query()->whereKey($businessType->getKey())->lockForUpdate()->firstOrFail();
 
-        $price = BusinessTypePrice::query()->create([
-            'business_type_id' => $businessType->getKey(),
-            'currency' => $currency,
-            'billing_period' => $validated['billing_period'],
-            'amount_minor' => $amountMinor,
-            'is_complimentary' => $isComplimentary,
-            'reason' => $reason !== '' ? $reason : null,
-            'application_scope' => $validated['application_scope'],
-            'is_active' => true,
-            'starts_at' => $startsAt,
-            'ends_at' => $endsAt,
-            'created_by_user_id' => $request->user()?->getKey(),
-            'metadata' => [
-                'created_via' => 'platform_commercial_catalog',
-            ],
-        ]);
+            $this->assertNoOverlappingWindow(
+                BusinessTypePrice::query()
+                    ->where('business_type_id', $businessType->getKey())
+                    ->where('currency', $currency)
+                    ->where('billing_period', $validated['billing_period'])
+                    ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+                $startsAt,
+                $endsAt,
+                'A base price already overlaps this currency, billing period and application scope. Deactivate it or choose a non-overlapping effective date.',
+            );
+
+            return BusinessTypePrice::query()->create([
+                'business_type_id' => $businessType->getKey(),
+                'currency' => $currency,
+                'billing_period' => $validated['billing_period'],
+                'amount_minor' => $amountMinor,
+                'is_complimentary' => $isComplimentary,
+                'reason' => $reason !== '' ? $reason : null,
+                'application_scope' => $validated['application_scope'],
+                'is_active' => true,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'created_by_user_id' => $request->user()?->getKey(),
+                'metadata' => [
+                    'created_via' => 'platform_commercial_catalog',
+                ],
+            ]);
+        });
 
         $audit->log('platform.industry_base_price_created', $price, [
             'business_type_id' => (int) $businessType->getKey(),
@@ -262,33 +276,47 @@ final class PlatformCommercialCatalogController
         [$startsAt, $endsAt] = $this->dateWindow($validated);
         $currency = strtoupper($validated['currency']);
 
-        $this->assertNoOverlappingWindow(
-            BusinessTypeModulePrice::query()
-                ->where('business_type_id', $businessType->getKey())
-                ->where('module_id', $module->getKey())
-                ->where('currency', $currency)
-                ->where('billing_period', $validated['billing_period'])
-                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+        $price = DB::transaction(function () use (
+            $businessType,
+            $module,
+            $currency,
+            $validated,
             $startsAt,
             $endsAt,
-            'An industry-specific module price already overlaps this currency, billing period and application scope.',
-        );
+            $amountMinor,
+            $request,
+        ): BusinessTypeModulePrice {
+            BusinessType::query()->whereKey($businessType->getKey())->lockForUpdate()->firstOrFail();
+            Module::query()->whereKey($module->getKey())->lockForUpdate()->firstOrFail();
 
-        $price = BusinessTypeModulePrice::query()->create([
-            'business_type_id' => $businessType->getKey(),
-            'module_id' => $module->getKey(),
-            'currency' => $currency,
-            'billing_period' => $validated['billing_period'],
-            'amount_minor' => $amountMinor,
-            'application_scope' => $validated['application_scope'],
-            'is_active' => true,
-            'starts_at' => $startsAt,
-            'ends_at' => $endsAt,
-            'created_by_user_id' => $request->user()?->getKey(),
-            'metadata' => [
-                'created_via' => 'platform_commercial_catalog',
-            ],
-        ]);
+            $this->assertNoOverlappingWindow(
+                BusinessTypeModulePrice::query()
+                    ->where('business_type_id', $businessType->getKey())
+                    ->where('module_id', $module->getKey())
+                    ->where('currency', $currency)
+                    ->where('billing_period', $validated['billing_period'])
+                    ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+                $startsAt,
+                $endsAt,
+                'An industry-specific module price already overlaps this currency, billing period and application scope.',
+            );
+
+            return BusinessTypeModulePrice::query()->create([
+                'business_type_id' => $businessType->getKey(),
+                'module_id' => $module->getKey(),
+                'currency' => $currency,
+                'billing_period' => $validated['billing_period'],
+                'amount_minor' => $amountMinor,
+                'application_scope' => $validated['application_scope'],
+                'is_active' => true,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'created_by_user_id' => $request->user()?->getKey(),
+                'metadata' => [
+                    'created_via' => 'platform_commercial_catalog',
+                ],
+            ]);
+        });
 
         $audit->log('platform.industry_module_price_created', $price, [
             'business_type_id' => (int) $businessType->getKey(),
@@ -394,40 +422,57 @@ final class PlatformCommercialCatalogController
         [$startsAt, $endsAt] = $this->dateWindow($validated);
         $currency = strtoupper($validated['currency']);
 
-        $this->assertNoOverlappingWindow(
-            BusinessTypePriceRule::query()
-                ->where('business_type_id', $businessType->getKey())
-                ->where('configuration_key', $configurationKey)
-                ->where('currency', $currency)
-                ->where('billing_period', $validated['billing_period'])
-                ->where('priority', (int) $validated['priority'])
-                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+        $rule = DB::transaction(function () use (
+            $businessType,
+            $configurationKey,
+            $currency,
+            $validated,
             $startsAt,
             $endsAt,
-            'A group pricing rule with the same configuration and priority already overlaps this effective date range.',
-        );
+            $moduleKeys,
+            $ruleType,
+            $amountMinor,
+            $percentageBasisPoints,
+            $reason,
+            $request,
+        ): BusinessTypePriceRule {
+            BusinessType::query()->whereKey($businessType->getKey())->lockForUpdate()->firstOrFail();
 
-        $rule = BusinessTypePriceRule::query()->create([
-            'business_type_id' => $businessType->getKey(),
-            'name' => trim($validated['name']),
-            'configuration_key' => $configurationKey,
-            'module_keys' => $moduleKeys,
-            'rule_type' => $ruleType,
-            'value_minor' => $amountMinor,
-            'percentage_basis_points' => $percentageBasisPoints,
-            'currency' => $currency,
-            'billing_period' => $validated['billing_period'],
-            'application_scope' => $validated['application_scope'],
-            'priority' => (int) $validated['priority'],
-            'is_active' => true,
-            'starts_at' => $startsAt,
-            'ends_at' => $endsAt,
-            'created_by_user_id' => $request->user()?->getKey(),
-            'metadata' => [
-                'reason' => $reason !== '' ? $reason : null,
-                'created_via' => 'platform_commercial_catalog',
-            ],
-        ]);
+            $this->assertNoOverlappingWindow(
+                BusinessTypePriceRule::query()
+                    ->where('business_type_id', $businessType->getKey())
+                    ->where('configuration_key', $configurationKey)
+                    ->where('currency', $currency)
+                    ->where('billing_period', $validated['billing_period'])
+                    ->where('priority', (int) $validated['priority'])
+                    ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+                $startsAt,
+                $endsAt,
+                'A group pricing rule with the same configuration and priority already overlaps this effective date range.',
+            );
+
+            return BusinessTypePriceRule::query()->create([
+                'business_type_id' => $businessType->getKey(),
+                'name' => trim($validated['name']),
+                'configuration_key' => $configurationKey,
+                'module_keys' => $moduleKeys,
+                'rule_type' => $ruleType,
+                'value_minor' => $amountMinor,
+                'percentage_basis_points' => $percentageBasisPoints,
+                'currency' => $currency,
+                'billing_period' => $validated['billing_period'],
+                'application_scope' => $validated['application_scope'],
+                'priority' => (int) $validated['priority'],
+                'is_active' => true,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'created_by_user_id' => $request->user()?->getKey(),
+                'metadata' => [
+                    'reason' => $reason !== '' ? $reason : null,
+                    'created_via' => 'platform_commercial_catalog',
+                ],
+            ]);
+        });
 
         $audit->log('platform.industry_group_price_rule_created', $rule, [
             'business_type_id' => (int) $businessType->getKey(),
