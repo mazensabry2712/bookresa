@@ -1,7 +1,9 @@
 <?php
 
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -52,6 +54,119 @@ function moduleEntitlementServiceTestWorkspace(string $name): array
 
     return [$owner, $tenant];
 }
+
+
+
+test('an explicit industry paid rule overrides legacy global included-only mode and pivot restrictions', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Industry Paid Rule Workspace');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    $service = app(ModuleEntitlementService::class);
+
+    expect($service->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::OptionalPaid)
+        ->and($service->isEligibleForTenant($tenant, $module))->toBeTrue()
+        ->and($service->isCustomerCatalogAvailableForTenant($tenant, $module))->toBeTrue();
+});
+
+test('an explicit unavailable industry rule overrides a globally free module and its legacy pivot', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Industry Unavailable Rule Workspace');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Free,
+        'business_type_restricted' => true,
+    ])->save();
+
+    $module->businessTypes()->sync([$businessType->getKey()]);
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::Unavailable,
+    ]);
+
+    $service = app(ModuleEntitlementService::class);
+
+    expect($service->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::Unavailable)
+        ->and($service->isEligibleForTenant($tenant, $module))->toBeFalse()
+        ->and($service->isCustomerCatalogAvailableForTenant($tenant, $module))->toBeFalse()
+        ->and(fn () => $service->activateFreeCatalog($tenant, $module))
+        ->toThrow(ValidationException::class);
+});
+
+test('core modules remain included even if a conflicting industry rule exists', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Core Module Industry Rule Workspace');
+    $module = Module::query()->where('key', 'appointments')->firstOrFail();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::Unavailable,
+    ]);
+
+    expect(app(ModuleEntitlementService::class)->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::Included);
+});
+
+test('business type default modules remain included without legacy module pivot mapping', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Industry Default Module Workspace');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    $businessType->forceFill([
+        'default_modules' => array_values(array_unique([
+            ...($businessType->default_modules ?? []),
+            $module->key,
+        ])),
+    ])->save();
+
+    expect($module->businessTypes()->whereKey($businessType->getKey())->exists())->toBeFalse()
+        ->and(app(ModuleEntitlementService::class)->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::Included);
+});
+
+test('an explicit industry free rule can activate a module with a globally paid mode', function (): void {
+    [, $tenant] = moduleEntitlementServiceTestWorkspace('Industry Free Rule Workspace');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalFree,
+    ]);
+
+    $service = app(ModuleEntitlementService::class);
+    $entitlement = $service->activateFreeCatalog($tenant, $module);
+
+    expect($entitlement->source)->toBe(ModuleEntitlementSource::FreeCatalog)
+        ->and($service->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::OptionalFree)
+        ->and($service->allows($tenant, $module))->toBeTrue();
+});
 
 test('free catalog activation creates an entitlement and enables the module', function (): void {
     [, $tenant] = moduleEntitlementServiceTestWorkspace('Free Catalog Workspace');
