@@ -174,14 +174,14 @@
                                         @if ($membership->is_primary)
                                             {{ __('Owner') }} ·
                                         @endif
-                                        {{ $membership->status->value === 'active' ? __('Active') : __('Suspended') }}
+                                        {{ __('platform.statuses.'.$membership->status->value) }}
                                     </span>
                                 </div>
                             </div>
 
                             <div class="br-users-membership__actions">
                                 <span class="br-users-membership-status {{ $membership->status->value === 'active' ? 'is-active' : 'is-suspended' }}">
-                                    {{ $membership->status->value === 'active' ? __('Active') : __('Suspended') }}
+                                    {{ __('platform.statuses.'.$membership->status->value) }}
                                 </span>
 
                                 @if ($membership->is_primary && $membership->status->value === 'active')
