@@ -16,7 +16,7 @@ The approved target commercial model is the industry-based modular catalog docum
 - No conventional fixed Starter/Team/Growth package selection is required. Legacy Plan/Subscription and ModulePurchase records remain for trial/history and already-started payment reconciliation.
 - Existing entitlement and consolidated feature-invoice work is a reusable foundation, not proof that the industry base-price, group-pricing and unified invoice model is implemented.
 
-Use DOC/30 for the complete business rules, Super Admin controls, pricing precedence, snapshots, acceptance criteria and unresolved finance decisions. Use DOC/15 for code status and DOC/17 for production evidence.
+Use DOC/30 for the core commercial rules and DOC/31 for the premium Catalog Studio, customer configurator, Custom Offers, dependency graph, capacity add-ons, industry switching and pricing intelligence. Use DOC/15 for code status and DOC/17 for production evidence.
 
 ## Project Name
 BookResa
