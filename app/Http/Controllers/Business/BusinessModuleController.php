@@ -57,6 +57,7 @@ final class BusinessModuleController
             ->orderBy('id')
             ->get()
             ->filter(fn (Module $module): bool => $entitlements->isCustomerCatalogAvailableForTenant($tenant, $module)
+                || $subscriptionModuleKeys->contains($module->key)
                 || $adminGrantedModuleIds->contains((int) $module->getKey()))
             ->values();
 
