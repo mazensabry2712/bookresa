@@ -1505,3 +1505,16 @@ This run predates the subsequent public marketing-page redesign commits on `main
 Manual browser review remains required for the visual/responsive checklist in section 31 and the public-page checklist in section 35 across target widths, locales and themes.
 
 Manual browser review is still required for the visual/responsive checklist in section 31 across the target widths, locales and themes.
+
+## 37. Customer Portal
+
+The Customer Portal is a separate customer-facing experience, not another Workspace dashboard and not an extension of the business-user login.
+
+- Keep booking guest-friendly: never force account creation during the booking flow.
+- Create/claim an account only from the signed link in the booking email. The claim screen identifies the exact Workspace profile and confirms the email used for that booking.
+- Separate login, password reset, claim, overview and booking-history screens. Do not expose business-only controls, internal notes, staff records or other customers' data.
+- The overview uses clear totals for bookings, completed visits, upcoming bookings and linked businesses. Display paid totals per currency; never add EGP, USD or other currencies together.
+- Keep cross-Workspace records limited to profile links explicitly claimed by the signed-in customer account.
+- Use the shared BookResa brand, Blade/Tailwind, Arabic-first RTL and English LTR layouts, responsive cards, keyboard-visible focus styles, light/dark support and noindex metadata.
+- The initial claim channel is email only. Phone-only customer profiles remain bookable but cannot claim a Customer Portal account until a central phone OTP provider exists.
+- Manual browser review is still required for claim links, existing-account linking, login/logout, password reset, expired links, responsive widths, locale switching and both themes.

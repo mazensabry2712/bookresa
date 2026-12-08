@@ -155,6 +155,13 @@ Unpaid, Partially Paid, Paid, Refunded.
 ## 17. Customer management
 Customer profile includes name, phone, email, booking counts, no-shows, total spent, upcoming booking and booking history.
 
+### Optional Customer Portal
+Customers may create one central BookResa customer account after a booking by opening a time-limited signed link sent to the email address stored on that booking's customer profile. Booking remains guest-friendly; account creation is not required to complete a booking.
+
+The customer account uses a separate authentication guard and identity table from Workspace owners, staff and Platform Admins. A verified claim links only the specific customer profile identified by the booking reference and tenant. A single customer account can link profiles from multiple Workspaces, but no profile or booking is visible merely because a phone number matches. A profile may be claimed by only one customer account.
+
+The portal shows only explicitly linked profiles, their booking history, upcoming visits and net recorded payment totals grouped by currency (no cross-currency conversion). Email ownership is proven by the signed booking-email link; customer phone OTP is not enabled until a central phone-verification provider is configured. Customers without an email can still book but cannot claim a portal profile through this email-based flow.
+
 ## 18. Payments
 Keep two business contexts separate:
 1. Platform Subscription Payment — Business → BookResa.

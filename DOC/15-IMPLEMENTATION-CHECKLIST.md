@@ -277,3 +277,16 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build all passed.
 - Added regression coverage for invoice and legacy-purchase payment attempts, selection/actor history and cross-tenant payment isolation.
 - This is a source/CI verification only. It does not deploy the change or authorize applying the pending workspace feature-billing migration to production.
+
+
+## Customer accounts and Customer Portal — 2026-12-08
+
+- [x] Separate global customer-account table and customer session guard; Workspace/admin users authentication remains unchanged.
+- [x] Signed, 72-hour booking-email claim flow that creates an account or attaches an existing account to the exact customer profile.
+- [x] One-account-per-customer-profile database constraint and composite tenant/customer foreign key.
+- [x] Portal dashboard and booking history constrained by explicit account/profile links; totals are grouped by currency.
+- [x] Booking confirmation email includes the secure profile-claim action when the customer profile has an email address.
+- [x] Repeat bookings cannot silently replace an established customer-profile email.
+- [ ] Central phone OTP and phone-only account claiming; no central phone-verification provider is configured yet.
+- [ ] Manual production-browser review in Arabic/English, light/dark themes and responsive widths.
+- [ ] Production migration and release; source changes are not deployed by CI.

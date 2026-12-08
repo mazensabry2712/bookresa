@@ -56,6 +56,12 @@ tenant_id, normalized_phone, name, email, metadata, first_seen_at, last_seen_at.
 
 Initial matching candidate is tenant_id + normalized_phone. Matching logic stays centralized.
 
+### customer_accounts — global customer authentication
+Global customer identity, separate from the business-user users table: name, unique email, verified email timestamp, password hash, active flag, remember token and timestamps. It is not a Workspace membership.
+
+### customer_account_customers — verified profile links
+Links one global customer account to explicitly claimed Workspace customer profiles: customer_account_id, customer_id, tenant_id, linked_at and timestamps. A customer profile may be linked to one account only; an account may link profiles from multiple tenants. The composite foreign key (customer_id, tenant_id) must reference the matching row in customers. Portal reads must be constrained by this link table and tenant_id together; never infer cross-tenant identity from phone-number equality.
+
 ## Bookings
 ### bookings
 id, tenant_id, customer_id, service_id, staff_id nullable, starts_at, ends_at, status, payment_status, payment_method (nullable for legacy/internal bookings; `cash` or `online` for public bookings), booking_reference, notes, timestamps.
