@@ -391,9 +391,15 @@ test('a due industry base subscription creates one invoice line even when the wo
         'base_price_snapshot' => $baseSnapshot,
     ]));
 
-    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
-        $account,
-        CarbonImmutable::now('UTC'),
+    $this->artisan('bookresa:generate-workspace-feature-invoices')
+        ->assertExitCode(0);
+
+    $invoice = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->with('lines')
+            ->where('billing_account_id', $account->getKey())
+            ->firstOrFail(),
     );
 
     expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
