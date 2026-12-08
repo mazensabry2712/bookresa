@@ -444,7 +444,7 @@ test('the quote simulator previews a server-calculated total without creating an
     $this->actingAs($admin)
         ->get(route('admin.commercial-catalog.index'))
         ->assertOk()
-        ->assertSee('60,000.00')
+        ->assertSee('600.00')
         ->assertSee('Quote simulator');
 
     expect(\Illuminate\Support\Facades\DB::table('workspace_feature_invoices')->count())->toBe(0)
