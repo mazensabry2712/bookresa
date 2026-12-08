@@ -15,9 +15,11 @@ use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -324,9 +326,9 @@ test('a complimentary renewal period expires and a later paid renewal is invoice
 
     $firstCycleInvoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $now);
     $complimentaryAccount = $account->fresh();
-    $complimentaryEntitlements = \App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()
+    $complimentaryEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
         ->where('tenant_id', $tenant->getKey())
-        ->where('source', \App\Domain\Module\Enums\ModuleEntitlementSource::BaseSubscription->value)
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
         ->where('reference', 'like', 'industry-base-complimentary:%')
         ->get();
 
