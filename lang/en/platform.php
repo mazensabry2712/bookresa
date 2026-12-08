@@ -176,16 +176,16 @@ return [
 
     'recent_workspace_activity' => 'Recent workspace activity',
     'recent_workspace_activity_help' => 'Recent sensitive actions recorded for this workspace.',
-    'roles' => {
+    'roles' => [
         'super_admin' => 'Super Admin',
         'operations_admin' => 'Operations Admin',
         'finance_admin' => 'Finance Admin',
         'sales_admin' => 'Sales Admin',
         'support_admin' => 'Support Admin',
         'security_admin' => 'Security Admin',
-        'viewer' => 'Read-only viewer'
-},
-    'permissions' => {
+        'viewer' => 'Read-only viewer',
+    ],
+    'permissions' => [
         'dashboard.view' => 'View platform dashboard',
         'workspaces.view' => 'View workspaces',
         'workspaces.create' => 'Create workspaces',
@@ -215,7 +215,6 @@ return [
         'audit.export' => 'Export the audit log',
         'security.manage' => 'Manage security and administrator access',
         'health.view' => 'View system health',
-        'broadcast.manage' => 'Manage platform announcements'
-},
-
+        'broadcast.manage' => 'Manage platform announcements',
+    ],
 ];
