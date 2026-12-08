@@ -587,19 +587,23 @@ test('super admin sidebar organizes pages into localized operational specialties
         ->assertSeeText('Security & Governance')
         ->assertSeeText('Booking Commissions & Settlements');
 
-    $this->actingAs($admin)
+    $salesResponse = $this->actingAs($admin)
         ->get(route('admin.sales.index', ['locale' => 'en']))
         ->assertOk()
-        ->assertSee('data-nav-group="sales-growth" data-active="true"', false)
+        ->assertSee('data-nav-group="sales-growth"', false)
         ->assertSee('aria-current="page"', false);
+
+    expect(preg_match('/<details\\b(?=[^>]*data-nav-group="sales-growth")(?=[^>]*data-active="true")(?=[^>]*\\bopen(?:\\s|>))[^>]*>/s', $salesResponse->getContent()))->toBe(1);
 
     $salesAdmin = v2Admin('sales_admin');
 
-    $this->actingAs($salesAdmin)
+    $salesAdminResponse = $this->actingAs($salesAdmin)
         ->get(route('admin.sales.index', ['locale' => 'en']))
         ->assertOk()
         ->assertSeeText('Sales & Growth')
         ->assertDontSeeText('Finance & Billing')
         ->assertDontSeeText('Workspace Management')
-        ->assertSee('data-nav-group="sales-growth" data-active="true"', false);
+        ->assertSee('data-nav-group="sales-growth"', false);
+
+    expect(preg_match('/<details\\b(?=[^>]*data-nav-group="sales-growth")(?=[^>]*data-active="true")(?=[^>]*\\bopen(?:\\s|>))[^>]*>/s', $salesAdminResponse->getContent()))->toBe(1);
 });
