@@ -2,11 +2,10 @@
 
 **Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
 **Source branch:** main  
-**Latest source application commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
-**Latest main HEAD (documentation checkpoint):** e30e21dc35ad14fc181cf208565b6efe34067ab6  
-**Latest application CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
-**Latest documentation follow-up CI:** 48085539595 — successful  
-**Verified production application/main commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6  
+**Latest application-code commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
+**Application CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
+**Documentation follow-up CI checkpoint (before this E2E evidence refresh):** 48085539595 — successful  
+**Verified production release commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
@@ -44,7 +43,7 @@ A task is complete only when its acceptance evidence is recorded. Never mark a b
 | Item | Verified state |
 |---|---|
 | Main application-code commit | ed3e6826eb428197ed4a522cced17a98b81f3f06 |
-| Main HEAD after documentation updates | e30e21dc35ad14fc181cf208565b6efe34067ab6 |
+| Verified production release commit | e30e21dc35ad14fc181cf208565b6efe34067ab6 |
 | GitHub Actions | CI run 48084802999 completed successfully on source commit ed3e6826eb428197ed4a522cced17a98b81f3f06 |
 | Pest | 743 passed, 1 skipped, 4,411 assertions |
 | Static analysis | PHPStan passed |
