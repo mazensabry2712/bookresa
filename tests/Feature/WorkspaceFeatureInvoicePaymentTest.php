@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
@@ -10,8 +11,10 @@ use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\MarkOverdueWorkspaceFeatureInvoices;
 use App\Domain\Billing\Services\StartWorkspaceFeatureInvoicePayment;
 use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -363,3 +366,86 @@ test('failed payment marks an overdue invoice and its selections past due withou
             ->where('module_id', $module->getKey())
             ->count())->toBe(0);
 });
+
+test('paid industry base invoice grants included modules and schedules the next renewal idempotently', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Industry Base Invoice Payment');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $dueAt = CarbonImmutable::now('UTC')->subHour()->startOfSecond();
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $dueAt->subDay(),
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'trial_ends_at' => $dueAt,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        CarbonImmutable::now('UTC'),
+    );
+
+    expect($invoice)->not->toBeNull()
+        ->and($invoice->total_minor)->toBe(50000)
+        ->and($invoice->lines)->toHaveCount(1);
+
+    $payment = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => workspaceInvoicePaymentRecord($invoice),
+    );
+
+    $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt,
+    ])->save());
+
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+    $currentTenant = app(CurrentTenant::class);
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
+
+    $freshAccount = $account->fresh();
+    $baseEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->where('status', ModuleEntitlementStatus::Active->value)
+        ->get();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid)
+        ->and($freshAccount->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Active)
+        ->and($freshAccount->base_grace_ends_at)->toBeNull()
+        ->and($freshAccount->next_invoice_at->equalTo($paidAt->addMonth()))->toBeTrue()
+        ->and($baseEntitlements)->not->toBeEmpty()
+        ->and($baseEntitlements->pluck('module_id')->unique())->toHaveCount(count($baseSnapshot['included_modules']))
+        ->and($baseEntitlements->every(fn ($entitlement): bool => $entitlement->metadata['payment_id'] === $payment->getKey()))->toBeTrue();
+});
+
+
