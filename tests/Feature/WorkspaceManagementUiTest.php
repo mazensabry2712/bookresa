@@ -750,6 +750,27 @@ test('staff updates reject foreign-workspace services without changing status or
     unset($otherOwner);
 });
 
+test('workspace dashboard Blade layout compiles into valid PHP', function (): void {
+    $source = file_get_contents(resource_path('views/layouts/dashboard.blade.php'));
+    $compiled = app('blade.compiler')->compileString($source);
+
+    try {
+        token_get_all($compiled, TOKEN_PARSE);
+    } catch (ParseError $exception) {
+        $compiledLines = explode("\n", $compiled);
+        $errorLine = $exception->getLine();
+        $context = implode("\n", array_slice(
+            $compiledLines,
+            max(0, $errorLine - 6),
+            12,
+        ));
+
+        $this->fail("Compiled workspace layout is invalid at line {$errorLine}: {$exception->getMessage()}\n{$context}");
+    }
+
+    expect($compiled)->toBeString()->not->toBeEmpty();
+});
+
 test('workspace sidebar groups navigation by operational specialty in Arabic and English', function (): void {
     [$owner, $tenant] = workspaceOwner('Workspace Navigation Owner');
 
