@@ -2,14 +2,15 @@
 
 **Snapshot date:** 2026-12-08  
 **Source branch:** main  
-**Current application-code baseline:** 9009de245c64c20baf1ed71c6a26ebfe4786a392. **Latest CI:** run 47994204063 — 740 passed, 1 skipped, 4,384 assertions. **Production:** application commit 9009de2 is deployed; Customer Portal migration is recorded in batch 16. Other migration statuses and end-to-end release gates must be verified individually.
+**Current source/main baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Latest CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Production:** 9009de245c64c20baf1ed71c6a26ebfe4786a392 remains deployed; Customer Portal migration is recorded in batch 16. The new Customer Portal auth-routing fix is not yet deployed. Other migration statuses and end-to-end release gates must be verified individually.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
 ## Current production verification update — 2026-12-08
 
-- Main and Hostinger application checkout: 9009de245c64c20baf1ed71c6a26ebfe4786a392.
-- CI run 47994204063: 740 passed, 1 skipped, 4,384 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
+- Source/main: ed3e6826eb428197ed4a522cced17a98b81f3f06; production: 9009de245c64c20baf1ed71c6a26ebfe4786a392 (not yet updated).
+- CI run 48084802999: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
+- Customer Portal auth redirect correction is source/CI verified only; production deployment and browser verification are pending.
 - Customer Portal schema migration is applied in production in batch 16. The three customer-account tables exist.
 - Homepage, login, Customer Portal login and forgot-password routes returned HTTP 200.
 - A direct SMTP test message was received in the test mailbox.
@@ -17,6 +18,15 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - Sixteen legacy jobs remain on queue default, isolated from the live worker. Do not mark notification operations fully complete until these are reviewed.
 - The full browser-based Customer Portal acceptance is still open. See DOC/29 Section 4.
 - Treat older production statements below as historical where they conflict with this dated checkpoint. DOC/17 records the detailed evidence and unresolved migration/restore gates.
+
+## Customer Portal auth-routing hardening — source follow-up
+
+- [x] Route guest requests to protected Customer Portal screens to the dedicated customer login route.
+- [x] Redirect an authenticated customer away from guest-only Customer Portal login routes to the customer dashboard.
+- [x] Preserve the existing default web-guard redirect behavior for workspace members and platform administrators.
+- [x] Add regression tests for guest/customer guard redirects, 72-hour signed booking claim-link generation and opening, and customer-specific password-reset notification/token/login.
+- [x] Full CI passed on source commit ed3e6826eb428197ed4a522cced17a98b81f3f06: 743 passed, 1 skipped, 4,411 assertions.
+- [ ] Deploy this source fix to Hostinger and verify guest/customer redirect behavior in a real browser. Production remains on 9009de245c64c20baf1ed71c6a26ebfe4786a392.
 
 ## Current workspace Feature Catalog and billing
 
