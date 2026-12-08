@@ -399,3 +399,33 @@ test('an unconfigured non-core included-only module is not automatically exposed
             'monthly',
         ))->toThrow(ValidationException::class);
 });
+
+
+test('an explicit industry module rule can authorize a module restricted by the legacy global pivot', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+    workspaceConfigurationPricingBase($businessType);
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $inventory->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    workspaceConfigurationPricingGlobalModulePrice($inventory, 10000);
+
+    $quote = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [$inventory->getKey()],
+        'EGP',
+        'monthly',
+    );
+
+    expect($quote['selected_module_keys'])->toBe(['inventory'])
+        ->and($quote['final_total_minor'])->toBe(60000);
+});
