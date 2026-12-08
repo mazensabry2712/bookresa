@@ -1,25 +1,23 @@
 <?php
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Sales\Models\SalesCommission;
-use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesCommissionPayout;
-use App\Domain\Sales\Models\SalesRepresentativePayable;
-use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Models\SalesRepresentativePayable;
+use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
 use App\Domain\Sales\Services\CaptureSalesReferral;
 use App\Domain\Sales\Services\RecordSalesCommission;
-use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -27,7 +25,9 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -49,7 +49,7 @@ function salesManagementAdmin(string $role = 'sales_admin'): User
     return $user;
 }
 
-function salesTransferProof(): \Illuminate\Http\UploadedFile
+function salesTransferProof(): UploadedFile
 {
     return \Illuminate\Http\UploadedFile::fake()->create(
         'bank-transfer-proof.pdf',
@@ -457,7 +457,7 @@ test('sales team can manage leads but only finance can record commission payouts
     salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
 
     $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
-    \Illuminate\Support\Facades\Storage::fake('local');
+    Storage::fake('local');
     $salesAdmin = salesManagementAdmin('sales_admin');
     $financeMaker = salesManagementAdmin('finance_admin');
     $financeReviewer = salesManagementAdmin('finance_admin');
@@ -780,7 +780,7 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
 });
 
 test('finance can reserve and independently approve partial payouts without duplicate allocation', function (): void {
-    \Illuminate\Support\Facades\Storage::fake('local');
+    Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-PARTIAL-PAYOUT');
     $tenant = salesManagementWorkspace('sales-partial-payout-workspace', 'partial-payout@example.test');
@@ -1037,7 +1037,7 @@ test('representative-specific commission rates override effective global rates a
 });
 
 test('finance can create and independently approve partial manual payable payouts', function (): void {
-    \Illuminate\Support\Facades\Storage::fake('local');
+    Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-MANUAL-PAYABLE');
     $financeMaker = salesManagementAdmin('finance_admin');
@@ -1229,7 +1229,7 @@ test('sales commission backfill is dry-run by default and idempotent when explic
 });
 
 test('one finance payout can combine commissions and manual payables with private proof and dual approval', function (): void {
-    \Illuminate\Support\Facades\Storage::fake('local');
+    Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-UNIFIED-PAYOUT');
     $tenant = salesManagementWorkspace('sales-unified-payout-workspace', 'unified-payout@example.test');
@@ -1309,7 +1309,7 @@ test('one finance payout can combine commissions and manual payables with privat
 });
 
 test('rejecting a payout preserves balances and releases its reserved allocations', function (): void {
-    \Illuminate\Support\Facades\Storage::fake('local');
+    Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-REJECT-PAYOUT');
     $tenant = salesManagementWorkspace('sales-reject-payout-workspace', 'reject-payout@example.test');
