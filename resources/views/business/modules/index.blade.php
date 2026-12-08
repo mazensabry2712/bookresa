@@ -450,10 +450,13 @@
                                     @csrf
                                     <div>
                                         <label for="feature-price-{{ $module->id }}" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ __('app.module_ui.choose_term') }}</label>
-                                        <select id="feature-price-{{ $module->id }}" name="module_price_id" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                        <select id="feature-price-{{ $module->id }}" name="price_selection" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
                                             @foreach ($catalogItem['prices'] as $price)
-                                                <option value="{{ $price->id }}" @selected((string) old('module_price_id') === (string) $price->id)>
-                                                    {{ __('app.module_ui.billing_periods.'.$price->billing_period) }} · {{ number_format($price->amount_minor / 100, 2) }} {{ strtoupper($price->currency) }}
+                                                @php
+                                                    $priceSelectionValue = $price->checkout_price_source.':'.$price->id;
+                                                @endphp
+                                                <option value="{{ $priceSelectionValue }}" @selected(old('price_selection') === $priceSelectionValue)>
+                                                    {{ __('app.module_ui.billing_periods.'.$price->billing_period) }} · {{ number_format($price->amount_minor / 100, 2) }} {{ strtoupper($price->currency) }} · {{ $price->checkout_price_source === 'industry_override' ? __('app.module_ui.industry_price_badge') : __('app.module_ui.global_price_badge') }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -463,12 +466,6 @@
                                         {{ __('app.module_ui.feature_select') }}
                                     </button>
                                 </form>
-                            @elseif ($catalogItem['requires_industry_checkout'] ?? false)
-                                <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs leading-5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                                    {{ app()->isLocale('ar')
-                                        ? 'هذا الموديول له سعر مخصص لهذا النشاط. سيتم تفعيل الشراء بعد ربط السعر المخصص بالفاتورة المجمّعة. لن يتم تحصيل السعر العام بدلًا منه.'
-                                        : 'This module has a dedicated price for your industry. Checkout will be enabled when this price is connected to consolidated invoicing. The global price will not be charged instead.' }}
-                                </p>
                             @elseif ($catalogItem['prices']->isEmpty())
                                 <p class="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.feature_no_matching_price') }}</p>
                             @else
