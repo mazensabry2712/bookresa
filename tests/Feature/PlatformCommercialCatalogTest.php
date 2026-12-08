@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -402,7 +403,6 @@ test('pricing engine uses the admin-configured industry rule and module availabi
         ->and($quote['final_total_minor'])->toBe(60000);
 });
 
-
 test('the quote simulator previews a server-calculated total without creating an invoice', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
@@ -447,8 +447,8 @@ test('the quote simulator previews a server-calculated total without creating an
         ->assertSee('600.00')
         ->assertSee('Quote simulator');
 
-    expect(\Illuminate\Support\Facades\DB::table('workspace_feature_invoices')->count())->toBe(0)
-        ->and(\Illuminate\Support\Facades\DB::table('workspace_feature_invoice_lines')->count())->toBe(0);
+    expect(DB::table('workspace_feature_invoices')->count())->toBe(0)
+        ->and(DB::table('workspace_feature_invoice_lines')->count())->toBe(0);
 });
 
 test('the quote simulator does not fall back to a zero base when industry pricing is missing', function (): void {
