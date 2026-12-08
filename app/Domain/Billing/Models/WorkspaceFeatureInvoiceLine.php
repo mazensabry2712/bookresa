@@ -2,6 +2,8 @@
 
 namespace App\Domain\Billing\Models;
 
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
+use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Domain\Tenant\Models\Tenant;
@@ -15,7 +17,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $tenant_id
  * @property int $invoice_id
- * @property int $selection_id
+ * @property int|null $selection_id
+ * @property string $line_key
+ * @property WorkspaceFeatureInvoiceLineType $line_type
+ * @property int|null $business_type_price_id
  * @property int|null $module_id
  * @property string $module_key
  * @property array<string, mixed> $module_name
@@ -36,6 +41,9 @@ class WorkspaceFeatureInvoiceLine extends Model
         'tenant_id',
         'invoice_id',
         'selection_id',
+        'line_key',
+        'line_type',
+        'business_type_price_id',
         'module_id',
         'module_key',
         'module_name',
@@ -53,6 +61,8 @@ class WorkspaceFeatureInvoiceLine extends Model
     protected function casts(): array
     {
         return [
+            'line_type' => WorkspaceFeatureInvoiceLineType::class,
+            'business_type_price_id' => 'integer',
             'module_name' => 'array',
             'quantity' => 'integer',
             'unit_amount_minor' => 'integer',
@@ -79,6 +89,12 @@ class WorkspaceFeatureInvoiceLine extends Model
     public function selection(): BelongsTo
     {
         return $this->belongsTo(WorkspaceFeatureSelection::class, 'selection_id');
+    }
+
+    /** @return BelongsTo<BusinessTypePrice, $this> */
+    public function businessTypePrice(): BelongsTo
+    {
+        return $this->belongsTo(BusinessTypePrice::class);
     }
 
     /** @return BelongsTo<Module, $this> */
