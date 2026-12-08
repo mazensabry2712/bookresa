@@ -2,9 +2,9 @@
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
-use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\SchedulePlanChange;
 use App\Domain\Billing\Services\StartWorkspaceTrial;
 use App\Domain\Business\Actions\CreateBusiness;
@@ -568,4 +568,3 @@ test('an explicitly complimentary industry base remains free and grants included
             ->where('status', 'active')
             ->exists())->toBeTrue();
 });
-
