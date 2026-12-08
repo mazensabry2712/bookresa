@@ -4,3 +4,70 @@
 @media(max-width:520px){.br-sales-level-form{align-items:stretch;flex-direction:column}.br-sales-level-form select{max-width:none}}
 .br-sales-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #82a8d8;outline-offset:3px}
 .dark .br-sales-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline-color:#a7c9f7}
+
+
+/* Sales workspace: focused navigation, default policy inheritance and individual agreements. */
+.br-sales-page{display:grid;gap:1.15rem;min-width:0}
+.br-sales-tabs{position:relative;display:flex;align-items:center;gap:.4rem;min-width:0;overflow-x:auto;border:1px solid var(--sales-line);border-radius:16px;background:var(--sales-card);padding:.45rem;scrollbar-width:thin;overscroll-behavior-x:contain}
+.br-sales-tab{display:inline-flex;flex:0 0 auto;min-height:2.65rem;align-items:center;justify-content:center;border:1px solid transparent;border-radius:11px;padding:.65rem .95rem;color:var(--sales-muted);font-size:.75rem;font-weight:800;line-height:1.35;text-decoration:none;white-space:nowrap;transition:background .16s,border-color .16s,color .16s,box-shadow .16s}
+.br-sales-tab:hover{background:var(--sales-soft);color:var(--sales-ink)}
+.br-sales-tab.is-active{border-color:#cbd9ec;background:linear-gradient(135deg,#eff5ff,#fff);color:#244d7d;box-shadow:0 3px 10px rgba(31,51,79,.07)}
+.dark .br-sales-tab.is-active{border-color:#385777;background:linear-gradient(135deg,#1c3553,#172438);color:#d7e8ff}
+.br-sales-panel[hidden]{display:none!important}
+.br-sales-overview-guide{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);gap:1rem;margin-top:1.2rem;border:1px solid var(--sales-line);border-radius:17px;background:var(--sales-card);padding:1.1rem}
+.br-sales-overview-guide__main>span{color:#4773a7;font-size:.68rem;font-weight:850}
+.br-sales-overview-guide__main h2{margin:.35rem 0;color:var(--sales-ink);font-size:1rem;font-weight:900}
+.br-sales-overview-guide__main p{margin:0;color:var(--sales-muted);font-size:.72rem;line-height:1.7}
+.br-sales-overview-guide__rates{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;align-content:start}
+.br-sales-overview-guide__rates>div{display:grid;gap:.2rem;border:1px solid var(--sales-line);border-radius:11px;background:var(--sales-soft);padding:.7rem}
+.br-sales-overview-guide__rates span{color:var(--sales-muted);font-size:.65rem;font-weight:750}
+.br-sales-overview-guide__rates strong{color:var(--sales-ink);font-size:1.15rem;font-weight:900}
+.br-sales-overview-guide__rates>a{grid-column:1/-1;display:flex;min-height:2.25rem;align-items:center;justify-content:center;border-radius:9px;background:#244d7d;padding:.55rem;color:#fff;font-size:.7rem;font-weight:850;text-decoration:none}
+.br-sales-overview-shortcuts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.5rem;border-top:1px solid var(--sales-line);padding-top:.8rem}
+.br-sales-overview-shortcuts a{display:inline-flex;min-height:2.2rem;align-items:center;border:1px solid var(--sales-line);border-radius:9px;background:var(--sales-soft);padding:.5rem .75rem;color:var(--sales-ink);font-size:.68rem;font-weight:800;text-decoration:none}
+.br-sales-overview-shortcuts a:hover{border-color:#a9c2df;background:#edf4fc}
+.dark .br-sales-overview-guide{background:var(--sales-card)}
+.dark .br-sales-overview-guide__rates>a{background:#345d8b}
+.br-sales-default-callout{display:flex;align-items:flex-start;gap:.9rem;margin-bottom:1.1rem;border:1px solid #c9d9ee;border-radius:15px;background:linear-gradient(115deg,#f1f6fd,#fbfdff);padding:1rem 1.1rem;color:#29496e}
+.br-sales-default-callout__icon{display:grid;width:2.5rem;height:2.5rem;flex:0 0 auto;place-items:center;border-radius:12px;background:#dceaff;color:#244d7d;font-size:1.15rem;font-weight:900}
+.br-sales-default-callout strong{display:block;font-size:.82rem;font-weight:850}
+.br-sales-default-callout p{margin:.3rem 0 0;color:#5c718d;font-size:.72rem;line-height:1.7}
+.dark .br-sales-default-callout{border-color:#345171;background:linear-gradient(115deg,#172b43,#142235);color:#e0edff}
+.dark .br-sales-default-callout__icon{background:#254568;color:#e0edff}
+.dark .br-sales-default-callout p{color:#b7c9df}
+.br-sales-agreement-status{display:grid;justify-items:start;gap:.45rem;min-width:145px}
+.br-sales-inline-link{color:#3f6fa8;font-size:.68rem;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.dark .br-sales-inline-link{color:#a8cbf5}
+.br-sales-agreement-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.br-sales-agreement-card{display:grid;align-content:start;gap:.9rem;min-width:0;border:1px solid var(--sales-line);border-radius:17px;background:var(--sales-card);padding:1rem;box-shadow:0 6px 20px rgba(31,51,79,.035)}
+.br-sales-agreement-card__header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;min-width:0}
+.br-sales-agreement-card__header h3{margin:0;color:var(--sales-ink);font-size:.9rem;font-weight:850;overflow-wrap:anywhere}
+.br-sales-agreement-card__header p{margin:.25rem 0 0;color:var(--sales-muted);font-size:.68rem;overflow-wrap:anywhere}
+.br-sales-agreement-rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.br-sales-agreement-rates>div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;border:1px solid var(--sales-line);border-radius:11px;background:var(--sales-soft);padding:.7rem}
+.br-sales-agreement-rates span{color:var(--sales-muted);font-size:.68rem;font-weight:700}
+.br-sales-agreement-rates strong{color:var(--sales-ink);font-size:1rem;font-weight:900;font-variant-numeric:tabular-nums}
+.br-sales-agreement-effective{margin:0;color:var(--sales-muted);font-size:.66rem;line-height:1.6}
+.br-sales-agreement-editor{border-top:1px solid var(--sales-line);padding-top:.8rem}
+.br-sales-agreement-editor>summary{display:flex;min-height:2.5rem;align-items:center;justify-content:center;border:1px solid var(--sales-line);border-radius:10px;background:var(--sales-soft);padding:.55rem .75rem;color:var(--sales-ink);font-size:.7rem;font-weight:850;cursor:pointer;list-style:none}
+.br-sales-agreement-editor>summary::-webkit-details-marker{display:none}
+.br-sales-agreement-editor>summary:after{content:"＋";margin-inline-start:.5rem;color:#4773a7;font-size:1rem}
+.br-sales-agreement-editor[open]>summary:after{content:"−"}
+.br-sales-agreement-form{display:grid;gap:.8rem;margin-top:.8rem;background:var(--sales-soft)}
+.br-sales-agreement-form>.br-sales-field:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:.6rem}
+.br-sales-agreement-form>.br-sales-field input[type=checkbox]{width:1rem;min-height:1rem;flex:0 0 auto}
+.br-sales-payout-selection-note{margin:0 0 1rem;border-inline-start:3px solid #78a5d6;border-radius:8px;background:var(--sales-soft);padding:.75rem .9rem;color:var(--sales-muted);font-size:.72rem;line-height:1.7}
+.br-sales-payout-submit{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:.9rem 0 1.3rem;border-top:1px solid var(--sales-line);padding-top:1rem}
+.br-sales-payout-submit .br-sales-primary{margin:0}
+.br-sales-section__heading{align-items:flex-start}
+.br-sales-table td{overflow-wrap:anywhere}
+.br-sales-table td form{max-width:100%}
+.br-sales-table td input,.br-sales-table td select{max-width:100%}
+.br-sales-table td details{max-width:100%}
+.br-sales-form{min-width:0}
+.br-sales-form .grid{min-width:0}
+.br-sales-page .br-sales-filter{min-width:0}
+@media(max-width:900px){.br-sales-agreement-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.br-sales-tabs{margin-inline:-.1rem;border-radius:13px}.br-sales-tab{min-height:2.45rem;padding:.55rem .75rem;font-size:.68rem}.br-sales-overview-guide{grid-template-columns:1fr;padding:.9rem}.br-sales-agreement-card{padding:.85rem}.br-sales-agreement-card__header{align-items:flex-start;flex-direction:column}.br-sales-agreement-rates>div{align-items:flex-start;flex-direction:column}.br-sales-default-callout{padding:.85rem}.br-sales-payout-submit{align-items:stretch;flex-direction:column}.br-sales-payout-submit .br-sales-primary{width:100%}}
+[dir=rtl] .br-sales-tabs{direction:rtl}
+@media(prefers-reduced-motion:reduce){.br-sales-tab{transition:none}}

@@ -28,12 +28,36 @@
         'referral_link' => __('sales.referral_link_source'),
         'manual' => __('sales.manual_source'),
     ];
-    $section = request('section', '');
+    $salesTabs = [];
+
+    if ($canManageSales) {
+        $salesTabs = [
+            'overview' => __('sales.overview'),
+            'policy' => __('sales.global_default'),
+            'representatives' => __('sales.representatives'),
+            'agreements' => __('sales.individual_agreements'),
+            'leads' => __('sales.leads'),
+        ];
+    }
+
+    $salesTabs['commissions'] = __('sales.commissions');
+
+    if ($canManagePayouts) {
+        $salesTabs['payables'] = __('sales.payables');
+        $salesTabs['payouts'] = __('sales.payout_workspace');
+    }
+
+    $defaultSalesSection = $canManageSales ? 'overview' : 'commissions';
+    $section = (string) request()->query('section', $defaultSalesSection);
+
+    if (! array_key_exists($section, $salesTabs)) {
+        $section = $defaultSalesSection;
+    }
     $commissionPolicyEnabled = ($commissionPolicy['subscriptions_enabled'] || $commissionPolicy['feature_invoices_enabled'])
         && ($commissionPolicy['first_payment_rate_basis_points'] > 0 || $commissionPolicy['renewal_rate_basis_points'] > 0);
 @endphp
 
-<div class="br-sales-page space-y-6">
+<div class="br-sales-page">
     <header class="br-sales-hero">
         <div class="br-sales-hero__content">
             <span class="br-sales-eyebrow">{{ __('sales.navigation') }}</span>
@@ -46,7 +70,25 @@
         </div>
     </header>
 
-    <div class="br-sales-policy" role="note">
+    <nav class="br-sales-tabs" role="tablist" aria-label="{{ __('sales.navigation') }}">
+        @foreach ($salesTabs as $tabKey => $tabLabel)
+            <a id="sales-tab-{{ $tabKey }}"
+               href="{{ route('admin.sales.index', ['section' => $tabKey]) }}"
+               class="br-sales-tab {{ $section === $tabKey ? 'is-active' : '' }}"
+               role="tab"
+               aria-controls="sales-panel-{{ $tabKey }}"
+               aria-selected="{{ $section === $tabKey ? 'true' : 'false' }}"
+               data-sales-tab="{{ $tabKey }}">
+                {{ $tabLabel }}
+            </a>
+        @endforeach
+    </nav>
+
+
+
+    @if ($canManageSales)
+    <section class="br-sales-section br-sales-panel" id="sales-panel-policy" data-sales-panel="policy" role="tabpanel" aria-labelledby="sales-tab-policy" @if ($section !== 'policy') hidden @endif>
+            <div class="br-sales-policy" role="note">
         <span class="br-sales-policy__icon" aria-hidden="true">i</span>
         <p>{{ __('sales.policy_note', [
             'first_rate' => number_format($commissionPolicy['first_payment_rate_basis_points'] / 100, 2),
@@ -55,9 +97,6 @@
             'window_months' => $commissionPolicy['renewal_window_months'],
         ]) }}</p>
     </div>
-
-    @if ($canManageSales)
-    <section class="br-sales-section" id="policy">
         <div class="br-sales-section__heading">
             <div>
                 <span class="br-sales-section__eyebrow">00 / {{ __('sales.policy_settings') }}</span>
@@ -66,6 +105,13 @@
             </div>
         </div>
 
+        <div class="br-sales-default-callout">
+            <span class="br-sales-default-callout__icon" aria-hidden="true">%</span>
+            <div>
+                <strong>{{ __('sales.global_default_title') }}</strong>
+                <p>{{ __('sales.global_default_description') }}</p>
+            </div>
+        </div>
         <form method="POST" action="{{ route('admin.sales.policy.store') }}" class="br-sales-form">
             @csrf
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -141,7 +187,7 @@
     @endif
 
     @if ($canManageSales)
-    <section class="br-sales-stats" aria-label="{{ __('sales.title') }}">
+    <section class="br-sales-stats br-sales-panel" id="sales-panel-overview" data-sales-panel="overview" role="tabpanel" aria-labelledby="sales-tab-overview" @if ($section !== 'overview') hidden @endif aria-label="{{ __('sales.title') }}">
         <article class="br-sales-stat">
             <span class="br-sales-stat__label">{{ __('sales.active_representatives') }}</span>
             <strong>{{ number_format($stats['active_representatives']) }}</strong>
@@ -162,12 +208,30 @@
             <strong>{{ number_format($stats['converted_leads']) }}</strong>
             <span class="br-sales-stat__foot">{{ __('sales.converted_automatically') }}</span>
         </article>
+        <div class="br-sales-overview-guide">
+            <div class="br-sales-overview-guide__main">
+                <span>{{ __('sales.global_default') }}</span>
+                <h2>{{ __('sales.global_default_title') }}</h2>
+                <p>{{ __('sales.global_default_description') }}</p>
+            </div>
+            <div class="br-sales-overview-guide__rates">
+                <div><span>{{ __('sales.acquisition') }}</span><strong>{{ number_format($commissionPolicy['first_payment_rate_basis_points'] / 100, 2) }}%</strong></div>
+                <div><span>{{ __('sales.renewal') }}</span><strong>{{ number_format($commissionPolicy['renewal_rate_basis_points'] / 100, 2) }}%</strong></div>
+                <a href="{{ route('admin.sales.index', ['section' => 'policy']) }}">{{ __('sales.policy_settings') }}</a>
+            </div>
+            <div class="br-sales-overview-shortcuts">
+                <a href="{{ route('admin.sales.index', ['section' => 'representatives']) }}">{{ __('sales.representatives') }}</a>
+                <a href="{{ route('admin.sales.index', ['section' => 'agreements']) }}">{{ __('sales.individual_agreements') }}</a>
+                <a href="{{ route('admin.sales.index', ['section' => 'leads']) }}">{{ __('sales.leads') }}</a>
+                <a href="{{ route('admin.sales.index', ['section' => 'commissions']) }}">{{ __('sales.commissions') }}</a>
+            </div>
+        </div>
     </section>
 
     @endif
 
     @if ($canManageSales)
-    <section class="br-sales-section" id="representatives">
+    <section class="br-sales-section br-sales-panel" id="sales-panel-representatives" data-sales-panel="representatives" role="tabpanel" aria-labelledby="sales-tab-representatives" @if ($section !== 'representatives') hidden @endif>
         <div class="br-sales-section__heading">
             <div>
                 <span class="br-sales-section__eyebrow">01 / {{ __('sales.representatives') }}</span>
@@ -269,6 +333,7 @@
                     <tr>
                         <th>{{ __('sales.full_name') }}</th>
                         <th>{{ __('sales.level') }}</th>
+                        <th>{{ __('sales.commission_agreement') }}</th>
                         <th>{{ __('sales.referral_link') }}</th>
                         <th>{{ __('sales.leads') }}</th>
                         <th>{{ __('sales.commissions') }}</th>
@@ -282,65 +347,7 @@
                             <td>
                                 <strong>{{ $representative->name }}</strong>
                                 <span>{{ $representative->email ?: $representative->phone ?: '—' }}</span>
-                                @php
-                                    $representativePolicy = $representativeCommissionPolicies->get($representative->getKey());
-                                    $representativeAcquisitionRate = $representativePolicy?->acquisition_rate_basis_points
-                                        ?? $representative->acquisition_rate_basis_points_override
-                                        ?? $commissionPolicy['first_payment_rate_basis_points'];
-                                    $representativeRenewalRate = $representativePolicy?->renewal_rate_basis_points
-                                        ?? $representative->renewal_rate_basis_points_override
-                                        ?? $commissionPolicy['renewal_rate_basis_points'];
-                                @endphp
-                                <details class="mt-2">
-                                    <summary class="cursor-pointer text-sm font-semibold">{{ __('sales.configure_rep_policy') }}</summary>
-                                    <form method="POST" action="{{ route('admin.sales.representatives.commission-policy', $representative) }}" class="mt-3 grid gap-2 rounded-lg border border-slate-200 p-3">
-                                        @csrf
-                                        <div class="grid grid-cols-2 gap-2">
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.acquisition_rate_percent') }}</span>
-                                                <input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeAcquisitionRate / 100, 2, '.', '') }}" required>
-                                            </label>
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.renewal_rate_percent') }}</span>
-                                                <input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeRenewalRate / 100, 2, '.', '') }}" required>
-                                            </label>
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.renewal_limit') }}</span>
-                                                <input name="renewal_limit" type="number" min="0" max="24" value="{{ $representativePolicy?->renewal_limit ?? $commissionPolicy['renewal_limit'] }}" required>
-                                            </label>
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.renewal_window_months') }}</span>
-                                                <input name="renewal_window_months" type="number" min="0" max="60" value="{{ $representativePolicy?->renewal_window_months ?? $commissionPolicy['renewal_window_months'] }}" required>
-                                            </label>
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.attribution_window_days') }}</span>
-                                                <input name="attribution_window_days" type="number" min="1" max="90" value="{{ $representativePolicy?->attribution_window_days ?? $commissionPolicy['attribution_window_days'] }}" required>
-                                            </label>
-                                            <label class="br-sales-field">
-                                                <span>{{ __('sales.effective_date') }}</span>
-                                                <input name="effective_from" type="datetime-local" min="{{ now(config('app.timezone'))->addMinutes(1)->format('Y-m-d\\TH:i') }}" value="{{ now(config('app.timezone'))->addMinutes(5)->format('Y-m-d\\TH:i') }}" required>
-                                            </label>
-                                        </div>
-                                        <label class="br-sales-field flex items-center gap-2">
-                                            <input type="checkbox" name="subscriptions_enabled" value="1" @checked($representativePolicy?->subscriptions_enabled ?? $commissionPolicy['subscriptions_enabled'])>
-                                            <span>{{ __('sales.subscriptions_enabled') }}</span>
-                                        </label>
-                                        <label class="br-sales-field flex items-center gap-2">
-                                            <input type="checkbox" name="feature_invoices_enabled" value="1" @checked($representativePolicy?->feature_invoices_enabled ?? $commissionPolicy['feature_invoices_enabled'])>
-                                            <span>{{ __('sales.feature_invoices_enabled') }}</span>
-                                        </label>
-                                        <label class="br-sales-field">
-                                            <span>{{ __('sales.change_reason') }}</span>
-                                            <input name="change_reason" type="text" minlength="8" maxlength="1000" required>
-                                        </label>
-                                        <button type="submit" class="br-sales-copy">{{ __('sales.save_rep_policy') }}</button>
-                                    </form>
-                                    @if ($representativePolicy)
-                                        <span class="mt-2 block text-xs text-slate-500">{{ __('sales.rep_policy_effective') }} {{ $representativePolicy->effective_from?->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span>
-                                    @else
-                                        <span class="mt-2 block text-xs text-slate-500">{{ __('sales.rep_policy_inherits_global') }}</span>
-                                    @endif
-                                </details>
+
                             </td>
                             <td>
                                 <form method="POST" action="{{ route('admin.sales.representatives.level', $representative) }}" class="br-sales-level-form">
@@ -353,6 +360,22 @@
                                     </select>
                                     <button type="submit" class="br-sales-copy">{{ __('sales.update_level') }}</button>
                                 </form>
+                            </td>
+                            <td>
+                                @php
+                                    $tableRepresentativePolicy = $representativeCommissionPolicies->get($representative->getKey());
+                                    $tableHasIndividualAgreement = $tableRepresentativePolicy !== null
+                                        || $representative->acquisition_rate_basis_points_override !== null
+                                        || $representative->renewal_rate_basis_points_override !== null;
+                                @endphp
+                                <div class="br-sales-agreement-status">
+                                    <span class="br-sales-badge {{ $tableRepresentativePolicy ? 'br-sales-badge--paid' : '' }}">
+                                        {{ $tableRepresentativePolicy
+                                            ? __('sales.individual_policy_active')
+                                            : ($tableHasIndividualAgreement ? __('sales.legacy_individual_rates') : __('sales.uses_global_default')) }}
+                                    </span>
+                                    <a href="{{ route('admin.sales.index', ['section' => 'agreements']) }}" class="br-sales-inline-link">{{ __('sales.configure_rep_policy') }}</a>
+                                </div>
                             </td>
                             <td>
                                 <div class="br-sales-referral">
@@ -385,7 +408,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="br-sales-empty">{{ __('sales.no_representatives') }}</td></tr>
+                        <tr><td colspan="8" class="br-sales-empty">{{ __('sales.no_representatives') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -393,10 +416,81 @@
         <div class="br-sales-pagination">{{ $representatives->links() }}</div>
     </section>
 
+    <section class="br-sales-section br-sales-panel" id="sales-panel-agreements" data-sales-panel="agreements" role="tabpanel" aria-labelledby="sales-tab-agreements" @if ($section !== 'agreements') hidden @endif>
+        <div class="br-sales-section__heading">
+            <div>
+                <span class="br-sales-section__eyebrow">02 / {{ __('sales.individual_agreements') }}</span>
+                <h2>{{ __('sales.individual_agreements') }}</h2>
+                <p>{{ __('sales.individual_agreements_hint') }}</p>
+            </div>
+            <span class="br-sales-count">{{ $representatives->total() }}</span>
+        </div>
+        <div class="br-sales-agreement-grid">
+            @forelse ($representatives as $representative)
+                @php
+                    $representativePolicy = $representativeCommissionPolicies->get($representative->getKey());
+                    $representativeAcquisitionRate = $representativePolicy?->acquisition_rate_basis_points
+                        ?? $representative->acquisition_rate_basis_points_override
+                        ?? $commissionPolicy['first_payment_rate_basis_points'];
+                    $representativeRenewalRate = $representativePolicy?->renewal_rate_basis_points
+                        ?? $representative->renewal_rate_basis_points_override
+                        ?? $commissionPolicy['renewal_rate_basis_points'];
+                    $hasIndividualAgreement = $representativePolicy !== null
+                        || $representative->acquisition_rate_basis_points_override !== null
+                        || $representative->renewal_rate_basis_points_override !== null;
+                @endphp
+                <article class="br-sales-agreement-card">
+                    <div class="br-sales-agreement-card__header">
+                        <div>
+                            <h3>{{ $representative->name }}</h3>
+                            <p>{{ $representative->email ?: $representative->phone ?: '—' }}</p>
+                        </div>
+                        <span class="br-sales-badge {{ $representativePolicy ? 'br-sales-badge--paid' : '' }}">
+                            {{ $representativePolicy
+                                ? __('sales.individual_policy_active')
+                                : ($hasIndividualAgreement ? __('sales.legacy_individual_rates') : __('sales.uses_global_default')) }}
+                        </span>
+                    </div>
+                    <div class="br-sales-agreement-rates">
+                        <div><span>{{ __('sales.acquisition') }}</span><strong>{{ number_format($representativeAcquisitionRate / 100, 2) }}%</strong></div>
+                        <div><span>{{ __('sales.renewal') }}</span><strong>{{ number_format($representativeRenewalRate / 100, 2) }}%</strong></div>
+                    </div>
+                    @if ($representativePolicy)
+                        <p class="br-sales-agreement-effective">{{ __('sales.rep_policy_effective') }} {{ $representativePolicy->effective_from?->timezone(config('app.timezone'))->format('Y-m-d H:i') ?? '—' }}</p>
+                    @elseif (! $hasIndividualAgreement)
+                        <p class="br-sales-agreement-effective">{{ __('sales.rep_policy_inherits_global') }}</p>
+                    @endif
+                    <details class="br-sales-agreement-editor">
+                        <summary>{{ __('sales.configure_rep_policy') }}</summary>
+                        <form method="POST" action="{{ route('admin.sales.representatives.commission-policy', $representative) }}" class="br-sales-form br-sales-agreement-form">
+                            @csrf
+                            <p class="br-sales-muted">{{ __('sales.agreement_form_hint') }}</p>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="br-sales-field"><span>{{ __('sales.acquisition_rate_percent') }}</span><input name="acquisition_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeAcquisitionRate / 100, 2, '.', '') }}" required></label>
+                                <label class="br-sales-field"><span>{{ __('sales.renewal_rate_percent') }}</span><input name="renewal_rate_percent" type="number" min="0" max="100" step="0.01" value="{{ number_format($representativeRenewalRate / 100, 2, '.', '') }}" required></label>
+                                <label class="br-sales-field"><span>{{ __('sales.renewal_limit') }}</span><input name="renewal_limit" type="number" min="0" max="24" value="{{ $representativePolicy?->renewal_limit ?? $commissionPolicy['renewal_limit'] }}" required></label>
+                                <label class="br-sales-field"><span>{{ __('sales.renewal_window_months') }}</span><input name="renewal_window_months" type="number" min="0" max="60" value="{{ $representativePolicy?->renewal_window_months ?? $commissionPolicy['renewal_window_months'] }}" required></label>
+                                <label class="br-sales-field"><span>{{ __('sales.attribution_window_days') }}</span><input name="attribution_window_days" type="number" min="1" max="90" value="{{ $representativePolicy?->attribution_window_days ?? $commissionPolicy['attribution_window_days'] }}" required></label>
+                                <label class="br-sales-field"><span>{{ __('sales.effective_date') }}</span><input name="effective_from" type="datetime-local" min="{{ now(config('app.timezone'))->addMinutes(1)->format('Y-m-d\\TH:i') }}" value="{{ now(config('app.timezone'))->addMinutes(5)->format('Y-m-d\\TH:i') }}" required></label>
+                            </div>
+                            <label class="br-sales-field"><input type="checkbox" name="subscriptions_enabled" value="1" @checked($representativePolicy?->subscriptions_enabled ?? $commissionPolicy['subscriptions_enabled'])><span>{{ __('sales.subscriptions_enabled') }}</span></label>
+                            <label class="br-sales-field"><input type="checkbox" name="feature_invoices_enabled" value="1" @checked($representativePolicy?->feature_invoices_enabled ?? $commissionPolicy['feature_invoices_enabled'])><span>{{ __('sales.feature_invoices_enabled') }}</span></label>
+                            <label class="br-sales-field"><span>{{ __('sales.change_reason') }}</span><input name="change_reason" type="text" minlength="8" maxlength="1000" required></label>
+                            <button type="submit" class="br-sales-primary">{{ __('sales.save_rep_policy') }}</button>
+                        </form>
+                    </details>
+                </article>
+            @empty
+                <div class="br-sales-empty-panel">{{ __('sales.no_representatives') }}</div>
+            @endforelse
+        </div>
+        <div class="br-sales-pagination">{{ $representatives->links() }}</div>
+    </section>
+
     @endif
 
     @if ($canManageSales)
-    <section class="br-sales-section" id="leads">
+    <section class="br-sales-section br-sales-panel" id="sales-panel-leads" data-sales-panel="leads" role="tabpanel" aria-labelledby="sales-tab-leads" @if ($section !== 'leads') hidden @endif>
         <div class="br-sales-section__heading">
             <div>
                 <span class="br-sales-section__eyebrow">02 / {{ __('sales.leads') }}</span>
@@ -554,7 +648,7 @@
     @endif
 
     @if ($canManagePayouts)
-    <section class="br-sales-section" id="payables">
+    <section class="br-sales-section br-sales-panel" id="sales-panel-payables" data-sales-panel="payables" role="tabpanel" aria-labelledby="sales-tab-payables" @if ($section !== 'payables') hidden @endif>
         <div class="br-sales-section__heading">
             <div>
                 <span class="br-sales-section__eyebrow">Finance / {{ __('sales.payables') }}</span>
@@ -606,39 +700,6 @@
             </div>
             <div class="mt-4"><button type="submit" class="br-sales-primary">{{ __('sales.create_payable') }}</button></div>
         </form>
-        @if ($canManagePayouts)
-        <form id="sales-payout-form" method="POST" action="{{ route('admin.sales.payouts.store') }}" enctype="multipart/form-data" class="br-sales-form mb-5">
-            @csrf
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <label class="br-sales-field">
-                    <span>{{ __('sales.payout_reference') }}</span>
-                    <input name="payout_reference" type="text" minlength="4" maxlength="128" value="{{ old('payout_reference') }}" required>
-                </label>
-                <label class="br-sales-field">
-                    <span>{{ __('sales.payout_method') }}</span>
-                    <select name="payout_method" required>
-                        @foreach (['bank_transfer', 'mobile_wallet', 'cash', 'other'] as $method)
-                            <option value="{{ $method }}" @selected(old('payout_method', 'bank_transfer') === $method)>{{ __('sales.'.$method) }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label class="br-sales-field sm:col-span-2">
-                    <span>{{ __('sales.payout_notes') }}</span>
-                    <input name="notes" type="text" maxlength="1000" value="{{ old('notes') }}">
-                </label>
-                <label class="br-sales-field">
-                    <span>{{ __('sales.transferred_at') }}</span>
-                    <input name="transferred_at" type="datetime-local" max="{{ now(config('app.timezone'))->format('Y-m-d\\TH:i') }}" value="{{ old('transferred_at', now(config('app.timezone'))->format('Y-m-d\\TH:i')) }}">
-                </label>
-                <label class="br-sales-field sm:col-span-2 xl:col-span-4">
-                    <span>{{ __('sales.transfer_proof') }}</span>
-                    <input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
-                    <small>{{ __('sales.transfer_proof_hint') }}</small>
-                </label>
-            </div>
-            <p class="br-sales-muted mt-3">{{ __('sales.payout_review_hint') }}</p>
-        </form>
-        @endif
         <div class="br-sales-table-wrap">
             <table class="br-sales-table">
                 <thead><tr>
@@ -692,7 +753,7 @@
     </section>
     @endif
 
-    <section class="br-sales-section" id="commissions">
+    <section class="br-sales-section br-sales-panel" id="sales-panel-commissions" data-sales-panel="commissions" role="tabpanel" aria-labelledby="sales-tab-commissions" @if ($section !== 'commissions') hidden @endif>
         <div class="br-sales-section__heading">
             <div>
                 <span class="br-sales-section__eyebrow">03 / {{ __('sales.commissions') }}</span>
@@ -817,17 +878,59 @@
             </table>
         </div>
 
-        @if ($canManagePayouts)
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-                <button type="submit" form="sales-payout-form" class="br-sales-primary">{{ __('sales.record_selected_payout') }}</button>
-                <span class="br-sales-muted">{{ __('sales.unified_payout_selection_hint') }}</span>
-            </div>
-        @endif
-
         <div class="br-sales-pagination">{{ $commissions->links() }}</div>
 
-        @if ($canManagePayouts)
-        <section class="br-sales-section mt-6" id="payout-history">
+
+        <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
+    </section>
+
+    @if ($canManagePayouts)
+    <section class="br-sales-section br-sales-panel br-sales-payout-workspace" id="sales-panel-payouts" data-sales-panel="payouts" role="tabpanel" aria-labelledby="sales-tab-payouts" @if ($section !== 'payouts') hidden @endif>
+        <div class="br-sales-section__heading">
+            <div>
+                <span class="br-sales-section__eyebrow">Finance / {{ __('sales.payout_workspace') }}</span>
+                <h2>{{ __('sales.payout_workspace') }}</h2>
+                <p>{{ __('sales.payout_workspace_hint') }}</p>
+            </div>
+        </div>
+        <div class="br-sales-payout-selection-note">{{ __('sales.select_payout_items_hint') }}</div>
+                <form id="sales-payout-form" method="POST" action="{{ route('admin.sales.payouts.store') }}" enctype="multipart/form-data" class="br-sales-form mb-5">
+            @csrf
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_reference') }}</span>
+                    <input name="payout_reference" type="text" minlength="4" maxlength="128" value="{{ old('payout_reference') }}" required>
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.payout_method') }}</span>
+                    <select name="payout_method" required>
+                        @foreach (['bank_transfer', 'mobile_wallet', 'cash', 'other'] as $method)
+                            <option value="{{ $method }}" @selected(old('payout_method', 'bank_transfer') === $method)>{{ __('sales.'.$method) }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="br-sales-field sm:col-span-2">
+                    <span>{{ __('sales.payout_notes') }}</span>
+                    <input name="notes" type="text" maxlength="1000" value="{{ old('notes') }}">
+                </label>
+                <label class="br-sales-field">
+                    <span>{{ __('sales.transferred_at') }}</span>
+                    <input name="transferred_at" type="datetime-local" max="{{ now(config('app.timezone'))->format('Y-m-d\\TH:i') }}" value="{{ old('transferred_at', now(config('app.timezone'))->format('Y-m-d\\TH:i')) }}">
+                </label>
+                <label class="br-sales-field sm:col-span-2 xl:col-span-4">
+                    <span>{{ __('sales.transfer_proof') }}</span>
+                    <input name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                    <small>{{ __('sales.transfer_proof_hint') }}</small>
+                </label>
+            </div>
+            <p class="br-sales-muted mt-3">{{ __('sales.payout_review_hint') }}</p>
+        </form>
+
+        <div class="br-sales-payout-submit">
+            <button type="submit" form="sales-payout-form" class="br-sales-primary">{{ __('sales.record_selected_payout') }}</button>
+            <span class="br-sales-muted">{{ __('sales.unified_payout_selection_hint') }}</span>
+        </div>
+                <div class="br-sales-section mt-5" id="payout-history">
             <div class="br-sales-section__heading">
                 <div>
                     <span class="br-sales-section__eyebrow">04 / {{ __('sales.payout_history') }}</span>
@@ -916,14 +1019,66 @@
                 </table>
             </div>
             <div class="br-sales-pagination">{{ $payouts->links() }}</div>
-        </section>
-        @endif
+        </div>
 
-        <p class="br-sales-footer-note">{{ __('sales.no_automatic_transfer') }}</p>
     </section>
+    @endif
 </div>
 
 <script>
+    (() => {
+        const root = document.querySelector('.br-sales-page');
+        const tabs = Array.from(root?.querySelectorAll('[data-sales-tab]') ?? []);
+        const panels = Array.from(root?.querySelectorAll('[data-sales-panel]') ?? []);
+        if (!tabs.length || !panels.length) return;
+
+        const activate = (key, focus = false) => {
+            const panel = panels.find((item) => item.dataset.salesPanel === key);
+            if (!panel) return;
+            panels.forEach((item) => { item.hidden = item !== panel; });
+            tabs.forEach((tab) => {
+                const active = tab.dataset.salesTab === key;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+                tab.setAttribute('tabindex', active ? '0' : '-1');
+                if (active && focus) tab.focus();
+            });
+            root.querySelectorAll('.br-sales-pagination a[href]').forEach((link) => {
+                const url = new URL(link.href, window.location.href);
+                url.searchParams.set('section', key);
+                link.href = url.toString();
+            });
+            const url = new URL(window.location.href);
+            url.searchParams.set('section', key);
+            window.history.replaceState({}, '', url);
+        };
+
+        tabs.forEach((tab, index) => {
+            tab.setAttribute('tabindex', tab.getAttribute('aria-selected') === 'true' ? '0' : '-1');
+            tab.addEventListener('click', (event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                activate(tab.dataset.salesTab);
+            });
+            tab.addEventListener('keydown', (event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                let next = index;
+                if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = tabs.length - 1;
+                else if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+                else next = (index - 1 + tabs.length) % tabs.length;
+                activate(tabs[next].dataset.salesTab, true);
+            });
+        });
+
+        const requested = new URL(window.location.href).searchParams.get('section');
+        const activeTab = tabs.find((tab) => tab.dataset.salesTab === requested)
+            ?? tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')
+            ?? tabs[0];
+        activate(activeTab.dataset.salesTab);
+    })();
+
     const salesCopyButtons = document.querySelectorAll('[data-copy]');
 
     if (salesCopyButtons.length > 0) {
