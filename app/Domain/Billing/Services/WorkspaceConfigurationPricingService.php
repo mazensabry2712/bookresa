@@ -65,6 +65,14 @@ final class WorkspaceConfigurationPricingService
             $forRenewal,
         );
 
+        if (
+            ((int) $basePrice->amount_minor === 0
+                && (! $basePrice->is_complimentary || blank($basePrice->reason)))
+            || ((int) $basePrice->amount_minor > 0 && $basePrice->is_complimentary)
+        ) {
+            throw new LogicException('A zero-price industry base must be explicitly marked complimentary and include an administrative reason.');
+        }
+
         $selectedIds = $this->normalizeModuleIds($selectedModuleIds);
         $selectedModules = $selectedIds === []
             ? collect()
@@ -216,6 +224,8 @@ final class WorkspaceConfigurationPricingService
             'base_price' => [
                 'id' => (int) $basePrice->getKey(),
                 'amount_minor' => (int) $basePrice->amount_minor,
+                'is_complimentary' => (bool) $basePrice->is_complimentary,
+                'reason' => $basePrice->reason,
                 'currency' => $currency,
                 'billing_period' => $period->value,
                 'application_scope' => $basePrice->application_scope,
@@ -390,6 +400,10 @@ final class WorkspaceConfigurationPricingService
         if ($industryPrices->count() === 1) {
             $price = $industryPrices->first();
 
+            if ((int) $price->amount_minor < 1) {
+                throw new LogicException('An optional paid module must have a positive effective industry price.');
+            }
+
             return [
                 'id' => (int) $price->getKey(),
                 'amount_minor' => (int) $price->amount_minor,
@@ -426,6 +440,10 @@ final class WorkspaceConfigurationPricingService
         }
 
         $price = $globalPrices->first();
+
+        if ((int) $price->amount_minor < 1) {
+            throw new LogicException('An optional paid module must have a positive effective global price.');
+        }
 
         return [
             'id' => (int) $price->getKey(),
