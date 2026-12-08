@@ -3,7 +3,7 @@
 **Decision status:** Approved product direction captured from founder requirements  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical product and technical design for industry-based subscription pricing  
-**Implementation status:** Requirements and architecture direction only; do not read this document as proof that the new commercial flow is implemented or production-ready  
+**Implementation status:** Initial catalog, pricing-engine, industry-eligibility and customer quote-preview slice is implemented on GitHub main and CI-verified. The mandatory base-invoice lifecycle and full commercial release are not implemented or production-ready; see the implementation checkpoint below.  
 **Related references:** DOC/00, DOC/01, DOC/07, DOC/15, DOC/17, DOC/23, DOC/24 and DOC/31
 
 This document defines the intended BookResa commercial model. It supersedes earlier descriptions that treated individual paid-feature selection without a mandatory industry base subscription as the final customer-facing pricing model. Existing entitlement and feature-billing code remains a reusable technical foundation, but the target customer billing journey must follow this document.
@@ -247,19 +247,19 @@ The existing domain entities are a foundation, not a complete implementation of 
 
 | Domain concept | Existing foundation | Required target responsibility |
 |---|---|---|
-| Industry | BusinessType / business_types | Active industry, mandatory base price, currency, cycle and industry-specific commercial configuration |
+| Industry | BusinessType / business_types plus versioned business_type_prices | Active industry and effective mandatory base price, currency, period, complimentary exception and new-workspace/renewal scope |
 | Module catalog | Module / modules | Global module definition and availability |
-| Industry eligibility | module_business_types and business-type module defaults | Explicit per-industry classification: essential/included, optional paid, optional free, admin-only or unavailable |
+| Industry eligibility | business_type_module_rules, module_business_types and business-type module defaults | Explicit per-industry classification: essential/included, optional paid, optional free, admin-only or unavailable; explicit industry rules govern new customer catalog/entitlement decisions |
 | Global module price | module_prices | Versioned default price by module/currency/period |
-| Industry-specific module price | Current catalog foundation may require extension | Optional override for the same module in a particular industry |
-| Group pricing | No verified complete group-price mechanism in the current production audit | Versioned final-price/discount rules for an industry and selected module combination |
+| Industry-specific module price | business_type_module_prices and workspace_feature_selections.business_type_module_price_id | Optional effective override; selected source is retained in the selection and invoice-line price snapshot |
+| Group pricing | business_type_price_rules and WorkspaceConfigurationPricingService | Effective fixed-final-price, fixed-discount or percentage-discount rule for an exact industry/module configuration or industry default |
 | Workspace selection | WorkspaceFeatureSelection | Persist selected add-ons and their effective price snapshots |
 | Billing account | WorkspaceFeatureBillingAccount | Own the combined base subscription and add-on billing relationship |
 | Invoice | WorkspaceFeatureInvoice / lines | Include the base industry subscription, add-ons and group discount in one consolidated invoice |
 | Access | TenantModuleEntitlement | Grant/revoke access based on included rules, explicit grants and verified paid invoice settlement |
 | Audit | activity_log / AuditLogger | Trace every catalog, price, group rule and grant mutation |
 
-Candidate implementation tables or extensions may include industry pricing configuration, industry-module rules, per-industry module-price overrides and catalog group-price rules. Final names and migrations must be chosen only after inspecting the existing models, pivots, migrations and services. Do not create duplicate tables or relationships when an existing structure can be extended safely.
+Initial source migrations have introduced business_type_prices, business_type_module_rules, business_type_module_prices and business_type_price_rules, plus the optional business_type_module_price_id reference on workspace_feature_selections. These are implemented on GitHub main and described in DOC/03. They have not been verified as applied in production. Do not create duplicate tables or relationships when extending the current domain.
 
 ### 6.1 Pricing engine
 
@@ -273,7 +273,7 @@ One server-side pricing service must be the single source of truth for:
 - Group final-price and discount resolution.
 - Final amount, savings and a complete pricing snapshot.
 
-The same pricing result must be used by public pricing/onboarding, workspace Feature Catalog, checkout, invoice generation, Super Admin preview and financial reporting. Do not duplicate pricing formulas across controllers or Blade templates.
+The WorkspaceConfigurationPricingService is the source of truth for the initial server-side quote calculation and is used by the Super Admin quote simulator and customer workspace-configuration preview. It validates industry/base price, optional module eligibility, effective global/industry prices and one non-stacking group rule. The paid add-on selection service independently revalidates the selected price record inside a transaction and captures its source in an immutable snapshot. The pricing engine is not yet wired into the public onboarding checkout or a unified base-subscription invoice, so do not claim identical final-price charging across all financial surfaces until that integration is complete.
 
 ### 6.2 Entitlement rules
 
@@ -283,6 +283,29 @@ The same pricing result must be used by public pricing/onboarding, workspace Fea
 - Admin Grants remain separate from customer purchases and must be auditable.
 - A globally disabled module cannot be newly selected or granted through ordinary catalog flows. Emergency handling for customers already using it must preserve records and follow a controlled migration.
 - Industry-specific availability and entitlement checks must be enforced server-side on every protected operation, not only by hiding menu items.
+
+## 6.3 Implementation checkpoint — 2026-12-08
+
+The following initial engineering slice is implemented on GitHub main and has passing CI:
+
+- Versioned per-industry base prices, including effective dates, currency/period, scope and explicit complimentary reason.
+- Per-industry module availability rules and runtime entitlement precedence for Included, Optional Paid, Optional Free, Admin Only and Unavailable; core modules remain Included.
+- Effective per-industry module price overrides with global fallback for unmatched currency/period combinations.
+- Group pricing rules for exact module configurations or industry defaults, with fixed final price, fixed discount or percentage discount and deterministic non-stacking resolution.
+- Super Admin Commercial Catalog Studio screens to create/deactivate base prices, configure industry module rules and overrides, create group pricing rules, and simulate quotes.
+- Read-only customer configuration preview with server-calculated base, selected add-ons, regular total, final amount, discount, savings and module line prices.
+- Paid add-on selection and consolidated add-on invoice snapshots retain whether the chosen price came from the global catalog or an industry override.
+- Explicit regression tests cover quote calculation, entitlement/availability precedence, override selection, no-side-effect previews and invoice snapshot source.
+
+This checkpoint does **not** mark the full commercial journey complete:
+
+- No industry base invoice is issued after the 14-day trial when there are no add-ons.
+- Base subscription payment settlement, included-module access fulfillment, overdue/grace handling and integration with the workspace subscription gate are not implemented.
+- Public onboarding and checkout do not yet charge the resolved industry/group final price.
+- Actual production industry prices are not configured; the 2026-12-08 production audit still found no module prices or feature-billing records.
+- The new migrations have not been verified as applied in production.
+
+The latest full application CI on the implementation slice is GitHub Actions run 48125972341: 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax, changed-file Pint and Vite production build passed. See DOC/15 and DOC/17 for code/production status separation.
 
 ## 7. Legacy plan and public pricing transition
 
