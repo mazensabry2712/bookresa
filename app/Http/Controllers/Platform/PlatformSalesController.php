@@ -9,9 +9,9 @@ use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Sales\Models\SalesCommission;
-use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesCommissionPayoutItem;
+use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
 use App\Domain\Sales\Models\SalesRepresentativeCommissionPolicy;
@@ -34,7 +34,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PlatformSalesController
 {
-
     public function index(Request $request): View
     {
         $this->authorizeSalesView();
