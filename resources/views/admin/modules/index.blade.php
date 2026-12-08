@@ -41,7 +41,7 @@
             </article>
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:col-span-2 xl:col-span-1">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ __('app.platform_module_ui.subscription') }}</p>
-                <p class="mt-2 text-base font-bold text-slate-950 dark:text-white">{{ $subscription?->status?->value ? str($subscription->status->value)->headline() : __('No active subscription') }}</p>
+                <p class="mt-2 text-base font-bold text-slate-950 dark:text-white">{{ $subscription?->status?->value ? __('platform.statuses.'.$subscription->status->value) : __('No active subscription') }}</p>
             </article>
         </div>
 
