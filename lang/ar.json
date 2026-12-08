@@ -946,5 +946,6 @@
     "The live API host is fixed for production credentials.": "عنوان واجهة API ثابت لبيانات اعتماد بيئة التشغيل الفعلية.",
     "Configure this exact HTTPS URL as an active live webhook in the Kashier dashboard.": "أضف رابط HTTPS هذا كما هو إلى إعدادات Webhook النشط في لوحة Kashier الخاصة ببيئة التشغيل الفعلية.",
     "Available methods depend on the live Kashier merchant account.": "تتحدد وسائل الدفع المتاحة وفق إعدادات حساب التاجر الفعلي لدى Kashier.",
-    "Saving credentials does not enable customer charges by itself. Verify live merchant activation and webhook delivery, then enable booking payments separately below.": "حفظ بيانات الاعتماد لا يفعّل تحصيل المدفوعات من العملاء تلقائيًا. تأكد أولًا من تفعيل حساب التاجر الفعلي ووصول إشعارات Webhook بنجاح، ثم فعّل مدفوعات الحجوزات من الإعداد المنفصل أدناه."
+    "Saving credentials does not enable customer charges by itself. Verify live merchant activation and webhook delivery, then enable booking payments separately below.": "حفظ بيانات الاعتماد لا يفعّل تحصيل المدفوعات من العملاء تلقائيًا. تأكد أولًا من تفعيل حساب التاجر الفعلي ووصول إشعارات Webhook بنجاح، ثم فعّل مدفوعات الحجوزات من الإعداد المنفصل أدناه.",
+    "Paid customer payments less provider-confirmed refunds.": "مدفوعات العملاء التي أكد مزود الدفع تحصيلها، بعد خصم المبالغ المستردة التي أكدها المزود."
 }
