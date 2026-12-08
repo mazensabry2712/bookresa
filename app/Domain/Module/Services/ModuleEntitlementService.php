@@ -368,7 +368,7 @@ final class ModuleEntitlementService
                     throw new \LogicException('Base subscription entitlement details are invalid.');
                 }
 
-                if (! $module->is_active) {
+                if (!$module->is_active) {
                     throw new \LogicException('An inactive module cannot be granted by a base subscription.');
                 }
 
@@ -393,7 +393,7 @@ final class ModuleEntitlementService
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    if (! $lockedModule->is_active) {
+                    if (!$lockedModule->is_active) {
                         throw new \LogicException('The base subscription includes a module that is no longer active.');
                     }
 
