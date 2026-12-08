@@ -503,7 +503,7 @@
                     </div>
                     <span class="inline-flex shrink-0 items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-200">
                         <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
-                        Server-calculated preview
+                        {{ __('app.module_ui.configuration_preview_server_calculated') }}
                     </span>
                 </div>
 
