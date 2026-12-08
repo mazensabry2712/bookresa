@@ -337,7 +337,7 @@ final class ModuleEntitlementService
         string $billingPeriod,
         array $priceSnapshot,
         CarbonInterface $startsAt,
-        CarbonInterface $endsAt,
+        ?CarbonInterface $endsAt,
         int $invoiceId,
         int $paymentId,
         string $provider,
@@ -362,8 +362,8 @@ final class ModuleEntitlementService
                 if (
                     trim($reference) === ''
                     || trim($currency) === ''
-                    || $startsAt->greaterThanOrEqualTo($endsAt)
-                    || blank(data_get($priceSnapshot, 'industry.slug'))
+                    || ($endsAt !== null && $startsAt->greaterThanOrEqualTo($endsAt))
+                    || blank(data_get($priceSnapshot, 'business_type.slug', data_get($priceSnapshot, 'industry.slug')))
                 ) {
                     throw new \LogicException('Base subscription entitlement details are invalid.');
                 }
