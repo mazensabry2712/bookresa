@@ -60,55 +60,148 @@
             </div>
 
             <div class="flex-1 overflow-y-auto px-3 py-4">
-                <p class="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('app.platform') }}</p>
-                <nav class="space-y-1" aria-label="{{ __('app.platform_administration') }}">
-                    <p class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('platform.workspace_control') }}</p>
-                    @php
-                        $workspaceControlLinks = [
-                            ['route' => 'admin.dashboard', 'label' => __('app.dashboard'), 'permission' => 'dashboard.view'],
-                            ['route' => 'admin.two-factor.index', 'label' => __('Account security'), 'permission' => 'dashboard.view'],
-                            ['route' => 'admin.businesses.index', 'label' => __('platform.workspaces'), 'permission' => 'workspaces.view'],
-                            ['route' => 'admin.entitlements.index', 'label' => __('app.platform_entitlement_ledger_ui.title'), 'permission' => 'workspaces.modules'],
-                            ['route' => 'admin.users.index', 'label' => __('app.users'), 'permission' => 'users.view'],
-                            ['route' => 'admin.subscriptions.index', 'label' => __('app.subscriptions'), 'permission' => 'finance.view'],
-                            ['route' => 'admin.payments.index', 'label' => __('app.payments'), 'permission' => 'finance.view'],
-                            ['route' => 'admin.feature-invoices.index', 'label' => __('app.feature_invoices'), 'permission' => 'finance.view'],
-                            ['route' => 'admin.usage.index', 'label' => __('app.usage'), 'permission' => 'finance.view'],
-                            ['route' => 'admin.commissions.index', 'label' => __('Booking commissions & settlements'), 'permission' => 'finance.manage'],
-                            ['route' => 'admin.sales.index', 'label' => __('sales.navigation'), 'permission' => 'sales.view'],
-                            ['route' => 'admin.reports.index', 'label' => __('app.reports'), 'permission' => 'reports.view'],
-                            ['route' => 'admin.support.index', 'label' => __('app.support'), 'permission' => 'support.view'],
-                            ['route' => 'admin.settings.index', 'label' => __('app.settings'), 'permission' => 'settings.manage'],
-                            ['route' => 'admin.plans.index', 'label' => __('app.plans'), 'permission' => 'plans.manage'],
-                            ['route' => 'admin.audit.index', 'label' => __('platform.activity_log'), 'permission' => 'audit.view'],
-                            ['route' => 'admin.security.index', 'label' => __('platform.platform_security'), 'permission' => 'security.manage'],
-                            ['route' => 'admin.health.index', 'label' => __('System Health'), 'permission' => 'health.view'],
-                            ['route' => 'admin.modules.index', 'label' => __('Global Modules'), 'permission' => 'modules.manage'],
-                            ['route' => 'admin.broadcasts.index', 'label' => __('Broadcasts'), 'permission' => 'broadcast.manage'],
-                        ];
-                        $workspaceControlLinks = array_values(array_filter(
-                            $workspaceControlLinks,
-                            fn (array $link): bool => auth()->user()?->platformAdmin?->hasPlatformPermission($link['permission']) === true,
+                <p class="px-3 pb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('app.platform') }}</p>
+
+                @php
+                    $navigationGroups = [
+                        [
+                            'label' => __('platform.nav_workspace_management'),
+                            'active_routes' => ['admin.businesses.*', 'admin.entitlements.*', 'admin.users.*'],
+                            'links' => [
+                                ['route' => 'admin.businesses.index', 'active' => 'admin.businesses.*', 'label' => __('platform.workspaces'), 'permission' => 'workspaces.view'],
+                                ['route' => 'admin.entitlements.index', 'active' => 'admin.entitlements.*', 'label' => __('app.platform_entitlement_ledger_ui.title'), 'permission' => 'workspaces.modules'],
+                                ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'label' => __('app.users'), 'permission' => 'users.view'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_finance_billing'),
+                            'active_routes' => ['admin.plans.*', 'admin.subscriptions.*', 'admin.payments.*', 'admin.feature-invoices.*', 'admin.usage.*', 'admin.commissions.*'],
+                            'links' => [
+                                ['route' => 'admin.plans.index', 'active' => 'admin.plans.*', 'label' => __('app.plans'), 'permission' => 'plans.manage'],
+                                ['route' => 'admin.subscriptions.index', 'active' => 'admin.subscriptions.*', 'label' => __('app.subscriptions'), 'permission' => 'finance.view'],
+                                ['route' => 'admin.payments.index', 'active' => 'admin.payments.*', 'label' => __('app.payments'), 'permission' => 'finance.view'],
+                                ['route' => 'admin.feature-invoices.index', 'active' => 'admin.feature-invoices.*', 'label' => __('app.feature_invoices'), 'permission' => 'finance.view'],
+                                ['route' => 'admin.usage.index', 'active' => 'admin.usage.*', 'label' => __('app.usage'), 'permission' => 'finance.view'],
+                                ['route' => 'admin.commissions.index', 'active' => 'admin.commissions.*', 'label' => __('platform.booking_commissions'), 'permission' => 'finance.manage'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_sales_growth'),
+                            'active_routes' => ['admin.sales.*'],
+                            'links' => [
+                                ['route' => 'admin.sales.index', 'active' => 'admin.sales.*', 'label' => __('sales.navigation'), 'permission' => 'sales.view'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_customer_success'),
+                            'active_routes' => ['admin.customers.*', 'admin.support.*', 'admin.broadcasts.*'],
+                            'links' => [
+                                ['route' => 'admin.customers.index', 'active' => 'admin.customers.*', 'label' => __('platform.all_customers'), 'permission' => 'customers.view'],
+                                ['route' => 'admin.support.index', 'active' => 'admin.support.*', 'label' => __('app.support'), 'permission' => 'support.view'],
+                                ['route' => 'admin.broadcasts.index', 'active' => 'admin.broadcasts.*', 'label' => __('platform.broadcasts'), 'permission' => 'broadcast.manage'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_analytics'),
+                            'active_routes' => ['admin.reports.*'],
+                            'links' => [
+                                ['route' => 'admin.reports.index', 'active' => 'admin.reports.*', 'label' => __('app.reports'), 'permission' => 'reports.view'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_platform_operations'),
+                            'active_routes' => ['admin.modules.*', 'admin.health.*', 'admin.settings.*'],
+                            'links' => [
+                                ['route' => 'admin.modules.index', 'active' => 'admin.modules.*', 'label' => __('platform.global_modules'), 'permission' => 'modules.manage'],
+                                ['route' => 'admin.health.index', 'active' => 'admin.health.*', 'label' => __('platform.system_health'), 'permission' => 'health.view'],
+                                ['route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'label' => __('app.settings'), 'permission' => 'settings.manage'],
+                            ],
+                        ],
+                        [
+                            'label' => __('platform.nav_security_governance'),
+                            'active_routes' => ['admin.two-factor.*', 'admin.audit.*', 'admin.security.*'],
+                            'links' => [
+                                ['route' => 'admin.two-factor.index', 'active' => 'admin.two-factor.*', 'label' => __('platform.account_security'), 'permission' => 'dashboard.view'],
+                                ['route' => 'admin.audit.index', 'active' => 'admin.audit.*', 'label' => __('platform.activity_log'), 'permission' => 'audit.view'],
+                                ['route' => 'admin.security.index', 'active' => 'admin.security.*', 'label' => __('platform.platform_security'), 'permission' => 'security.manage'],
+                            ],
+                        ],
+                    ];
+
+                    foreach ($navigationGroups as $groupIndex => $group) {
+                        $navigationGroups[$groupIndex]['links'] = array_values(array_filter(
+                            $group['links'],
+                            static fn (array $link): bool => auth()->user()?->platformAdmin?->hasPlatformPermission($link['permission']) === true,
                         ));
-                    @endphp
+                    }
 
-                    @foreach ($workspaceControlLinks as $link)
-                        <a href="{{ route($link['route']) }}" data-active="{{ request()->routeIs($link['route']) ? 'true' : 'false' }}" class="br-nav-link">
-                            <span class="h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700" aria-hidden="true"></span>
-                            <span>{{ $link['label'] }}</span>
+                    $navigationGroups = array_values(array_filter(
+                        $navigationGroups,
+                        static fn (array $group): bool => $group['links'] !== [],
+                    ));
+                @endphp
+
+                <nav class="space-y-2" aria-label="{{ __('app.platform_administration') }}">
+                    @if (auth()->user()?->platformAdmin?->hasPlatformPermission('dashboard.view'))
+                        <a href="{{ route('admin.dashboard') }}"
+                           data-active="{{ request()->routeIs('admin.dashboard') ? 'true' : 'false' }}"
+                           class="br-nav-link mb-3">
+                            <span class="br-nav-icon text-brand-indigo" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/>
+                                    <rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/>
+                                    <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/>
+                                    <rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
+                                </svg>
+                            </span>
+                            <span>{{ __('app.dashboard') }}</span>
                         </a>
-                    @endforeach
-
-                    <p class="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('platform.customer_intelligence') }}</p>
-                    @if (auth()->user()?->platformAdmin?->hasPlatformPermission('customers.view'))
-                    <a href="{{ route('admin.customers.index') }}" data-active="{{ request()->routeIs('admin.customers.*') ? 'true' : 'false' }}" class="br-nav-link">
-                        <span class="h-2 w-2 shrink-0 rounded-full bg-amber-300 dark:bg-amber-600" aria-hidden="true"></span>
-                        <span>{{ __('platform.all_customers') }}</span>
-                    </a>
                     @endif
 
+                    @foreach ($navigationGroups as $group)
+                        <details class="group rounded-xl"
+                                 @if (request()->routeIs(...$group['active_routes'])) open @endif>
+                            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 group-open:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:group-open:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
+                                <span class="flex min-w-0 items-center gap-2.5">
+                                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                            <rect x="4" y="4" width="6" height="6" rx="1"/>
+                                            <rect x="14" y="4" width="6" height="6" rx="1"/>
+                                            <rect x="4" y="14" width="6" height="6" rx="1"/>
+                                            <rect x="14" y="14" width="6" height="6" rx="1"/>
+                                        </svg>
+                                    </span>
+                                    <span class="truncate">{{ $group['label'] }}</span>
+                                </span>
+                                <span class="flex shrink-0 items-center gap-2">
+                                    <span class="text-[10px] font-semibold tabular-nums text-slate-400">{{ count($group['links']) }}</span>
+                                    <svg class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                                    </svg>
+                                </span>
+                            </summary>
+
+                            <div class="ms-3 mt-1 space-y-1 border-s border-slate-200 ps-2.5 dark:border-slate-700">
+                                @foreach ($group['links'] as $link)
+                                    <a href="{{ route($link['route']) }}"
+                                       data-active="{{ request()->routeIs($link['active']) ? 'true' : 'false' }}"
+                                       class="br-nav-link text-[13px]">
+                                        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true"></span>
+                                        <span class="min-w-0 truncate">{{ $link['label'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endforeach
+
+                    <div class="my-3 border-t border-slate-200 dark:border-slate-800"></div>
+
                     <a href="{{ route('home') }}" data-active="false" class="br-nav-link">
-                        <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 10.5 12 4l8 6.5M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg></span>
+                        <span class="br-nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" d="M4 10.5 12 4l8 6.5M6 9.5V20h12V9.5M10 20v-5h4v5"/>
+                            </svg>
+                        </span>
                         <span>{{ __('app.public_site') }}</span>
                     </a>
                 </nav>
