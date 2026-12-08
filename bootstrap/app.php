@@ -83,7 +83,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(function (Request $request): string {
+            if ($request->routeIs('customer.portal.*')) {
+                return route('customer.portal.login');
+            }
+
+            return route('login');
+        });
         $middleware->redirectUsersTo(function (Request $request): string {
+            if ($request->routeIs('customer.portal.*') && $request->user('customer') !== null) {
+                return route('customer.portal.dashboard');
+            }
+
             $user = $request->user();
 
             if ($user === null) {
