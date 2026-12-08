@@ -750,7 +750,7 @@ test('staff updates reject foreign-workspace services without changing status or
     unset($otherOwner);
 });
 
-test('workspace sidebar groups navigation by operational specialty in Arabic and English, function (): void {
+test('workspace sidebar groups navigation by operational specialty in Arabic and English', function (): void {
     [$owner, $tenant] = workspaceOwner('Workspace Navigation Owner');
 
     $arabicResponse = $this->actingAs($owner)
