@@ -1,13 +1,29 @@
 # BookResa — Remaining Work & Step-by-Step Execution Plan
 
-**Snapshot date:** 2026-12-08  
+**Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
 **Source branch:** main  
-**Latest source/main commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
-**Latest full CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
-**Verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392 (the newer source-only auth routing fix is not deployed yet)  
+**Latest source application commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
+**Latest main HEAD (documentation checkpoint):** e30e21dc35ad14fc181cf208565b6efe34067ab6  
+**Latest application CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
+**Latest documentation follow-up CI:** 48085539595 — successful  
+**Verified production application/main commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
+
+## Latest production E2E checkpoint — 2026-12-08
+
+The Customer Portal's core booking-to-account journey was completed on Hostinger production at `e30e21dc35ad14fc181cf208565b6efe34067ab6` using a clearly labelled demo booking, not a real customer's data.
+
+- Booking `BR-277993` (booking ID 12) was created through the public booking form for Demo tenant 6, Signature Haircut (service 3), staff 3, 2026-12-09 at 10:00 `Africa/Cairo`, 250 EGP, cash. The persisted booking is `pending` and `unpaid`; no payment was collected.
+- Customer booking email with a signed 72-hour claim link was received. The demo workspace owner notification was also received.
+- The queue initially contained four `bookresa-live` jobs after the booking. It later drained to zero; two database notifications were recorded: `BookingNotification` for the customer and `BusinessBookingNotification` for the workspace owner. `failed_jobs` remained zero. The 16 legacy `default` jobs were unchanged and not processed.
+- The claim link was opened, the customer account was created and automatically authenticated, and exactly one profile link was verified for the booking's customer under tenant 6. The dashboard showed one linked activity and the booking with its pending/unpaid state; no payment total was presented as collected.
+- Customer logout/login succeeded. Password-reset email was received, the password was changed, and login using the new password succeeded.
+- Production claim-security probes: an expired signed claim URL returned HTTP 403; replaying a claim for the already-linked profile while unauthenticated returned HTTP 409. A read-only DB check confirmed one profile link and an active, email-verified account.
+- CI regression coverage at application commit `ed3e6826eb428197ed4a522cced17a98b81f3f06` includes different-account claim rejection, explicit cross-tenant dashboard isolation and second-workspace profile linking. Those additional negative/multi-workspace cases are automated-test evidence, not live production-browser tests.
+
+**Phase 1 core production E2E is complete.** Remaining P0 work starts with queue-backlog/scheduler operations and the full production migration audit. The separate-database restore drill, complete browser/accessibility review, Kashier sandbox, WhatsApp activation and commercial launch gates remain open.
 
 ## 1. Status rules
 
@@ -27,14 +43,15 @@ A task is complete only when its acceptance evidence is recorded. Never mark a b
 
 | Item | Verified state |
 |---|---|
-| Main HEAD | ed3e6826eb428197ed4a522cced17a98b81f3f06 |
+| Main application-code commit | ed3e6826eb428197ed4a522cced17a98b81f3f06 |
+| Main HEAD after documentation updates | e30e21dc35ad14fc181cf208565b6efe34067ab6 |
 | GitHub Actions | CI run 48084802999 completed successfully on source commit ed3e6826eb428197ed4a522cced17a98b81f3f06 |
 | Pest | 743 passed, 1 skipped, 4,411 assertions |
 | Static analysis | PHPStan passed |
 | Build and dependencies | PHP syntax scan, changed-file Pint, npm audit and Vite production build passed in the successful CI run |
 | Workflow | Direct-to-main maintenance; no feature branches or PRs for this work |
 
-The CI run verifies the source commit only. Production remains deployed at 9009de245c64c20baf1ed71c6a26ebfe4786a392. It does not prove deployment of the new Customer Portal auth-routing change, live Kashier transactions, production restore readiness, complete browser QA, external WhatsApp activation or the Customer Portal production end-to-end journey.
+The successful application CI run verifies source commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`; documentation-only follow-up CI run `48085539595` passed for main HEAD `e30e21dc35ad14fc181cf208565b6efe34067ab6`. Production is now deployed at `e30e21dc35ad14fc181cf208565b6efe34067ab6`, and the Customer Portal auth-routing change and core production E2E journey are verified. CI and this portal test do not prove live Kashier transactions, database restore readiness, complete browser/accessibility QA, external WhatsApp activation or commercial launch readiness.
 
 ### 2.1.1 Customer Portal source follow-up — 2026-12-08
 
@@ -48,11 +65,11 @@ Source fix committed directly to `main`:
 - Commit `ed3e6826eb428197ed4a522cced17a98b81f3f06` — Pint formatting correction; this is the latest source/main commit.
 - CI run `48084802999` completed successfully: 743 passed, 1 skipped, 4,411 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
 
-**Release boundary:** these changes are source/CI verified only. Production remains at `9009de245c64c20baf1ed71c6a26ebfe4786a392`. No deployment, production browser test or real booking/email workflow has been performed for the fix yet. Do not mark Phase 1 complete.
+**Release outcome — 2026-12-08:** the source change was deployed to production at `e30e21dc35ad14fc181cf208565b6efe34067ab6`. Customer Portal guest routing returned HTTP 302 to the dedicated login route, the login page returned HTTP 200, and workspace login remained HTTP 200. The real demo booking, queued customer/owner notifications, signed claim, account creation, dashboard, logout/login, password reset and claim-link security probes are recorded in the latest production E2E checkpoint above.
 
 ### 2.2 Production application and database
 
-- Hostinger production was verified at application commit 9009de245c64c20baf1ed71c6a26ebfe4786a392.
+- Hostinger production is verified on `main` at commit `e30e21dc35ad14fc181cf208565b6efe34067ab6`; the working tree was clean and `origin/main` matched.
 - Runtime previously observed during this release: Laravel 13.32.0 and PHP 8.4.28.
 - The dedicated Customer Portal migration, 2026_12_08_000001_create_customer_account_tables.php, was run explicitly with --path and recorded in migration batch 16.
 - The following tables were verified after migration: customer_accounts, customer_account_password_reset_tokens and customer_account_customers.
@@ -73,7 +90,7 @@ Source fix committed directly to `main`:
   - /bin/bash /home/u925543407/bin/bookresa-live-queue.sh
 - New automatic invocations were observed in the scheduler and worker logs. The observed timestamps include gaps, so sustained one-minute cadence and successful execution of every scheduled business command still require monitoring.
 - Scheduler invocations that were checked returned “No scheduled commands are ready to run” at those moments. This is a successful scheduler invocation, not proof that all scheduled commands completed.
-- The live queue was empty at the last count. failed_jobs was 0.
+- On the controlled production booking `BR-277993`, four jobs were observed on `bookresa-live`; a subsequent read-only check found the live queue empty, two database notification rows (`BookingNotification` and `BusinessBookingNotification`) and zero failed jobs. The user confirmed both the customer invitation email and the workspace-owner notification email arrived.
 - **Sixteen old jobs remain on the default queue and have not been processed or deleted.** They were classified as 8 BookingNotification, 6 BusinessBookingNotification and 2 SupportReplyNotification jobs. The booking notifications relate to appointments whose dates had passed; the two support-reply jobs relate to a ticket still marked in progress. Do not run a worker on default, queue:retry all, or delete these records without individually reviewing and documenting their disposition.
 
 ### 2.4 Customer Portal current state
@@ -93,11 +110,13 @@ Production verification completed:
 - The production database contains the three Customer Portal tables.
 - SMTP delivery of a plain test email was confirmed in Gmail.
 
-Not yet end-to-end verified:
-- No Customer Portal account or customer profile existed for the test mailbox when checked.
-- No new demo booking had been created for this test at the time of this snapshot.
-- No signed claim invitation has yet been received and opened.
-- Account creation, linked profile, customer dashboard, booking history, password reset and second-workspace profile linking have not yet been exercised together in a real production browser session.
+Production end-to-end verified on 2026-12-08:
+- Public demo booking `BR-277993` (ID 12) persisted as `pending` / `unpaid`, cash, 250 EGP, for 2026-12-09 10:00 `Africa/Cairo`.
+- Customer invitation and workspace-owner notification emails were both received. Four live queue jobs drained to zero; two expected database notification records were present; `failed_jobs` was zero.
+- The signed 72-hour customer claim link was opened. Account creation and automatic sign-in succeeded; one explicit customer-profile link under the correct tenant was verified.
+- Customer dashboard displayed the linked workspace and booking. Customer logout/login succeeded. Password-reset email was received, password changed, and login with the new password succeeded.
+- Expired claim URL returned HTTP 403. Replaying the already-claimed profile without authentication returned HTTP 409. Linked account was active and email-verified; exactly one profile link existed.
+- Automated CI coverage additionally covers different-account claim rejection, cross-tenant dashboard isolation and linking a second workspace profile; these additional cases have not been manually exercised against production.
 - Central phone OTP and phone-only account claiming are not implemented; the current claim flow depends on the signed booking-email link.
 
 ### 2.5 Safe demo test fixture
@@ -113,7 +132,7 @@ The production demo workspace was inspected read-only:
 - Availability API returned slots for 2026-12-09, including 10:00, when queried. Availability is dynamic and must be checked again immediately before booking.
 - The demo primary owner uses an internal bookresa.com mailbox, not the test customer's mailbox.
 
-A public demo booking created through CreateBooking queues both a customer BookingNotification and a BusinessBookingNotification for the demo owner. This is expected behavior. Tell the operator before the test and confirm that the owner notification is acceptable. Do not pretend this workflow sends only one message.
+A public demo booking queues both a customer `BookingNotification` and a `BusinessBookingNotification` for the demo owner. This behavior was exercised in production by `BR-277993`, and the user confirmed both emails arrived. Future tests must still notify the operator and confirm the owner notification recipient before creating another booking.
 
 ## 3. Ordered execution roadmap
 
@@ -121,8 +140,8 @@ Work through one phase at a time. The first incomplete phase is the current task
 
 | Order | Workstream | Priority | Current status | Exit condition |
 |---:|---|---|---|---|
-| 1 | Customer Portal production E2E | P0 | Implemented and deployed; E2E pending | Signed invite received, account created, profile linked and portal verified |
-| 2 | Queue backlog and notification operations | P0 | Live queue isolated; old default jobs held | New notifications delivered; old jobs individually dispositioned |
+| 1 | Customer Portal production E2E | P0 | Core production E2E complete; additional cross-account/multi-workspace negative cases covered by CI, not live browser QA | Signed invite received, account created, profile linked, portal/login/reset verified; satisfied for the core journey |
+| 2 | Queue backlog and notification operations | P0 | New customer/owner notification path processed and delivered; 16 legacy default jobs still held; scheduler cadence/due-command evidence remains open | Old jobs individually dispositioned and scheduler/worker operations monitored |
 | 3 | Full production migration audit | P0 | Portal migration batch 16; remaining migration status not fully rechecked | Every migration classified as Ran/Pending with reviewed release plan |
 | 4 | Kashier and payment E2E | P1 | Code and automated tests exist; real sandbox E2E pending | Success, decline, duplicate, late settlement, retry and refund matrix passes |
 | 5 | Feature Billing and sales payout release gates | P1 | Application features exist; production schema/status and commercial gates need verification | Migrations, invoice/payment flows, audit and finance approval verified |
@@ -152,14 +171,20 @@ Work through one phase at a time. The first incomplete phase is the current task
 
 ### Acceptance criteria
 
-- One test booking exists under the correct demo tenant/customer.
-- Customer invitation is delivered to the booking email, and the demo-owner notification is delivered only to the expected internal mailbox.
-- The invitation link is signed, profile-specific and expires after 72 hours.
-- Account creation succeeds, password is hashed, email is treated as verified only through the signed booking-email claim flow, and exactly one profile link is created.
-- The portal shows only linked customer profiles, their bookings and actual payment/cash ledger totals.
-- Login, logout and password reset work.
-- Existing customer and workspace/admin authentication remains unaffected.
-- No job from the legacy default queue is processed during this test.
+- [x] One test booking exists under the correct demo tenant/customer: `BR-277993`, tenant 6, booking ID 12.
+- [x] Customer invitation is delivered to the booking email, and the demo-owner notification is delivered to the expected internal mailbox (user-confirmed).
+- [x] The invitation link was signed, profile-specific and valid for the 72-hour claim window.
+- [x] Account creation succeeded, the account is active/email-verified, and exactly one profile link was verified.
+- [x] The portal displayed the linked customer profile and booking; the cash booking remained unpaid and no payment was falsely reported as collected.
+- [x] Login, logout and password reset work, including a login after the password change.
+- [x] Existing workspace login remained HTTP 200 after deploying the customer-guard redirects.
+- [x] An expired signed claim URL returned HTTP 403; replaying the already-claimed profile while unauthenticated returned HTTP 409.
+- [x] No job from the legacy default queue was processed; the 16 legacy jobs remained unchanged.
+- [x] CI covers different-account claim rejection and cross-tenant dashboard isolation. Live production execution of those two additional negative cases remains optional follow-up, not claimed as browser evidence.
+
+**Phase 1 core production E2E: COMPLETE on 2026-12-08.** The second-workspace profile-link scenario is covered by automated tests; it has not been exercised manually on production.
+
+
 
 **Known boundary:** the application currently has email/password accounts and signed email claiming. Central phone OTP and phone-only claiming are future work, not a production capability.
 
@@ -400,4 +425,4 @@ BookResa is ready for a controlled commercial release only when all applicable i
 - Do not run production seeders, broad queue workers, destructive cleanup, blanket retries or unreviewed migrations.
 - Keep secrets, customer passwords, signed claim URLs, private support content and personal customer details out of Git documentation.
 
-**Current next task: Phase 1 — finish the Customer Portal production E2E acceptance in Section 4.**
+**Current next task: Phase 2 — finish queue-backlog disposition and verify scheduler/worker operations; then proceed to Phase 3 production migration audit.**
