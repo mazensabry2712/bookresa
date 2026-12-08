@@ -719,7 +719,7 @@ final class PlatformSalesController
             'change_reason' => $policy->change_reason,
         ], $request->user());
 
-        return to_route('admin.sales.index', ['section' => 'representatives'])
+        return to_route('admin.sales.index', ['section' => 'agreements'])
             ->with('status', __('sales.representative_policy_saved'));
     }
 

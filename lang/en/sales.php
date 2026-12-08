@@ -7,7 +7,7 @@ return [
     'overview' => 'Overview',
     'global_default' => 'Default commission',
     'global_default_title' => 'Default policy for all representatives',
-    'global_default_description' => 'These rates and rules automatically apply to every current and new representative unless an effective-dated individual agreement exists for that person. Updating the global default does not change active individual agreements.',
+    'global_default_description' => 'These rates and rules apply to every representative unless that person has an active individual agreement or saved individual rate overrides. Updating the global default does not change active individual agreements.',
     'individual_agreements' => 'Individual commission agreements',
     'individual_agreements_hint' => 'Create a documented agreement for one representative with its own rates, rules, effective date and reason. Everyone else continues to use the global default.',
     'commission_agreement' => 'Commission agreement',

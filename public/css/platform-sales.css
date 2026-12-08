@@ -71,3 +71,5 @@
 @media(max-width:640px){.br-sales-tabs{margin-inline:-.1rem;border-radius:13px}.br-sales-tab{min-height:2.45rem;padding:.55rem .75rem;font-size:.68rem}.br-sales-overview-guide{grid-template-columns:1fr;padding:.9rem}.br-sales-agreement-card{padding:.85rem}.br-sales-agreement-card__header{align-items:flex-start;flex-direction:column}.br-sales-agreement-rates>div{align-items:flex-start;flex-direction:column}.br-sales-default-callout{padding:.85rem}.br-sales-payout-submit{align-items:stretch;flex-direction:column}.br-sales-payout-submit .br-sales-primary{width:100%}}
 [dir=rtl] .br-sales-tabs{direction:rtl}
 @media(prefers-reduced-motion:reduce){.br-sales-tab{transition:none}}
+
+.br-sales-stats>.br-sales-overview-guide{grid-column:1/-1}
