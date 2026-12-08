@@ -120,7 +120,7 @@ final class StartWorkspaceTrial
         $effectiveBasePrices = BusinessTypePrice::query()
             ->where('business_type_id', $businessType->getKey())
             ->where('currency', strtoupper((string) $plan->currency))
-            ->where('billing_period', (string) $plan->billing_period)
+            ->where('billing_period', $plan->billing_period->value)
             ->where('is_active', true)
             ->where('starts_at', '<=', $startAt)
             ->where(static function ($query) use ($startAt): void {
@@ -150,7 +150,7 @@ final class StartWorkspaceTrial
         $basePriceId = null;
         $baseSnapshot = null;
         $nextInvoiceAt = $account->next_invoice_at;
-        $billingPeriod = (string) $plan->billing_period;
+        $billingPeriod = $plan->billing_period->value;
         $quote = null;
 
         if ($effectiveBasePrices->count() === 1) {
@@ -158,7 +158,7 @@ final class StartWorkspaceTrial
                 $businessType,
                 [],
                 strtoupper((string) $plan->currency),
-                (string) $plan->billing_period,
+                $plan->billing_period->value,
                 $startAt,
             );
 
