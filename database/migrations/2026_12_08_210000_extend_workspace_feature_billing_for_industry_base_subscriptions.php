@@ -47,6 +47,11 @@ return new class extends Migration
                 ->nullable()
                 ->constrained('business_type_prices')
                 ->nullOnDelete();
+
+            $table->foreignId('business_type_module_price_id')
+                ->nullable()
+                ->constrained('business_type_module_prices')
+                ->nullOnDelete();
         });
 
         DB::table('workspace_feature_invoice_lines')
@@ -88,8 +93,9 @@ return new class extends Migration
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->dropUnique('workspace_feature_invoice_line_key_unique');
             $table->dropForeign(['business_type_price_id']);
+            $table->dropForeign(['business_type_module_price_id']);
             $table->dropForeign(['selection_id']);
-            $table->dropColumn(['line_type', 'line_key', 'business_type_price_id']);
+            $table->dropColumn(['line_type', 'line_key', 'business_type_price_id', 'business_type_module_price_id']);
             $table->foreignId('selection_id')
                 ->nullable(false)
                 ->change();
