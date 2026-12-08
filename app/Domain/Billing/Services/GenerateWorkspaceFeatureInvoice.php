@@ -181,7 +181,7 @@ final class GenerateWorkspaceFeatureInvoice
             if (
                 (int) $selection->amount_minor < 1
                 || strtoupper($selection->currency) !== strtoupper((string) $account->currency)
-                || ! is_array($selection->price_snapshot)
+                || !is_array($selection->price_snapshot)
                 || blank(data_get($selection->price_snapshot, 'module.key'))
                 || (int) data_get($selection->price_snapshot, 'price.amount_minor', -1) !== (int) $selection->amount_minor
                 || strtoupper((string) data_get($selection->price_snapshot, 'price.currency')) !== strtoupper($selection->currency)
