@@ -55,8 +55,6 @@ function moduleEntitlementServiceTestWorkspace(string $name): array
     return [$owner, $tenant];
 }
 
-
-
 test('an explicit industry paid rule overrides legacy global included-only mode and pivot restrictions', function (): void {
     [, $tenant] = moduleEntitlementServiceTestWorkspace('Industry Paid Rule Workspace');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
@@ -138,6 +136,8 @@ test('business type default modules remain included without legacy module pivot 
             $module->key,
         ])),
     ])->save();
+
+    $tenant->unsetRelation('businessType');
 
     expect($module->businessTypes()->whereKey($businessType->getKey())->exists())->toBeFalse()
         ->and(app(ModuleEntitlementService::class)->availabilityForTenant($tenant, $module))
@@ -311,7 +311,6 @@ test('administrative grant can enable a paid module and can be revoked', functio
         ->and($revoked->revoked_by_user_id)->toBe($owner->id)
         ->and($service->allows($tenant, $module))->toBeFalse();
 });
-
 
 test('scheduled expiry command marks only due active entitlements as expired and is idempotent', function (): void {
     [, $tenant] = moduleEntitlementServiceTestWorkspace('Expiry Lifecycle Workspace');
