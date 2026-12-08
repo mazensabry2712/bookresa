@@ -2,7 +2,9 @@
 
 namespace App\Domain\Billing\Services;
 
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
@@ -121,14 +123,26 @@ final class MarkOverdueWorkspaceFeatureInvoices
                 ])->save();
             }
 
-            $account->forceFill([
+            $accountChanges = [
                 'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
-            ])->save();
+            ];
+
+            $containsBaseLine = $invoice->lines()
+                ->where('line_type', WorkspaceFeatureInvoiceLineType::IndustryBase->value)
+                ->exists();
+
+            if ($containsBaseLine) {
+                $accountChanges['base_subscription_status'] = WorkspaceBaseSubscriptionStatus::Suspended;
+                $accountChanges['base_grace_ends_at'] = $invoice->due_at;
+            }
+
+            $account->forceFill($accountChanges)->save();
 
             $invoice->forceFill([
                 'metadata' => array_merge($invoice->metadata ?? [], [
                     'past_due_marked_at' => $now->toIso8601String(),
                     'past_due_selection_count' => $selections->count(),
+                    'past_due_contains_industry_base' => $containsBaseLine,
                 ]),
             ])->save();
 
