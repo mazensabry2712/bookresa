@@ -6,7 +6,7 @@
 @section('content')
     @php
         $money = static fn (int|float $minor, string $currency): string => number_format($minor / 100, 2).' '.$currency;
-        $workspaceStatus = static fn ($status): string => str((string) ($status?->value ?? $status))->headline();
+        $workspaceStatus = static fn ($status): string => __('platform.statuses.'.(string) ($status?->value ?? $status));
         $platformAdmin = auth()->user()?->platformAdmin;
         $canViewFinance = $platformAdmin?->hasPlatformPermission('finance.view') === true
             || $platformAdmin?->hasPlatformPermission('finance.manage') === true;
