@@ -525,6 +525,7 @@ final class GenerateWorkspaceFeatureInvoice
         );
 
         return $invoice->load('lines');
+    }
 
     /**
      * @param array<string, mixed> $priceSnapshot
@@ -566,7 +567,5 @@ final class GenerateWorkspaceFeatureInvoice
                 providerReference: null,
             );
         }
-    }
-
     }
 }
