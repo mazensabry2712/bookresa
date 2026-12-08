@@ -9,9 +9,11 @@ use App\Domain\Billing\Services\SchedulePlanChange;
 use App\Domain\Billing\Services\StartWorkspaceTrial;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Actions\UpdateBusinessProfile;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModuleEntitlement;
@@ -59,6 +61,65 @@ test('business onboarding page renders active business types from cached arrays'
         ->not->toBeEmpty()
         ->and($cached[0])->toBeArray()
         ->toHaveKeys(['id', 'slug', 'name']);
+});
+
+
+test('the industry trial snapshot includes industry essentials but excludes unselected optional modules', function (): void {
+    $owner = User::factory()->create();
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $payments = Module::query()->where('key', 'payments')->firstOrFail();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $inventory->getKey(),
+        'availability' => BusinessTypeModuleAvailability::Included,
+        'display_order' => 10,
+    ]);
+
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Industry Scoped Trial Clinic',
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $settings = $tenant->settings ?? [];
+        data_set($settings, 'onboarding.completed', true);
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
+    $startedAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $subscription = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(StartWorkspaceTrial::class)->handle($startedAt),
+    );
+
+    $snapshotModuleKeys = collect(data_get($subscription?->pricing_snapshot, 'modules', []))
+        ->pluck('key')
+        ->all();
+
+    expect($snapshotModuleKeys)->toContain($inventory->key)
+        ->and($snapshotModuleKeys)->not->toContain($payments->key)
+        ->and($tenant->modules()->where('modules.id', $inventory->getKey())->wherePivot('enabled', true)->exists())->toBeTrue()
+        ->and($tenant->modules()->where('modules.id', $payments->getKey())->wherePivot('enabled', true)->exists())->toBeFalse()
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn (): bool => app(TenantModuleAccess::class)->allows('inventory'),
+        ))->toBeTrue()
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn (): bool => app(TenantModuleAccess::class)->allows('payments'),
+        ))->toBeFalse();
 });
 
 test('authenticated owner can create a business workspace', function (): void {
