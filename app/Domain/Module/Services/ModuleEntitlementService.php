@@ -86,27 +86,32 @@ final class ModuleEntitlementService
         }
 
         if ($tenant->business_type_id !== null) {
-            $industryRule = BusinessTypeModuleRule::query()
-                ->where('business_type_id', $tenant->business_type_id)
-                ->where('module_id', $module->getKey())
-                ->first();
+            $industryRule = $module->relationLoaded('businessTypeRules')
+                ? $module->businessTypeRules->firstWhere('business_type_id', $tenant->business_type_id)
+                : BusinessTypeModuleRule::query()
+                    ->where('business_type_id', $tenant->business_type_id)
+                    ->where('module_id', $module->getKey())
+                    ->first();
 
             if ($industryRule instanceof BusinessTypeModuleRule) {
                 return $industryRule->availability;
             }
 
-            $businessType = BusinessType::query()->find($tenant->business_type_id);
+            $businessType = $tenant->relationLoaded('businessType')
+                ? $tenant->businessType
+                : $tenant->businessType()->first();
 
             if (in_array($module->key, $businessType?->default_modules ?? [], true)) {
                 return BusinessTypeModuleAvailability::Included;
             }
 
-            if (
-                $module->business_type_restricted
-                && ! $module->businessTypes()
+            $isLegacyEligible = $module->relationLoaded('businessTypes')
+                ? $module->businessTypes->contains('id', (int) $tenant->business_type_id)
+                : $module->businessTypes()
                     ->whereKey($tenant->business_type_id)
-                    ->exists()
-            ) {
+                    ->exists();
+
+            if ($module->business_type_restricted && ! $isLegacyEligible) {
                 return BusinessTypeModuleAvailability::Unavailable;
             }
         } elseif ($module->business_type_restricted) {
