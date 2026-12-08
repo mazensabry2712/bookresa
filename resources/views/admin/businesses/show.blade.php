@@ -26,7 +26,7 @@
                 <div class="mt-2 flex flex-wrap items-center gap-3">
                     <h2 class="text-2xl font-bold tracking-tight">{{ $businessName }}</h2>
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $tenant->status === \App\Domain\Tenant\Enums\TenantStatus::Active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200' }}">
-                        {{ $tenant->status->value === 'active' ? __('app.active') : __('app.suspended') }}
+                        {{ __('platform.statuses.'.$tenant->status->value) }}
                     </span>
                 </div>
                 <p class="mt-1 break-all text-sm text-slate-500">{{ $tenant->slug }} · {{ $businessType }}</p>
@@ -111,7 +111,7 @@
                                 </div>
                                 <div>
                                     <p class="text-xs text-slate-500">{{ __('app.status') }}</p>
-                                    <p class="mt-1 font-semibold">{{ str($latestSubscription->status->value)->headline() }}</p>
+                                    <p class="mt-1 font-semibold">{{ __('platform.statuses.'.$latestSubscription->status->value) }}</p>
                                 </div>
                                 <div>
                                     <p class="text-xs text-slate-500">{{ __('app.ends') }}</p>
@@ -194,7 +194,7 @@
                                 </div>
                                 <div class="shrink-0 text-start sm:text-end">
                                     <p class="text-sm font-semibold">{{ $booking->starts_at?->format('Y-m-d H:i') }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ str($booking->status->value)->headline() }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ __('platform.statuses.'.$booking->status->value) }}</p>
                                 </div>
                             </div>
                         @empty
@@ -238,7 +238,7 @@
                                         <p class="mt-1 truncate text-xs text-slate-500">
                                             {{ $membership->user?->email ?? '—' }}
                                             ·
-                                            {{ $membership->is_primary ? __('app.owner') : str($membership->status->value)->headline() }}
+                                            {{ $membership->is_primary ? __('app.owner') : __('platform.statuses.'.$membership->status->value) }}
                                         </p>
                                     </div>
                                     <form method="POST" action="{{ route('admin.users.membership-toggle', $membership) }}" class="shrink-0">
@@ -355,7 +355,7 @@
                                 <span class="font-semibold">{{ __('platform.role') }}</span>
                                 <select name="role" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950">
                                     @foreach(array_keys(config('bookresa.rbac.roles', [])) as $role)
-                                        <option value="{{ $role }}" @selected(old('role') === $role)>{{ str($role)->headline() }}</option>
+                                        <option value="{{ $role }}" @selected(old('role') === $role)>{{ __('platform.workspace_roles.'.$role) }}</option>
                                     @endforeach
                                 </select>
                             </label>
@@ -382,8 +382,8 @@
                                             @if($membership->is_primary)
                                                 <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">{{ __('platform.primary_owner') }}</span>
                                             @endif
-                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ $memberRole }}</span>
-                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ str($membership->status->value)->headline() }}</span>
+                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ trans()->has('platform.workspace_roles.'.$memberRole) ? __('platform.workspace_roles.'.$memberRole) : $memberRole }}</span>
+                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{{ __('platform.statuses.'.$membership->status->value) }}</span>
                                         </div>
                                         <p class="mt-1 break-all text-xs text-slate-500">{{ $membership->user?->email ?? '—' }}</p>
                                     </div>
@@ -405,13 +405,13 @@
                                         @method('PATCH')
                                         <select name="role" class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
                                             @foreach(array_keys(config('bookresa.rbac.roles', [])) as $role)
-                                                <option value="{{ $role }}" @selected($memberRole === $role)>{{ str($role)->headline() }}</option>
+                                                <option value="{{ $role }}" @selected($memberRole === $role)>{{ __('platform.workspace_roles.'.$role) }}</option>
                                             @endforeach
                                         </select>
                                         <select name="status" class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                                            <option value="active" @selected($membership->status->value === 'active')>{{ __('Active') }}</option>
+                                            <option value="active" @selected($membership->status->value === 'active')>{{ __('platform.statuses.active') }}</option>
                                             @unless($membership->is_primary)
-                                                <option value="suspended" @selected($membership->status->value === 'suspended')>{{ __('Suspended') }}</option>
+                                                <option value="suspended" @selected($membership->status->value === 'suspended')>{{ __('platform.statuses.suspended') }}</option>
                                             @endunless
                                         </select>
                                         <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold dark:border-slate-700">
