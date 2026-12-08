@@ -101,7 +101,7 @@ final class ModuleEntitlementService
                 ? $tenant->businessType
                 : $tenant->businessType()->first();
 
-            if (in_array($module->key, $businessType?->default_modules ?? [], true)) {
+            if (in_array($module->key, $businessType->default_modules ?? [], true)) {
                 return BusinessTypeModuleAvailability::Included;
             }
 
