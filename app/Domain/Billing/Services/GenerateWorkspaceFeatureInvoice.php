@@ -3,6 +3,7 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
@@ -234,6 +235,9 @@ final class GenerateWorkspaceFeatureInvoice
                 'tenant_id' => $account->tenant_id,
                 'invoice_id' => $invoice->getKey(),
                 'selection_id' => $selection->getKey(),
+                'line_type' => WorkspaceFeatureInvoiceLineType::ModuleAddon,
+                'line_key' => 'module-addon:'.(int) $selection->getKey(),
+                'business_type_price_id' => $selection->business_type_module_price_id,
                 'module_id' => $module->getKey(),
                 'module_key' => (string) data_get($moduleSnapshot, 'key'),
                 'module_name' => (array) data_get($moduleSnapshot, 'name', $module->name),
