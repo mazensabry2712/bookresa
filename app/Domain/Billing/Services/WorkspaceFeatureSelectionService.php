@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
@@ -78,6 +79,28 @@ final class WorkspaceFeatureSelectionService
                         throw ValidationException::withMessages([
                             'module_price_id' => 'The selected feature price is no longer available.',
                         ]);
+                    }
+
+                    if ($tenant->business_type_id !== null) {
+                        $industryOverrides = BusinessTypeModulePrice::query()
+                            ->where('business_type_id', $tenant->business_type_id)
+                            ->where('module_id', $lockedModule->getKey())
+                            ->where('currency', strtoupper((string) $lockedPrice->currency))
+                            ->where('billing_period', $lockedPrice->billing_period)
+                            ->where('is_active', true)
+                            ->where('starts_at', '<=', $now)
+                            ->where(static function ($query) use ($now): void {
+                                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+                            })
+                            ->get()
+                            ->filter(static fn (BusinessTypeModulePrice $industryPrice): bool => $industryPrice->isEffectiveAt($now))
+                            ->values();
+
+                        if ($industryOverrides->isNotEmpty()) {
+                            throw ValidationException::withMessages([
+                                'module_price_id' => 'This industry has a dedicated module price. The legacy checkout cannot safely charge it until industry pricing is connected to consolidated invoicing.',
+                            ]);
+                        }
                     }
 
                     $period = PlanBillingPeriod::tryFrom((string) $lockedPrice->billing_period);
