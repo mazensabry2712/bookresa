@@ -46,6 +46,41 @@ final class PlatformCommercialCatalogController
         ]);
     }
 
+    public function previewQuote(
+        Request $request,
+        BusinessType $businessType,
+        WorkspaceConfigurationPricingService $pricing,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'module_ids' => ['nullable', 'array', 'max:50'],
+            'module_ids.*' => ['integer', 'distinct', Rule::exists('modules', 'id')->where('is_active', true)],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'for_renewal' => ['nullable', 'boolean'],
+        ]);
+
+        $moduleIds = collect($validated['module_ids'] ?? [])
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $quote = $pricing->quote(
+            $businessType,
+            $moduleIds,
+            strtoupper($validated['currency']),
+            $validated['billing_period'],
+            now()->toImmutable(),
+            (bool) ($validated['for_renewal'] ?? false),
+        );
+
+        return back()->with('commercial_catalog_preview', [
+            'business_type_id' => (int) $businessType->getKey(),
+            'module_ids' => $moduleIds,
+            'quote' => $quote,
+        ]);
+    }
+
     public function storeBasePrice(
         Request $request,
         BusinessType $businessType,
