@@ -8,7 +8,7 @@
     <div><p class="text-sm text-slate-500">{{ $appEnvironment }} · PHP {{ $phpVersion }}</p><h2 class="mt-1 text-2xl font-bold">{{ __('System Health') }}</h2><p class="mt-1 text-sm text-slate-500">{{ __('Operational visibility for the BookResa platform runtime.') }}</p></div>
     <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach($checks as $name => $ok)
-            <article class="br-panel p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ str($name)->replace('_',' ')->headline() }}</p><p class="mt-2 text-2xl font-bold {{ $ok ? 'text-emerald-600' : 'text-rose-600' }}">{{ $ok ? __('Healthy') : __('Attention') }}</p></article>
+            <article class="br-panel p-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ __('platform.health_checks.'.$name) }}</p><p class="mt-2 text-2xl font-bold {{ $ok ? 'text-emerald-600' : 'text-rose-600' }}">{{ $ok ? __('Healthy') : __('Attention') }}</p></article>
         @endforeach
     </section>
     <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
