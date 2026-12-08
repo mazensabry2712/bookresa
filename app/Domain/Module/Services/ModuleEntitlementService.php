@@ -81,6 +81,10 @@ final class ModuleEntitlementService
             return BusinessTypeModuleAvailability::Unavailable;
         }
 
+        if ($module->is_core) {
+            return BusinessTypeModuleAvailability::Included;
+        }
+
         if ($tenant->business_type_id !== null) {
             $industryRule = BusinessTypeModuleRule::query()
                 ->where('business_type_id', $tenant->business_type_id)
@@ -91,6 +95,12 @@ final class ModuleEntitlementService
                 return $industryRule->availability;
             }
 
+            $businessType = BusinessType::query()->find($tenant->business_type_id);
+
+            if (in_array($module->key, $businessType?->default_modules ?? [], true)) {
+                return BusinessTypeModuleAvailability::Included;
+            }
+
             if (
                 $module->business_type_restricted
                 && ! $module->businessTypes()
@@ -98,15 +108,6 @@ final class ModuleEntitlementService
                     ->exists()
             ) {
                 return BusinessTypeModuleAvailability::Unavailable;
-            }
-
-            $businessType = BusinessType::query()->find($tenant->business_type_id);
-
-            if (
-                $module->is_core
-                || in_array($module->key, $businessType?->default_modules ?? [], true)
-            ) {
-                return BusinessTypeModuleAvailability::Included;
             }
         } elseif ($module->business_type_restricted) {
             return BusinessTypeModuleAvailability::Unavailable;
