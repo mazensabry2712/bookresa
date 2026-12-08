@@ -74,7 +74,7 @@
                     <option value="">{{ __('All statuses') }}</option>
                     @foreach (\App\Domain\Billing\Enums\UsagePeriodStatus::cases() as $statusOption)
                         <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>
-                            {{ __($statusOption->name) }}
+                            {{ __('platform.statuses.'.$statusOption->value) }}
                         </option>
                     @endforeach
                 </select>
