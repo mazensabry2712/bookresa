@@ -50,43 +50,57 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [ ] Verify the Hostinger/hPanel scheduler actually executes invoice generation and cancellation finalization.
 
 
-## Industry-based modular commercial catalog — approved target (2026-12-08)
+## Industry-based modular commercial catalog — implementation checkpoint (2026-12-08)
 
-The product decision is documented in DOC/30. The items below are **not marked implemented** merely because the module entitlement and feature-invoice foundation exists. Production audit on 2026-12-08 found all ten modules set to included_only, no module_prices records, no tenant entitlements and no workspace feature billing account/selection/invoice records. The workspace feature-billing schema is present, but no commercial billing records or live paid-feature E2E were observed.
+The approved commercial model is defined in DOC/30. The initial engineering slice is implemented on GitHub main and CI-verified. It is not deployed to production and does not yet constitute a live commercial billing release. The production audit remains the 2026-12-08 read-only audit documented in DOC/17: no industry base prices are configured, no module add-on prices or entitlements were found, and all four workspace feature-billing tables were empty at audit time.
 
-- [ ] Replace legacy public Plan-card pricing with an industry-based catalog; do not expose arbitrary active legacy Plan rows as commercial offers.
-- [ ] Configure a mandatory base subscription price, currency and billing period for each active business industry.
-- [ ] Configure essential, optional-free, optional-paid, admin-only and unavailable module rules per industry.
-- [ ] Configure different module prices by industry, with global module price as a controlled fallback.
-- [ ] Build a server-side pricing engine for base price, eligible selected add-ons, regular total and final amount.
-- [ ] Add Super Admin controls for fixed final group prices and approved fixed/percentage discounts for defined industry/module combinations.
-- [ ] Show regular total, real savings and final price consistently in catalog, onboarding, checkout and invoice.
-- [ ] Extend unified workspace invoicing to include the mandatory industry base subscription, paid add-on lines and group discount/final-price adjustment.
-- [ ] Snapshot the industry/base price, selected module prices, group-price rule, discount and final amount at invoice issue; preserve all historical invoices.
-- [ ] Make the 14-day trial cover the approved industry base capability; invoice the mandatory base after trial even when there are no add-ons, unless an explicit administrative complimentary rule applies.
-- [ ] Decide add-on mid-cycle billing/proration, cancellation timing, price-change renewal policy, tax/VAT and dunning/refund rules before commercial release.
-- [ ] Add regression tests for industry-specific module eligibility, price overrides, group final-price overrides, base-only billing, trial expiry, invoice immutability, payment reconciliation and tenant isolation.
-- [ ] Verify the redesigned public pricing/onboarding UI in Arabic/English, RTL/LTR, mobile and desktop.
-- [x] Reconcile current production migration status: 77/77 source migration files recorded as Ran, zero pending current-source migrations; 15 legacy history rows without current source files retained and documented in DOC/17.
-- [ ] Complete production database and uploaded/private-file restore drills, Kashier sandbox and operational scheduler gates in DOC/17 before live collection.
+### Implemented in source on main
 
-### Premium Catalog Studio and commercial growth layer — DOC/31
+- [x] Add versioned per-industry mandatory base-price records with currency, billing period, effective windows, new-workspace/renewal scope, explicit complimentary flag and administrative reason.
+- [x] Add per-industry module availability rules: Included, Optional Paid, Optional Free, Admin Only and Unavailable.
+- [x] Add versioned per-industry module price overrides with global module price fallback for unmatched currency/period combinations.
+- [x] Add deterministic group pricing rules: exact configuration or industry default; fixed final price, fixed discount and percentage discount; priority and effective dates; no accidental discount stacking.
+- [x] Add the central server-side WorkspaceConfigurationPricingService for industry base, module eligibility, effective prices, regular total, applied group rule, final amount, discount, adjustment and savings.
+- [x] Add complimentary-price validation: a zero base price requires an explicit complimentary decision and documented reason; missing prices never become zero.
+- [x] Add the Super Admin Commercial Catalog Studio with base-price history, module classification, industry overrides, group pricing rules, deactivation/history and read-only server-side quote simulation.
+- [x] Protect all new catalog routes with modules.manage; catalog writes use effective dates, overlap checks, transaction locks and audit events.
+- [x] Make explicit industry module rules authoritative for workspace module visibility, entitlement evaluation, free activation, paid selection and verified add-on fulfillment; keep core modules Included.
+- [x] Preserve existing subscription-snapshot access when future catalog rules change; do not charge a module already included in a usable subscription snapshot.
+- [x] Add a customer-side read-only workspace configuration quote preview in Arabic and English, with base/add-ons/regular total/group discount/final amount/savings and selected-module line prices.
+- [x] Allow paid add-on selection from either a global price or a matching industry override; store the selected price-source FK and immutable price.source snapshot, and retain that source in the consolidated invoice line.
+- [x] Prevent the legacy direct ModulePurchase/checkout path from bypassing industry module availability or charging a global price where an effective industry override applies.
+- [x] Add regression tests for base price resolution, complimentary rules, module availability and entitlement precedence, override/fallback resolution, exact group price/discount calculation, quote-preview no-side-effects, industry-priced add-on selection and invoice-line snapshot, and tenant isolation.
+- [x] Verify application CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: https://github.com/mazensabry2712/bookresa/actions/runs/48125972341 — 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax scan, changed-file Pint and Vite production build passed.
 
-All items below are future implementation work. Do not mark them complete because the current module catalog or billing foundation exists.
+### Still required before a complete commercial release
 
-- [ ] Build the Super Admin Catalog Studio for industry, module, inclusion, price, group-rule and publication management.
-- [ ] Add catalog drafts, validation, preview, impact analysis, immutable published versions and safe rollback.
-- [ ] Add maker/checker approval for high-impact base-price, module-price, group-price and promotion changes.
-- [ ] Add editable Smart Configuration Recipes per industry; recipes must remain suggestions, not fixed plans or independent entitlements.
-- [ ] Build the customer Build Your Business Workspace flow with clear base price, included modules, selectable add-ons and server-backed live price preview.
-- [ ] Add a secure pricing engine with deterministic rule precedence, non-stacking discount defaults, effective dates and consistent results across onboarding, checkout and invoices.
-- [ ] Add CRM-linked Custom Offers with review/approval, expiry, secure one-time acceptance, immutable quote snapshot and sales attribution.
-- [ ] Add module dependency/conflict validation and prevent silent charging for required paid dependencies.
-- [ ] Design trusted usage meters and immutable usage ledgers before introducing staff/branch/storage/WhatsApp/AI capacity add-ons.
-- [ ] Add safe industry-switch assessment, impact preview, explicit owner confirmation and data-preserving migration.
-- [ ] Add aggregate Pricing Intelligence for catalog adoption, attach rate, offer conversion, discounts, paid renewals and churn with correct currency/payment-state definitions.
-- [ ] Complete the DOC/31 acceptance matrix, authorization/audit coverage, Arabic/English RTL/LTR browser QA and production release gates.
+- [ ] Configure and approve real base prices, currencies and billing periods for every industry that may accept new paid workspaces; no production prices have been seeded or approved.
+- [ ] Redesign/retire the legacy public Plan-card pricing path and replace it with the industry-led onboarding journey.
+- [ ] Make the 14-day onboarding trial capture the approved industry base-price snapshot and ensure every applicable workspace has a billing account even when it has zero add-ons.
+- [ ] Extend the consolidated invoice schema and payment reconciliation to support a mandatory base-subscription line independently of add-on selections.
+- [ ] Issue the first base invoice after trial expiry even when there are no add-ons; define grace period, overdue/suspension, recovery and reactivation behavior.
+- [ ] Grant/retain essential industry module entitlements based on verified base-invoice settlement; integrate the base billing state with EnsureTenantSubscriptionUsable and every protected workspace route so access cannot lapse incorrectly after the legacy trial.
+- [ ] Preserve base and add-on price snapshots, group pricing, tax and total on the same immutable invoice; verify invoice idempotency, payment amount/currency reconciliation, refunds and reversals.
+- [ ] Decide mid-cycle add-on billing/proration, cancellation timing, price-change renewal policy, tax/VAT, dunning and customer-notice requirements before activation.
+- [ ] Decide how already-existing production trial subscriptions are migrated to the industry base model without retroactive or undisclosed charges.
+- [ ] Complete catalog Draft → Validation → Preview → Approval → Publish → Rollback versioning. The current Catalog Studio writes audited effective-dated catalog rows; it does not yet provide immutable published catalog versions or safe version rollback.
+- [ ] Add editable Smart Configuration Recipes, secure expiring Custom Offers, maker/checker approval thresholds, module dependency/conflict graph, industry-switch assessment/migration, capacity/usage metering and pricing intelligence.
+- [ ] Verify the full customer journey in Arabic/English, RTL/LTR, mobile/desktop and light/dark themes.
+- [ ] Complete production backup/restore, reviewed migration application, Kashier sandbox E2E and operational scheduler/queue gates in DOC/17 before live collection.
 
+### Premium Catalog Studio and commercial growth roadmap — DOC/31
+
+- [x] First-release Catalog Studio screens for industry base pricing, per-industry module availability, module price overrides, group-price rules and read-only quote simulation.
+- [x] Server-backed customer workspace configuration price preview; it does not create a billing account, invoice or entitlement.
+- [ ] Immutable catalog drafts, validation reports, impact analysis, maker/checker approval, publish history and safe rollback.
+- [ ] Smart Configuration Recipes, editable by the customer and never treated as fixed subscription plans.
+- [ ] CRM-linked Custom Offers with secure one-time redemption, expiry, approval and sales attribution.
+- [ ] Module dependency/conflict compatibility graph.
+- [ ] Trusted capacity/usage meters and immutable usage ledgers before monetizing staff/branch/storage/WhatsApp/AI credits.
+- [ ] Safe industry switching with a preview, preserved data and controlled entitlement/pricing transition.
+- [ ] Pricing Intelligence with currency-aware billed/paid/refunded/overdue definitions and permission-gated aggregate reporting.
+
+See DOC/30 for the core pricing model, DOC/31 for premium experience requirements, DOC/03 for schema, and DOC/17 for production/release evidence.
 ## Foundation and platform
 
 - [x] Laravel 13 / PHP 8.4 application baseline
