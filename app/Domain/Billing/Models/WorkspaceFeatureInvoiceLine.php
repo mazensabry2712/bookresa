@@ -37,6 +37,23 @@ class WorkspaceFeatureInvoiceLine extends Model
 {
     use BelongsToTenant, HasFactory;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $line): void {
+            if ($line->line_type === null) {
+                $line->line_type = WorkspaceFeatureInvoiceLineType::ModuleAddon;
+            }
+
+            if (blank($line->line_key) && $line->selection_id !== null) {
+                $line->line_key = 'module-addon:'.(int) $line->selection_id;
+            }
+
+            if (blank($line->line_key)) {
+                throw new \\LogicException('An invoice line requires a stable line key.');
+            }
+        });
+    }
+
     protected $fillable = [
         'tenant_id',
         'invoice_id',
