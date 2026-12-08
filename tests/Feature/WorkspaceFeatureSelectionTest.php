@@ -69,9 +69,6 @@ function workspaceFeatureSelectionTestPrice(Module $module, int $amount = 25000)
     ]);
 }
 
-
-
-
 test('industry-specific paid price can be selected and its source survives the consolidated invoice snapshot', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Override Feature Selection');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
@@ -202,10 +199,10 @@ test('industry optional paid rule can select a module despite its legacy global 
 
     expect($selection->amount_minor)->toBe(18000)
         ->and($selection->price_snapshot['billing_model'])->toBe('consolidated_workspace_invoice')
-        ->and($selection->status)->toBe(WorkspaceFeatureSelectionStatus::Active)
+        ->and($selection->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
         ->and(app(ModuleEntitlementService::class)->availabilityForTenant($tenant, $module))
         ->toBe(BusinessTypeModuleAvailability::OptionalPaid)
-        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module))->toBeTrue();
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module))->toBeFalse();
 });
 
 test('selecting a paid feature during trial creates temporary access and captures its price', function (): void {
