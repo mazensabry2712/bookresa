@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
 **Source branch:** main  
-**Current application-code baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Application CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Documentation follow-up CI:** run 48085539595 passed. **Verified production release commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6. Customer Portal auth routing and core production E2E are now verified. Other migration statuses and non-portal release gates must be verified individually.
+**Current application-code baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Application CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Documentation follow-up CI:** run 48085539595 passed. **Verified production release commit at latest read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06). Customer Portal auth routing and core production E2E are now verified. Other migration statuses and non-portal release gates must be verified individually.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -67,7 +67,8 @@ The product decision is documented in DOC/30. The items below are **not marked i
 - [ ] Decide add-on mid-cycle billing/proration, cancellation timing, price-change renewal policy, tax/VAT and dunning/refund rules before commercial release.
 - [ ] Add regression tests for industry-specific module eligibility, price overrides, group final-price overrides, base-only billing, trial expiry, invoice immutability, payment reconciliation and tenant isolation.
 - [ ] Verify the redesigned public pricing/onboarding UI in Arabic/English, RTL/LTR, mobile and desktop.
-- [ ] Complete production backup/release, migration, Kashier sandbox and operational scheduler gates in DOC/17 before live collection.
+- [x] Reconcile current production migration status: 77/77 source migration files recorded as Ran, zero pending current-source migrations; 15 legacy history rows without current source files retained and documented in DOC/17.
+- [ ] Complete production database and uploaded/private-file restore drills, Kashier sandbox and operational scheduler gates in DOC/17 before live collection.
 
 ### Premium Catalog Studio and commercial growth layer — DOC/31
 
