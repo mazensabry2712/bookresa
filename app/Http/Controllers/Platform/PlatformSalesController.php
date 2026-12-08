@@ -29,9 +29,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PlatformSalesController
 {
+
     public function index(Request $request): View
     {
         $this->authorizeSalesView();
@@ -1099,7 +1101,7 @@ final class PlatformSalesController
             ->with('status', __('sales.payout_review_saved'));
     }
 
-    public function downloadPayoutProof(SalesCommissionPayout $payout): \Symfony\Component\HttpFoundation\StreamedResponse
+    public function downloadPayoutProof(SalesCommissionPayout $payout): StreamedResponse
     {
         $user = auth()->user();
         $canAccess = $user?->platformAdmin?->hasPlatformPermission('sales.payouts.manage') === true
@@ -1181,14 +1183,21 @@ final class PlatformSalesController
             $representativeId = (int) $firstItem->representative_id;
             $currency = strtoupper((string) $firstItem->currency);
 
+            $commissionsMatch = $commissions->every(
+                function (SalesCommission $item) use ($representativeId, $currency): bool {
+                    return (int) $item->representative_id === $representativeId
+                        && strtoupper((string) $item->currency) === $currency;
+                },
+            );
+            $payablesMatch = $payables->every(
+                function (SalesRepresentativePayable $item) use ($representativeId, $currency): bool {
+                    return (int) $item->representative_id === $representativeId
+                        && strtoupper((string) $item->currency) === $currency;
+                },
+            );
+
             abort_unless(
-                $commissions->every(fn (SalesCommission $item): bool =>
-                    (int) $item->representative_id === $representativeId
-                    && strtoupper((string) $item->currency) === $currency
-                ) && $payables->every(fn (SalesRepresentativePayable $item): bool =>
-                    (int) $item->representative_id === $representativeId
-                    && strtoupper((string) $item->currency) === $currency
-                ),
+                $commissionsMatch && $payablesMatch,
                 422,
                 'A payout can contain one representative and one currency only.',
             );
