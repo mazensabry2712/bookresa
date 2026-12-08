@@ -5,11 +5,11 @@ namespace App\Domain\Billing\Services;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
-use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -59,16 +59,11 @@ final class WorkspaceFeatureSelectionService
                     if (
                         !$lockedModule->is_active
                         || $lockedModule->is_core
-                        || $lockedModule->pricing_mode !== ModulePricingMode::Paid
+                        || $this->entitlements->availabilityForTenant($tenant, $lockedModule)
+                            !== BusinessTypeModuleAvailability::OptionalPaid
                     ) {
                         throw ValidationException::withMessages([
-                            'module' => 'This feature is not available for paid workspace selection.',
-                        ]);
-                    }
-
-                    if (!$this->entitlements->isEligibleForTenant($tenant, $lockedModule)) {
-                        throw ValidationException::withMessages([
-                            'module' => 'This feature is not available for this business type.',
+                            'module' => 'This feature is not available for paid workspace selection in this industry.',
                         ]);
                     }
 
