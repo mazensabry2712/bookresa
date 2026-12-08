@@ -3,8 +3,10 @@
 namespace App\Domain\Module\Models;
 
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Module\Enums\ModulePricingMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -76,5 +78,17 @@ class Module extends Model
     public function entitlements(): HasMany
     {
         return $this->hasMany(TenantModuleEntitlement::class);
+    }
+
+    /** @return HasMany<BusinessTypeModuleRule, $this> */
+    public function businessTypeRules(): HasMany
+    {
+        return $this->hasMany(BusinessTypeModuleRule::class);
+    }
+
+    /** @return HasMany<BusinessTypeModulePrice, $this> */
+    public function businessTypePrices(): HasMany
+    {
+        return $this->hasMany(BusinessTypeModulePrice::class);
     }
 }
