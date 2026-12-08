@@ -7,7 +7,9 @@
 **Research snapshot:** 2026-12-07  
 **Product reference:** Industry-based mandatory base subscription, modular add-ons and Super Admin group pricing in DOC/30
 
-This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.\n\n**Commercial architecture update — 2026-12-08:** DOC/30 is now the authoritative product-pricing model. BookResa will charge a mandatory industry base subscription plus selected paid add-ons, with Super Admin control over per-industry/module pricing and the final price of a configured module group. The market anchors in this document remain research hypotheses only; they are not approved base prices, module prices, group prices or public offers. The older feature-only billing description below documents the implementation baseline and must not override DOC/30.
+This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.
+
+**Commercial architecture update — 2026-12-08:** DOC/30 is now the authoritative product-pricing model. BookResa will charge a mandatory industry base subscription plus selected paid add-ons, with Super Admin control over per-industry/module pricing and the final price of a configured module group. The market anchors in this document remain research hypotheses only; they are not approved base prices, module prices, group prices or public offers. The older feature-only billing description below documents the implementation baseline and must not override DOC/30.
 
 ## 1. Executive decisions
 
@@ -36,7 +38,7 @@ The existing source foundation documents a feature-only billing path. It is reta
 - A paid entitlement is fulfilled only after verified server-side payment reconciliation.
 - Period-end cancellation stops future renewals while preserving access for the already-paid period.
 
-The above is the current source/product direction documented in DOC/07 and DOC/23. It must not be confused with the production release state: the new workspace feature-billing migration and application path are still listed as pending production verification in DOC/17 and DOC/23.
+The above describes the existing feature-billing implementation baseline, not the target pricing model. Production read-only verification on 2026-12-08 found the workspace feature-billing tables present and all current migration files recorded as Ran, but those tables contained no billing records. Live invoice/checkout E2E, scheduler behavior and commercial release approval remain unverified; see DOC/17 and DOC/30.
 
 ### 2.2 Legacy Plan/Subscription behavior
 
