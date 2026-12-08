@@ -1,4 +1,6 @@
 <?php
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
@@ -777,7 +779,6 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
     expect(SalesLead::query()->count())->toBe(1);
 });
 
-
 test('finance can reserve and independently approve partial payouts without duplicate allocation', function (): void {
     \Illuminate\Support\Facades\Storage::fake('local');
 
@@ -1035,7 +1036,6 @@ test('representative-specific commission rates override effective global rates a
         ->and(data_get($commission->metadata, 'policy_snapshot.representative_acquisition_override'))->toBe(4000);
 });
 
-
 test('finance can create and independently approve partial manual payable payouts', function (): void {
     \Illuminate\Support\Facades\Storage::fake('local');
 
@@ -1144,7 +1144,6 @@ test('sales administrators cannot create or settle manual payables', function ()
     expect(SalesRepresentativePayable::query()->count())->toBe(0);
 });
 
-
 test('representative policies are versioned and apply every effective rule to new commissions', function (): void {
     $representative = salesManagementRepresentative('BR-REP-VERSIONED');
     $salesAdmin = salesManagementAdmin('sales_admin');
@@ -1228,7 +1227,6 @@ test('sales commission backfill is dry-run by default and idempotent when explic
 
     expect(SalesCommission::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
 });
-
 
 test('one finance payout can combine commissions and manual payables with private proof and dual approval', function (): void {
     \Illuminate\Support\Facades\Storage::fake('local');
