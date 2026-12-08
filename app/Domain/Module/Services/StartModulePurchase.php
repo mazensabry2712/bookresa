@@ -8,7 +8,7 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
-use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Module\Enums\ModulePurchaseStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
@@ -82,15 +82,13 @@ final class StartModulePurchase
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    if (!$lockedModule->is_active || $lockedModule->pricing_mode !== ModulePricingMode::Paid) {
+                    if (
+                        !$lockedModule->is_active
+                        || $this->entitlements->availabilityForTenant($tenant, $lockedModule)
+                            !== BusinessTypeModuleAvailability::OptionalPaid
+                    ) {
                         throw ValidationException::withMessages([
                             'module_purchase' => __('app.module_ui.module_not_paid'),
-                        ]);
-                    }
-
-                    if (!$this->entitlements->isEligibleForTenant($tenant, $lockedModule)) {
-                        throw ValidationException::withMessages([
-                            'module_purchase' => __('app.module_ui.module_not_eligible'),
                         ]);
                     }
 
