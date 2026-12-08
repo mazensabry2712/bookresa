@@ -90,14 +90,8 @@ final class StartWorkspaceTrial
                 return null;
             }
 
-            $moduleIds = Module::query()
-                ->where('is_active', true)
-                ->pluck('id')
-                ->all();
-
-            $plan->modules()->sync(array_fill_keys($moduleIds, []));
-            $tenant->modules()->syncWithoutDetaching(array_fill_keys($moduleIds, ['enabled' => true]));
-
+            // Never mutate the shared system trial plan per workspace.
+            // Industry entitlements are captured on the tenant subscription snapshot below.
             $subscription = $this->createSubscription->handle($plan, $startAt, true);
             $this->initializeIndustryBaseBilling($tenant, $plan, $startAt, $subscription);
 
@@ -200,6 +194,54 @@ final class StartWorkspaceTrial
                 'industry_base_configuration' => $basePriceId === null ? 'unconfigured' : 'captured_at_trial_start',
             ]),
         ])->save();
+
+        $trialIncludedModules = collect($baseSnapshot['included_modules'] ?? [])
+            ->filter(static fn ($module): bool => is_array($module) && (int) ($module['id'] ?? 0) > 0)
+            ->values();
+
+        if ($baseSnapshot === null) {
+            $trialIncludedModules = Module::query()
+                ->where('is_active', true)
+                ->where('is_core', true)
+                ->orderBy('id')
+                ->get()
+                ->map(static fn (Module $module): array => [
+                    'id' => (int) $module->getKey(),
+                    'key' => $module->key,
+                    'name' => $module->name,
+                    'availability' => 'included',
+                    'included_in_base' => true,
+                ]);
+        }
+
+        $includedModuleIds = $trialIncludedModules
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $subscriptionSnapshot = $subscription->pricing_snapshot ?? [];
+        $subscriptionSnapshot['modules'] = $trialIncludedModules
+            ->map(static fn (array $module): array => [
+                'key' => (string) ($module['key'] ?? ''),
+                'settings' => [],
+            ])
+            ->filter(static fn (array $module): bool => $module['key'] !== '')
+            ->values()
+            ->all();
+        $subscriptionSnapshot['industry_based_access'] = [
+            'business_type_id' => (int) $businessType->getKey(),
+            'included_module_ids' => $includedModuleIds,
+            'captured_at' => $startAt->toIso8601String(),
+            'source' => $baseSnapshot === null ? 'core_fallback' : 'industry_base_price_snapshot',
+        ];
+
+        $subscription->forceFill([
+            'pricing_snapshot' => $subscriptionSnapshot,
+        ])->save();
+
+        $tenant->modules()->syncWithoutDetaching(array_fill_keys($includedModuleIds, ['enabled' => true]));
 
         if (
             $baseStatus !== WorkspaceBaseSubscriptionStatus::Complimentary
