@@ -368,8 +368,7 @@ final class BusinessModuleController
                     : ($sources->contains(ModuleEntitlementSource::TrialAddon->value)
                         ? ModuleEntitlementSource::TrialAddon->value
                         : null),
-                BusinessTypeModuleAvailability::AdminOnly,
-                BusinessTypeModuleAvailability::Unavailable => null,
+                BusinessTypeModuleAvailability::AdminOnly => null,
             };
 
             if ($sourceForMode !== null) {
