@@ -1,0 +1,87 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
+            $table->foreignId('business_type_price_id')
+                ->nullable()
+                ->constrained('business_type_prices')
+                ->nullOnDelete();
+
+            $table->string('base_subscription_status', 24)->nullable();
+            $table->string('billing_period', 16)->nullable();
+            $table->json('base_price_snapshot')->nullable();
+            $table->timestamp('base_grace_ends_at')->nullable();
+
+            $table->index(
+                ['base_subscription_status', 'next_invoice_at'],
+                'workspace_feature_base_subscription_due_idx',
+            );
+        });
+
+        Schema::table('workspace_feature_invoices', function (Blueprint $table): void {
+            $table->unsignedBigInteger('adjustment_minor')
+                ->default(0)
+                ->after('discount_minor');
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->dropUnique('workspace_feature_invoice_line_selection_unique');
+            $table->dropForeign(['selection_id']);
+            $table->foreignId('selection_id')->nullable()->change();
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
+
+            $table->string('line_type', 32)->default('module_addon');
+            $table->foreignId('business_type_price_id')
+                ->nullable()
+                ->constrained('business_type_prices')
+                ->nullOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->dropForeign(['business_type_price_id']);
+            $table->dropForeign(['selection_id']);
+            $table->dropColumn(['line_type', 'business_type_price_id']);
+            $table->foreignId('selection_id')
+                ->nullable(false)
+                ->change();
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
+            $table->unique(
+                ['invoice_id', 'selection_id'],
+                'workspace_feature_invoice_line_selection_unique',
+            );
+        });
+
+        Schema::table('workspace_feature_invoices', function (Blueprint $table): void {
+            $table->dropColumn('adjustment_minor');
+        });
+
+        Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
+            $table->dropIndex('workspace_feature_base_subscription_due_idx');
+            $table->dropForeign(['business_type_price_id']);
+            $table->dropColumn([
+                'business_type_price_id',
+                'base_subscription_status',
+                'billing_period',
+                'base_price_snapshot',
+                'base_grace_ends_at',
+            ]);
+        });
+    }
+};
