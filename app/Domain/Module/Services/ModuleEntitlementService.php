@@ -51,6 +51,12 @@ final class ModuleEntitlementService
             return true;
         }
 
+        // An existing usable subscription snapshot is a historical entitlement.
+        // Catalog changes must not revoke access that was already included and paid/trialed.
+        if ($this->isIncludedInSubscription($tenant, $module)) {
+            return true;
+        }
+
         return match ($this->availabilityForTenant($tenant, $module)) {
             BusinessTypeModuleAvailability::Included => $this->isIncludedInSubscription($tenant, $module),
             BusinessTypeModuleAvailability::OptionalFree => $this->hasActiveEntitlement(
