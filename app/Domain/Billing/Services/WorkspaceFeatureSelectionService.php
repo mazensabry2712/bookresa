@@ -5,9 +5,9 @@ namespace App\Domain\Billing\Services;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
-use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
@@ -36,7 +36,7 @@ final class WorkspaceFeatureSelectionService
     public function select(
         Tenant $tenant,
         Module $module,
-        ModulePrice $price,
+        ModulePrice|BusinessTypeModulePrice $price,
         User $actor,
     ): WorkspaceFeatureSelection {
         if ($this->currentTenant->idOrFail() !== (int) $tenant->getKey()) {
@@ -75,38 +75,54 @@ final class WorkspaceFeatureSelectionService
                     }
 
                     $now = CarbonImmutable::now('UTC');
-                    $lockedPrice = ModulePrice::query()
-                        ->whereKey($price->getKey())
-                        ->where('module_id', $lockedModule->getKey())
-                        ->lockForUpdate()
-                        ->first();
+                    $priceSource = $price instanceof BusinessTypeModulePrice
+                        ? 'industry_override'
+                        : 'global_default';
 
-                    if (!$lockedPrice instanceof ModulePrice || !$lockedPrice->isEffectiveAt($now) || $lockedPrice->amount_minor < 1) {
+                    if ($price instanceof BusinessTypeModulePrice) {
+                        $lockedPrice = BusinessTypeModulePrice::query()
+                            ->whereKey($price->getKey())
+                            ->where('business_type_id', $tenant->business_type_id)
+                            ->where('module_id', $lockedModule->getKey())
+                            ->lockForUpdate()
+                            ->first();
+                    } else {
+                        $lockedPrice = ModulePrice::query()
+                            ->whereKey($price->getKey())
+                            ->where('module_id', $lockedModule->getKey())
+                            ->lockForUpdate()
+                            ->first();
+
+                        if ($lockedPrice instanceof ModulePrice && $tenant->business_type_id !== null) {
+                            $industryOverrideExists = BusinessTypeModulePrice::query()
+                                ->where('business_type_id', $tenant->business_type_id)
+                                ->where('module_id', $lockedModule->getKey())
+                                ->where('currency', strtoupper((string) $lockedPrice->currency))
+                                ->where('billing_period', $lockedPrice->billing_period)
+                                ->where('is_active', true)
+                                ->where('starts_at', '<=', $now)
+                                ->where(static function ($query) use ($now): void {
+                                    $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+                                })
+                                ->get()
+                                ->contains(static fn (BusinessTypeModulePrice $industryPrice): bool => $industryPrice->isEffectiveAt($now));
+
+                            if ($industryOverrideExists) {
+                                throw ValidationException::withMessages([
+                                    'module_price_id' => 'An industry-specific price applies to this module, currency and billing period. Select that catalog price instead of the global default.',
+                                ]);
+                            }
+                        }
+                    }
+
+                    if (
+                        ! ($lockedPrice instanceof ModulePrice || $lockedPrice instanceof BusinessTypeModulePrice)
+                        || ! $lockedPrice->isEffectiveAt($now)
+                        || (int) $lockedPrice->amount_minor < 1
+                    ) {
                         throw ValidationException::withMessages([
                             'module_price_id' => 'The selected feature price is no longer available.',
                         ]);
-                    }
-
-                    if ($tenant->business_type_id !== null) {
-                        $industryOverrides = BusinessTypeModulePrice::query()
-                            ->where('business_type_id', $tenant->business_type_id)
-                            ->where('module_id', $lockedModule->getKey())
-                            ->where('currency', strtoupper((string) $lockedPrice->currency))
-                            ->where('billing_period', $lockedPrice->billing_period)
-                            ->where('is_active', true)
-                            ->where('starts_at', '<=', $now)
-                            ->where(static function ($query) use ($now): void {
-                                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-                            })
-                            ->get()
-                            ->filter(static fn (BusinessTypeModulePrice $industryPrice): bool => $industryPrice->isEffectiveAt($now))
-                            ->values();
-
-                        if ($industryOverrides->isNotEmpty()) {
-                            throw ValidationException::withMessages([
-                                'module_price_id' => 'This industry has a dedicated module price. The legacy checkout cannot safely charge it until industry pricing is connected to consolidated invoicing.',
-                            ]);
-                        }
                     }
 
                     $period = PlanBillingPeriod::tryFrom((string) $lockedPrice->billing_period);
@@ -133,7 +149,13 @@ final class WorkspaceFeatureSelectionService
                         ->first();
 
                     if ($existing !== null) {
-                        if ((int) $existing->module_price_id === (int) $lockedPrice->getKey()) {
+                        $samePrice = $priceSource === 'industry_override'
+                            ? (int) $existing->business_type_module_price_id === (int) $lockedPrice->getKey()
+                                && $existing->module_price_id === null
+                            : (int) $existing->module_price_id === (int) $lockedPrice->getKey()
+                                && $existing->business_type_module_price_id === null;
+
+                        if ($samePrice) {
                             if ($existing->status === WorkspaceFeatureSelectionStatus::CancelAtPeriodEnd) {
                                 $existing->forceFill([
                                     'status' => WorkspaceFeatureSelectionStatus::Active,
@@ -267,7 +289,8 @@ final class WorkspaceFeatureSelectionService
                         'tenant_id' => $tenant->getKey(),
                         'billing_account_id' => $account->getKey(),
                         'module_id' => $lockedModule->getKey(),
-                        'module_price_id' => $lockedPrice->getKey(),
+                        'module_price_id' => $priceSource === 'global_default' ? $lockedPrice->getKey() : null,
+                        'business_type_module_price_id' => $priceSource === 'industry_override' ? $lockedPrice->getKey() : null,
                         'selected_by_user_id' => $actor->getKey(),
                         'reference' => 'WFS-'.Str::upper((string) Str::uuid()),
                         'status' => $hasPreInvoiceAccess
@@ -284,6 +307,7 @@ final class WorkspaceFeatureSelectionService
                             ],
                             'price' => [
                                 'id' => (int) $lockedPrice->getKey(),
+                                'source' => $priceSource,
                                 'amount_minor' => (int) $lockedPrice->amount_minor,
                                 'currency' => strtoupper((string) $lockedPrice->currency),
                                 'billing_period' => $period->value,
@@ -329,6 +353,8 @@ final class WorkspaceFeatureSelectionService
                             'selection_id' => (int) $selection->getKey(),
                             'selection_reference' => $selection->reference,
                             'amount_minor' => (int) $selection->amount_minor,
+                            'price_source' => $priceSource,
+                            'price_record_id' => (int) $lockedPrice->getKey(),
                             'currency' => $selection->currency,
                             'billing_period' => $selection->billing_period,
                             'first_invoice_at' => $invoiceAt->toIso8601String(),
