@@ -367,6 +367,103 @@ test('failed payment marks an overdue invoice and its selections past due withou
             ->count())->toBe(0);
 });
 
+
+test('a full refund of an industry base invoice revokes its paid and grace entitlements', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Industry Base Invoice Refund');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $dueAt = CarbonImmutable::now('UTC')->subHour()->startOfSecond();
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $dueAt->subDay(),
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'trial_ends_at' => $dueAt,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        CarbonImmutable::now('UTC'),
+    );
+
+    expect($invoice)->not->toBeNull();
+
+    $includedModuleId = (int) $baseSnapshot['included_modules'][0]['id'];
+    $module = Module::query()->findOrFail($includedModuleId);
+    $payment = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => workspaceInvoicePaymentRecord($invoice),
+    );
+
+    $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt,
+    ])->save());
+
+    $currentTenant = app(CurrentTenant::class);
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Paid));
+
+    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->where('reference', 'industry-base-invoice:'.$invoice->getKey().':module:'.$module->getKey())
+        ->firstOrFail();
+
+    expect($entitlement->ends_at->equalTo($paidAt->addMonth()))->toBeTrue()
+        ->and($entitlement->metadata['payment_id'])->toBe($payment->getKey());
+
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
+        'status' => PaymentStatus::Refunded,
+        'refunded_amount_minor' => $invoice->total_minor,
+    ])->save());
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Refunded));
+
+    $entitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->where('reference', 'like', 'industry-base-invoice:'.$invoice->getKey().':%')
+        ->get();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Refunded)
+        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Suspended)
+        ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Suspended)
+        ->and($account->fresh()->base_grace_ends_at)->toBeNull()
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and($entitlements)->not->toBeEmpty()
+        ->and($entitlements->every(fn ($item): bool => $item->status === ModuleEntitlementStatus::Revoked))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeFalse();
+});
+
 test('paid industry base invoice grants included modules and schedules the next renewal idempotently', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Industry Base Invoice Payment');
     $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
