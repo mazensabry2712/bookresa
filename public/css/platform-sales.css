@@ -133,3 +133,16 @@
 .dark .br-sales-agreement-live .br-sales-agreement-live__reason{border-color:#344d69;color:#c2d4e9}
 @media(max-width:900px){.br-sales-agreement-inheritance{grid-template-columns:1fr}}
 @media(max-width:640px){.br-sales-agreement-builder{padding:.85rem}.br-sales-agreement-form__fields{grid-template-columns:1fr}.br-sales-agreement-switches{grid-template-columns:1fr}.br-sales-agreement-inheritance{padding:.9rem}.br-sales-agreement-inheritance__rates strong{font-size:1.05rem}.br-sales-agreement-live__rates strong{font-size:1.1rem}.br-sales-agreement-form .br-sales-primary{width:100%}}
+
+
+/* Individual commission agreements: dedicated creation flow and clear list actions. */
+.br-sales-agreement-heading-actions{display:flex;align-items:center;gap:.65rem;flex:none}
+.br-sales-agreement-heading-actions .br-sales-primary{margin:0}
+.br-sales-agreement-row-action{min-height:32px;padding:.45rem .65rem;font-size:10px;text-decoration:none;white-space:nowrap}
+.br-sales-agreement-create-page .br-sales-hero__meta a{color:inherit;font-size:11px;font-weight:800;text-decoration:none}
+.br-sales-agreement-version-note{display:flex;align-items:flex-start;gap:.7rem;border:1px solid #dbe7f5;border-radius:14px;background:#f5f8fd;padding:.9rem 1rem;color:#46617f}
+.br-sales-agreement-version-note>span{display:grid;width:22px;height:22px;flex:none;place-items:center;border-radius:50%;background:#e2edfb;color:#315f95;font-size:12px;font-weight:900}
+.br-sales-agreement-version-note p{margin:0;font-size:11px;line-height:1.75}
+.dark .br-sales-agreement-version-note{border-color:#314c6b;background:#172b43;color:#bed0e6}
+.dark .br-sales-agreement-version-note>span{background:#24456c;color:#d6e7ff}
+@media(max-width:640px){.br-sales-agreement-heading-actions{align-items:stretch;flex-direction:column}.br-sales-agreement-heading-actions .br-sales-primary{width:100%}.br-sales-agreement-version-note{padding:.8rem}}

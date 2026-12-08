@@ -230,4 +230,10 @@ return [
     'agreement_renewal_terms' => 'Renewal limits',
     'agreement_new_terms_note' => 'The agreement starts on the selected date and remains in effect for this representative until replaced by a later agreement. Previously earned commissions are never changed.',
     'agreement_no_active_representatives' => 'There are no active representatives available for an individual agreement.',
+    'add_agreement' => 'Add agreement',
+    'create_agreement' => 'Create agreement',
+    'create_agreement_version' => 'Create new version',
+    'back_to_agreements' => 'Back to agreements',
+    'agreement_versioning_notice' => 'Each save creates a new effective-dated version. Previous agreements remain preserved, and commissions already earned are never recalculated.',
+    'agreement_actions' => 'Action',
 ]; 

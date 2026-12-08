@@ -557,6 +557,7 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::post('/commissions/cash-remittances/{allocation}', [PlatformCommissionController::class, 'storeCashRemittance'])
             ->name('commissions.cash-remittances.store');
         Route::get('/sales', [PlatformSalesController::class, 'index'])->name('sales.index');
+        Route::get('/sales/agreements/create', [PlatformSalesController::class, 'createRepresentativeCommissionPolicy'])->name('sales.agreements.create');
         Route::post('/sales/representatives', [PlatformSalesController::class, 'storeRepresentative'])->name('sales.representatives.store');
         Route::patch('/sales/representatives/{representative}/portal-access', [PlatformSalesController::class, 'updateRepresentativePortalAccess'])->name('sales.representatives.portal-access');
         Route::patch('/sales/representatives/{representative}/status', [PlatformSalesController::class, 'updateRepresentativeStatus'])->name('sales.representatives.status');

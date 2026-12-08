@@ -178,7 +178,7 @@ test('sales admin can access the sales workspace while read only platform users 
         ->assertForbidden();
 });
 
-test('sales agreement workspace uses one editor and clearly resolves global and individual commission rules', function (): void {
+test('sales agreement listing is separate from the protected effective-dated agreement creation screen', function (): void {
     $salesAdmin = salesManagementAdmin('sales_admin');
     $defaultRepresentative = salesManagementRepresentative('BR-AGREEMENT-GLOBAL');
     $individualRepresentative = salesManagementRepresentative('BR-AGREEMENT-INDIVIDUAL');
@@ -213,10 +213,23 @@ test('sales agreement workspace uses one editor and clearly resolves global and 
     $this->withoutVite()
         ->actingAs($salesAdmin);
 
-    $response = $this->get(route('admin.sales.index', ['section' => 'agreements']))
+    $listing = $this->get(route('admin.sales.index', ['section' => 'agreements']))
+        ->assertOk()
+        ->assertSee(__('sales.agreement_register_title'))
+        ->assertSee(__('sales.add_agreement'))
+        ->assertSee(__('sales.agreement_actions'))
+        ->assertSee($defaultRepresentative->name)
+        ->assertSee($individualRepresentative->name)
+        ->assertSee(route('admin.sales.agreements.create', ['representative_id' => $individualRepresentative->getKey()]))
+        ->assertDontSee('data-sales-agreement-select', false)
+        ->assertDontSee('id="sales-agreement-form"', false);
+
+    $creation = $this->get(route('admin.sales.agreements.create', [
+        'representative_id' => $individualRepresentative->getKey(),
+    ]))
         ->assertOk()
         ->assertSee(__('sales.agreement_form_title'))
-        ->assertSee(__('sales.agreement_register_title'))
+        ->assertSee(__('sales.agreement_versioning_notice'))
         ->assertSee($defaultRepresentative->name)
         ->assertSee($individualRepresentative->name)
         ->assertSee('data-sales-agreement-select', false)
@@ -224,9 +237,11 @@ test('sales agreement workspace uses one editor and clearly resolves global and 
         ->assertSee('data-current-source="individual"', false)
         ->assertSee('data-acquisition-rate="25.00"', false)
         ->assertSee('data-acquisition-rate="18.50"', false)
-        ->assertDontSee('br-sales-agreement-editor', false);
+        ->assertSee('data-next-effective-min=', false)
+        ->assertSee('data-sales-agreement-form', false);
 
-    expect(substr_count($response->getContent(), 'id="sales-agreement-form"'))->toBe(1);
+    expect(substr_count($listing->getContent(), 'id="sales-agreement-form"'))->toBe(0)
+        ->and(substr_count($creation->getContent(), 'id="sales-agreement-form"'))->toBe(1);
 });
 
 test('sales referral copy controls support clipboard fallback and accessible feedback', function (): void {

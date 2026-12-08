@@ -274,6 +274,64 @@ final class PlatformSalesController
         ]);
     }
 
+
+    public function createRepresentativeCommissionPolicy(Request $request): View
+    {
+        $this->authorizeSalesManage();
+
+        $activeRepresentatives = SalesRepresentative::query()
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get();
+
+        $requestedRepresentativeId = (int) old(
+            'agreement_representative_id',
+            $request->query('representative_id', $activeRepresentatives->first()?->getKey() ?? 0),
+        );
+
+        $representativeIds = $activeRepresentatives->modelKeys();
+        $now = now('UTC');
+
+        $representativeCommissionPolicies = SalesRepresentativeCommissionPolicy::query()
+            ->whereIn('representative_id', $representativeIds)
+            ->where('effective_from', '<=', $now)
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('effective_until')
+                    ->orWhere('effective_until', '>', $now);
+            })
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('representative_id')
+            ->keyBy('representative_id');
+
+        $latestRepresentativeCommissionPolicies = SalesRepresentativeCommissionPolicy::query()
+            ->whereIn('representative_id', $representativeIds)
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('representative_id')
+            ->keyBy('representative_id');
+
+        $activePolicy = SalesCommissionPolicy::effectiveAt($now);
+        $commissionPolicy = [
+            'first_payment_rate_basis_points' => (int) ($activePolicy->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 0)),
+            'renewal_rate_basis_points' => (int) ($activePolicy->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 0)),
+            'renewal_limit' => (int) ($activePolicy->renewal_limit ?? config('sales.renewal_limit', 6)),
+            'renewal_window_months' => (int) ($activePolicy->renewal_window_months ?? config('sales.renewal_window_months', 6)),
+            'attribution_window_days' => (int) ($activePolicy->attribution_window_days ?? config('sales.attribution_window_days', 14)),
+            'subscriptions_enabled' => (bool) ($activePolicy->subscriptions_enabled ?? true),
+            'feature_invoices_enabled' => (bool) ($activePolicy->feature_invoices_enabled ?? false),
+        ];
+
+        return view('admin.sales.agreements.create', [
+            'activeRepresentatives' => $activeRepresentatives,
+            'representativeCommissionPolicies' => $representativeCommissionPolicies,
+            'latestRepresentativeCommissionPolicies' => $latestRepresentativeCommissionPolicies,
+            'commissionPolicy' => $commissionPolicy,
+        ]);
+    }
+
     public function storeRepresentative(Request $request, AuditLogger $audit): RedirectResponse
     {
         $this->authorizeSalesManage();

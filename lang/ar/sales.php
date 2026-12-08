@@ -229,4 +229,10 @@ return [
     'agreement_renewal_terms' => 'حدود التجديد',
     'agreement_new_terms_note' => 'يبدأ الاتفاق من التاريخ المحدد ويظل ساريًا لهذا المندوب حتى استبداله باتفاق أحدث. لا تتغير العمولات التي استُحقت سابقًا.',
     'agreement_no_active_representatives' => 'لا يوجد مندوب نشط لإعداد اتفاق فردي له.',
+    'add_agreement' => 'إضافة اتفاقية',
+    'create_agreement' => 'إنشاء اتفاقية',
+    'create_agreement_version' => 'إنشاء إصدار جديد',
+    'back_to_agreements' => 'العودة إلى الاتفاقيات',
+    'agreement_versioning_notice' => 'كل حفظ ينشئ إصدارًا جديدًا بتاريخ سريان مستقل. لا نعدّل الاتفاقيات السابقة، وتظل العمولات المستحقة سابقًا كما هي لضمان سلامة السجل المالي.',
+    'agreement_actions' => 'الإجراء',
 ]; 
