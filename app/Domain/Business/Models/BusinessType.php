@@ -45,4 +45,28 @@ class BusinessType extends Model
             'module_business_types',
         )->withTimestamps();
     }
+
+    /** @return HasMany<BusinessTypePrice, $this> */
+    public function prices(): HasMany
+    {
+        return $this->hasMany(BusinessTypePrice::class);
+    }
+
+    /** @return HasMany<BusinessTypeModuleRule, $this> */
+    public function moduleRules(): HasMany
+    {
+        return $this->hasMany(BusinessTypeModuleRule::class);
+    }
+
+    /** @return HasMany<BusinessTypeModulePrice, $this> */
+    public function modulePrices(): HasMany
+    {
+        return $this->hasMany(BusinessTypeModulePrice::class);
+    }
+
+    /** @return HasMany<BusinessTypePriceRule, $this> */
+    public function priceRules(): HasMany
+    {
+        return $this->hasMany(BusinessTypePriceRule::class);
+    }
 }
