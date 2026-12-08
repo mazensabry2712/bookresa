@@ -158,6 +158,23 @@ final class ModuleEntitlementService
         ], true);
     }
 
+    public function trialAccessEnabledForTenant(Tenant $tenant, Module $module): bool
+    {
+        if (
+            $tenant->business_type_id === null
+            || $this->availabilityForTenant($tenant, $module) !== BusinessTypeModuleAvailability::OptionalPaid
+        ) {
+            return false;
+        }
+
+        return BusinessTypeModuleRule::query()
+            ->where('business_type_id', $tenant->business_type_id)
+            ->where('module_id', $module->getKey())
+            ->where('availability', BusinessTypeModuleAvailability::OptionalPaid->value)
+            ->where('trial_access_enabled', true)
+            ->exists();
+    }
+
     public function isIncludedInSubscription(Tenant $tenant, Module $module): bool
     {
         $subscription = Subscription::withoutGlobalScopes()
