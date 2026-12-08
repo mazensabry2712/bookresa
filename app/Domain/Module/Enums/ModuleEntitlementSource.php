@@ -8,4 +8,5 @@ enum ModuleEntitlementSource: string
     case AdminGrant = 'admin_grant';
     case PaidAddon = 'paid_addon';
     case TrialAddon = 'trial_addon';
+    case BaseSubscription = 'base_subscription';
 }
