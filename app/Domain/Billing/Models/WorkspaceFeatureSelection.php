@@ -5,6 +5,7 @@ namespace App\Domain\Billing\Models;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $billing_account_id
  * @property int $module_id
  * @property int|null $module_price_id
+ * @property int|null $business_type_module_price_id
  * @property WorkspaceFeatureSelectionStatus $status
  * @property int $amount_minor
  * @property string $currency
@@ -45,6 +47,7 @@ class WorkspaceFeatureSelection extends Model
         'billing_account_id',
         'module_id',
         'module_price_id',
+        'business_type_module_price_id',
         'selected_by_user_id',
         'reference',
         'status',
@@ -103,6 +106,12 @@ class WorkspaceFeatureSelection extends Model
     public function modulePrice(): BelongsTo
     {
         return $this->belongsTo(ModulePrice::class);
+    }
+
+    /** @return BelongsTo<BusinessTypeModulePrice, $this> */
+    public function businessTypeModulePrice(): BelongsTo
+    {
+        return $this->belongsTo(BusinessTypeModulePrice::class);
     }
 
     /** @return BelongsTo<User, $this> */
