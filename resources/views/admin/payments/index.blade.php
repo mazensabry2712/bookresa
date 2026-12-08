@@ -56,7 +56,7 @@
                 <select name="status" aria-label="{{ __('Filter by status') }}">
                     <option value="">{{ __('All statuses') }}</option>
                     @foreach (\App\Domain\Payment\Enums\PaymentStatus::cases() as $statusOption)
-                        <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>{{ __(str($statusOption->value)->headline()->toString()) }}</option>
+                        <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>{{ __('platform.statuses.'.$statusOption->value) }}</option>
                     @endforeach
                 </select>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></svg>
@@ -128,7 +128,7 @@
                             </div>
                         </div>
                         <div class="br-payments-badges">
-                            <span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
+                            <span class="br-payments-badge {{ $statusClass }}">{{ __('platform.statuses.'.$statusValue) }}</span>
                             <span class="br-payments-flow {{ $isSubscriptionPayment ? 'is-subscription' : 'is-booking' }}">{{ $isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking')) }}</span>
                         </div>
                     </div>
@@ -144,7 +144,7 @@
                         <div><dt>{{ __('Payment reference') }}</dt><dd class="br-payments-mono">{{ $payment->reference }}</dd></div>
                         <div><dt>{{ __('Provider') }}</dt><dd>{{ str($payment->provider)->headline()->toString() }}</dd></div>
                         <div><dt>{{ __('Provider reference') }}</dt><dd class="br-payments-mono">{{ $payment->provider_reference ?: '—' }}</dd></div>
-                        <div><dt>{{ __('Method') }}</dt><dd>{{ $payment->method ? str($payment->method)->headline()->toString() : __('Not available') }}</dd></div>
+                        <div><dt>{{ __('Method') }}</dt><dd>{{ $payment->method ? __('platform.payment_methods.'.$payment->method) : __('Not available') }}</dd></div>
                         <div><dt>{{ __('Created at') }}</dt><dd>{{ $payment->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
                         <div><dt>{{ __('Paid at') }}</dt><dd>{{ $payment->paid_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
                     </dl>
