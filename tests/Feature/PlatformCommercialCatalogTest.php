@@ -401,3 +401,66 @@ test('pricing engine uses the admin-configured industry rule and module availabi
         ->and($quote['selected_modules'][0]['price_source'])->toBe('industry_override')
         ->and($quote['final_total_minor'])->toBe(60000);
 });
+
+
+test('the quote simulator previews a server-calculated total without creating an invoice', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 10000,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.preview', $businessType), [
+            'module_ids' => [$inventory->getKey()],
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('commercial_catalog_preview.quote.final_total_minor', 60000);
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('60,000.00')
+        ->assertSee('Quote simulator');
+
+    expect(\Illuminate\Support\Facades\DB::table('workspace_feature_invoices')->count())->toBe(0)
+        ->and(\Illuminate\Support\Facades\DB::table('workspace_feature_invoice_lines')->count())->toBe(0);
+});
+
+test('the quote simulator does not fall back to a zero base when industry pricing is missing', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.preview', $businessType), [
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+        ])
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('business_type');
+});
