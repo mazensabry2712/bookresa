@@ -12,8 +12,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\View\View;
 use RuntimeException;
 
 final class CustomerPortalClaimController
@@ -135,8 +135,8 @@ final class CustomerPortalClaimController
         $pending = $request->session()->pull('customer_portal.pending_claim');
 
         if (
-            ! is_array($pending)
-            || ! isset($pending['tenant_id'], $pending['booking_reference'], $pending['expires_at'])
+            !is_array($pending)
+            || !isset($pending['tenant_id'], $pending['booking_reference'], $pending['expires_at'])
             || (int) $pending['expires_at'] < now()->timestamp
         ) {
             return to_route('customer.portal.dashboard')

@@ -4,8 +4,8 @@ use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Enums\PaymentStatus as BookingPaymentStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
-use App\Domain\Customer\Models\Customer;
 use App\Domain\Customer\Actions\ClaimCustomerProfile;
+use App\Domain\Customer\Models\Customer;
 use App\Domain\Customer\Models\CustomerAccount;
 use App\Domain\Payment\Models\BookingCashMovement;
 use App\Domain\Service\Actions\CreateService;
@@ -199,7 +199,6 @@ test('expired booking claim links cannot open a customer profile', function (): 
     $this->get($url)->assertForbidden();
 });
 
-
 test('customer payment totals include net cash collections and refunds by currency', function (): void {
     [$tenant, $customer, $booking] = customerPortalFixture(
         'cash-studio',
@@ -254,7 +253,6 @@ test('customer payment totals include net cash collections and refunds by curren
         ->assertSee('250.00')
         ->assertSee('EGP');
 });
-
 
 test('one customer account can link another workspace profile with a different verified booking email', function (): void {
     [$firstTenant, , $firstBooking] = customerPortalFixture(

@@ -15,7 +15,7 @@ final class ClaimCustomerProfile
         int $tenantId,
         string $bookingReference,
     ): Customer {
-        if (! $account->is_active || $account->email_verified_at === null) {
+        if (!$account->is_active || $account->email_verified_at === null) {
             throw new RuntimeException('The customer account is not eligible to claim profiles.');
         }
 
