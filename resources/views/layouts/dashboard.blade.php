@@ -40,19 +40,6 @@
 
             <div class="flex-1 overflow-y-auto px-2 py-4 sm:px-3">
                 @php
-                    $workspaceCanCalendar = auth()->user()->can('calendar.view');
-                    $workspaceCanBookings = auth()->user()->can('bookings.view');
-                    $workspaceCanInbox = auth()->user()->can('whatsapp.inbox.view');
-                    $workspaceCanCustomers = auth()->user()->can('customers.view');
-                    $workspaceCanSupport = auth()->user()->can('support.view');
-                    $workspaceCanNotifications = auth()->user()->can('notifications.view');
-                    $workspaceCanServices = auth()->user()->can('services.view');
-                    $workspaceCanStaff = auth()->user()->can('staff.view');
-                    $workspaceCanInventory = auth()->user()->can('inventory.view');
-                    $workspaceCanBilling = auth()->user()->can('billing.view');
-                    $workspaceCanReports = auth()->user()->can('reports.view');
-                    $workspaceCanBusiness = auth()->user()->can('business.view');
-                    $workspaceCanSettings = auth()->user()->can('settings.manage');
                     $workspacePaymentsEnabled = $tenant->modules->contains('key', 'payments');
                     $workspaceInventoryEnabled = $tenant->modules->contains(
                         fn ($module) => $module->key === 'inventory' && (bool) ($module->pivot->enabled ?? false),
@@ -61,53 +48,96 @@
                     $workspaceNavigationGroups = [
                         [
                             'key' => 'bookings-scheduling',
-                            'icon' => 'calendar',
                             'icon_path' => 'M8 3v2M16 3v2M4 7h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1ZM8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01',
                             'label' => __('app.workspace_nav_bookings'),
                             'active_routes' => ['calendar.index', 'booking.management.*', 'scheduling.*'],
-                            'count' => ($workspaceCanCalendar ? 2 : 0) + ($workspaceCanBookings ? 1 : 0),
+                            'links' => [
+                                ['route' => 'calendar.index', 'active_routes' => ['calendar.index'], 'label' => __('app.calendar'), 'permission' => 'calendar.view'],
+                                ['route' => 'booking.management.index', 'active_routes' => ['booking.management.*'], 'label' => __('app.bookings'), 'permission' => 'bookings.view'],
+                                ['route' => 'scheduling.index', 'active_routes' => ['scheduling.*'], 'label' => __('app.scheduling'), 'permission' => 'calendar.view'],
+                            ],
                         ],
                         [
                             'key' => 'customer-communication',
-                            'icon' => 'customers',
                             'icon_path' => 'M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5ZM8 11h.01M12 11h.01M16 11h.01',
                             'label' => __('app.workspace_nav_customers'),
                             'active_routes' => ['business.whatsapp.inbox.*', 'customers.*', 'support.*', 'notifications.*'],
-                            'count' => (int) $workspaceCanInbox + (int) $workspaceCanCustomers + (int) $workspaceCanSupport + (int) $workspaceCanNotifications,
+                            'links' => [
+                                ['route' => 'business.whatsapp.inbox.index', 'active_routes' => ['business.whatsapp.inbox.*'], 'label' => __('app.whatsapp_inbox_ui.title'), 'permission' => 'whatsapp.inbox.view'],
+                                ['route' => 'customers.index', 'active_routes' => ['customers.*'], 'label' => __('app.customers'), 'permission' => 'customers.view'],
+                                ['route' => 'support.index', 'active_routes' => ['support.*'], 'label' => __('app.support'), 'permission' => 'support.view'],
+                                ['route' => 'notifications.index', 'active_routes' => ['notifications.*'], 'label' => __('app.notification_ui.notifications'), 'permission' => 'notifications.view'],
+                            ],
                         ],
                         [
                             'key' => 'services-resources',
-                            'icon' => 'resources',
                             'icon_path' => 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 1 1 0 5.8M16 15.5a4.5 4.5 0 0 1 4.5 4.5',
                             'label' => __('app.workspace_nav_resources'),
                             'active_routes' => ['services.*', 'staff.*', 'inventory.*'],
-                            'count' => (int) $workspaceCanServices + (int) $workspaceCanStaff + (int) ($workspaceCanInventory && $workspaceInventoryEnabled),
+                            'links' => [
+                                ['route' => 'services.index', 'active_routes' => ['services.*'], 'label' => __('app.services'), 'permission' => 'services.view'],
+                                ['route' => 'staff.index', 'active_routes' => ['staff.*'], 'label' => __('app.staff'), 'permission' => 'staff.view'],
+                                ['route' => 'inventory.index', 'active_routes' => ['inventory.*'], 'label' => __('app.inventory_ui.title'), 'permission' => 'inventory.view', 'module' => 'inventory'],
+                            ],
                         ],
                         [
                             'key' => 'finance-billing',
-                            'icon' => 'finance',
                             'icon_path' => 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6ZM3 9h18M16 14h2',
                             'label' => __('app.workspace_nav_finance'),
                             'active_routes' => ['payments.index', 'business.modules.*', 'billing.*'],
-                            'count' => $workspaceCanBilling ? 1 + (int) $workspacePaymentsEnabled : 0,
+                            'links' => [
+                                ['route' => 'payments.index', 'active_routes' => ['payments.index'], 'label' => __('app.payments'), 'permission' => 'billing.view', 'module' => 'payments'],
+                                ['route' => 'business.modules.index', 'active_routes' => ['business.modules.*', 'billing.*'], 'label' => __('app.module_ui.feature_billing_nav'), 'permission' => 'billing.view'],
+                            ],
                         ],
                         [
                             'key' => 'analytics-reporting',
-                            'icon' => 'analytics',
                             'icon_path' => 'M4 19V9M12 19V5M20 19v-7M2 19h20',
                             'label' => __('app.workspace_nav_analytics'),
                             'active_routes' => ['reports.business'],
-                            'count' => (int) $workspaceCanReports,
+                            'links' => [
+                                ['route' => 'reports.business', 'active_routes' => ['reports.business'], 'label' => __('app.reports'), 'permission' => 'reports.view'],
+                            ],
                         ],
                         [
                             'key' => 'workspace-settings',
-                            'icon' => 'settings',
                             'icon_path' => 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 6a2 2 0 1 0 0 .01M9 12a2 2 0 1 0 0 .01M17 18a2 2 0 1 0 0 .01',
                             'label' => __('app.workspace_nav_settings'),
                             'active_routes' => ['business.profile.*', 'business.whatsapp.index'],
-                            'count' => (int) $workspaceCanBusiness + (int) $workspaceCanSettings,
+                            'links' => [
+                                ['route' => 'business.profile.edit', 'active_routes' => ['business.profile.*'], 'label' => __('app.business'), 'permission' => 'business.view'],
+                                ['route' => 'business.whatsapp.index', 'active_routes' => ['business.whatsapp.index'], 'label' => __('app.whatsapp_ui.title'), 'permission' => 'settings.manage'],
+                            ],
                         ],
                     ];
+
+                    $workspaceUser = auth()->user();
+
+                    foreach ($workspaceNavigationGroups as $groupIndex => $group) {
+                        $workspaceNavigationGroups[$groupIndex]['links'] = array_values(array_filter(
+                            $group['links'],
+                            static function (array $link) use ($workspaceUser, $workspacePaymentsEnabled, $workspaceInventoryEnabled): bool {
+                                if (! $workspaceUser->can($link['permission'])) {
+                                    return false;
+                                }
+
+                                if (($link['module'] ?? null) === 'payments' && ! $workspacePaymentsEnabled) {
+                                    return false;
+                                }
+
+                                if (($link['module'] ?? null) === 'inventory' && ! $workspaceInventoryEnabled) {
+                                    return false;
+                                }
+
+                                return true;
+                            },
+                        ));
+                    }
+
+                    $workspaceNavigationGroups = array_values(array_filter(
+                        $workspaceNavigationGroups,
+                        static fn (array $group): bool => $group['links'] !== [],
+                    ));
                 @endphp
 
                 <nav class="relative z-10 space-y-2 pointer-events-auto" aria-label="{{ __('app.workspace') }}">
@@ -129,134 +159,44 @@
                     </a>
 
                     @foreach ($workspaceNavigationGroups as $group)
-                        @if ($group['count'] > 0)
-                            @php($groupIsActive = request()->routeIs(...$group['active_routes']))
-                            <details class="br-workspace-nav-group group rounded-xl"
-                                     data-nav-group="{{ $group['key'] }}"
-                                     data-active="{{ $groupIsActive ? 'true' : 'false' }}"
-                                     @if ($groupIsActive) open @endif>
-                                <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 group-open:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:group-open:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
-                                    <span class="flex min-w-0 items-center gap-2.5">
-                                        <span data-workspace-nav-icon class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
-                                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="{{ $group['icon_path'] }}"/>
-                                            </svg>
-                                        </span>
-                                        <span class="br-sidebar-label min-w-0 truncate">{{ $group['label'] }}</span>
-                                    </span>
-                                    <span class="flex shrink-0 items-center gap-2">
-                                        <span data-workspace-nav-count class="br-sidebar-label min-w-6 rounded-full bg-slate-100 px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums text-slate-500 dark:bg-slate-800 dark:text-slate-300">{{ $group['count'] }}</span>
-                                        <svg class="br-sidebar-label h-4 w-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                        @php($groupIsActive = request()->routeIs(...$group['active_routes']))
+                        <details class="br-workspace-nav-group group rounded-xl"
+                                 data-nav-group="{{ $group['key'] }}"
+                                 data-active="{{ $groupIsActive ? 'true' : 'false' }}"
+                                 @if ($groupIsActive) open @endif>
+                            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 group-open:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:group-open:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
+                                <span class="flex min-w-0 items-center gap-2.5">
+                                    <span data-workspace-nav-icon class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="{{ $group['icon_path'] }}"/>
                                         </svg>
                                     </span>
-                                </summary>
+                                    <span class="br-sidebar-label min-w-0 truncate">{{ $group['label'] }}</span>
+                                </span>
+                                <span class="flex shrink-0 items-center gap-2">
+                                    <span data-workspace-nav-count class="br-sidebar-label min-w-6 rounded-full bg-slate-100 px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums text-slate-500 dark:bg-slate-800 dark:text-slate-300">{{ count($group['links']) }}</span>
+                                    <svg class="br-sidebar-label h-4 w-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                                    </svg>
+                                </span>
+                            </summary>
 
-                                <div class="ms-3 mt-1 space-y-1 border-s border-slate-200 ps-2.5 dark:border-slate-700">
-                                    @if ($group['key'] === 'bookings-scheduling')
-                                        @can('calendar.view')
-                                            <a href="{{ route('calendar.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('calendar.index') ? 'true' : 'false' }}" @if (request()->routeIs('calendar.index')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.calendar') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17M8 14h2M14 14h2M8 18h2M14 18h2"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.calendar') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('bookings.view')
-                                            <a href="{{ route('booking.management.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('booking.management.*') ? 'true' : 'false' }}" @if (request()->routeIs('booking.management.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.bookings') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.bookings') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('calendar.view')
-                                            <a href="{{ route('scheduling.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('scheduling.*') ? 'true' : 'false' }}" @if (request()->routeIs('scheduling.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.scheduling') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M19.4 15a1.8 1.8 0 0 0 .36 1.98l.06.06-1.7 1.7-.06-.06a1.8 1.8 0 0 0-1.98-.36 1.8 1.8 0 0 0-1.08 1.65V20h-2.4v-.03a1.8 1.8 0 0 0-1.08-1.65 1.8 1.8 0 0 0-1.98.36l-.06.06-1.7-1.7.06-.06A1.8 1.8 0 0 0 8.2 15a1.8 1.8 0 0 0-1.65-1.08H6v-2.4h.55A1.8 1.8 0 0 0 8.2 10a1.8 1.8 0 0 0-.36-1.98l-.06-.06 1.7-1.7.06.06a1.8 1.8 0 0 0 1.08.36 1.8 1.8 0 0 0 1.08-1.65V5h2.4v.03a1.8 1.8 0 0 0 1.08 1.65 1.8 1.8 0 0 0 1.08.36 1.8 1.8 0 0 0 1.98-.36l.06-.06 1.7 1.7-.06.06A1.8 1.8 0 0 0 19.4 10c.24.55.72.92 1.32.92H21v2.4h-.28c-.6 0-1.08.36-1.32.92Z"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.scheduling') }}</span>
-                                            </a>
-                                        @endcan
-                                    @elseif ($group['key'] === 'customer-communication')
-                                        @can('whatsapp.inbox.view')
-                                            <a href="{{ route('business.whatsapp.inbox.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.whatsapp.inbox.*') ? 'true' : 'false' }}" @if (request()->routeIs('business.whatsapp.inbox.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.whatsapp_inbox_ui.title') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19l1-4.3A7.5 7.5 0 1 1 20 11.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 9.5c.6 2 2 3.4 4 4"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.whatsapp_inbox_ui.title') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('customers.view')
-                                            <a href="{{ route('customers.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('customers.*') ? 'true' : 'false' }}" @if (request()->routeIs('customers.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.customers') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path stroke-linecap="round" d="M3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 0 1 0 5.8M16 15.5a4.5 4.5 0 0 1 4.5 4.5"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.customers') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('support.view')
-                                            <a href="{{ route('support.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('support.*') ? 'true' : 'false' }}" @if (request()->routeIs('support.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.support') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M5 6h14v10H9l-4 3V6Z"/><path stroke-linecap="round" d="M8 10h8M8 13h5"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.support') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('notifications.view')
-                                            <a href="{{ route('notifications.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('notifications.*') ? 'true' : 'false' }}" @if (request()->routeIs('notifications.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.notification_ui.notifications') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.notification_ui.notifications') }}</span>
-                                            </a>
-                                        @endcan
-                                    @elseif ($group['key'] === 'services-resources')
-                                        @can('services.view')
-                                            <a href="{{ route('services.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('services.*') ? 'true' : 'false' }}" @if (request()->routeIs('services.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.services') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M6 4.5h12M6 9h12M6 13.5h8M6 18h6"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.services') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('staff.view')
-                                            <a href="{{ route('staff.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('staff.*') ? 'true' : 'false' }}" @if (request()->routeIs('staff.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.staff') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path stroke-linecap="round" d="M6 20a6 6 0 0 1 12 0"/><path stroke-linecap="round" d="M4 11a3 3 0 0 1 2.5-2.95M20 11a3 3 0 0 0-2.5-2.95"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.staff') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('inventory.view')
-                                            @if ($workspaceInventoryEnabled)
-                                                <a href="{{ route('inventory.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('inventory.*') ? 'true' : 'false' }}" @if (request()->routeIs('inventory.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.inventory_ui.title') }}">
-                                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21M8 5.3l8 4.5"/></svg></span>
-                                                    <span class="br-sidebar-label">{{ __('app.inventory_ui.title') }}</span>
-                                                </a>
-                                            @endif
-                                        @endcan
-                                    @elseif ($group['key'] === 'finance-billing')
-                                        @can('billing.view')
-                                            @if ($workspacePaymentsEnabled)
-                                                <a href="{{ route('payments.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('payments.index') ? 'true' : 'false' }}" @if (request()->routeIs('payments.index')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.payments') }}">
-                                                    <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M3 10h18M7 15h4"/></svg></span>
-                                                    <span class="br-sidebar-label">{{ __('app.payments') }}</span>
-                                                </a>
-                                            @endif
-                                            <a href="{{ route('business.modules.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.modules.*') || request()->routeIs('billing.*') ? 'true' : 'false' }}" @if (request()->routeIs('business.modules.*', 'billing.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.module_ui.feature_billing_nav') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M7 8h10M7 12h10M7 16h5"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.module_ui.feature_billing_nav') }}</span>
-                                            </a>
-                                        @endcan
-                                    @elseif ($group['key'] === 'analytics-reporting')
-                                        @can('reports.view')
-                                            <a href="{{ route('reports.business', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('reports.business') ? 'true' : 'false' }}" @if (request()->routeIs('reports.business')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.reports') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M5 19V9M12 19V5M19 19v-7M3 19h18"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.reports') }}</span>
-                                            </a>
-                                        @endcan
-                                    @elseif ($group['key'] === 'workspace-settings')
-                                        @can('business.view')
-                                            <a href="{{ route('business.profile.edit', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.profile.*') ? 'true' : 'false' }}" @if (request()->routeIs('business.profile.*')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.business') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M19 13.2a1.8 1.8 0 0 0 .3 1.95l.05.05-1.7 1.7-.05-.05a1.8 1.8 0 0 0-1.95-.3 1.8 1.8 0 0 0-1.25 1.7V20h-2.4v-.05a1.8 1.8 0 0 0-1.25-1.7 1.8 1.8 0 0 0-1.95.3l-.05.05-1.7-1.7.05-.05A1.8 1.8 0 0 0 6 13.2a1.8 1.8 0 0 0-1.7-1.25H4v-2.4h.3A1.8 1.8 0 0 0 6 8.3a1.8 1.8 0 0 0-.3-1.95l-.05-.05 1.7-1.7.05.05A1.8 1.8 0 0 0 9.35 5a1.8 1.8 0 0 0 1.25-1.7V3h2.4v.3A1.8 1.8 0 0 0 14.25 5a1.8 1.8 0 0 0 1.95-.3l-.05-.05 1.7 1.7-.05.05A1.8 1.8 0 0 0 17.7 8.3c.2.47.63.8 1.15.8H20v2.4h-.3c-.5 0-.95.32-1.15.8Z"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.business') }}</span>
-                                            </a>
-                                        @endcan
-                                        @can('settings.manage')
-                                            <a href="{{ route('business.whatsapp.index', ['tenant' => $tenant->slug]) }}" data-active="{{ request()->routeIs('business.whatsapp.index') ? 'true' : 'false' }}" @if (request()->routeIs('business.whatsapp.index')) aria-current="page" @endif data-nav-item class="br-nav-link" title="{{ __('app.whatsapp_ui.title') }}">
-                                                <span class="br-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19l1-4.3A7.5 7.5 0 1 1 20 11.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 9.5c.6 2 2 3.4 4 4"/></svg></span>
-                                                <span class="br-sidebar-label">{{ __('app.whatsapp_ui.title') }}</span>
-                                            </a>
-                                        @endcan
-                                    @endif
-                                </div>
-                            </details>
-                        @endif
+                            <div class="ms-3 mt-1 space-y-1 border-s border-slate-200 ps-2.5 dark:border-slate-700">
+                                @foreach ($group['links'] as $link)
+                                    <a href="{{ route($link['route'], ['tenant' => $tenant->slug]) }}"
+                                       data-active="{{ request()->routeIs(...$link['active_routes']) ? 'true' : 'false' }}"
+                                       @if (request()->routeIs(...$link['active_routes'])) aria-current="page" @endif
+                                       data-nav-item
+                                       class="br-nav-link"
+                                       title="{{ $link['label'] }}">
+                                        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true"></span>
+                                        <span class="br-sidebar-label min-w-0 truncate">{{ $link['label'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </details>
                     @endforeach
-                </nav>
+                </nav>          </nav>
             </div>
 
             @php
