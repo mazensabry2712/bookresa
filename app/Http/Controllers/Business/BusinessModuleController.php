@@ -73,6 +73,11 @@ final class BusinessModuleController
             ], true))
             ->values();
 
+        $configurationModuleAvailability = $configurationModules
+            ->mapWithKeys(fn (Module $module): array => [
+                (int) $module->getKey() => $entitlements->availabilityForTenant($tenant, $module)->value,
+            ]);
+
         $paidModules = $modules
             ->where('is_core', false)
             ->filter(fn (Module $module): bool => $entitlements->availabilityForTenant($tenant, $module)
@@ -183,6 +188,8 @@ final class BusinessModuleController
             'tenant' => $tenant->loadMissing(['profile', 'modules']),
             'modules' => $modules,
             'configurationModules' => $configurationModules,
+            'configurationModuleAvailability' => $configurationModuleAvailability,
+            'billingPeriods' => PlanBillingPeriod::cases(),
             'entitledModuleKeys' => $entitledModuleKeys,
             'manageableModuleKeys' => $catalogState['manageable_module_keys'],
             'freeCatalogModules' => $catalogState['free_catalog_modules'],
