@@ -247,6 +247,7 @@ return [
         'admin.commissions.payouts.cancel' => 'finance.manage',
         'admin.commissions.cash-remittances.store' => 'finance.manage',
         'admin.sales.index' => 'sales.view',
+        'admin.sales.agreements.create' => 'sales.manage',
         'admin.sales.representatives.store' => 'sales.manage',
         'admin.sales.representatives.portal-access' => 'sales.manage',
         'admin.sales.representatives.status' => 'sales.manage',
