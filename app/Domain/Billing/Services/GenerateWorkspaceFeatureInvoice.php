@@ -528,7 +528,7 @@ final class GenerateWorkspaceFeatureInvoice
     }
 
     /**
-     * @param array<string, mixed> $priceSnapshot
+     * @param  array<string, mixed>  $priceSnapshot
      */
     private function grantComplimentaryRenewalModules(
         Tenant $tenant,
