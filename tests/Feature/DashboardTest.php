@@ -13,12 +13,12 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Identity\Services\TenantRoleProvisioner;
+use App\Domain\Module\Models\Module;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
 use App\Domain\Service\Actions\CreateService;
 use App\Domain\Staff\Enums\StaffStatus;
 use App\Domain\Staff\Models\StaffProfile;
-use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -244,7 +244,6 @@ test('dashboard highlights overdue feature billing instead of legacy package can
         ->assertDontSee(__('app.dashboard_ui.status_cancellation_scheduled'))
         ->assertDontSee('Dashboard Plan');
 });
-
 
 test('dashboard shows selected feature count and the next consolidated invoice date', function (): void {
     [$user, $tenant] = dashboardWorkspace();
