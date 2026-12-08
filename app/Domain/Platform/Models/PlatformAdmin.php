@@ -58,6 +58,13 @@ class PlatformAdmin extends Model
 
     public function roleLabel(): string
     {
+        $translationKey = "platform.roles.{$this->role}";
+        $translatedLabel = __($translationKey);
+
+        if ($translatedLabel !== $translationKey) {
+            return (string) $translatedLabel;
+        }
+
         return (string) data_get(
             config("platform.roles.{$this->role}"),
             'label',
