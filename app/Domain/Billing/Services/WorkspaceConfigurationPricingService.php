@@ -233,6 +233,8 @@ final class WorkspaceConfigurationPricingService
                 'currency' => $currency,
                 'billing_period' => $period->value,
                 'application_scope' => $basePrice->application_scope,
+                'starts_at' => $basePrice->starts_at?->toIso8601String(),
+                'ends_at' => $basePrice->ends_at?->toIso8601String(),
             ],
             'included_modules' => $includedModules,
             'included_module_keys' => $includedModuleKeys,
