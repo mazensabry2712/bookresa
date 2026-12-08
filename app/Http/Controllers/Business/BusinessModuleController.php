@@ -96,7 +96,7 @@ final class BusinessModuleController
             ->get()
             ->groupBy('module_id');
 
-        $industryOverrideModuleIds = BusinessTypeModulePrice::query()
+        $industryPricesByModule = BusinessTypeModulePrice::query()
             ->where('business_type_id', $tenant->business_type_id)
             ->whereIn('module_id', $paidModuleIds)
             ->where('is_active', true)
@@ -104,12 +104,11 @@ final class BusinessModuleController
             ->where(static function (Builder $query) use ($now): void {
                 $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
             })
+            ->orderBy('currency')
+            ->orderBy('billing_period')
             ->get()
             ->filter(static fn (BusinessTypeModulePrice $price): bool => $price->isEffectiveAt($now))
-            ->pluck('module_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
+            ->groupBy('module_id');
 
         $activePaidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
@@ -128,16 +127,40 @@ final class BusinessModuleController
             ->map(static fn (Collection $items): ?TenantModuleEntitlement => $items->first());
 
         $paidCatalogModules = $paidModules
-            ->map(fn (Module $module): array => [
-                'module' => $module,
-                'prices' => $industryOverrideModuleIds->contains((int) $module->getKey())
-                    ? collect()
-                    : $pricesByModule->get((int) $module->getKey(), collect()),
-                'requires_industry_checkout' => $industryOverrideModuleIds->contains((int) $module->getKey()),
-                'active_entitlement' => $activePaidEntitlements->get((int) $module->getKey()),
-            ])
+            ->map(function (Module $module) use ($pricesByModule, $industryPricesByModule, $activePaidEntitlements): array {
+                $industryPrices = $industryPricesByModule->get((int) $module->getKey(), collect());
+                $industryPriceKeys = $industryPrices
+                    ->map(static fn (BusinessTypeModulePrice $price): string => strtoupper($price->currency).'|'.$price->billing_period)
+                    ->all();
+
+                $globalFallbackPrices = $pricesByModule
+                    ->get((int) $module->getKey(), collect())
+                    ->reject(static fn (ModulePrice $price): bool => in_array(
+                        strtoupper($price->currency).'|'.$price->billing_period,
+                        $industryPriceKeys,
+                        true,
+                    ));
+
+                $prices = $industryPrices
+                    ->concat($globalFallbackPrices)
+                    ->map(static function (BusinessTypeModulePrice|ModulePrice $price): BusinessTypeModulePrice|ModulePrice {
+                        $price->setAttribute(
+                            'checkout_price_source',
+                            $price instanceof BusinessTypeModulePrice ? 'industry_override' : 'global_default',
+                        );
+
+                        return $price;
+                    })
+                    ->sortBy(static fn (BusinessTypeModulePrice|ModulePrice $price): string => strtoupper($price->currency).'|'.$price->billing_period)
+                    ->values();
+
+                return [
+                    'module' => $module,
+                    'prices' => $prices,
+                    'active_entitlement' => $activePaidEntitlements->get((int) $module->getKey()),
+                ];
+            })
             ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty()
-                || $item['requires_industry_checkout']
                 || $item['active_entitlement'] !== null)
             ->values();
 
@@ -161,7 +184,7 @@ final class BusinessModuleController
         $paidCatalogModules = $paidCatalogModules
             ->map(function (array $item) use ($featureBillingPeriod, $featureBillingCurrency): array {
                 $item['prices'] = $item['prices']
-                    ->filter(static fn (ModulePrice $price): bool => (
+                    ->filter(static fn (BusinessTypeModulePrice|ModulePrice $price): bool => (
                         $featureBillingCurrency === null
                         || strtoupper($price->currency) === strtoupper((string) $featureBillingCurrency)
                     ) && (
@@ -290,13 +313,29 @@ final class BusinessModuleController
         abort_unless($currentTenant->get()?->is($tenant), 404);
 
         $validated = $request->validate([
-            'module_price_id' => ['required', 'integer'],
+            'price_selection' => ['nullable', 'string', 'regex:/^(global_default|industry_override):[1-9][0-9]*$/', 'required_without:module_price_id'],
+            'module_price_id' => ['nullable', 'integer', 'min:1', 'required_without:price_selection'],
         ]);
 
-        $price = ModulePrice::query()
-            ->where('module_id', $module->getKey())
-            ->whereKey((int) $validated['module_price_id'])
-            ->firstOrFail();
+        if (filled($validated['price_selection'] ?? null)) {
+            [$priceSource, $priceId] = explode(':', $validated['price_selection'], 2);
+
+            $price = $priceSource === 'industry_override'
+                ? BusinessTypeModulePrice::query()
+                    ->where('business_type_id', $tenant->business_type_id)
+                    ->where('module_id', $module->getKey())
+                    ->whereKey((int) $priceId)
+                    ->firstOrFail()
+                : ModulePrice::query()
+                    ->where('module_id', $module->getKey())
+                    ->whereKey((int) $priceId)
+                    ->firstOrFail();
+        } else {
+            $price = ModulePrice::query()
+                ->where('module_id', $module->getKey())
+                ->whereKey((int) $validated['module_price_id'])
+                ->firstOrFail();
+        }
 
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
