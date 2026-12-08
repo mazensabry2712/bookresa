@@ -404,7 +404,7 @@ final class GenerateWorkspaceFeatureInvoice
                     tenant: $tenant,
                     module: $module,
                     reference: sprintf(
-                        'industry-base-invoice:%d:grace:%d',
+                        'industry-base-invoice:%d:module:%d',
                         $invoice->getKey(),
                         $module->getKey(),
                     ),
