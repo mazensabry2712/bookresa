@@ -507,17 +507,11 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                         continue;
                     }
 
-                    $reference = sprintf(
-                        'industry-base-invoice:%d:module:%d',
-                        $invoice->getKey(),
-                        $moduleId,
-                    );
-
                     TenantModuleEntitlement::withoutGlobalScopes()
                         ->where('tenant_id', $invoice->tenant_id)
                         ->where('module_id', $moduleId)
                         ->where('source', ModuleEntitlementSource::BaseSubscription->value)
-                        ->where('reference', $reference)
+                        ->where('reference', 'like', 'industry-base-invoice:'.$invoice->getKey().':%')
                         ->where('status', ModuleEntitlementStatus::Active->value)
                         ->lockForUpdate()
                         ->get()
