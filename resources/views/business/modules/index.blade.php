@@ -479,5 +479,110 @@
                 </div>
             </section>
         @endif
+
+        @if (auth()->user()?->can('subscription.manage') && $configurationModules->isNotEmpty())
+            @php
+                $configurationPreviewState = session('workspace_configuration_preview');
+                $configurationPreviewMatches = is_array($configurationPreviewState)
+                    && (int) ($configurationPreviewState['business_type_id'] ?? 0) === (int) $tenant->business_type_id;
+                $configurationPreviewQuote = $configurationPreviewMatches
+                    ? ($configurationPreviewState['quote'] ?? null)
+                    : null;
+                $configurationPreviewModuleIds = $configurationPreviewMatches
+                    ? array_map('intval', $configurationPreviewState['module_ids'] ?? [])
+                    : [];
+            @endphp
+
+            <section class="relative overflow-hidden rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50 via-white to-cyan-50/70 p-5 shadow-sm dark:border-indigo-900/70 dark:from-indigo-950/30 dark:via-slate-950 dark:to-cyan-950/20 sm:p-6">
+                <div class="pointer-events-none absolute -end-16 -top-20 h-56 w-56 rounded-full bg-indigo-400/10 blur-3xl" aria-hidden="true"></div>
+                <div class="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="max-w-2xl">
+                        <p class="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.configuration_preview_title') }}</p>
+                        <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ __('app.module_ui.configuration_preview_title') }}</h3>
+                        <p class="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('app.module_ui.configuration_preview_help') }}</p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-200">
+                        <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+                        Server-calculated preview
+                    </span>
+                </div>
+
+                <form method="POST" action="{{ route('business.modules.configuration.preview', ['tenant' => $tenant->slug]) }}" class="relative mt-5 space-y-4">
+                    @csrf
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            <span class="mb-1.5 block">{{ __('app.module_ui.configuration_preview_currency') }}</span>
+                            <input name="currency" required minlength="3" maxlength="3" value="{{ old('currency', $featureBillingCurrency ?? 'EGP') }}" class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm uppercase text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            <span class="mb-1.5 block">{{ __('app.module_ui.configuration_preview_period') }}</span>
+                            <select name="billing_period" required class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                @foreach ($billingPeriods as $period)
+                                    <option value="{{ $period->value }}" @selected(old('billing_period', $featureBillingPeriod ?? 'monthly') === $period->value)>
+                                        {{ __('app.module_ui.billing_periods.'.$period->value) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label class="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                            <input type="checkbox" name="for_renewal" value="1" @checked((bool) old('for_renewal')) class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>{{ __('app.module_ui.configuration_preview_renewal') }}</span>
+                        </label>
+                    </div>
+
+                    <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                        @foreach ($configurationModules as $configurationModule)
+                            @php
+                                $availability = $configurationModuleAvailability[$configurationModule->id] ?? 'unavailable';
+                            @endphp
+                            <label class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+                                <input type="checkbox" name="module_ids[]" value="{{ $configurationModule->id }}" @checked(in_array((int) $configurationModule->id, $configurationPreviewModuleIds, true)) class="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate font-bold text-slate-900 dark:text-white">{{ data_get($configurationModule->name, app()->getLocale()) ?? data_get($configurationModule->name, 'en') ?? $configurationModule->key }}</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-500">{{ $availability === 'optional_free' ? __('app.module_ui.free_catalog_badge') : __('app.module_ui.paid_badge') }}</span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p class="max-w-2xl text-xs leading-5 text-slate-500 dark:text-slate-400">{{ __('app.module_ui.configuration_preview_read_only') }}</p>
+                        <button type="submit" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-px hover:bg-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                            {{ __('app.module_ui.configuration_preview_submit') }}
+                        </button>
+                    </div>
+                </form>
+
+                @if (is_array($configurationPreviewQuote))
+                    <div class="relative mt-5 border-t border-indigo-200 pt-5 dark:border-indigo-900">
+                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                                <p class="text-xs text-slate-500">{{ __('app.module_ui.configuration_preview_base') }}</p>
+                                <p class="mt-1 text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['base_price']['amount_minor'] / 100, 2) }}</p>
+                            </div>
+                            <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                                <p class="text-xs text-slate-500">{{ __('app.module_ui.configuration_preview_addons') }}</p>
+                                <p class="mt-1 text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['addon_total_minor'] / 100, 2) }}</p>
+                            </div>
+                            <div class="rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                                <p class="text-xs text-slate-500">{{ __('app.module_ui.configuration_preview_regular') }}</p>
+                                <p class="mt-1 text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['regular_total_minor'] / 100, 2) }}</p>
+                            </div>
+                            <div class="rounded-2xl border border-indigo-700 bg-indigo-700 p-3.5 text-white shadow-sm dark:border-indigo-500 dark:bg-indigo-600">
+                                <p class="text-xs text-indigo-100">{{ __('app.module_ui.configuration_preview_final') }}</p>
+                                <p class="mt-1 text-xl font-extrabold tabular-nums">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['final_total_minor'] / 100, 2) }}</p>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/90 px-4 py-3 text-xs dark:bg-slate-900">
+                            <span class="text-slate-500">{{ __('app.module_ui.configuration_preview_discount') }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['discount_minor'] / 100, 2) }}</strong></span>
+                            <span class="text-slate-500">{{ __('app.module_ui.configuration_preview_savings') }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['savings_minor'] / 100, 2) }}</strong></span>
+                            @if (!empty($configurationPreviewQuote['matched_price_rule']))
+                                <span class="text-slate-500">{{ $configurationPreviewQuote['matched_price_rule']['name'] }}</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+            </section>
+        @endif
     </div>
 @endsection
