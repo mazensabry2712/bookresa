@@ -358,6 +358,8 @@ return [
         'reset_changes' => 'التراجع عن التغييرات',
         'validation_title' => 'تعذر تحديث الوحدات',
         'unavailable_selection' => 'تتضمن اختياراتك وحدة أو أكثر لا تتيحها خطتك أو لا تملك لها استحقاقًا نشطًا. راجع الوحدات المتاحة ثم حاول مرة أخرى.',
+        'industry_price_badge' => 'سعر النشاط',
+        'global_price_badge' => 'السعر العام',
         'configuration_preview_server_calculated' => 'تقدير محسوب على الخادم',
         'configuration_preview_title' => 'ابنِ تكوين مساحة عملك',
         'configuration_preview_help' => 'اختر الوحدات الاختيارية المتاحة، وعاين الاشتراك الأساسي والإضافات وسعر المجموعة والمبلغ النهائي قبل إجراء أي تغيير.',
