@@ -6,12 +6,12 @@ BookResa is a multi-tenant SaaS platform for service businesses. This folder con
 
 The documents serve different purposes:
 
-- **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the approved industry-based modular commercial model. Requirements are not proof that every feature is implemented.
+- **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the industry-based commercial model; DOC/31 defines the premium catalog, customer configurator and commercial growth experience. Requirements are not proof that every feature is implemented.
 - **Technical design:** DOC/02–DOC/14 explain architecture and domain behavior.
 - **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
-- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the target industry-based commercial catalog and pricing behavior.
+- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience.
 
 ## Document index
 
