@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * @property CarbonImmutable $period_end
  * @property int $subtotal_minor
  * @property int $discount_minor
+ * @property int $adjustment_minor
  * @property int $tax_minor
  * @property int $total_minor
  * @property int $refunded_minor
@@ -52,6 +53,7 @@ class WorkspaceFeatureInvoice extends Model
         'period_end',
         'subtotal_minor',
         'discount_minor',
+        'adjustment_minor',
         'tax_minor',
         'total_minor',
         'refunded_minor',
@@ -71,6 +73,7 @@ class WorkspaceFeatureInvoice extends Model
             'period_end' => 'immutable_datetime',
             'subtotal_minor' => 'integer',
             'discount_minor' => 'integer',
+            'adjustment_minor' => 'integer',
             'tax_minor' => 'integer',
             'total_minor' => 'integer',
             'refunded_minor' => 'integer',
