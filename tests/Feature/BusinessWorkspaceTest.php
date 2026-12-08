@@ -518,6 +518,55 @@ test('a missing industry base price leaves the trial valid but marks commercial 
         ->and($account->base_price_snapshot)->toBeNull();
 });
 
+
+test('a new-workspace complimentary offer remains trialing when renewals must be priced separately', function (): void {
+    $owner = User::factory()->create();
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Temporary Complimentary Base Clinic',
+    ]);
+
+    $price = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => 'Complimentary first-term onboarding promotion.',
+        'application_scope' => 'new_workspaces',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $settings = $tenant->settings ?? [];
+        data_set($settings, 'onboarding.completed', true);
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
+    $startedAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $subscription = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(StartWorkspaceTrial::class)->handle($startedAt),
+    );
+
+    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    expect($subscription)->not->toBeNull()
+        ->and($subscription->end_at->equalTo($startedAt->addDays(14)))->toBeTrue()
+        ->and($account->business_type_price_id)->toBe($price->getKey())
+        ->and($account->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Trialing)
+        ->and($account->base_price_snapshot['base_price']['is_complimentary'])->toBeTrue()
+        ->and($account->base_price_snapshot['base_price']['application_scope'])->toBe('new_workspaces')
+        ->and($account->next_invoice_at->equalTo($subscription->end_at))->toBeTrue()
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+            ->exists())->toBeFalse();
+});
+
 test('an explicitly complimentary industry base remains free and grants included modules without payment', function (): void {
     $owner = User::factory()->create();
     $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
