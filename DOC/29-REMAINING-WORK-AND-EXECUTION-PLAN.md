@@ -1,0 +1,389 @@
+# BookResa — Remaining Work & Step-by-Step Execution Plan
+
+**Snapshot date:** 2026-12-08  
+**Source branch:** main  
+**Reviewed application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**CI run:** 47994204063 — 740 passed, 1 skipped, 4,384 assertions  
+**Verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
+
+This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
+
+## 1. Status rules
+
+Use these meanings consistently:
+
+- **Implemented:** source code and automated coverage exist. This does not prove production deployment.
+- **Deployed:** the matching application commit is running on Hostinger.
+- **Production-smoke-tested:** a real production route, command or integration was exercised and its observed result recorded.
+- **End-to-end verified:** the entire user/business/provider workflow completed with the expected external result.
+- **Pending / unverified:** no current evidence was collected. Do not mark complete because a class, route, migration, feature flag or CI test exists.
+
+A task is complete only when its acceptance evidence is recorded. Never mark a business capability complete solely because a module key is registered.
+
+## 2. Verified baseline — 2026-12-08
+
+### 2.1 Source and automated verification
+
+| Item | Verified state |
+|---|---|
+| Main HEAD | 9009de245c64c20baf1ed71c6a26ebfe4786a392 |
+| GitHub Actions | CI run 47994204063 completed successfully |
+| Pest | 740 passed, 1 skipped, 4,384 assertions |
+| Static analysis | PHPStan passed |
+| Build and dependencies | PHP syntax scan, changed-file Pint, npm audit and Vite production build passed in the successful CI run |
+| Workflow | Direct-to-main maintenance; no feature branches or PRs for this work |
+
+The CI run verifies the repository commit. It does not prove live Kashier transactions, production restore readiness, complete browser QA, external WhatsApp activation or customer-portal end-to-end behavior.
+
+### 2.2 Production application and database
+
+- Hostinger production was verified at application commit 9009de245c64c20baf1ed71c6a26ebfe4786a392.
+- Runtime previously observed during this release: Laravel 13.32.0 and PHP 8.4.28.
+- The dedicated Customer Portal migration, 2026_12_08_000001_create_customer_account_tables.php, was run explicitly with --path and recorded in migration batch 16.
+- The following tables were verified after migration: customer_accounts, customer_account_password_reset_tokens and customer_account_customers.
+- Portal routes were listed and the login, forgot-password and public site routes returned HTTP 200.
+- Production Vite assets were built in CI and the matching build artifact was deployed manually because Node was not available in the Hostinger shell.
+- Database backup created before the Customer Portal migration: ~/backups/bookresa-pre-customer-portal-20261208T055046Z.sql.gz. Size was approximately 85 KB. SHA-256: d4b770f76c4b8b96d4c473029ab5ce22ed02392635ff03b8e3cc21fb33cae4cc. gzip integrity, checksum and representative table definitions were verified. A separate restore drill has not been completed.
+
+**Important migration boundary:** only the Customer Portal migration was explicitly run by path in this deployment sequence. Do not infer that every migration present on main has been applied. Run and review the complete production migration status before any broad migrate command. In particular, the workspace feature-billing, inventory and sales-commission/payout migrations listed in DOC/15 and DOC/17 need an explicit production status check and release decision.
+
+### 2.3 Mail, queue and scheduler
+
+- A direct, non-queued SMTP test message was accepted by Laravel's SMTP transport and was then visibly received in the test Gmail Inbox. This proves one message was delivered; it does not prove every notification template or queue path.
+- Queue connection is database. DB_QUEUE was changed to bookresa-live and config cache was rebuilt.
+- The new worker script is ~/bin/bookresa-live-queue.sh. It uses /usr/bin/flock, consumes only bookresa-live, stops when empty, has a 45-second max runtime, 60-second job timeout and 3 tries. Database retry_after was 90 seconds.
+- The scheduler script is ~/bin/bookresa-scheduler.sh. It logs to ~/logs/bookresa-scheduler.log and uses a non-blocking flock lock.
+- Two hPanel Cron Jobs were saved with every-minute schedules:
+  - /bin/bash /home/u925543407/bin/bookresa-scheduler.sh
+  - /bin/bash /home/u925543407/bin/bookresa-live-queue.sh
+- New automatic invocations were observed in the scheduler and worker logs. The observed timestamps include gaps, so sustained one-minute cadence and successful execution of every scheduled business command still require monitoring.
+- Scheduler invocations that were checked returned “No scheduled commands are ready to run” at those moments. This is a successful scheduler invocation, not proof that all scheduled commands completed.
+- The live queue was empty at the last count. failed_jobs was 0.
+- **Sixteen old jobs remain on the default queue and have not been processed or deleted.** They were classified as 8 BookingNotification, 6 BusinessBookingNotification and 2 SupportReplyNotification jobs. The booking notifications relate to appointments whose dates had passed; the two support-reply jobs relate to a ticket still marked in progress. Do not run a worker on default, queue:retry all, or delete these records without individually reviewing and documenting their disposition.
+
+### 2.4 Customer Portal current state
+
+Implemented and deployed in source/production:
+- Separate global customer-account model and customer guard.
+- Signed 72-hour booking-email profile-claim link.
+- Account creation or attachment to an existing account for the exact claimed customer profile.
+- One-account-per-customer-profile database constraint and tenant-scoped profile relationship.
+- Portal dashboard and booking history limited to explicitly linked profiles.
+- Amount summaries grouped by currency and based on payment/cash records.
+- Booking notification template includes the claim action when the customer has an email address.
+- Password reset routes and notifications.
+
+Production verification completed:
+- Portal login, forgot-password and related public routes returned HTTP 200.
+- The production database contains the three Customer Portal tables.
+- SMTP delivery of a plain test email was confirmed in Gmail.
+
+Not yet end-to-end verified:
+- No Customer Portal account or customer profile existed for the test mailbox when checked.
+- No new demo booking had been created for this test at the time of this snapshot.
+- No signed claim invitation has yet been received and opened.
+- Account creation, linked profile, customer dashboard, booking history, password reset and second-workspace profile linking have not yet been exercised together in a real production browser session.
+- Central phone OTP and phone-only account claiming are not implemented; the current claim flow depends on the signed booking-email link.
+
+### 2.5 Safe demo test fixture
+
+The production demo workspace was inspected read-only:
+- Tenant slug: bookresa-demo-salon; tenant ID 6; status active.
+- Display name: Luna Beauty Lounge.
+- Profile timezone: Africa/Cairo; locale: ar.
+- Business hours observed: 10:00–21:00, with Friday closed.
+- Five active services, four customer records, eight bookings and two active staff profiles were present.
+- Signature Haircut is service ID 3, price 25,000 minor units (250 EGP), duration 30 minutes; it is assigned to Mariam Adel.
+- Cash was the only payment method available during inspection.
+- Availability API returned slots for 2026-12-09, including 10:00, when queried. Availability is dynamic and must be checked again immediately before booking.
+- The demo primary owner uses an internal bookresa.com mailbox, not the test customer's mailbox.
+
+A public demo booking created through CreateBooking queues both a customer BookingNotification and a BusinessBookingNotification for the demo owner. This is expected behavior. Tell the operator before the test and confirm that the owner notification is acceptable. Do not pretend this workflow sends only one message.
+
+## 3. Ordered execution roadmap
+
+Work through one phase at a time. The first incomplete phase is the current task; do not jump to new paid modules while a P0 release gate remains open.
+
+| Order | Workstream | Priority | Current status | Exit condition |
+|---:|---|---|---|---|
+| 1 | Customer Portal production E2E | P0 | Implemented and deployed; E2E pending | Signed invite received, account created, profile linked and portal verified |
+| 2 | Queue backlog and notification operations | P0 | Live queue isolated; old default jobs held | New notifications delivered; old jobs individually dispositioned |
+| 3 | Full production migration audit | P0 | Portal migration batch 16; remaining migration status not fully rechecked | Every migration classified as Ran/Pending with reviewed release plan |
+| 4 | Kashier and payment E2E | P1 | Code and automated tests exist; real sandbox E2E pending | Success, decline, duplicate, late settlement, retry and refund matrix passes |
+| 5 | Feature Billing and sales payout release gates | P1 | Application features exist; production schema/status and commercial gates need verification | Migrations, invoice/payment flows, audit and finance approval verified |
+| 6 | Vertical-specific product modules | P2 | Some catalogue entries exist; specialist workflows remain incomplete | Approved module scope implemented and accepted per target business type |
+| 7 | WhatsApp Business and AI receptionist | P2 | Integration/source exists; Meta activation and real-number E2E incomplete | Meta onboarding complete and real inbound-to-booking workflow verified |
+| 8 | Production hardening and browser QA | P1 | Partial smoke checks complete | Restore drill, UX/accessibility/load/security and operational monitoring signed off |
+| 9 | Egypt pilot and commercial launch | P2 | Playbooks and CRM exist; real pilot evidence still required | Five-business pilot evidence and approved pricing/finance/legal gates |
+
+## 4. Phase 1 — Customer Portal end-to-end acceptance
+
+**Objective:** prove the entire customer journey on production without using a real customer's data.
+
+### Steps
+
+1. Recheck the demo booking page and live availability. Do not rely on yesterday's slot list.
+2. Use the demo workspace and a clearly labeled test identity. The previously inspected candidate was Signature Haircut, Mariam Adel, 250 EGP, 30 minutes, cash only. Use a fresh slot returned by the live availability endpoint; do not assume 10:00 is still free.
+3. Create one booking with the test mailbox, a phone number controlled by the tester, and a note that clearly identifies it as a Customer Portal E2E test.
+4. Expect two queue jobs: one customer booking notification containing the signed claim link, and one workspace-owner notification. Verify both recipients and the exact queue before allowing the live worker to process them.
+5. Confirm the customer invitation reaches the test Inbox and contains a valid signed link with a 72-hour expiry.
+6. Open the link in a private browser session. Verify the correct workspace and customer profile are shown. Create an account with a strong unique password.
+7. Verify the customer guard logs the new account in and the customer dashboard displays only the explicitly linked profile and booking.
+8. Confirm booking status and currency/amount display. A cash booking is not a collected payment: do not show it as paid unless an actual cash collection is recorded.
+9. Sign out and sign back in. Test password reset end-to-end using the email link.
+10. Verify the same account can later link a second profile from another workspace only through that second profile's own signed booking-email link.
+11. Verify a different account cannot claim an already-linked profile, expired links fail, and a profile from another tenant never leaks into the dashboard.
+12. Record the booking reference, job IDs, mail result, account/profile IDs (internal log only), screenshots and final DB assertions in the QA record. Do not store the test mailbox password or claim URL in Git.
+
+### Acceptance criteria
+
+- One test booking exists under the correct demo tenant/customer.
+- Customer invitation is delivered to the booking email, and the demo-owner notification is delivered only to the expected internal mailbox.
+- The invitation link is signed, profile-specific and expires after 72 hours.
+- Account creation succeeds, password is hashed, email is treated as verified only through the signed booking-email claim flow, and exactly one profile link is created.
+- The portal shows only linked customer profiles, their bookings and actual payment/cash ledger totals.
+- Login, logout and password reset work.
+- Existing customer and workspace/admin authentication remains unaffected.
+- No job from the legacy default queue is processed during this test.
+
+**Known boundary:** the application currently has email/password accounts and signed email claiming. Central phone OTP and phone-only claiming are future work, not a production capability.
+
+## 5. Phase 2 — Queue, notifications and Scheduler operations
+
+### 5.1 Keep old messages isolated
+
+The 16 old jobs on default are not a retry backlog to release blindly. Their original booking dates are in the past; two support messages may still be relevant, but must be reviewed in the support ticket context.
+
+Required actions:
+- Keep every production worker restricted to bookresa-live.
+- Never run queue:work without an explicit queue name on this host.
+- Never run queue:retry all.
+- Review the two SupportReplyNotification jobs against the current ticket state and actual response relevance.
+- Decide the stale booking notices individually. Prefer a documented, auditable retirement/disposition over delivering expired booking emails.
+- Record queue counts before and after each approved action. Preserve database evidence; do not truncate jobs or failed_jobs.
+
+### 5.2 Prove new-message processing
+
+- Create one controlled event that queues a new customer notification and its corresponding workspace notification.
+- Verify both jobs use bookresa-live.
+- Confirm the worker claims and completes each job, expected notifications are recorded, both expected mail deliveries occur, and failed_jobs remains zero.
+- Test a controlled failure only in a safe non-production environment; verify retries and failure recording there.
+- Continue monitoring queue depth, oldest-job age, failures, worker logs and mail delivery.
+
+### 5.3 Prove scheduled commands
+
+Current scheduled command list includes:
+- modules:expire-entitlements — hourly.
+- subscriptions:expire — hourly.
+- bookresa:generate-usage-periods — hourly at minute 15.
+- bookresa:generate-workspace-feature-invoices — hourly at minute 25.
+- bookresa:finalize-workspace-feature-cancellations — hourly at minute 35.
+- bookresa:send-booking-reminders — hourly.
+- bookresa:expire-pending-booking-payments — hourly.
+- bookresa:send-billing-notifications — daily at 09:00 UTC.
+
+Verify each command's required production tables before its due time. In particular, feature-invoice generation depends on the workspace feature-billing schema. Inspect Laravel logs around every scheduled run and record the command's actual effect. “No scheduled commands are ready to run” is normal when no task is due and does not prove that due tasks succeed.
+
+## 6. Phase 3 — Production migration audit
+
+Before any broad migration command:
+
+1. Run php artisan migrate:status with the verified PHP 8.4 CLI and save the complete result securely.
+2. Compare every pending migration on production to the exact main commit and its release notes.
+3. Review SQL, foreign keys, indexes, unique constraints, table locks, backfills and compatibility with the deployed code.
+4. Confirm a fresh database backup and checksum; complete a restore rehearsal to a separate database before high-impact schema work.
+5. Identify whether storage uploads and private files are included in the recovery plan.
+6. Confirm routes/commands depending on each new table are not exposed before that table exists.
+7. Apply only the reviewed migration set in an approved deployment window, then verify each table, constraint, migration batch and application route.
+
+Migrations requiring explicit status verification from the current source tree include:
+- 2026_12_07_000002_create_inventory_tables.php
+- 2026_12_07_120000_create_workspace_feature_billing_tables.php
+- 2026_12_08_000001_create_sales_commission_policies_and_payouts.php
+- 2026_12_08_000002_add_sales_representative_portal_access.php
+- 2026_12_08_000003_create_sales_representative_payables.php
+- 2026_12_08_000004_create_sales_representative_commission_policies.php
+- 2026_12_08_000005_add_sales_payout_review_and_proof.php
+
+This list is not a claim that every migration is pending. It is the explicit comparison list for the next production migration audit. Customer Portal migration 2026_12_08_000001_create_customer_account_tables.php is already recorded as Ran in batch 16.
+
+Do not run all migrations merely to see what happens. Do not run production seeders. Preserve the production database and user-uploaded files.
+
+## 7. Phase 4 — Kashier and financial end-to-end verification
+
+The provider-neutral payment core, Kashier adapter, signed return/webhook handling, server-side verification, idempotency, refund and retry logic exist in source and have automated coverage. Real provider E2E evidence is still required.
+
+### Required sandbox matrix
+
+- Successful hosted checkout, valid return and matching verified webhook.
+- Declined payment and provider timeout.
+- Pending/processing session expiration and verified terminal result.
+- Duplicate webhook delivery and replay/idempotency.
+- Invalid signature, wrong merchant, order reference, amount or currency.
+- Late settlement after local expiry/cancellation.
+- Full and partial refund; repeated refund event; refund after a cash or commission event.
+- Retry after eligible failed/expired payment without creating duplicate payable or booking charge.
+- Subscription payment and booking payment remain distinct.
+- Consolidated WorkspaceFeatureInvoice checkout, duplicate webhook, late settlement and refund, once its production schema is released.
+
+For every case, compare provider transaction details with local Payment, payable, booking status, commission allocation, refund and audit records. A browser redirect alone must never mark a payment as paid.
+
+### Business and legal gates
+
+- Confirm the provider permits the intended platform collection and independent-workspace funds model.
+- Obtain legal/commercial approval for who receives funds, who issues invoices, how refunds/disputes are handled and whether manual remittance is acceptable.
+- Keep automated split settlement, deposit/partial upfront booking checkout and full double-entry accounting clearly marked as not implemented unless separately delivered.
+- Keep live money collection or paid-feature sales disabled until the relevant provider, legal and production gates are accepted.
+
+## 8. Phase 5 — Feature Billing, sales finance and module catalogue
+
+### Feature Billing
+
+Source contains individual feature selections, immutable price snapshots, a consolidated workspace invoice, Admin Grants, cancellation/renewal rules and signed payment reconciliation. Production readiness still requires:
+- Verify the feature-billing migration and all related tables in production.
+- Approve real prices, currency, billing periods, business-type eligibility, cancellation and refund terms.
+- Verify one invoice per workspace billing account/cycle and one currency/billing period per active billing account.
+- Test free selection, paid selection, trial boundary, Admin Grant over a paid selection, cancellation at period end, invoice checkout, duplicate/late payment and refund.
+- Add revenue reporting separate from base subscription revenue, booking payments and refunds.
+- Decide tax/legal invoice presentation, invoice numbering, grace/dunning, partial-refund and chargeback rules.
+- Do not enable paid add-on sales until the entire release gate passes.
+
+### Sales representatives and payouts
+
+Current source contains sales leads, referral attribution, commission policies, manual payables, payout allocation and proof/review logic. Production needs a migration/status review and tests for:
+- representative portal access, exact verified-email linking and access revocation;
+- effective-dated global and representative-specific commission policies;
+- subscription and feature-invoice eligibility switches;
+- historical commission backfill dry-run and approved execution only;
+- mixed commission/manual payable payout, partial allocation, proof upload, independent review and rejection/resubmission;
+- Finance-versus-Sales permission boundaries and tenant/representative data isolation.
+
+Payout records document externally executed transfers. They do not execute bank or wallet transfers. Keep feature-invoice commissions disabled until Feature Billing and commercial terms are approved.
+
+### Master module catalogue
+
+DOC/23 is the authoritative scope. Current source registry includes six core modules:
+- appointments
+- calendar
+- customers
+- services
+- staff
+- notifications
+
+It also registers four optional catalogue keys:
+- payments
+- invoices
+- inventory
+- branches
+
+Registration and a menu entry do not prove a complete workflow. In particular, invoice registration is not a full accounting system; inventory and branches require workflow-level verification before commercial claims.
+
+The source currently supports twelve business types: clinic, dental clinic, beauty salon, barber, gym, fitness studio, training center, tutor, consultant, photography, repair service and agency. DOC/23 notes that all types currently receive the same six core defaults and that the module-business-type mapping table is not populated with differentiated vertical rules. Configure and test those mappings before marketing specialist packages.
+
+### Proposed specialist modules not yet accepted as complete product workflows
+
+- POS and walk-in checkout.
+- Packages and prepaid sessions with redemption.
+- Memberships and recurring renewals for gyms/studios.
+- Staff/provider commissions and settlement.
+- Waiting list and cancellation backfill.
+- Workspace customer CRM follow-up pipeline (distinct from the platform's Sales CRM for BookResa prospects).
+- Digital intake, consent and custom forms.
+- Rooms, chairs, equipment and shared-resource booking.
+- Loyalty, points and rewards.
+- Advanced revenue, utilization, retention and staff-performance reports.
+- Multi-branch operations with branch-level staff, schedules, inventory, finance and permissions.
+- Full inventory lifecycle: purchasing, stock adjustments, transfers, suppliers, valuation and reconciliation.
+- Full accounting, tax and invoice/legal compliance.
+
+Do not sell a proposed capability as available. For clinics, appointment management is not an electronic medical record: patient charts, diagnoses, prescriptions, lab records and clinical workflows require a separate, privacy-focused product scope and legal review.
+
+## 9. Phase 6 — WhatsApp Business and AI receptionist
+
+The repository has WhatsApp integration, inbound/outbound message foundations, conversation storage, delivery tracking, team inbox and assistant code. This is not evidence that a real business number or Tech Provider onboarding is production-ready.
+
+Previously observed Meta onboarding state:
+- Independent Tech Provider onboarding was incomplete (0/2).
+- Business verification remained required.
+- App settings/video documentation review remained incomplete.
+- The Meta test number showed a code-required status.
+
+Required work:
+1. Complete Meta business verification and app review/Tech Provider steps.
+2. Activate and verify the intended WhatsApp Business number; confirm display name and required business/profile details.
+3. Verify webhook subscription, signature verification, inbound message idempotency and delivery callbacks.
+4. Configure and verify templates and allowed messaging windows; implement consent/opt-out and rate-limit behavior.
+5. Test inbound text, media/unsupported content, duplicate events, delayed callbacks, provider outage, retry and handoff to a human receptionist.
+6. Test the complete customer flow: identify workspace, answer from real service data, query actual availability, create booking, confirm only after persistence, and hand over when uncertain.
+7. Prove the AI never invents services, prices, staff, availability or successful booking status.
+8. Host the model/inference service with monitoring, capacity, secrets, fallback and privacy controls. A local laptop model experiment is not production hosting.
+9. Verify message costs, tenant billing, usage limits and customer consent before enabling the feature for paid workspaces.
+
+## 10. Phase 7 — Production hardening and QA
+
+### Recovery and monitoring
+- [ ] Restore the database backup to a separate database and validate row/table counts.
+- [ ] Back up and restore public and private uploads plus any local proof/attachment storage.
+- [ ] Confirm APP_DEBUG=false, HTTPS, secure/HTTP-only cookies, CSRF behavior and security headers.
+- [ ] Verify PHP-FPM and CLI versions, OPcache and cache invalidation behavior.
+- [ ] Monitor live queue depth, failed_jobs, scheduler output, Laravel errors, SMTP delivery and disk usage.
+- [ ] Confirm lock behavior and process limits on the Hostinger plan.
+- [ ] Record an incident/rollback runbook and prove the safe recovery path.
+
+### Browser and accessibility QA
+- [ ] Arabic RTL and English LTR on desktop, tablet and mobile.
+- [ ] Light and dark themes, including forms, menus, tables, dialogs and empty/error states.
+- [ ] Keyboard-only operation, focus order, visible focus, labels and screen-reader checks.
+- [ ] Booking availability and submit flow across service/staff/date changes.
+- [ ] Customer Portal registration, claim, login, logout, password reset and booking history.
+- [ ] Public marketing pages, workspace navigation and platform-admin critical screens.
+- [ ] Responsive images, fonts, loading states, empty states and validation errors.
+
+### Performance and resilience
+- [ ] Load/concurrency test booking slot locks and duplicate requests against production-like MySQL.
+- [ ] Test concurrent claims for one customer profile and cross-tenant isolation.
+- [ ] Review slow queries, indexes, N+1 queries, queue retry behavior and worker memory.
+- [ ] Verify backup retention, log rotation, storage capacity and mail deliverability monitoring.
+
+## 11. Phase 8 — Egypt pilot and commercial launch
+
+Use DOC/22, DOC/24, DOC/25, DOC/26, DOC/27 and DOC/28 as the business playbooks.
+
+- Start with a focused five-salon/barber pilot rather than claiming all twelve verticals are ready.
+- Activation requires the business to finish configuration and receive its first real customer booking. Test bookings do not count.
+- Record setup friction, real booking outcomes, owner/receptionist adoption, support requests, retention and willingness to pay.
+- Price anchors in DOC/24 are research hypotheses, not approved public prices. Use only current approved Feature Catalog pricing.
+- Do not promise features, integrations, discounts, conversion gains or payment methods that are not live and verified.
+- Recruit/pay representatives only after the new payout migrations, representative portal, commission policy, Finance proof/review and legal/contract gates are verified.
+- Do not collect paid-feature money before migration, sandbox, pricing, tax/legal and support gates are signed off.
+
+## 12. Definition of launch-ready
+
+BookResa is ready for a controlled commercial release only when all applicable items below have evidence:
+
+1. The Customer Portal E2E journey succeeds on production with a test identity.
+2. New queue notifications are delivered and old default jobs have an approved disposition.
+3. All production migrations are classified and the released schema matches the deployed source.
+4. The scheduler's due commands execute successfully, not merely appear in schedule:list.
+5. Kashier sandbox checkout, webhook, duplicate, decline, expiry, late settlement and refund cases pass.
+6. Provider and legal approval exists for the actual funds flow and invoice obligations.
+7. Paid feature selection, invoice, grant, cancellation, renewal and refund rules are validated.
+8. The marketed module claims match complete workflows available to the selected business type.
+9. WhatsApp AI is described as unavailable until Meta onboarding and real-number E2E are complete.
+10. Restore, monitoring, browser, accessibility and concurrency checks are signed off.
+11. At least the first five pilot workspaces are measured against the activation definition and commercial decision gate.
+12. DOC/15 and DOC/17 are updated with exact commit, migration batches, test evidence and observed production results.
+
+## 13. How to continue this work
+
+- Work only on the first open phase unless a production incident requires a higher-priority fix.
+- Before changing code, inspect current main and the exact relevant files/tests.
+- Preserve the project's direct-to-main workflow; do not create feature branches or PRs unless explicitly requested.
+- Make one bounded change set, add regression tests, run focused tests and the full CI workflow.
+- Deploy only after reviewing the exact diff, migration status, backup and rollback plan.
+- After each completed phase, update this document, DOC/15 and DOC/17 with evidence. Never change a checkbox to complete based on intention or source presence.
+- Do not run production seeders, broad queue workers, destructive cleanup, blanket retries or unreviewed migrations.
+- Keep secrets, customer passwords, signed claim URLs, private support content and personal customer details out of Git documentation.
+
+**Current next task: Phase 1 — finish the Customer Portal production E2E acceptance in Section 4.**

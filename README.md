@@ -78,25 +78,24 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md](DOC/21-BOOKING-COMMISSION-AUDIT-AND-IMPLEMENTATION-PLAN.md) — booking commission and cash-ledger implementation.
 - [DOC/15-IMPLEMENTATION-CHECKLIST.md](DOC/15-IMPLEMENTATION-CHECKLIST.md) — implemented code scope and outstanding tasks.
 - [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md) — operational and production release gates.
+- [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) — ordered remaining-work backlog, verified production baseline, execution phases and acceptance criteria.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
-## CI verification and release boundary
+## Latest CI and production checkpoint — 2026-12-08
 
-The latest successful full CI run verified during this review is [GitHub Actions run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30):
+The current main application commit reviewed for this checkpoint is **9009de245c64c20baf1ed71c6a26ebfe4786a392**. GitHub Actions [run 47994204063](https://github.com/mazensabry2712/bookresa/actions/runs/47994204063) completed successfully:
 
-- **450 passed**
+- **740 passed**
 - **1 skipped**
-- **2,204 assertions**
-- PHPStan static analysis, PHP syntax scan and changed-file Pint passed.
-- npm audit at the high-severity threshold passed.
-- Vite production build passed.
+- **4,384 assertions**
+- PHPStan, PHP syntax scan, changed-file Pint, npm audit and the Vite production build passed in that workflow.
 
-The current `main` branch has since received the public marketing-page redesign and documentation maintenance. A successful workflow run has **not** been verified for the current `main` HEAD. Do not treat the older successful run as CI evidence for those later commits; run the full workflow before deployment.
+The same application commit is deployed on Hostinger. The Customer Portal migration was run explicitly and recorded in batch 16; production routes and the mail transport received smoke tests. The Customer Portal has **not** yet passed the complete real-browser booking → email invitation → account claim → dashboard journey. The SMTP test email was received, but that is not a substitute for testing the queued booking notification and signed claim flow.
 
-The last recorded Hostinger release is commit `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30). The subsequent public marketing-page redesign is not part of that recorded release. Recheck the live deployed SHA over SSH before any release.
+Two hPanel Cron Jobs now invoke the BookResa scheduler and the isolated live-queue worker every minute. Automatic invocations were observed in logs; consistent one-minute cadence and successful execution of every due business command still need monitoring. The 16 older jobs remain isolated on the default queue. Do not start a default-queue worker or retry the backlog blindly.
 
-This CI evidence is repository-only. It is not a live payment test, a database restore drill or proof that production infrastructure is healthy.
+The complete current remaining-work and acceptance plan is [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md). Production evidence and release gates are in [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md).
 
 ## Repository workflow
 
@@ -106,4 +105,4 @@ The maintenance workflow for this project is direct-to-main. Do not create featu
 
 Before deploying: identify the exact target checkout and PHP 8.4 CLI, review the commit and migrations, make and verify a database backup, confirm storage/environment requirements, and plan rollback. Never run migrations, seeders, or payment actions against production merely to test whether the application works.
 
-Real Kashier sandbox end-to-end verification, production infrastructure checks and backup/restore evidence remain separate release gates. See [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md).
+A green CI run is repository evidence only. It is not a live payment test, a database restore drill, a WhatsApp activation result or proof that every production workflow is healthy.

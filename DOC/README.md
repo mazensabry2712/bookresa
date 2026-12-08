@@ -47,6 +47,19 @@ The documents serve different purposes:
 | [26 — Egypt Unit Economics & 12-Month Operating Model](26-EGYPT-UNIT-ECONOMICS-12-MONTH-MODEL.md) | Scenario-based MRR, ARPA, CAC, LTV, churn, break-even, cash collection and working-capital model |
 | [27 — Egypt Organic-First Marketing Channel Plan](27-EGYPT-ORGANIC-FIRST-MARKETING-CHANNEL-PLAN.md) | Salon/barber acquisition channels, organic content cadence, monthly budget caps, CRM funnel and paid-media gates |
 | [28 — Egypt Sales Representative Hiring & Commission Policy](28-EGYPT-SALES-REPRESENTATIVE-HIRING-COMMISSION-POLICY.md) | Hiring gates, existing CRM/commission implementation, attribution, proposed compensation and payout controls |
+| [29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) | Current verified baseline, ordered remaining work, production evidence and acceptance criteria |
+
+## Latest operational checkpoint — 2026-12-08
+
+- Current main application commit reviewed: 9009de245c64c20baf1ed71c6a26ebfe4786a392.
+- CI run 47994204063 passed: 740 passed, 1 skipped, 4,384 assertions.
+- The same application commit is deployed on Hostinger. Customer Portal migration is recorded in batch 16.
+- Direct SMTP mail delivery was confirmed. Customer Portal's full invitation/claim/dashboard journey remains unverified.
+- hPanel scheduler and isolated live-queue Cron entries are saved; automatic log invocations were observed, while sustained cadence and every scheduled business command still need verification.
+- Sixteen old jobs remain isolated on the default queue and must not be processed blindly.
+- Read [DOC/29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered backlog and acceptance criteria. Read DOC/17 for the production runbook.
+
+The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
 ## Current repository snapshot — 2026-12-07
 

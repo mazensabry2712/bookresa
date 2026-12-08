@@ -1,14 +1,34 @@
 # BookResa — Production Readiness Runbook
 
-**Snapshot date:** 2026-12-07
-**Latest reviewed application-code baseline:** `7fb57cd1578f5cfeaf50b7a597068957434114d9`  
-**Latest documentation/source head:** `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`  
-**Latest verified production application commit:** `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`  
-**Production evidence last checked:** 2026-12-07
+**Snapshot date:** 2026-12-08
+**Latest reviewed application-code baseline:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**Latest verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**Production evidence last checked:** 2026-12-08
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
-## Latest production verification checkpoint — 2026-12-07
+## Current production verification checkpoint — 2026-12-08
+
+This section supersedes the 2026-12-07 checkpoint below wherever the evidence differs.
+
+- **Production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392; the same application commit was verified on main and Hostinger during this release.
+- **Runtime:** Laravel 13.32.0 and PHP 8.4.28 were observed on Hostinger.
+- **Customer Portal migration:** 2026_12_08_000001_create_customer_account_tables.php was run explicitly using --path and recorded in batch 16. The tables customer_accounts, customer_account_password_reset_tokens and customer_account_customers were verified.
+- **Routes/smoke:** Customer Portal route list returned 12 routes. Homepage, /login, /customer-portal/login and /customer-portal/forgot-password returned HTTP 200.
+- **Build assets:** the CI Vite build artifact was deployed manually to public/build. Manifest entries and production asset files were verified.
+- **Database backup:** ~/backups/bookresa-pre-customer-portal-20261208T055046Z.sql.gz, approximately 85 KB, SHA-256 d4b770f76c4b8b96d4c473029ab5ce22ed02392635ff03b8e3cc21fb33cae4cc. Archive checksum, gzip integrity and representative table definitions passed. A restore drill is still outstanding.
+- **Mail:** a direct SMTP test email was accepted by Laravel and visibly received in the test Gmail Inbox. Queued booking notifications and the complete signed Customer Portal claim flow are not yet E2E-verified.
+- **Queue:** QUEUE_CONNECTION=database and DB_QUEUE=bookresa-live are cached. The live worker uses flock and consumes only bookresa-live with --stop-when-empty, --max-time=45, --timeout=60 and --tries=3; database retry_after is 90 seconds. The live queue was empty and failed_jobs was 0 at the last inspection.
+- **Legacy queue:** 16 old jobs remain on default: 8 BookingNotification, 6 BusinessBookingNotification and 2 SupportReplyNotification. They have not been processed or deleted. Do not start a default worker or run queue:retry all.
+- **hPanel Cron:** two every-minute entries were saved for ~/bin/bookresa-scheduler.sh and ~/bin/bookresa-live-queue.sh. Automatic invocations were observed in both logs, but the observed timestamps contain gaps. Continue monitoring cadence and inspect Laravel logs for each due command.
+- **Scheduler:** schedule:list showed the current command schedule. Some invocations returned “No scheduled commands are ready to run”, which only confirms no task was due at that instant. Completion of all due business commands is not yet verified.
+- **Customer Portal E2E:** the test email had no existing customer profile/account at the time of inspection. No demo test booking, claim link or portal account had been created. The full browser journey remains open.
+- **Other migrations:** the deployment used a path-specific migration. Run the complete migrate:status and reconcile every pending migration before any broad migration command. Inventory, workspace feature billing and sales commission/payout migrations must be individually classified; batch 16 does not prove all migrations on main are applied.
+- **Recovery:** no database restore rehearsal or uploads/private-file restore has been evidenced.
+
+See DOC/29 for the ordered execution plan and acceptance criteria. The prior 2026-12-07 checkpoint below is retained as historical evidence.
+
+## Historical production verification checkpoint — 2026-12-07
 
 This section supersedes the older modular release-gate statements later in this document wherever they conflict with the evidence below.
 
@@ -20,7 +40,7 @@ This section supersedes the older modular release-gate statements later in this 
 - **Scheduler:** Laravel lists `modules:expire-entitlements` hourly. Manual `schedule:run` invocation succeeded but found no due command at that moment. No matching user-crontab entry was found; hPanel Cron Jobs have not been inspected. Automatic scheduler execution is **unverified**.
 - **Commercial boundary:** no real Kashier sandbox end-to-end transaction/refund has been verified. Actual production module modes, price rows and business-type mapping policy have not been audited/approved. Do not announce or enable live add-on sales until sandbox, pricing, refund/chargeback and commercial release gates pass.
 
-## Latest verified CI gate
+## Historical verified CI gate — 2026-12-07
 
 GitHub Actions [run 47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191) completed successfully on application-code commit `7fb57cd1578f5cfeaf50b7a597068957434114d9`. The documentation follow-up at `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee` was also verified by [run 47861251209](https://github.com/mazensabry2712/bookresa/actions/runs/47861251209). The verified application-code baseline is:
 

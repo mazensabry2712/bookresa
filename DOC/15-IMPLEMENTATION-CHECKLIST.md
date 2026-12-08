@@ -1,10 +1,22 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-07  
+**Snapshot date:** 2026-12-08  
 **Source branch:** main  
-**Current application-code baseline:** `4d59fe85dd0840e0473462cdc2bc0fa3235255f5`. **Latest CI:** run 47846991163 — 702 passed, 1 skipped, 4,019 assertions. **Production:** the current feature-billing code and migration have not yet been released to production.
+**Current application-code baseline:** 9009de245c64c20baf1ed71c6a26ebfe4786a392. **Latest CI:** run 47994204063 — 740 passed, 1 skipped, 4,384 assertions. **Production:** application commit 9009de2 is deployed; Customer Portal migration is recorded in batch 16. Other migration statuses and end-to-end release gates must be verified individually.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
+
+## Current production verification update — 2026-12-08
+
+- Main and Hostinger application checkout: 9009de245c64c20baf1ed71c6a26ebfe4786a392.
+- CI run 47994204063: 740 passed, 1 skipped, 4,384 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
+- Customer Portal schema migration is applied in production in batch 16. The three customer-account tables exist.
+- Homepage, login, Customer Portal login and forgot-password routes returned HTTP 200.
+- A direct SMTP test message was received in the test mailbox.
+- hPanel scheduler and live-queue Cron entries are saved and automatic invocations were observed. Queue processing of an actual new customer notification and successful due-command execution still need end-to-end evidence.
+- Sixteen legacy jobs remain on queue default, isolated from the live worker. Do not mark notification operations fully complete until these are reviewed.
+- The full browser-based Customer Portal acceptance is still open. See DOC/29 Section 4.
+- Treat older production statements below as historical where they conflict with this dated checkpoint. DOC/17 records the detailed evidence and unresolved migration/restore gates.
 
 ## Current workspace Feature Catalog and billing
 
@@ -265,8 +277,8 @@ Project changes are maintained directly on main. Do not create feature branches 
 - GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**.
 - PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), and Vite production build: passed.
 - Legacy production `module_purchases` migration: documented as Ran in batch 13; the table and 18 columns were previously verified. This table is retained for pre-existing purchases and payment reconciliation, not new customer-facing purchases.
-- The latest feature-billing source on main is CI-verified but not deployed. The previously verified production release remains historical; do not infer that the current feature billing controllers or migration are live.
-- Production migration `2026_12_06_212442_create_modular_entitlement_tables` is documented as Ran in batch 12. Legacy `2026_12_07_000001_create_module_purchases_table` is documented as Ran in batch 13. New migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is pending and must be applied only through the production release checklist.
+- Superseded production baseline note: application commit 9009de2 is now deployed. The production status of the workspace feature-billing migration must still be checked directly with migrate:status before using invoice-generation or paid-feature flows.
+- Production migration `2026_12_06_212442_create_modular_entitlement_tables` is documented as Ran in batch 12. Legacy `2026_12_07_000001_create_module_purchases_table` is documented as Ran in batch 13. The production status of `2026_12_07_120000_create_workspace_feature_billing_tables.php` must be rechecked directly; it was previously tracked as pending and must not be assumed applied.
 
 See DOC/23 for detailed design, current registry and complete business-type module proposal.
 
@@ -289,4 +301,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Repeat bookings cannot silently replace an established customer-profile email.
 - [ ] Central phone OTP and phone-only account claiming; no central phone-verification provider is configured yet.
 - [ ] Manual production-browser review in Arabic/English, light/dark themes and responsive widths.
-- [ ] Production migration and release; source changes are not deployed by CI.
+- [x] Production deployment and the dedicated Customer Portal migration are verified at commit 9009de245c64c20baf1ed71c6a26ebfe4786a392; migration batch 16.
+- [ ] Complete the production browser E2E: booking, queued invitation, signed claim, account creation, profile link, login, dashboard and password reset.
+- [ ] Complete Arabic/English, light/dark and responsive browser review.
+- [ ] Implement central phone OTP only after selecting and configuring an approved verification provider.
