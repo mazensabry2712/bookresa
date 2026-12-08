@@ -5,7 +5,7 @@ namespace App\Domain\Module\Services;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
-use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Module\Enums\ModulePurchaseStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePurchase;
@@ -147,15 +147,15 @@ final class SyncModulePurchasePaymentStatus
         if (
             !$module instanceof Module
             || !$module->is_active
-            || $module->pricing_mode !== ModulePricingMode::Paid
-            || !$this->entitlements->isEligibleForTenant($tenant, $module)
+            || $this->entitlements->availabilityForTenant($tenant, $module)
+                !== BusinessTypeModuleAvailability::OptionalPaid
             || $period === null
         ) {
             $purchase->forceFill([
                 'metadata' => array_merge($purchase->metadata ?? [], [
                     'fulfillment_status' => 'manual_review',
                     'fulfillment_blocked_at' => $now->toIso8601String(),
-                    'fulfillment_block_reason' => 'The module is no longer active, paid or eligible for this workspace.',
+                    'fulfillment_block_reason' => 'The module is no longer available as a paid add-on for this workspace industry.',
                 ]),
             ])->save();
 
