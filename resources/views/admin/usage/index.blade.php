@@ -150,7 +150,7 @@
                             </div>
                         </div>
                         <div class="br-usage-badges">
-                            <span class="br-usage-badge {{ $statusClass }}">{{ __($usage->status->name) }}</span>
+                            <span class="br-usage-badge {{ $statusClass }}">{{ __('platform.statuses.'.$usage->status->value) }}</span>
                             <span class="br-usage-flow {{ $additional > 0 ? 'is-over-limit' : 'is-within-limit' }}">
                                 {{ $additional > 0 ? __('Over limit') : __('Within limit') }}
                             </span>
