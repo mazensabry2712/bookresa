@@ -1,0 +1,585 @@
+<?php
+
+namespace App\Http\Controllers\Platform;
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
+use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Module\Models\Module;
+use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+final class PlatformCommercialCatalogController
+{
+    public function index(): View
+    {
+        return view('admin.commercial-catalog.index', [
+            'businessTypes' => BusinessType::query()
+                ->with([
+                    'prices' => fn ($query) => $query->orderByDesc('starts_at')->orderByDesc('id'),
+                    'moduleRules.module' => fn ($query) => $query->orderBy('modules.id'),
+                    'modulePrices.module' => fn ($query) => $query->orderBy('modules.id'),
+                    'priceRules' => fn ($query) => $query->orderBy('priority')->orderByDesc('starts_at'),
+                ])
+                ->orderBy('id')
+                ->get(),
+            'modules' => Module::query()
+                ->where('is_active', true)
+                ->orderBy('is_core')
+                ->orderBy('id')
+                ->get(),
+            'availabilityOptions' => BusinessTypeModuleAvailability::cases(),
+            'priceRuleTypes' => BusinessTypePriceRuleType::cases(),
+            'billingPeriods' => PlanBillingPeriod::cases(),
+        ]);
+    }
+
+    public function storeBasePrice(
+        Request $request,
+        BusinessType $businessType,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'is_complimentary' => ['nullable', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'application_scope' => ['required', Rule::in(['both', 'new_workspaces', 'renewals'])],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+        ]);
+
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+        $isComplimentary = $request->boolean('is_complimentary');
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        if (
+            ($isComplimentary && ($amountMinor !== 0 || $reason === ''))
+            || (! $isComplimentary && $amountMinor < 1)
+        ) {
+            throw ValidationException::withMessages([
+                'amount' => $isComplimentary
+                    ? 'A complimentary base price must be zero and include an administrative reason.'
+                    : 'A mandatory industry base price must be greater than zero unless explicitly approved as complimentary.',
+            ]);
+        }
+
+        [$startsAt, $endsAt] = $this->dateWindow($validated);
+        $currency = strtoupper($validated['currency']);
+        $this->assertNoOverlappingWindow(
+            BusinessTypePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('currency', $currency)
+                ->where('billing_period', $validated['billing_period'])
+                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+            $startsAt,
+            $endsAt,
+            'A base price already overlaps this currency, billing period and application scope. Deactivate it or choose a non-overlapping effective date.',
+        );
+
+        $price = BusinessTypePrice::query()->create([
+            'business_type_id' => $businessType->getKey(),
+            'currency' => $currency,
+            'billing_period' => $validated['billing_period'],
+            'amount_minor' => $amountMinor,
+            'is_complimentary' => $isComplimentary,
+            'reason' => $reason !== '' ? $reason : null,
+            'application_scope' => $validated['application_scope'],
+            'is_active' => true,
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'created_by_user_id' => $request->user()?->getKey(),
+            'metadata' => [
+                'created_via' => 'platform_commercial_catalog',
+            ],
+        ]);
+
+        $audit->log('platform.industry_base_price_created', $price, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'business_type_slug' => $businessType->slug,
+            'price_id' => (int) $price->getKey(),
+            'amount_minor' => $amountMinor,
+            'currency' => $currency,
+            'billing_period' => $price->billing_period,
+            'is_complimentary' => $isComplimentary,
+            'reason' => $price->reason,
+            'application_scope' => $price->application_scope,
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
+        ]);
+
+        return back()->with('status', 'Industry base price version created successfully.');
+    }
+
+    public function storeModuleRule(
+        Request $request,
+        BusinessType $businessType,
+        Module $module,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'availability' => ['required', Rule::in($this->availabilityValues())],
+            'display_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
+        ]);
+
+        abort_unless($module->is_active, 404);
+
+        $availability = BusinessTypeModuleAvailability::from($validated['availability']);
+
+        if ($module->is_core && $availability !== BusinessTypeModuleAvailability::Included) {
+            throw ValidationException::withMessages([
+                'availability' => 'Core modules must remain included in the industry base subscription.',
+            ]);
+        }
+
+        $existing = BusinessTypeModuleRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $module->getKey())
+            ->first();
+
+        $before = $existing?->only(['availability', 'display_order', 'metadata']);
+
+        $rule = DB::transaction(function () use (
+            $businessType,
+            $module,
+            $availability,
+            $validated,
+        ): BusinessTypeModuleRule {
+            BusinessType::query()->whereKey($businessType->getKey())->lockForUpdate()->firstOrFail();
+            Module::query()->whereKey($module->getKey())->lockForUpdate()->firstOrFail();
+
+            return BusinessTypeModuleRule::query()->updateOrCreate(
+                [
+                    'business_type_id' => $businessType->getKey(),
+                    'module_id' => $module->getKey(),
+                ],
+                [
+                    'availability' => $availability,
+                    'display_order' => (int) ($validated['display_order'] ?? 0),
+                ],
+            );
+        });
+
+        $audit->log('platform.industry_module_rule_updated', $rule, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'business_type_slug' => $businessType->slug,
+            'module_id' => (int) $module->getKey(),
+            'module_key' => $module->key,
+            'before' => $before,
+            'after' => [
+                'availability' => $availability->value,
+                'display_order' => (int) ($validated['display_order'] ?? 0),
+            ],
+        ]);
+
+        return back()->with('status', 'Industry module availability updated successfully.');
+    }
+
+    public function storeModulePrice(
+        Request $request,
+        BusinessType $businessType,
+        Module $module,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless($module->is_active && ! $module->is_core, 404);
+
+        $validated = $request->validate([
+            'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'application_scope' => ['required', Rule::in(['both', 'new_workspaces', 'renewals'])],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+        ]);
+
+        $moduleRule = BusinessTypeModuleRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $module->getKey())
+            ->first();
+
+        if ($moduleRule?->availability !== BusinessTypeModuleAvailability::OptionalPaid) {
+            throw ValidationException::withMessages([
+                'amount' => 'Set this module to Optional paid for the selected industry before configuring its price override.',
+            ]);
+        }
+
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+
+        if ($amountMinor < 1) {
+            throw ValidationException::withMessages([
+                'amount' => 'An optional paid module must have a positive price.',
+            ]);
+        }
+
+        [$startsAt, $endsAt] = $this->dateWindow($validated);
+        $currency = strtoupper($validated['currency']);
+
+        $this->assertNoOverlappingWindow(
+            BusinessTypeModulePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('module_id', $module->getKey())
+                ->where('currency', $currency)
+                ->where('billing_period', $validated['billing_period'])
+                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+            $startsAt,
+            $endsAt,
+            'An industry-specific module price already overlaps this currency, billing period and application scope.',
+        );
+
+        $price = BusinessTypeModulePrice::query()->create([
+            'business_type_id' => $businessType->getKey(),
+            'module_id' => $module->getKey(),
+            'currency' => $currency,
+            'billing_period' => $validated['billing_period'],
+            'amount_minor' => $amountMinor,
+            'application_scope' => $validated['application_scope'],
+            'is_active' => true,
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'created_by_user_id' => $request->user()?->getKey(),
+            'metadata' => [
+                'created_via' => 'platform_commercial_catalog',
+            ],
+        ]);
+
+        $audit->log('platform.industry_module_price_created', $price, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'business_type_slug' => $businessType->slug,
+            'module_id' => (int) $module->getKey(),
+            'module_key' => $module->key,
+            'price_id' => (int) $price->getKey(),
+            'amount_minor' => $amountMinor,
+            'currency' => $currency,
+            'billing_period' => $price->billing_period,
+            'application_scope' => $price->application_scope,
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
+        ]);
+
+        return back()->with('status', 'Industry-specific module price version created successfully.');
+    }
+
+    public function storePriceRule(
+        Request $request,
+        BusinessType $businessType,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'module_ids' => ['nullable', 'array', 'max:50'],
+            'module_ids.*' => ['integer', 'distinct', Rule::exists('modules', 'id')->where('is_active', true)],
+            'rule_type' => ['required', Rule::in($this->priceRuleTypeValues())],
+            'amount' => ['nullable', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/', 'required_unless:rule_type,percentage_discount'],
+            'percentage' => ['nullable', 'regex:/^\d{1,3}(?:\.\d{1,2})?$/', 'required_if:rule_type,percentage_discount'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'application_scope' => ['required', Rule::in(['both', 'new_workspaces', 'renewals'])],
+            'priority' => ['required', 'integer', 'min:0', 'max:65535'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+        ]);
+
+        $ruleType = BusinessTypePriceRuleType::from($validated['rule_type']);
+        $moduleIds = collect($validated['module_ids'] ?? [])
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $selectedModules = $moduleIds === []
+            ? collect()
+            : Module::query()->whereIn('id', $moduleIds)->orderBy('key')->get();
+
+        if ($selectedModules->count() !== count($moduleIds)) {
+            throw ValidationException::withMessages([
+                'module_ids' => 'One or more modules are unavailable.',
+            ]);
+        }
+
+        foreach ($selectedModules as $module) {
+            $moduleRule = BusinessTypeModuleRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('module_id', $module->getKey())
+                ->first();
+
+            if ($module->is_core || $moduleRule?->availability !== BusinessTypeModuleAvailability::OptionalPaid) {
+                throw ValidationException::withMessages([
+                    'module_ids' => 'Group price rules can only include optional paid modules explicitly enabled for this industry.',
+                ]);
+            }
+        }
+
+        $moduleKeys = $selectedModules->pluck('key')->all();
+        sort($moduleKeys);
+        $configurationKey = $moduleKeys === []
+            ? '*'
+            : WorkspaceConfigurationPricingService::configurationKey($moduleKeys);
+
+        $amountMinor = null;
+        $percentageBasisPoints = null;
+
+        if ($ruleType === BusinessTypePriceRuleType::PercentageDiscount) {
+            $percentageBasisPoints = $this->percentageToBasisPoints((string) $validated['percentage']);
+
+            if ($percentageBasisPoints > 10000) {
+                throw ValidationException::withMessages([
+                    'percentage' => 'The percentage discount cannot exceed 100%.',
+                ]);
+            }
+        } else {
+            $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+        }
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        if (
+            $ruleType === BusinessTypePriceRuleType::FixedFinalPrice
+            && $amountMinor === 0
+            && $reason === ''
+        ) {
+            throw ValidationException::withMessages([
+                'reason' => 'A zero-price group offer requires an explicit administrative reason.',
+            ]);
+        }
+
+        [$startsAt, $endsAt] = $this->dateWindow($validated);
+        $currency = strtoupper($validated['currency']);
+
+        $this->assertNoOverlappingWindow(
+            BusinessTypePriceRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('configuration_key', $configurationKey)
+                ->where('currency', $currency)
+                ->where('billing_period', $validated['billing_period'])
+                ->where('priority', (int) $validated['priority'])
+                ->whereIn('application_scope', $this->overlappingScopes($validated['application_scope'])),
+            $startsAt,
+            $endsAt,
+            'A group pricing rule with the same configuration and priority already overlaps this effective date range.',
+        );
+
+        $rule = BusinessTypePriceRule::query()->create([
+            'business_type_id' => $businessType->getKey(),
+            'name' => trim($validated['name']),
+            'configuration_key' => $configurationKey,
+            'module_keys' => $moduleKeys,
+            'rule_type' => $ruleType,
+            'value_minor' => $amountMinor,
+            'percentage_basis_points' => $percentageBasisPoints,
+            'currency' => $currency,
+            'billing_period' => $validated['billing_period'],
+            'application_scope' => $validated['application_scope'],
+            'priority' => (int) $validated['priority'],
+            'is_active' => true,
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'created_by_user_id' => $request->user()?->getKey(),
+            'metadata' => [
+                'reason' => $reason !== '' ? $reason : null,
+                'created_via' => 'platform_commercial_catalog',
+            ],
+        ]);
+
+        $audit->log('platform.industry_group_price_rule_created', $rule, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'business_type_slug' => $businessType->slug,
+            'price_rule_id' => (int) $rule->getKey(),
+            'name' => $rule->name,
+            'configuration_key' => $configurationKey,
+            'module_keys' => $moduleKeys,
+            'rule_type' => $ruleType->value,
+            'value_minor' => $amountMinor,
+            'percentage_basis_points' => $percentageBasisPoints,
+            'currency' => $currency,
+            'billing_period' => $rule->billing_period,
+            'application_scope' => $rule->application_scope,
+            'priority' => (int) $rule->priority,
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
+            'reason' => $reason !== '' ? $reason : null,
+        ]);
+
+        return back()->with('status', 'Group pricing rule created successfully.');
+    }
+
+    public function deactivateBasePrice(
+        BusinessType $businessType,
+        BusinessTypePrice $price,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $price->business_type_id === (int) $businessType->getKey(), 404);
+
+        return $this->deactivate($price, $audit, 'platform.industry_base_price_deactivated');
+    }
+
+    public function deactivateModulePrice(
+        BusinessType $businessType,
+        BusinessTypeModulePrice $price,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $price->business_type_id === (int) $businessType->getKey(), 404);
+
+        return $this->deactivate($price, $audit, 'platform.industry_module_price_deactivated');
+    }
+
+    public function deactivatePriceRule(
+        BusinessType $businessType,
+        BusinessTypePriceRule $rule,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $rule->business_type_id === (int) $businessType->getKey(), 404);
+
+        return $this->deactivate($rule, $audit, 'platform.industry_group_price_rule_deactivated');
+    }
+
+    private function deactivate(
+        BusinessTypePrice|BusinessTypeModulePrice|BusinessTypePriceRule $record,
+        AuditLogger $audit,
+        string $event,
+    ): RedirectResponse {
+        if (! $record->is_active) {
+            return back()->with('status', 'Catalog record is already inactive.');
+        }
+
+        $before = $record->only([
+            'business_type_id',
+            'module_id',
+            'name',
+            'configuration_key',
+            'rule_type',
+            'amount_minor',
+            'value_minor',
+            'percentage_basis_points',
+            'currency',
+            'billing_period',
+            'application_scope',
+            'priority',
+            'is_complimentary',
+            'reason',
+            'starts_at',
+            'ends_at',
+        ]);
+
+        $record->forceFill(['is_active' => false])->save();
+
+        $audit->log($event, $record, [
+            'before' => $before,
+            'after' => ['is_active' => false],
+            'record_id' => (int) $record->getKey(),
+        ]);
+
+        return back()->with('status', 'Catalog record deactivated. Historical data has been preserved.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable|null}
+     */
+    private function dateWindow(array $validated): array
+    {
+        $startsAt = isset($validated['starts_at']) && $validated['starts_at'] !== ''
+            ? CarbonImmutable::parse((string) $validated['starts_at'])
+            : now()->toImmutable();
+        $endsAt = isset($validated['ends_at']) && $validated['ends_at'] !== ''
+            ? CarbonImmutable::parse((string) $validated['ends_at'])
+            : null;
+
+        if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'The effective end date must be later than its start date.',
+            ]);
+        }
+
+        return [$startsAt, $endsAt];
+    }
+
+    private function assertNoOverlappingWindow(
+        \Illuminate\Database\Eloquent\Builder $query,
+        CarbonImmutable $startsAt,
+        ?CarbonImmutable $endsAt,
+        string $message,
+    ): void {
+        $query
+            ->when($endsAt !== null, fn ($builder) => $builder->where('starts_at', '<', $endsAt))
+            ->where(static function ($builder) use ($startsAt): void {
+                $builder->whereNull('ends_at')->orWhere('ends_at', '>', $startsAt);
+            });
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'starts_at' => $message,
+            ]);
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function overlappingScopes(string $scope): array
+    {
+        return $scope === 'both'
+            ? ['both', 'new_workspaces', 'renewals']
+            : ['both', $scope];
+    }
+
+    private function moneyToMinor(string $value): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '0');
+
+        return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
+    }
+
+    private function percentageToBasisPoints(string $value): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '0');
+
+        return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function availabilityValues(): array
+    {
+        return array_map(
+            static fn (BusinessTypeModuleAvailability $availability): string => $availability->value,
+            BusinessTypeModuleAvailability::cases(),
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function priceRuleTypeValues(): array
+    {
+        return array_map(
+            static fn (BusinessTypePriceRuleType $type): string => $type->value,
+            BusinessTypePriceRuleType::cases(),
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function billingPeriodValues(): array
+    {
+        return array_map(
+            static fn (PlanBillingPeriod $period): string => $period->value,
+            PlanBillingPeriod::cases(),
+        );
+    }
+}
