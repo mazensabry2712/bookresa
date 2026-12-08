@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Business;
 
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
@@ -79,6 +80,23 @@ final class BusinessModuleController
             ->get()
             ->groupBy('module_id');
 
+        $industryOverrideModuleIds = $tenant->business_type_id === null
+            ? collect()
+            : BusinessTypeModulePrice::query()
+                ->where('business_type_id', $tenant->business_type_id)
+                ->whereIn('module_id', $paidModuleIds)
+                ->where('is_active', true)
+                ->where('starts_at', '<=', $now)
+                ->where(static function (Builder $query) use ($now): void {
+                    $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+                })
+                ->get()
+                ->filter(static fn (BusinessTypeModulePrice $price): bool => $price->isEffectiveAt($now))
+                ->pluck('module_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
+
         $activePaidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
             ->whereIn('module_id', $paidModuleIds)
@@ -98,10 +116,15 @@ final class BusinessModuleController
         $paidCatalogModules = $paidModules
             ->map(fn (Module $module): array => [
                 'module' => $module,
-                'prices' => $pricesByModule->get((int) $module->getKey(), collect()),
+                'prices' => $industryOverrideModuleIds->contains((int) $module->getKey())
+                    ? collect()
+                    : $pricesByModule->get((int) $module->getKey(), collect()),
+                'requires_industry_checkout' => $industryOverrideModuleIds->contains((int) $module->getKey()),
                 'active_entitlement' => $activePaidEntitlements->get((int) $module->getKey()),
             ])
-            ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty())
+            ->filter(static fn (array $item): bool => $item['prices']->isNotEmpty()
+                || $item['requires_industry_checkout']
+                || $item['active_entitlement'] !== null)
             ->values();
 
         $billingAccount = $tenant->featureBillingAccount()->first();
