@@ -491,11 +491,20 @@ final class WorkspaceConfigurationPricingService
             return null;
         }
 
-        if ($matches->count() !== 1) {
-            throw new LogicException('Multiple active group-price rules match the same workspace configuration.');
+        $matches = $matches
+            ->sortByDesc('priority')
+            ->values();
+
+        $highestPriority = (int) $matches->first()->priority;
+        $highestPriorityMatches = $matches
+            ->where('priority', $highestPriority)
+            ->values();
+
+        if ($highestPriorityMatches->count() !== 1) {
+            throw new LogicException('Multiple group-price rules with the same highest priority match the same workspace configuration.');
         }
 
-        $rule = $matches->first();
+        $rule = $highestPriorityMatches->first();
         $this->validatePriceRule($rule);
 
         return $rule;
