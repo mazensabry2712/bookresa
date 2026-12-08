@@ -508,20 +508,20 @@ test('sales team can manage leads but only finance can record commission payouts
         ->assertOk()
         ->assertSee('Sales Test Clinic');
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
         ->get(route('admin.sales.index'))
         ->assertOk()
         ->assertSee('PAY-SALES-ROLE-SPLIT')
         ->assertSee('Workspace #'.$tenant->getKey())
         ->assertDontSee('Sales Test Clinic');
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
         ->get(route('admin.sales.index', ['commission_search' => 'Sales Test Clinic']))
         ->assertOk()
         ->assertDontSee('PAY-SALES-ROLE-SPLIT')
         ->assertSee(__('sales.no_commissions'));
 
-    $this->actingAs($financeAdmin)
+    $this->actingAs($financeMaker)
         ->get(route('admin.sales.index', ['commission_search' => 'PAY-SALES-ROLE-SPLIT']))
         ->assertOk()
         ->assertSee('PAY-SALES-ROLE-SPLIT')
