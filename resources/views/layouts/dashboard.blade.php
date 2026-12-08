@@ -114,7 +114,7 @@
                     $workspaceUser = auth()->user();
 
                     foreach ($workspaceNavigationGroups as $groupIndex => $group) {
-                        $workspaceNavigationGroups[$groupIndex]['links'] = array_values(array_filter(
+                        $visibleLinks = array_values(array_filter(
                             $group['links'],
                             static function (array $link) use ($workspaceUser, $workspacePaymentsEnabled, $workspaceInventoryEnabled): bool {
                                 if (! $workspaceUser->can($link['permission'])) {
@@ -132,6 +132,13 @@
                                 return true;
                             },
                         ));
+
+                        foreach ($visibleLinks as $linkIndex => $link) {
+                            $visibleLinks[$linkIndex]['is_active'] = request()->routeIs(...$link['active_routes']);
+                        }
+
+                        $workspaceNavigationGroups[$groupIndex]['links'] = $visibleLinks;
+                        $workspaceNavigationGroups[$groupIndex]['is_active'] = request()->routeIs(...$group['active_routes']);
                     }
 
                     $workspaceNavigationGroups = array_values(array_filter(
@@ -159,11 +166,10 @@
                     </a>
 
                     @foreach ($workspaceNavigationGroups as $group)
-                        @php($groupIsActive = request()->routeIs(...$group['active_routes']))
                         <details class="br-workspace-nav-group group rounded-xl"
                                  data-nav-group="{{ $group['key'] }}"
-                                 data-active="{{ $groupIsActive ? 'true' : 'false' }}"
-                                 @if ($groupIsActive) open @endif>
+                                 data-active="{{ $group['is_active'] ? 'true' : 'false' }}"
+                                 @if ($group['is_active']) open @endif>
                             <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 group-open:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:group-open:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
                                 <span class="flex min-w-0 items-center gap-2.5">
                                     <span data-workspace-nav-icon class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
@@ -184,8 +190,8 @@
                             <div class="ms-3 mt-1 space-y-1 border-s border-slate-200 ps-2.5 dark:border-slate-700">
                                 @foreach ($group['links'] as $link)
                                     <a href="{{ route($link['route'], ['tenant' => $tenant->slug]) }}"
-                                       data-active="{{ request()->routeIs(...$link['active_routes']) ? 'true' : 'false' }}"
-                                       @if (request()->routeIs(...$link['active_routes'])) aria-current="page" @endif
+                                       data-active="{{ $link['is_active'] ? 'true' : 'false' }}"
+                                       @if ($link['is_active']) aria-current="page" @endif
                                        data-nav-item
                                        class="br-nav-link"
                                        title="{{ $link['label'] }}">
@@ -196,7 +202,7 @@
                             </div>
                         </details>
                     @endforeach
-                </nav>          </nav>
+                </nav>
             </div>
 
             @php
