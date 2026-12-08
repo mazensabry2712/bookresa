@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $module_id
  * @property BusinessTypeModuleAvailability $availability
  * @property int $display_order
+ * @property bool $trial_access_enabled
  * @property array<string, mixed>|null $metadata
  */
 class BusinessTypeModuleRule extends Model
@@ -26,6 +27,7 @@ class BusinessTypeModuleRule extends Model
         'module_id',
         'availability',
         'display_order',
+        'trial_access_enabled',
         'metadata',
     ];
 
@@ -34,6 +36,7 @@ class BusinessTypeModuleRule extends Model
         return [
             'availability' => BusinessTypeModuleAvailability::class,
             'display_order' => 'integer',
+            'trial_access_enabled' => 'boolean',
             'metadata' => 'array',
         ];
     }
