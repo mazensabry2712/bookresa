@@ -1,23 +1,23 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-08  
+**Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
 **Source branch:** main  
-**Current source/main baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Latest CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Production:** 9009de245c64c20baf1ed71c6a26ebfe4786a392 remains deployed; Customer Portal migration is recorded in batch 16. The new Customer Portal auth-routing fix is not yet deployed. Other migration statuses and end-to-end release gates must be verified individually.
+**Current application-code baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Application CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Documentation follow-up CI:** run 48085539595 passed. **Verified production release commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6. Customer Portal auth routing and core production E2E are now verified. Other migration statuses and non-portal release gates must be verified individually.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
 ## Current production verification update — 2026-12-08
 
-- Source/main: ed3e6826eb428197ed4a522cced17a98b81f3f06; production: 9009de245c64c20baf1ed71c6a26ebfe4786a392 (not yet updated).
-- CI run 48084802999: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed.
-- Customer Portal auth redirect correction is source/CI verified only; production deployment and browser verification are pending.
-- Customer Portal schema migration is applied in production in batch 16. The three customer-account tables exist.
-- Homepage, login, Customer Portal login and forgot-password routes returned HTTP 200.
-- A direct SMTP test message was received in the test mailbox.
-- hPanel scheduler and live-queue Cron entries are saved and automatic invocations were observed. Queue processing of an actual new customer notification and successful due-command execution still need end-to-end evidence.
-- Sixteen legacy jobs remain on queue default, isolated from the live worker. Do not mark notification operations fully complete until these are reviewed.
-- The full browser-based Customer Portal acceptance is still open. See DOC/29 Section 4.
-- Treat older production statements below as historical where they conflict with this dated checkpoint. DOC/17 records the detailed evidence and unresolved migration/restore gates.
+- Application source commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; deployed production release commit: `e30e21dc35ad14fc181cf208565b6efe34067ab6`. Production is on `main), clean and matched the approved `origin/main` head at deployment.
+- Application CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed. Documentation follow-up CI run 48085539595 passed for the documentation checkpoint.
+- Customer Portal guest routing is deployed. Production smoke checks: `/customer-portal` redirected with HTTP 302 to the dedicated customer login; `/customer-portal/login` returned HTTP 200; workspace `/login` returned HTTP 200.
+- Customer Portal schema migration is recorded in production batch 16; the three customer-account tables exist.
+- Production Customer Portal E2E passed for demo booking `BR-277993` (tenant 6, booking ID 12): public form accepted the booking, stored it as pending/unpaid/cash, and the customer invitation plus workspace-owner notification emails were both received.
+- Four jobs initially entered `bookresa-live`; the worker drained the queue. Two expected database notifications were recorded, one `BookingNotification` for the customer and one `BusinessBookingNotification` for the owner; failed_jobs remained 0. The 16 legacy `default` jobs remained untouched.
+- Customer claim, account creation, profile link, dashboard, logout/login and full password-reset email/change/re-login were completed. A read-only check found exactly one customer-profile link, matching tenant 6, with an active and email-verified account.
+- Production security probes: expired signed claim returned HTTP 403; unauthenticated replay of the already-claimed profile returned HTTP 409. Automated CI additionally covers different-account claim rejection and cross-tenant dashboard isolation.
+- Queue and email handling for this controlled event are production-verified. The old `default` queue disposition, sustained worker/scheduler monitoring, and successful execution of every due scheduler command remain open.
+- The full production migration status, separate-database restore drill, uploaded/private-file restore and broader browser/accessibility QA remain open. See DOC/17 and DOC/29 for exact evidence and remaining gates.
 
 ## Customer Portal auth-routing hardening — source follow-up
 
@@ -26,7 +26,7 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [x] Preserve the existing default web-guard redirect behavior for workspace members and platform administrators.
 - [x] Add regression tests for guest/customer guard redirects, 72-hour signed booking claim-link generation and opening, and customer-specific password-reset notification/token/login.
 - [x] Full CI passed on source commit ed3e6826eb428197ed4a522cced17a98b81f3f06: 743 passed, 1 skipped, 4,411 assertions.
-- [ ] Deploy this source fix to Hostinger and verify guest/customer redirect behavior in a real browser. Production remains on 9009de245c64c20baf1ed71c6a26ebfe4786a392.
+- [x] Deploy this source fix to Hostinger and verify guest/customer redirect behavior in production: customer guest redirect HTTP 302 to the dedicated login, customer login HTTP 200 and workspace login HTTP 200.
 
 ## Current workspace Feature Catalog and billing
 
@@ -311,7 +311,11 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Repeat bookings cannot silently replace an established customer-profile email.
 - [ ] Central phone OTP and phone-only account claiming; no central phone-verification provider is configured yet.
 - [ ] Manual production-browser review in Arabic/English, light/dark themes and responsive widths.
-- [x] Production deployment and the dedicated Customer Portal migration are verified at commit 9009de245c64c20baf1ed71c6a26ebfe4786a392; migration batch 16.
-- [ ] Complete the production browser E2E: booking, queued invitation, signed claim, account creation, profile link, login, dashboard and password reset.
+- [x] Production deployment and the dedicated Customer Portal migration are verified at release commit e30e21dc35ad14fc181cf208565b6efe34067ab6; migration batch 16.
+- [x] Production browser E2E completed for booking BR-277993, queued customer invitation, signed claim, account creation, one profile link, customer dashboard, logout/login and password reset with a successful login after password change.
+- [x] Customer invitation and demo-owner notification emails were both received; live queue drained to zero, two expected database notification records were present and failed_jobs remained zero.
+- [x] Production expired-link probe returned HTTP 403; replay of the already-claimed profile returned HTTP 409; a read-only database assertion found exactly one account/profile link under tenant 6.
+- [x] Automated CI covers a different account's inability to claim the profile, cross-tenant dashboard isolation and second-workspace profile linking. These additional cases were not manually exercised on production.
+- [ ] Review the 16 legacy default-queue jobs and document individual disposition; keep them isolated until reviewed.
 - [ ] Complete Arabic/English, light/dark and responsive browser review.
 - [ ] Implement central phone OTP only after selecting and configuring an approved verification provider.
