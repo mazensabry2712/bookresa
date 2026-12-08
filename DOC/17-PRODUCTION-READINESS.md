@@ -1,7 +1,8 @@
 # BookResa — Production Readiness Runbook
 
 **Snapshot date:** 2026-12-08
-**Latest reviewed application-code baseline:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**Latest source/main commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
+**Latest verified application commit on production:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
 **Latest verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
 **Production evidence last checked:** 2026-12-08
 
@@ -11,7 +12,7 @@ This file is the production release gate. A green repository build does not prov
 
 This section supersedes the 2026-12-07 checkpoint below wherever the evidence differs.
 
-- **Production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392; the same application commit was verified on main and Hostinger during this release.
+- **Production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392. The current source/main has advanced to ed3e6826eb428197ed4a522cced17a98b81f3f06; this newer source is not deployed.
 - **Runtime:** Laravel 13.32.0 and PHP 8.4.28 were observed on Hostinger.
 - **Customer Portal migration:** 2026_12_08_000001_create_customer_account_tables.php was run explicitly using --path and recorded in batch 16. The tables customer_accounts, customer_account_password_reset_tokens and customer_account_customers were verified.
 - **Routes/smoke:** Customer Portal route list returned 12 routes. Homepage, /login, /customer-portal/login and /customer-portal/forgot-password returned HTTP 200.
@@ -23,6 +24,7 @@ This section supersedes the 2026-12-07 checkpoint below wherever the evidence di
 - **hPanel Cron:** two every-minute entries were saved for ~/bin/bookresa-scheduler.sh and ~/bin/bookresa-live-queue.sh. Automatic invocations were observed in both logs, but the observed timestamps contain gaps. Continue monitoring cadence and inspect Laravel logs for each due command.
 - **Scheduler:** schedule:list showed the current command schedule. Some invocations returned “No scheduled commands are ready to run”, which only confirms no task was due at that instant. Completion of all due business commands is not yet verified.
 - **Customer Portal E2E:** the test email had no existing customer profile/account at the time of inspection. No demo test booking, claim link or portal account had been created. The full browser journey remains open.
+- **Source-only auth-routing follow-up:** commit ed3e6826eb428197ed4a522cced17a98b81f3f06 passed CI run 48084802999 (743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed). It fixes guest/customer-guard redirects and adds tests for redirects, signed booking-claim email link generation/opening, and customer password reset/login. This change has not been deployed or browser-tested on production. Deploy and verify it before treating the portal authentication journey as production-ready.
 - **Other migrations:** the deployment used a path-specific migration. Run the complete migrate:status and reconcile every pending migration before any broad migration command. Inventory, workspace feature billing and sales commission/payout migrations must be individually classified; batch 16 does not prove all migrations on main are applied.
 - **Recovery:** no database restore rehearsal or uploads/private-file restore has been evidenced.
 
