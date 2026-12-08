@@ -51,14 +51,14 @@ The documents serve different purposes:
 
 ## Latest operational checkpoint — 2026-12-08
 
-- Latest source/main application commit: ed3e6826eb428197ed4a522cced17a98b81f3f06.
-- CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
-- Production remains on application commit 9009de245c64c20baf1ed71c6a26ebfe4786a392. The new Customer Portal auth-routing fix is source/CI verified but not yet deployed.
-- Customer Portal migration is recorded in production batch 16. Its complete production browser journey remains unverified.
-- Direct SMTP mail delivery was confirmed. Customer Portal's full invitation/claim/dashboard journey remains unverified.
-- hPanel scheduler and isolated live-queue Cron entries are saved; automatic log invocations were observed, while sustained cadence and every scheduled business command still need verification.
-- Sixteen old jobs remain isolated on the default queue and must not be processed blindly.
-- Read [DOC/29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered backlog and acceptance criteria. Read DOC/17 for the production runbook.
+- Latest application-code commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; deployed production release commit: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
+- Application CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed. Documentation follow-up CI run 48085539595 passed.
+- Customer Portal source auth-routing hardening is deployed. Production smoke checks confirmed the guest redirect to customer login, customer login HTTP 200 and workspace login HTTP 200.
+- Customer Portal production E2E passed for demo booking `BR-277993`: customer and workspace-owner notification emails were received; the signed claim created an account and linked one customer profile; dashboard, logout/login and password reset were verified.
+- Production claim security probes confirmed HTTP 403 for an expired signed claim and HTTP 409 for replay of an already-claimed profile. CI separately covers cross-account claim rejection, cross-tenant dashboard isolation and second-workspace linking.
+- Four live queue jobs were consumed; two expected database notification records exist and failed_jobs remained zero. Sixteen old jobs remain isolated on `default`; do not retry them blindly.
+- Queue/scheduler monitoring, disposition of old queue jobs, complete production migration status, database and upload restore drill, Kashier sandbox E2E, WhatsApp activation and commercial launch gates remain open.
+- Read [DOC/29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered backlog and acceptance criteria. Read DOC/17 for detailed production evidence and release gates.
 
 The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
