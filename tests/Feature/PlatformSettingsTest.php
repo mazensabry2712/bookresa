@@ -89,7 +89,7 @@ test('platform admin can save live Kashier credentials encrypted and secrets sta
     $this->get(route('admin.settings.index'))
         ->assertOk()
         ->assertSee('MID-LIVE-BOOKRESA')
-        ->assertSee('Payment API Key saved')
+        ->assertSee('Payment API key saved')
         ->assertSee('Secret Key saved')
         ->assertDontSee('live-payment-api-key-value')
         ->assertDontSee('live-secret-key-value');
