@@ -1161,7 +1161,7 @@ test('representative policies are versioned and apply every effective rule to ne
             'subscriptions_enabled' => 1,
             'change_reason' => 'Signed representative agreement approved.',
         ])
-        ->assertRedirect(route('admin.sales.index', ['section' => 'representatives']));
+        ->assertRedirect(route('admin.sales.index', ['section' => 'agreements']));
 
     $version = $representative->commissionPolicies()->firstOrFail();
 
