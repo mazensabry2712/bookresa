@@ -116,7 +116,10 @@ test('industry-specific paid price can be selected and its source survives the c
     ));
 
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account->fresh(), $now);
-    $line = $invoice?->lines()->firstOrFail();
+    $line = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => $invoice?->lines()->firstOrFail(),
+    );
 
     expect($selection->module_price_id)->toBeNull()
         ->and($selection->business_type_module_price_id)->toBe($industryPrice->getKey())
