@@ -333,19 +333,21 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 ])->save();
             });
 
-        $blocked = $blockedSelections !== [];
+        $blocked = $blockedSelections !== [] || $blockedBaseModules !== [];
 
-        $nextInvoiceAt = WorkspaceFeatureSelection::withoutGlobalScopes()
-            ->where('tenant_id', $invoice->tenant_id)
-            ->where('billing_account_id', $account->getKey())
-            ->whereIn('status', [
-                WorkspaceFeatureSelectionStatus::PendingInvoice->value,
-                WorkspaceFeatureSelectionStatus::Active->value,
-                WorkspaceFeatureSelectionStatus::PastDue->value,
-            ])
-            ->where('cancel_at_period_end', false)
-            ->whereNotNull('next_invoice_at')
-            ->min('next_invoice_at');
+        $nextInvoiceAt = $containsBaseLine
+            ? $serviceEndsAt
+            : WorkspaceFeatureSelection::withoutGlobalScopes()
+                ->where('tenant_id', $invoice->tenant_id)
+                ->where('billing_account_id', $account->getKey())
+                ->whereIn('status', [
+                    WorkspaceFeatureSelectionStatus::PendingInvoice->value,
+                    WorkspaceFeatureSelectionStatus::Active->value,
+                    WorkspaceFeatureSelectionStatus::PastDue->value,
+                ])
+                ->where('cancel_at_period_end', false)
+                ->whereNotNull('next_invoice_at')
+                ->min('next_invoice_at');
 
         $invoice->forceFill([
             'status' => WorkspaceFeatureInvoiceStatus::Paid,
@@ -362,7 +364,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             ]),
         ])->save();
 
-        $account->forceFill([
+        $accountChanges = [
             'status' => $blocked
                 ? WorkspaceFeatureBillingAccountStatus::PastDue
                 : WorkspaceFeatureBillingAccountStatus::Active,
@@ -370,7 +372,16 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             'current_period_end' => $serviceEndsAt,
             'next_invoice_at' => $nextInvoiceAt,
             'last_invoice_at' => $payment->paid_at ?? now(),
-        ])->save();
+        ];
+
+        if ($containsBaseLine) {
+            $accountChanges['base_subscription_status'] = $blockedBaseModules === []
+                ? WorkspaceBaseSubscriptionStatus::Active
+                : WorkspaceBaseSubscriptionStatus::Suspended;
+            $accountChanges['base_grace_ends_at'] = null;
+        }
+
+        $account->forceFill($accountChanges)->save();
 
         $this->audit->log(
             $blocked ? 'workspace.feature_invoice_paid_manual_review' : 'workspace.feature_invoice_paid',
@@ -381,8 +392,12 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 'payment_id' => (int) $payment->getKey(),
                 'total_minor' => (int) $invoice->total_minor,
                 'currency' => $invoice->currency,
-                'fulfilled_selection_count' => $lines->count() - count($blockedSelections),
+                'fulfilled_selection_count' => $lines
+                    ->where('line_type', WorkspaceFeatureInvoiceLineType::ModuleAddon)
+                    ->count() - count($blockedSelections),
                 'blocked_selection_ids' => $blockedSelections,
+                'blocked_base_module_ids' => $blockedBaseModules,
+                'contains_industry_base' => $containsBaseLine,
             ],
         );
     }
