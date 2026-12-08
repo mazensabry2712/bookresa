@@ -1,5 +1,11 @@
 # BookResa — Legacy Subscription, Usage and Current Feature Billing
 
+## Target commercial model — 2026-12-08
+
+DOC/30 is the authoritative target model. A workspace must have a mandatory base subscription price for its selected industry, plus any paid add-ons it selects. The Super Admin controls industry base prices, included/optional/unavailable modules, global and industry-specific module prices, and final group pricing/discounts. The target invoice combines the base subscription and add-ons. The 14-day onboarding trial is retained; the base price becomes due after the applicable trial even with no add-ons, unless an explicit complimentary exception applies.
+
+The feature-only consolidated invoice path described later in this document is an existing implementation foundation, not the final customer pricing requirement. Its current invoice composition must be extended/verified to include the base subscription and group-price adjustment. See DOC/30 for the full rules and acceptance criteria.
+
 ## Revenue and implementation status
 
 - **Current customer-facing billing path:** individual Feature Catalog selections and one consolidated invoice per workspace/billing cycle. The Plan/Subscription domain below is retained for the 14-day trial, historical billing records and backward compatibility; it is not the new customer-facing package purchase flow.
@@ -9,7 +15,7 @@
 
 Do not combine unique-customer usage counts with booking counts, and do not present a planned surcharge or commission as collected revenue.
 
-## Current workspace Feature Billing model — 2026-12-07
+## Existing workspace Feature Billing implementation baseline — 2026-12-07 (superseded as commercial model by DOC/30)
 
 - The six core modules are included in the workspace capability; an owner does not buy a base package to keep core booking operations.
 - Eligible Free features can be activated directly from the Feature Catalog.
