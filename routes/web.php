@@ -205,6 +205,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly'])
             ->middleware('permission:settings.manage|billing.view')
             ->name('business.modules.index');
 
+        Route::post('/modules/configuration-preview', [BusinessModuleController::class, 'previewConfiguration'])
+            ->middleware(['permission:subscription.manage', 'throttle:15,1'])
+            ->name('business.modules.configuration.preview');
+
         Route::put('/modules', [BusinessModuleController::class, 'update'])
             ->middleware('permission:settings.manage')
             ->name('business.modules.update');
