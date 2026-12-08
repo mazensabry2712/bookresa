@@ -44,7 +44,7 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [x] Preserve an open invoice when a Super Admin grants the same feature free; stop future renewals without deleting financial history.
 - [x] Keep the Demo workspace fully enabled for no-charge, read-only feature exploration.
 - [x] Retire both legacy plan mutation routes and standalone ModulePurchase checkout from the customer-facing flow; preserve historical records and already-started payment reconciliation.
-- [ ] Apply and verify migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` through the production release process.
+- [x] Verify production migration status and confirm `workspace_feature_billing_accounts`, `workspace_feature_selections`, `workspace_feature_invoices` and `workspace_feature_invoice_lines` exist (read-only audit, 2026-12-08); all four tables contained zero rows.
 - [ ] Complete real Kashier sandbox E2E for consolidated invoice collection, duplicate events, late settlement and refunds.
 - [ ] Finalize tax, legal invoice presentation, grace/dunning and partial-refund/chargeback policies.
 - [ ] Verify the Hostinger/hPanel scheduler actually executes invoice generation and cancellation finalization.
@@ -52,7 +52,7 @@ This checklist tracks code in the repository. It does not claim that code is dep
 
 ## Industry-based modular commercial catalog — approved target (2026-12-08)
 
-The product decision is documented in DOC/30. The items below are **not marked implemented** merely because the module entitlement and feature-invoice foundation exists. Production audit on 2026-12-08 found all ten modules set to included_only, no module_prices records, no tenant entitlements and no workspace feature billing account/selection/invoice records.
+The product decision is documented in DOC/30. The items below are **not marked implemented** merely because the module entitlement and feature-invoice foundation exists. Production audit on 2026-12-08 found all ten modules set to included_only, no module_prices records, no tenant entitlements and no workspace feature billing account/selection/invoice records. The workspace feature-billing schema is present, but no commercial billing records or live paid-feature E2E were observed.
 
 - [ ] Replace legacy public Plan-card pricing with an industry-based catalog; do not expose arbitrary active legacy Plan rows as commercial offers.
 - [ ] Configure a mandatory base subscription price, currency and billing period for each active business industry.
