@@ -12,8 +12,7 @@
         $businessName = data_get($tenant->profile?->name, app()->getLocale())
             ?? data_get($tenant->profile?->name, 'en')
             ?? $tenant->slug;
-        $signedInEmailMatches = $authenticatedAccount
-            && strtolower(trim($authenticatedAccount->email)) === strtolower(trim($customer->email));
+        $signedInAccountCanClaim = $authenticatedAccount !== null;
     @endphp
 
     <div class="mx-auto max-w-xl py-5 sm:py-10">
@@ -37,20 +36,10 @@
                     <p class="mt-1 text-sm text-slate-500" dir="ltr">{{ $customer->email }}</p>
                 </div>
 
-                @if ($authenticatedAccount && ! $signedInEmailMatches)
-                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                        {{ __('customer_portal.different_signed_in_account') }}
-                    </div>
-                    <form method="POST" action="{{ route('customer.portal.logout') }}">
-                        @csrf
-                        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                            {{ __('customer_portal.sign_out_and_switch') }}
-                        </button>
-                    </form>
-                @elseif ($signedInEmailMatches)
+                @if ($signedInAccountCanClaim)
                     <form method="POST" action="{{ $claimPostUrl }}" class="space-y-4">
                         @csrf
-                        <p class="text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('customer_portal.confirm_claim_as', ['email' => $authenticatedAccount->email]) }}</p>
+                        <p class="text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('customer_portal.confirm_claim_as', ['profile_email' => $customer->email, 'account_email' => $authenticatedAccount->email]) }}</p>
                         <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-indigo px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-600">
                             {{ __('customer_portal.link_this_profile') }}
                         </button>
@@ -90,6 +79,10 @@
                             {{ __('customer_portal.create_account_and_link') }}
                         </button>
                     </form>
+                    <p class="mt-4 text-center text-sm text-slate-500">
+                        {{ __('customer_portal.already_have_account') }}
+                        <a href="{{ route('customer.portal.login') }}" class="font-bold text-brand-indigo hover:underline">{{ __('customer_portal.sign_in_to_link') }}</a>
+                    </p>
                 @endif
 
                 <p class="border-t border-slate-100 pt-5 text-xs leading-6 text-slate-500 dark:border-slate-800">{{ __('customer_portal.claim_privacy_note') }}</p>

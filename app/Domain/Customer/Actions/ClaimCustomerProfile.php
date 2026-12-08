@@ -33,10 +33,9 @@ final class ClaimCustomerProfile
                 ->firstOrFail();
 
             $customerEmail = strtolower(trim((string) $customer->email));
-            $accountEmail = strtolower(trim((string) $account->email));
 
-            if ($customerEmail === '' || ! hash_equals($customerEmail, $accountEmail)) {
-                throw new RuntimeException('The verified account email does not match this customer profile.');
+            if ($customerEmail === '') {
+                throw new RuntimeException('This customer profile has no verified email address.');
             }
 
             $existingLink = DB::table('customer_account_customers')
@@ -50,6 +49,16 @@ final class ClaimCustomerProfile
                 }
 
                 return $customer;
+            }
+
+            // The signed booking-email link proves control of this profile's email.
+            // It may differ from the customer's primary BookResa login email.
+            $emailOwner = CustomerAccount::query()
+                ->whereRaw('LOWER(email) = ?', [$customerEmail])
+                ->first();
+
+            if ($emailOwner !== null && (int) $emailOwner->getKey() !== (int) $account->getKey()) {
+                throw new RuntimeException('This booking email belongs to another BookResa customer account.');
             }
 
             DB::table('customer_account_customers')->insert([

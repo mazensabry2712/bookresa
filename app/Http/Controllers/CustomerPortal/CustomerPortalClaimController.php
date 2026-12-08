@@ -44,7 +44,7 @@ final class CustomerPortalClaimController
             ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $customer->email))])
             ->exists();
 
-        if ($accountExists && $account === null) {
+        if ($account === null) {
             $request->session()->put('customer_portal.pending_claim', [
                 'tenant_id' => $tenant->getKey(),
                 'booking_reference' => $booking,
@@ -121,6 +121,7 @@ final class CustomerPortalClaimController
         }
 
         Auth::guard('customer')->login($account);
+        $request->session()->forget('customer_portal.pending_claim');
         $request->session()->regenerate();
 
         return to_route('customer.portal.dashboard')
@@ -177,7 +178,8 @@ final class CustomerPortalClaimController
     {
         return match ($exception->getMessage()) {
             'The customer account is not eligible to claim profiles.' => __('customer_portal.account_not_eligible'),
-            'The verified account email does not match this customer profile.' => __('customer_portal.email_mismatch'),
+            'This booking email belongs to another BookResa customer account.' => __('customer_portal.booking_email_owned_by_another_account'),
+            'This customer profile has no verified email address.' => __('customer_portal.claim_email_required'),
             'This customer profile is already linked to another account.' => __('customer_portal.profile_already_claimed'),
             default => __('customer_portal.claim_failed'),
         };

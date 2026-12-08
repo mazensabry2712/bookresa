@@ -5,6 +5,7 @@ use App\Domain\Booking\Enums\PaymentStatus as BookingPaymentStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
+use App\Domain\Customer\Actions\ClaimCustomerProfile;
 use App\Domain\Customer\Models\CustomerAccount;
 use App\Domain\Payment\Models\BookingCashMovement;
 use App\Domain\Service\Actions\CreateService;
@@ -152,6 +153,14 @@ test('a customer profile cannot be claimed by an account with a different email'
         'owner.of.profile@example.com',
     );
 
+    CustomerAccount::query()->create([
+        'name' => 'Owner of Email',
+        'email' => 'owner.of.profile@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
     $otherAccount = CustomerAccount::query()->create([
         'name' => 'Different Person',
         'email' => 'different.person@example.com',
@@ -244,4 +253,51 @@ test('customer payment totals include net cash collections and refunds by curren
         ->assertOk()
         ->assertSee('250.00')
         ->assertSee('EGP');
+});
+
+
+test('one customer account can link another workspace profile with a different verified booking email', function (): void {
+    [$firstTenant, , $firstBooking] = customerPortalFixture(
+        'primary-studio',
+        'BR-PORTAL-PRIMARY-001',
+        'primary.customer@example.com',
+    );
+    [$secondTenant, $secondCustomer, $secondBooking] = customerPortalFixture(
+        'secondary-clinic',
+        'BR-PORTAL-SECONDARY-001',
+        'secondary.contact@example.com',
+    );
+
+    $account = CustomerAccount::query()->create([
+        'name' => 'One Customer',
+        'email' => 'primary.customer@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
+    app(ClaimCustomerProfile::class)->handle(
+        $account,
+        (int) $firstTenant->getKey(),
+        $firstBooking->booking_reference,
+    );
+
+    $url = URL::temporarySignedRoute(
+        'customer.portal.claim',
+        now()->addHours(72),
+        ['tenant' => $secondTenant->slug, 'booking' => $secondBooking->booking_reference],
+    );
+
+    $this->actingAs($account, 'customer')
+        ->get($url)
+        ->assertOk()
+        ->assertSee('secondary.contact@example.com');
+
+    $this->post($url)->assertRedirect(route('customer.portal.dashboard'));
+
+    $this->assertDatabaseHas('customer_account_customers', [
+        'customer_account_id' => $account->getKey(),
+        'customer_id' => $secondCustomer->getKey(),
+        'tenant_id' => $secondTenant->getKey(),
+    ]);
 });
