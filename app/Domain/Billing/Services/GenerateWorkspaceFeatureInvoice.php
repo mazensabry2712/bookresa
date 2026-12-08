@@ -3,15 +3,18 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
-use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Support\AuditLogger;
@@ -26,6 +29,8 @@ final class GenerateWorkspaceFeatureInvoice
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly AuditLogger $audit,
+        private readonly WorkspaceConfigurationPricingService $pricing,
+        private readonly ModuleEntitlementService $entitlements,
     ) {
     }
 
@@ -59,7 +64,7 @@ final class GenerateWorkspaceFeatureInvoice
             ->whereKey($billingAccountId)
             ->firstOrFail();
 
-        Tenant::query()
+        $tenant = Tenant::query()
             ->whereKey($accountSnapshot->tenant_id)
             ->lockForUpdate()
             ->firstOrFail();
@@ -115,7 +120,20 @@ final class GenerateWorkspaceFeatureInvoice
             ->lockForUpdate()
             ->get();
 
-        if ($selections->isEmpty()) {
+        $baseStatus = $account->base_subscription_status;
+        $baseSnapshot = is_array($account->base_price_snapshot)
+            ? $account->base_price_snapshot
+            : null;
+        $baseAmountMinor = (int) data_get($baseSnapshot, 'base_price.amount_minor', 0);
+        $baseDue = $baseSnapshot !== null
+            && $baseAmountMinor > 0
+            && in_array($baseStatus, [
+                WorkspaceBaseSubscriptionStatus::Trialing,
+                WorkspaceBaseSubscriptionStatus::Active,
+                WorkspaceBaseSubscriptionStatus::PastDue,
+            ], true);
+
+        if ($selections->isEmpty() && ! $baseDue) {
             $account->forceFill([
                 'status' => $account->status === WorkspaceFeatureBillingAccountStatus::Trialing
                     ? WorkspaceFeatureBillingAccountStatus::Active
@@ -126,25 +144,38 @@ final class GenerateWorkspaceFeatureInvoice
             return null;
         }
 
-        $billingPeriods = $selections
+        $billingPeriod = $baseSnapshot !== null
+            ? (string) ($account->billing_period ?? data_get($baseSnapshot, 'billing_period', ''))
+            : (string) ($selections->first()?->billing_period ?? '');
+
+        $periods = $selections
             ->pluck('billing_period')
+            ->push($billingPeriod)
+            ->filter()
             ->unique()
             ->values();
 
         $currencies = $selections
             ->map(static fn (WorkspaceFeatureSelection $selection): string => strtoupper($selection->currency))
+            ->push(strtoupper((string) $account->currency))
+            ->filter()
             ->unique()
             ->values();
 
-        if ($billingPeriods->count() !== 1 || $currencies->count() !== 1) {
+        if ($periods->count() !== 1 || $currencies->count() !== 1) {
             throw new LogicException('A consolidated workspace invoice must contain one billing period and one currency.');
         }
 
-        $period = PlanBillingPeriod::tryFrom((string) $billingPeriods->first());
+        $period = PlanBillingPeriod::tryFrom((string) $periods->first());
 
-        if ($period === null || strtoupper((string) $account->currency) !== $currencies->first()) {
+        if (
+            $period === null
+            || strtoupper((string) $account->currency) !== $currencies->first()
+        ) {
             throw new LogicException('Workspace feature billing selections do not match the billing account configuration.');
         }
+
+        $selectedModuleSnapshots = [];
 
         foreach ($selections as $selection) {
             if (
@@ -162,6 +193,16 @@ final class GenerateWorkspaceFeatureInvoice
             if (! ($selection->module instanceof Module)) {
                 throw new LogicException('A selected feature is missing its catalog module record.');
             }
+
+            $selectedModuleSnapshots[] = [
+                'key' => (string) data_get($selection->price_snapshot, 'module.key'),
+                'name' => (array) data_get($selection->price_snapshot, 'module.name', $selection->module->name),
+                'amount_minor' => (int) $selection->amount_minor,
+                'currency' => strtoupper($selection->currency),
+                'billing_period' => $selection->billing_period,
+                'price_source' => data_get($selection->price_snapshot, 'price.source'),
+                'price_id' => data_get($selection->price_snapshot, 'price.id'),
+            ];
         }
 
         $periodStart = $dueAt;
@@ -181,13 +222,64 @@ final class GenerateWorkspaceFeatureInvoice
             return $existingInvoice->load('lines');
         }
 
-        $subtotalMinor = (int) $selections->sum(
-            static fn (WorkspaceFeatureSelection $selection): int => (int) $selection->amount_minor,
-        );
+        $businessType = $baseSnapshot === null
+            ? null
+            : BusinessType::query()->find((int) data_get($baseSnapshot, 'business_type.id'));
 
-        if ($subtotalMinor < 1) {
-            throw new LogicException('A consolidated workspace invoice must have a positive total.');
+        if ($baseSnapshot !== null && ! $businessType instanceof BusinessType) {
+            throw new LogicException('The industry base price snapshot is missing its business type.');
         }
+
+        if ($businessType instanceof BusinessType) {
+            $pricingSnapshot = $this->pricing->quoteFromSnapshots(
+                $businessType,
+                $baseSnapshot === null ? 0 : (int) ($baseDue || $baseStatus === WorkspaceBaseSubscriptionStatus::Complimentary
+                    ? $baseAmountMinor
+                    : 0),
+                $selectedModuleSnapshots,
+                strtoupper((string) $account->currency),
+                $period,
+                $now,
+                $baseStatus === WorkspaceBaseSubscriptionStatus::Active,
+            );
+        } else {
+            $addonTotalMinor = array_sum(array_column($selectedModuleSnapshots, 'amount_minor'));
+            $pricingSnapshot = [
+                'schema_version' => 1,
+                'pricing_model' => 'legacy_feature_only',
+                'currency' => strtoupper((string) $account->currency),
+                'billing_period' => $period->value,
+                'base_price' => [
+                    'amount_minor' => 0,
+                    'currency' => strtoupper((string) $account->currency),
+                    'billing_period' => $period->value,
+                    'source' => 'not_configured',
+                ],
+                'selected_modules' => $selectedModuleSnapshots,
+                'selected_module_keys' => array_values(array_map(
+                    static fn (array $item): string => (string) $item['key'],
+                    $selectedModuleSnapshots,
+                )),
+                'addon_total_minor' => $addonTotalMinor,
+                'regular_total_minor' => $addonTotalMinor,
+                'discount_minor' => 0,
+                'adjustment_minor' => 0,
+                'final_total_minor' => $addonTotalMinor,
+                'savings_minor' => 0,
+                'matched_price_rule' => null,
+            ];
+        }
+
+        $subtotalMinor = (int) $pricingSnapshot['regular_total_minor'];
+        $discountMinor = (int) $pricingSnapshot['discount_minor'];
+        $adjustmentMinor = (int) $pricingSnapshot['adjustment_minor'];
+        $totalMinor = (int) $pricingSnapshot['final_total_minor'];
+
+        if ($totalMinor < 1) {
+            throw new LogicException('A zero-value consolidated invoice requires an explicit complimentary fulfillment workflow.');
+        }
+
+        $dueAtForPayment = $now->addDays(max(1, (int) config('bookresa.billing.invoice_due_days', 7)));
 
         $invoice = WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
             'tenant_id' => $account->tenant_id,
@@ -205,27 +297,68 @@ final class GenerateWorkspaceFeatureInvoice
             'period_start' => $periodStart,
             'period_end' => $periodEnd,
             'issued_at' => $now,
-            'due_at' => $now->addDays(max(1, (int) config('bookresa.billing.invoice_due_days', 7))),
+            'due_at' => $dueAtForPayment,
             'subtotal_minor' => $subtotalMinor,
-            'discount_minor' => 0,
+            'discount_minor' => $discountMinor,
+            'adjustment_minor' => $adjustmentMinor,
             'tax_minor' => 0,
-            'total_minor' => $subtotalMinor,
+            'total_minor' => $totalMinor,
             'pricing_snapshot' => [
+                ...$pricingSnapshot,
                 'schema_version' => 1,
                 'billing_model' => 'consolidated_workspace_invoice',
                 'currency' => strtoupper((string) $account->currency),
                 'billing_period' => $period->value,
                 'subtotal_minor' => $subtotalMinor,
-                'discount_minor' => 0,
+                'discount_minor' => $discountMinor,
+                'adjustment_minor' => $adjustmentMinor,
                 'tax_minor' => 0,
-                'total_minor' => $subtotalMinor,
+                'total_minor' => $totalMinor,
+                'base_price_snapshot' => $baseSnapshot,
             ],
             'metadata' => [
                 'issued_by' => 'workspace_feature_billing',
                 'selection_count' => $selections->count(),
+                'contains_industry_base' => $baseDue,
+                'business_type_price_id' => $baseDue ? (int) $account->business_type_price_id : null,
                 'tax_calculation' => 'not_configured',
             ],
         ]);
+
+        if ($baseDue && $baseSnapshot !== null) {
+            $baseLineSnapshot = [
+                'industry' => $baseSnapshot['business_type'],
+                'price' => $baseSnapshot['base_price'],
+                'included_modules' => $baseSnapshot['included_modules'] ?? [],
+                'billing_model' => 'mandatory_industry_base',
+                'captured_at' => $baseSnapshot['quoted_at'] ?? $now->toIso8601String(),
+            ];
+
+            WorkspaceFeatureInvoiceLine::withoutGlobalScopes()->create([
+                'tenant_id' => $account->tenant_id,
+                'invoice_id' => $invoice->getKey(),
+                'selection_id' => null,
+                'line_type' => WorkspaceFeatureInvoiceLineType::IndustryBase,
+                'line_key' => sprintf(
+                    'industry-base:%d:%s',
+                    (int) $account->business_type_price_id,
+                    $periodStart->format('YmdHis'),
+                ),
+                'business_type_price_id' => $account->business_type_price_id,
+                'module_id' => null,
+                'module_key' => 'industry-base',
+                'module_name' => (array) data_get($baseSnapshot, 'business_type.name', []),
+                'description' => 'Mandatory industry base subscription',
+                'quantity' => 1,
+                'unit_amount_minor' => $baseAmountMinor,
+                'amount_minor' => $baseAmountMinor,
+                'currency' => strtoupper($account->currency),
+                'billing_period' => $period->value,
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'price_snapshot' => $baseLineSnapshot,
+            ]);
+        }
 
         foreach ($selections as $selection) {
             $moduleSnapshot = (array) data_get($selection->price_snapshot, 'module', []);
@@ -253,11 +386,49 @@ final class GenerateWorkspaceFeatureInvoice
             ]);
         }
 
-        if ($account->status === WorkspaceFeatureBillingAccountStatus::Trialing) {
+        if ($baseDue && $baseSnapshot !== null && $businessType instanceof BusinessType) {
             $account->forceFill([
-                'status' => WorkspaceFeatureBillingAccountStatus::Active,
+                'base_subscription_status' => WorkspaceBaseSubscriptionStatus::PastDue,
+                'base_grace_ends_at' => $dueAtForPayment,
             ])->save();
+
+            foreach ($baseSnapshot['included_modules'] ?? [] as $includedModule) {
+                $moduleId = (int) ($includedModule['id'] ?? 0);
+                $module = $moduleId > 0 ? Module::query()->find($moduleId) : null;
+
+                if (! $module instanceof Module || ! $module->is_active) {
+                    throw new LogicException('The industry base invoice includes an inactive module.');
+                }
+
+                $this->entitlements->grantBaseSubscriptionAccess(
+                    tenant: $tenant,
+                    module: $module,
+                    reference: sprintf(
+                        'industry-base-invoice:%d:grace:%d',
+                        $invoice->getKey(),
+                        $module->getKey(),
+                    ),
+                    currency: (string) $invoice->currency,
+                    billingPeriod: $period->value,
+                    priceSnapshot: $baseSnapshot,
+                    startsAt: $periodStart,
+                    endsAt: $dueAtForPayment,
+                    invoiceId: (int) $invoice->getKey(),
+                    paymentId: 0,
+                    provider: 'pending_invoice',
+                    providerReference: null,
+                );
+            }
         }
+
+        $account->forceFill([
+            'status' => $account->status === WorkspaceFeatureBillingAccountStatus::Trialing
+                ? WorkspaceFeatureBillingAccountStatus::Active
+                : $account->status,
+            'current_period_start' => $periodStart,
+            'current_period_end' => $periodEnd,
+            'last_invoice_at' => $now,
+        ])->save();
 
         $this->audit->log(
             'workspace.feature_invoice_issued',
@@ -268,7 +439,11 @@ final class GenerateWorkspaceFeatureInvoice
                 'invoice_id' => (int) $invoice->getKey(),
                 'invoice_reference' => $invoice->reference,
                 'selection_ids' => $selections->pluck('id')->map(static fn ($id): int => (int) $id)->all(),
-                'total_minor' => $subtotalMinor,
+                'contains_industry_base' => $baseDue,
+                'regular_total_minor' => $subtotalMinor,
+                'discount_minor' => $discountMinor,
+                'adjustment_minor' => $adjustmentMinor,
+                'total_minor' => $totalMinor,
                 'currency' => $invoice->currency,
                 'period_start' => $periodStart->toIso8601String(),
                 'period_end' => $periodEnd->toIso8601String(),
