@@ -119,7 +119,7 @@ final class WorkspaceConfigurationPricingService
             if (
                 $module->business_type_restricted
                 && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
-                && ! $moduleRule instanceof BusinessTypeModuleRule
+                && ! ($moduleRule instanceof BusinessTypeModuleRule)
             ) {
                 $this->reject('modules', 'A selected module is not available for this business industry.');
             }
@@ -329,7 +329,7 @@ final class WorkspaceConfigurationPricingService
             if (
                 $module->business_type_restricted
                 && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
-                && ! $moduleRule instanceof BusinessTypeModuleRule
+                && ! ($moduleRule instanceof BusinessTypeModuleRule)
             ) {
                 continue;
             }
