@@ -274,7 +274,6 @@ final class PlatformSalesController
         ]);
     }
 
-
     public function createRepresentativeCommissionPolicy(Request $request): View
     {
         $this->authorizeSalesManage();
