@@ -51,9 +51,10 @@ The documents serve different purposes:
 
 ## Latest operational checkpoint — 2026-12-08
 
-- Current main application commit reviewed: 9009de245c64c20baf1ed71c6a26ebfe4786a392.
-- CI run 47994204063 passed: 740 passed, 1 skipped, 4,384 assertions.
-- The same application commit is deployed on Hostinger. Customer Portal migration is recorded in batch 16.
+- Latest source/main application commit: ed3e6826eb428197ed4a522cced17a98b81f3f06.
+- CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- Production remains on application commit 9009de245c64c20baf1ed71c6a26ebfe4786a392. The new Customer Portal auth-routing fix is source/CI verified but not yet deployed.
+- Customer Portal migration is recorded in production batch 16. Its complete production browser journey remains unverified.
 - Direct SMTP mail delivery was confirmed. Customer Portal's full invitation/claim/dashboard journey remains unverified.
 - hPanel scheduler and isolated live-queue Cron entries are saved; automatic log invocations were observed, while sustained cadence and every scheduled business command still need verification.
 - Sixteen old jobs remain isolated on the default queue and must not be processed blindly.
