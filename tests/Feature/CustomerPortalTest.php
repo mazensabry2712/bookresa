@@ -1,0 +1,190 @@
+<?php
+
+use App\Domain\Booking\Enums\BookingStatus;
+use App\Domain\Booking\Enums\PaymentStatus as BookingPaymentStatus;
+use App\Domain\Booking\Models\Booking;
+use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Customer\Models\Customer;
+use App\Domain\Customer\Models\CustomerAccount;
+use App\Domain\Service\Actions\CreateService;
+use App\Domain\Tenant\Enums\TenantStatus;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+
+uses(RefreshDatabase::class);
+
+afterEach(function (): void {
+    app(CurrentTenant::class)->clear();
+});
+
+function customerPortalFixture(string $slug, string $reference, string $email): array
+{
+    $tenant = Tenant::query()->create([
+        'slug' => $slug,
+        'status' => TenantStatus::Active,
+    ]);
+    app(CurrentTenant::class)->set($tenant);
+
+    BusinessProfile::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'name' => ['en' => ucfirst($slug), 'ar' => 'نشاط '.ucfirst($slug)],
+        'timezone' => 'Africa/Cairo',
+    ]);
+
+    $customer = Customer::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'name' => 'Portal Customer '.ucfirst($slug),
+        'phone' => '01012345678',
+        'normalized_phone' => '201012345678',
+        'email' => $email,
+        'first_seen_at' => CarbonImmutable::now('UTC'),
+        'last_seen_at' => CarbonImmutable::now('UTC'),
+    ]);
+
+    $service = app(CreateService::class)->handle([
+        'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
+        'price_minor' => 25000,
+        'duration_minutes' => 30,
+        'buffer_minutes' => 0,
+    ]);
+
+    $startsAt = CarbonImmutable::now('UTC')->addDays(3)->startOfHour();
+    $booking = Booking::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'customer_id' => $customer->getKey(),
+        'service_id' => $service->getKey(),
+        'staff_id' => null,
+        'starts_at' => $startsAt,
+        'ends_at' => $startsAt->addMinutes(30),
+        'block_ends_at' => $startsAt->addMinutes(30),
+        'status' => BookingStatus::Confirmed,
+        'payment_status' => BookingPaymentStatus::Unpaid,
+        'booking_reference' => $reference,
+    ]);
+
+    return [$tenant, $customer, $booking];
+}
+
+test('a customer can create an account from a signed booking email and claim only that profile', function (): void {
+    [$tenant, $customer, $booking] = customerPortalFixture(
+        'portal-clinic',
+        'BR-PORTAL-CLAIM-001',
+        'portal.customer@example.com',
+    );
+
+    $url = URL::temporarySignedRoute(
+        'customer.portal.claim',
+        now()->addHours(72),
+        ['tenant' => $tenant->slug, 'booking' => $booking->booking_reference],
+    );
+
+    $this->get($url)
+        ->assertOk()
+        ->assertSee('portal.customer@example.com')
+        ->assertSee('Create your customer account');
+
+    $this->post($url, [
+        'name' => $customer->name,
+        'password' => 'PortalPassword123',
+        'password_confirmation' => 'PortalPassword123',
+    ])->assertRedirect(route('customer.portal.dashboard'));
+
+    $account = CustomerAccount::query()->where('email', 'portal.customer@example.com')->firstOrFail();
+    expect($account->email_verified_at)->not->toBeNull();
+
+    $this->assertDatabaseHas('customer_account_customers', [
+        'customer_account_id' => $account->getKey(),
+        'customer_id' => $customer->getKey(),
+        'tenant_id' => $tenant->getKey(),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+    $this->actingAs($account, 'customer')
+        ->get(route('customer.portal.dashboard'))
+        ->assertOk()
+        ->assertSee('Portal-clinic')
+        ->assertSee('BR-PORTAL-CLAIM-001')
+        ->assertSee('Consultation');
+});
+
+test('customer portal only shows bookings from explicitly linked workspace profiles', function (): void {
+    [$tenantA, $customerA] = customerPortalFixture('alpha-studio', 'BR-PORTAL-ALPHA-001', 'shared.customer@example.com');
+    [$tenantB, $customerB] = customerPortalFixture('beta-clinic', 'BR-PORTAL-BETA-001', 'other.customer@example.com');
+
+    $account = CustomerAccount::query()->create([
+        'name' => 'Shared Customer',
+        'email' => 'shared.customer@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
+    DB::table('customer_account_customers')->insert([
+        'customer_account_id' => $account->getKey(),
+        'customer_id' => $customerA->getKey(),
+        'tenant_id' => $tenantA->getKey(),
+        'linked_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+    $this->actingAs($account, 'customer')
+        ->get(route('customer.portal.dashboard'))
+        ->assertOk()
+        ->assertSee('Alpha-studio')
+        ->assertSee('BR-PORTAL-ALPHA-001')
+        ->assertDontSee('Beta-clinic')
+        ->assertDontSee('BR-PORTAL-BETA-001');
+
+    expect($customerB->getKey())->not->toBe($customerA->getKey());
+});
+
+test('a customer profile cannot be claimed by an account with a different email', function (): void {
+    [$tenant, $customer, $booking] = customerPortalFixture(
+        'secure-studio',
+        'BR-PORTAL-SECURE-001',
+        'owner.of.profile@example.com',
+    );
+
+    $otherAccount = CustomerAccount::query()->create([
+        'name' => 'Different Person',
+        'email' => 'different.person@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
+    $url = URL::temporarySignedRoute(
+        'customer.portal.claim.submit',
+        now()->addHours(72),
+        ['tenant' => $tenant->slug, 'booking' => $booking->booking_reference],
+    );
+
+    $this->actingAs($otherAccount, 'customer')
+        ->post($url)
+        ->assertRedirect()
+        ->assertSessionHasErrors('claim');
+
+    $this->assertDatabaseMissing('customer_account_customers', ['customer_id' => $customer->getKey()]);
+});
+
+test('expired booking claim links cannot open a customer profile', function (): void {
+    [$tenant, , $booking] = customerPortalFixture(
+        'expired-studio',
+        'BR-PORTAL-EXPIRED-001',
+        'expired.customer@example.com',
+    );
+
+    $url = URL::temporarySignedRoute(
+        'customer.portal.claim',
+        now()->subMinute(),
+        ['tenant' => $tenant->slug, 'booking' => $booking->booking_reference],
+    );
+
+    $this->get($url)->assertForbidden();
+});

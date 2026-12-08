@@ -72,18 +72,18 @@ Route::prefix('customer-portal')->name('customer.portal.')->group(function (): v
         Route::post('/login', [CustomerPortalAuthController::class, 'login'])
             ->middleware('throttle:5,1')
             ->name('login.store');
-
-        Route::get('/forgot-password', [CustomerPortalAuthController::class, 'showForgotPassword'])
-            ->name('password.request');
-        Route::post('/forgot-password', [CustomerPortalAuthController::class, 'sendPasswordResetLink'])
-            ->middleware('throttle:5,1')
-            ->name('password.email');
-        Route::get('/reset-password/{token}', [CustomerPortalAuthController::class, 'showResetPassword'])
-            ->name('password.reset');
-        Route::post('/reset-password', [CustomerPortalAuthController::class, 'resetPassword'])
-            ->middleware('throttle:5,1')
-            ->name('password.update');
     });
+
+    Route::get('/forgot-password', [CustomerPortalAuthController::class, 'showForgotPassword'])
+        ->name('password.request');
+    Route::post('/forgot-password', [CustomerPortalAuthController::class, 'sendPasswordResetLink'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [CustomerPortalAuthController::class, 'showResetPassword'])
+        ->name('password.reset');
+    Route::post('/reset-password', [CustomerPortalAuthController::class, 'resetPassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 
     Route::get('/claim/{tenant:slug}/{booking}', [CustomerPortalClaimController::class, 'show'])
         ->middleware(['signed', 'throttle:10,1'])

@@ -20,7 +20,9 @@ final class CustomerPortalController
         abort_unless($account instanceof CustomerAccount, 403);
 
         $profiles = $this->linkedProfiles($account)
-            ->with('tenant.profile')
+            ->with([
+                'tenant.profile' => fn ($query) => $query->withoutGlobalScopes(),
+            ])
             ->orderBy('customers.name')
             ->get();
 
@@ -71,7 +73,7 @@ final class CustomerPortalController
                     ->where('account_links.customer_account_id', $account->getKey());
             })
             ->select('customer_payments.currency')
-            ->selectRaw('SUM(GREATEST(customer_payments.amount_minor - customer_payments.refunded_amount_minor, 0)) as net_paid_minor')
+            ->selectRaw('SUM(customer_payments.amount_minor - customer_payments.refunded_amount_minor) as net_paid_minor')
             ->groupBy('customer_payments.currency')
             ->orderBy('customer_payments.currency')
             ->get();
@@ -136,7 +138,9 @@ final class CustomerPortalController
     private function bookingRelations(): array
     {
         return [
-            'customer' => fn ($query) => $query->withoutGlobalScopes()->with('tenant.profile'),
+            'customer' => fn ($query) => $query->withoutGlobalScopes()->with([
+                'tenant.profile' => fn ($profileQuery) => $profileQuery->withoutGlobalScopes(),
+            ]),
             'service' => fn ($query) => $query->withoutGlobalScopes(),
             'staff' => fn ($query) => $query->withoutGlobalScopes(),
         ];

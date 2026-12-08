@@ -193,6 +193,7 @@ test('customer is deduplicated by normalized phone within a tenant', function ()
     expect(Customer::query()->count())->toBe(1)
         ->and($first->customer_id)->toBe($second->customer_id)
         ->and($second->customer->name)->toBe('Ahmed Updated')
+        ->and($second->customer->email)->toBe('ahmed@example.com')
         ->and(app(CustomerIdentity::class)->normalizePhone('+20 (100) 123-4567'))->toBe('201001234567');
 });
 
