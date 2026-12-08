@@ -75,7 +75,7 @@ test('platform admin can review the module catalog and supported business types'
     $this->actingAs($admin)
         ->get(route('admin.modules.index'))
         ->assertOk()
-        ->assertSee('Global Modules')
+        ->assertSee('Platform module catalog')
         ->assertSee('inventory')
         ->assertSee('Clinic')
         ->assertSee('Pricing mode')
