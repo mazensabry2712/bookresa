@@ -369,6 +369,14 @@ final class BusinessModuleController
                 continue;
             }
 
+            // Existing plan snapshots keep their included access until that subscription ends.
+            if ($subscriptionModuleKeys->contains($module->key)) {
+                $manageableModuleKeys->push($module->key);
+                $moduleAccessSources[$module->key] = 'included';
+
+                continue;
+            }
+
             $availability = $entitlements->availabilityForTenant($tenant, $module);
 
             if ($availability === BusinessTypeModuleAvailability::Unavailable) {
