@@ -3,9 +3,14 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
+use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +20,8 @@ final class StartWorkspaceTrial
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly CreateSubscription $createSubscription,
+        private readonly WorkspaceConfigurationPricingService $pricing,
+        private readonly ModuleEntitlementService $entitlements,
     ) {
     }
 
@@ -92,7 +99,143 @@ final class StartWorkspaceTrial
             $plan->modules()->sync(array_fill_keys($moduleIds, []));
             $tenant->modules()->syncWithoutDetaching(array_fill_keys($moduleIds, ['enabled' => true]));
 
-            return $this->createSubscription->handle($plan, $startAt, true);
+            $subscription = $this->createSubscription->handle($plan, $startAt, true);
+            $this->initializeIndustryBaseBilling($tenant, $plan, $startAt, $subscription);
+
+            return $subscription;
         });
     }
+    private function initializeIndustryBaseBilling(
+        \App\Domain\Tenant\Models\Tenant $tenant,
+        Plan $plan,
+        CarbonImmutable $startAt,
+        Subscription $subscription,
+    ): void {
+        $businessType = $tenant->businessType()->first();
+
+        if ($businessType === null) {
+            return;
+        }
+
+        $effectiveBasePrices = BusinessTypePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('currency', strtoupper((string) $plan->currency))
+            ->where('billing_period', (string) $plan->billing_period)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $startAt)
+            ->where(static function ($query) use ($startAt): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $startAt);
+            })
+            ->get()
+            ->filter(static fn (BusinessTypePrice $price): bool => $price->isEffectiveAt($startAt))
+            ->values();
+
+        if ($effectiveBasePrices->count() > 1) {
+            throw new \LogicException('Multiple effective industry base prices match the workspace trial currency and billing period.');
+        }
+
+        $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->lockForUpdate()
+            ->first();
+
+        $account ??= new WorkspaceFeatureBillingAccount([
+            'tenant_id' => $tenant->getKey(),
+            'currency' => strtoupper((string) $plan->currency),
+            'status' => 'trialing',
+        ]);
+
+        $trialEndsAt = $subscription->end_at;
+        $baseStatus = WorkspaceBaseSubscriptionStatus::Unconfigured;
+        $basePriceId = null;
+        $baseSnapshot = null;
+        $nextInvoiceAt = $account->next_invoice_at;
+        $billingPeriod = (string) $plan->billing_period;
+        $quote = null;
+
+        if ($effectiveBasePrices->count() === 1) {
+            $quote = $this->pricing->quote(
+                $businessType,
+                [],
+                strtoupper((string) $plan->currency),
+                (string) $plan->billing_period,
+                $startAt,
+            );
+
+            $basePriceId = (int) $quote['base_price']['id'];
+            $baseSnapshot = $quote;
+            $billingPeriod = (string) $quote['billing_period'];
+
+            if ((bool) ($quote['base_price']['is_complimentary'] ?? false)) {
+                $baseStatus = WorkspaceBaseSubscriptionStatus::Complimentary;
+                $nextInvoiceAt = null;
+            } else {
+                $baseStatus = WorkspaceBaseSubscriptionStatus::Trialing;
+                $nextInvoiceAt = $trialEndsAt;
+            }
+        }
+
+        $account->forceFill([
+            'tenant_id' => $tenant->getKey(),
+            'currency' => strtoupper((string) $plan->currency),
+            'status' => 'trialing',
+            'trial_ends_at' => $trialEndsAt,
+            'billing_anchor_at' => $trialEndsAt,
+            'current_period_start' => $startAt,
+            'current_period_end' => $trialEndsAt,
+            'next_invoice_at' => $nextInvoiceAt,
+            'business_type_price_id' => $basePriceId,
+            'base_subscription_status' => $baseStatus,
+            'billing_period' => $billingPeriod,
+            'base_price_snapshot' => $baseSnapshot,
+            'base_grace_ends_at' => null,
+            'metadata' => array_merge($account->metadata ?? [], [
+                'industry_base_initialized_at' => now()->toIso8601String(),
+                'industry_base_configuration' => $basePriceId === null ? 'unconfigured' : 'captured_at_trial_start',
+            ]),
+        ])->save();
+
+        if (
+            $baseStatus !== WorkspaceBaseSubscriptionStatus::Complimentary
+            || ! is_array($baseSnapshot)
+            || ! is_array($quote)
+        ) {
+            return;
+        }
+
+        foreach ($baseSnapshot['included_modules'] ?? [] as $includedModule) {
+            $moduleId = (int) ($includedModule['id'] ?? 0);
+
+            if ($moduleId < 1) {
+                continue;
+            }
+
+            $module = Module::query()->whereKey($moduleId)->first();
+
+            if (! $module instanceof Module || ! $module->is_active) {
+                continue;
+            }
+
+            $this->entitlements->grantBaseSubscriptionAccess(
+                tenant: $tenant,
+                module: $module,
+                reference: sprintf(
+                    'complimentary-industry-base:%d:%d:%d',
+                    $tenant->getKey(),
+                    $basePriceId,
+                    $module->getKey(),
+                ),
+                currency: (string) $quote['currency'],
+                billingPeriod: (string) $quote['billing_period'],
+                priceSnapshot: $baseSnapshot,
+                startsAt: $startAt,
+                endsAt: null,
+                invoiceId: 0,
+                paymentId: 0,
+                provider: 'complimentary',
+                providerReference: null,
+            );
+        }
+    }
+
 }
