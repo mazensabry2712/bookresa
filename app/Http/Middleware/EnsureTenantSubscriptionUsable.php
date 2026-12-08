@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Models\User;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Closure;
@@ -44,8 +46,20 @@ final class EnsureTenantSubscriptionUsable
                 ->get()
                 ->first(fn (Subscription $subscription): bool => $subscription->isUsable());
 
+            $baseAccount = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->getKey())
+                ->first();
+
+            $baseSubscriptionIsUsable = match ($baseAccount?->base_subscription_status) {
+                WorkspaceBaseSubscriptionStatus::Trialing => $baseAccount->trial_ends_at?->isFuture() === true,
+                WorkspaceBaseSubscriptionStatus::Active => $baseAccount->current_period_end?->isFuture() === true,
+                WorkspaceBaseSubscriptionStatus::PastDue => $baseAccount->base_grace_ends_at?->isFuture() === true,
+                WorkspaceBaseSubscriptionStatus::Complimentary => true,
+                default => false,
+            };
+
             abort_unless(
-                $subscription !== null,
+                $subscription !== null || $baseSubscriptionIsUsable,
                 Response::HTTP_FORBIDDEN,
                 'An active subscription is required to use this workspace.',
             );
