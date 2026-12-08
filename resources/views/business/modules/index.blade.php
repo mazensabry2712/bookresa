@@ -463,6 +463,12 @@
                                         {{ __('app.module_ui.feature_select') }}
                                     </button>
                                 </form>
+                            @elseif ($catalogItem['requires_industry_checkout'] ?? false)
+                                <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs leading-5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                                    {{ app()->isLocale('ar')
+                                        ? 'هذا الموديول له سعر مخصص لهذا النشاط. سيتم تفعيل الشراء بعد ربط السعر المخصص بالفاتورة المجمّعة. لن يتم تحصيل السعر العام بدلًا منه.'
+                                        : 'This module has a dedicated price for your industry. Checkout will be enabled when this price is connected to consolidated invoicing. The global price will not be charged instead.' }}
+                                </p>
                             @elseif ($catalogItem['prices']->isEmpty())
                                 <p class="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-500 dark:bg-slate-900 dark:text-slate-400">{{ __('app.module_ui.feature_no_matching_price') }}</p>
                             @else
