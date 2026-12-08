@@ -10,9 +10,9 @@ BookResa has two separate administration layers:
 The active PlatformAdmin account is the SaaS Super Admin authority in the current architecture.
 
 
-## Current Feature Catalog and consolidated billing policy — 2026-12-07
+## Approved industry-based commercial catalog — 2026-12-08
 
-The customer-facing commercial model is individual feature selection, not package/plan checkout. Core modules remain included; eligible Free features are activated without charge; Paid features are grouped into one consolidated workspace invoice per billing cycle; Admin Grants provide no-charge access and take priority over paid renewal. The 14-day trial remains in place, and the first paid-feature invoice is scheduled after the trial boundary.
+The approved target is industry-based modular billing, not a conventional package/plan catalog. Every new workspace has a mandatory base subscription price determined by its selected active industry. The Super Admin configures the industry's essential, optional-free, optional-paid, admin-only and unavailable modules, global and industry-specific module prices, and a final group price or discount. The customer selects eligible add-ons; the target invoice includes the industry base, paid add-ons and any group-price adjustment. The existing 14-day onboarding trial remains. See DOC/30 for commercial rules and DOC/31 for premium Catalog Studio and customer experience requirements.
 
 Super Admin controls remain:
 - Configure module names/descriptions, global activation, pricing mode, eligible business types and versioned prices.
@@ -23,7 +23,7 @@ Super Admin controls remain:
 
 The Workspace bulk module-update form, legacy plan mutation actions and standalone ModulePurchase checkout route are retired from the new customer flow. Those routes redirect to Features & Billing without creating or mutating a new plan purchase, subscription or standalone purchase. Existing Plan, Subscription, ModulePurchase and Payment rows remain for history and already-started provider reconciliation.
 
-The new invoice tables and application code are source-implemented and CI-verified on main, but migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` and the feature-billing application release are not confirmed on production. See DOC/15 and DOC/17 before any release.
+Production read-only audit on 2026-12-08 found the workspace feature-billing migration recorded as Ran and all four workspace feature-billing tables present; those tables contained zero rows. This verifies schema presence only, not live invoice/checkout/settlement E2E, scheduler operation or commercial readiness. See DOC/15 and DOC/17 before any release.
 
 
 ## Super Admin scope
@@ -311,6 +311,22 @@ The command center does not initiate external transfers or replace the finance l
 ### Verification and deployment boundary
 GitHub Actions [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`: **674 passed, 1 skipped, 3,826 assertions**; PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The Feature Catalog, workspace feature-selection/invoice engine, Admin Grant renewal override and invoice payment synchronization are committed to GitHub `main` and CI-verified. The new migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is not yet confirmed on production. The legacy ModulePurchase records and previously deployed migrations are retained; see DOC/15 and DOC/17 for release status.
+The Feature Catalog, workspace feature-selection/invoice engine, Admin Grant renewal override and invoice payment synchronization are committed to GitHub `main` and CI-verified. Production read-only verification on 2026-12-08 confirmed the new workspace feature-billing migration is recorded as Ran and its four tables exist but are empty. No live paid-feature E2E or commercial release approval is implied. The legacy ModulePurchase records and previously deployed migrations are retained; see DOC/15 and DOC/17 for release status.
 
-See DOC/23 for the master module catalog, billing lifecycle and release acceptance criteria.
+## Premium Catalog Studio and commercial control plane — target capabilities
+
+DOC/31 defines the planned expansion of Super Admin control. The future control plane should provide:
+
+- **Catalog Studio:** manage industries, base prices, module metadata, per-industry module classification and price overrides from one coherent control center.
+- **Draft / Preview / Publish:** validate a complete catalog version, preview affected workspaces and price changes, require approval for sensitive changes, publish effective-dated versions and roll back by publishing a new version.
+- **Group Pricing Studio:** simulate any industry/module configuration and preview regular total, applied group rule, discount and final amount before publication.
+- **Smart Configuration Recipes:** create editable module recommendations for business goals without converting them into fixed packages.
+- **Custom Offers:** create CRM-linked, expiring and auditable offers with secure one-time acceptance and sales attribution.
+- **Dependency and Compatibility Graph:** define prerequisites, conflicts and industry rules; block invalid configurations and explain required costs before acceptance.
+- **Capacity / Usage Products:** later support accurate usage meters, allowances, alerts, purchase bundles and customer-protective caps.
+- **Industry Switching:** preview module, data and price consequences; preserve workspace data and paid periods.
+- **Pricing Intelligence:** aggregated catalog adoption, offer conversion, attach rates, discounts and paid revenue reporting with currency and payment-state controls.
+
+These are roadmap requirements, not current implementation claims. Catalog, pricing, grants, offers, publishing and industry changes must remain permissioned, audited, server-validated and tenant-safe. No AI or automation may publish prices, grant access or charge a customer without an authorized human action.
+
+See DOC/23 for the existing module/entitlement foundation, DOC/30 for the authoritative commercial model, and DOC/31 for premium workflows and acceptance criteria.
