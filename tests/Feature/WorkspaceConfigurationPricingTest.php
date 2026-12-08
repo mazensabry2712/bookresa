@@ -376,3 +376,26 @@ test('essential modules cannot be charged again as customer-selected add-ons', f
         'monthly',
     ))->toThrow(ValidationException::class);
 });
+
+
+test('an unconfigured non-core included-only module is not automatically exposed in every industry', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+    workspaceConfigurationPricingBase($businessType);
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $quote = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+    );
+
+    expect($quote['included_module_keys'])->not->toContain('inventory')
+        ->and(fn () => app(WorkspaceConfigurationPricingService::class)->quote(
+            $businessType,
+            [$inventory->getKey()],
+            'EGP',
+            'monthly',
+        ))->toThrow(ValidationException::class);
+});
