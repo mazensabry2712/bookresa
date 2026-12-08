@@ -176,16 +176,16 @@ return [
 
     'recent_workspace_activity' => 'أحدث نشاط داخل مساحة العمل',
     'recent_workspace_activity_help' => 'أحدث العمليات الحساسة التي سُجلت داخل مساحة العمل.',
-    'roles' => {
+    'roles' => [
         'super_admin' => 'مدير المنصة الأعلى',
         'operations_admin' => 'مسؤول العمليات',
         'finance_admin' => 'مسؤول الشؤون المالية',
         'sales_admin' => 'مسؤول المبيعات',
         'support_admin' => 'مسؤول الدعم',
         'security_admin' => 'مسؤول الأمان',
-        'viewer' => 'مستخدم بصلاحية العرض فقط'
-},
-    'permissions' => {
+        'viewer' => 'مستخدم بصلاحية العرض فقط',
+    ],
+    'permissions' => [
         'dashboard.view' => 'عرض لوحة المنصة',
         'workspaces.view' => 'عرض مساحات العمل',
         'workspaces.create' => 'إنشاء مساحات العمل',
@@ -215,7 +215,6 @@ return [
         'audit.export' => 'تصدير سجل التدقيق',
         'security.manage' => 'إدارة الأمان وصلاحيات مسؤولي المنصة',
         'health.view' => 'عرض حالة النظام',
-        'broadcast.manage' => 'إدارة إعلانات المنصة'
-},
-
+        'broadcast.manage' => 'إدارة إعلانات المنصة',
+    ],
 ];
