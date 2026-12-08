@@ -64,7 +64,7 @@
                     <label class="block text-sm"><span class="mb-1 block font-medium">{{ __('Role') }}</span>
                         <select name="role" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950">
                             @foreach ($platformRoles as $roleKey => $role)
-                                <option value="{{ $roleKey }}" @selected(old('role', $platformAdmin?->role ?? 'viewer') === $roleKey)>{{ $role['label'] }}</option>
+                                <option value="{{ $roleKey }}" @selected(old('role', $platformAdmin?->role ?? 'viewer') === $roleKey)>{{ __('platform.roles.'.$roleKey) }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -80,7 +80,7 @@
                         @foreach ($platformPermissions as $permission)
                             <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
                                 <input type="checkbox" name="permissions[]" value="{{ $permission }}" @checked(in_array($permission, old('permissions', $platformAdmin?->permissions ?? []), true)) class="h-4 w-4">
-                                <span>{{ $permission }}</span>
+                                <span>{{ __('platform.permissions.'.$permission) }}</span>
                             </label>
                         @endforeach
                     </div>
@@ -97,7 +97,7 @@
                 <div class="mt-4 space-y-2">
                     @forelse ($user->tenantMemberships as $membership)
                         <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-800">
-                            <div><p class="font-semibold">{{ data_get($membership->tenant?->profile?->name, app()->getLocale()) ?? $membership->tenant?->slug }}</p><p class="text-xs text-slate-500">{{ $membership->status->value }} @if($membership->is_primary) · {{ __('Owner') }} @endif</p></div>
+                            <div><p class="font-semibold">{{ data_get($membership->tenant?->profile?->name, app()->getLocale()) ?? $membership->tenant?->slug }}</p><p class="text-xs text-slate-500">{{ $membership->status->value === 'active' ? __('Active') : __('Suspended') }} @if($membership->is_primary) · {{ __('Owner') }} @endif</p></div>
                             @if ($membership->tenant)<a href="{{ route('admin.businesses.show', $membership->tenant) }}" class="text-xs font-bold text-brand-indigo hover:underline">{{ __('Open workspace') }}</a>@endif
                         </div>
                     @empty
