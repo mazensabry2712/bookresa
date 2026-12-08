@@ -441,6 +441,107 @@
                                 </div>
                                 <button class="mt-4 rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">{{ $isArabic ? 'إنشاء قاعدة سعر' : 'Create pricing rule' }}</button>
                             </form>
+
+                            @php
+                                $previewState = session('commercial_catalog_preview');
+                                $previewForIndustry = is_array($previewState) && (int) ($previewState['business_type_id'] ?? 0) === (int) $businessType->id;
+                                $previewQuote = $previewForIndustry ? ($previewState['quote'] ?? null) : null;
+                                $previewModuleIds = $previewForIndustry ? ($previewState['module_ids'] ?? []) : [];
+                            @endphp
+                            <div class="mt-6 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-cyan-50/60 p-4 dark:border-indigo-900/70 dark:from-indigo-950/30 dark:via-slate-950 dark:to-cyan-950/20 sm:p-5">
+                                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">{{ $isArabic ? 'محاكي الأسعار' : 'Quote simulator' }}</p>
+                                        <h5 class="mt-1 text-base font-bold">{{ $isArabic ? 'اختبر التكوين قبل طرحه' : 'Preview a workspace configuration' }}</h5>
+                                        <p class="mt-1 text-xs leading-5 text-slate-500">{{ $isArabic ? 'محاكاة قراءة فقط. لا تنشئ فاتورة ولا تغيّر اشتراكًا.' : 'Read-only simulation. It does not create an invoice or change a subscription.' }}</p>
+                                    </div>
+                                    <span class="rounded-full border border-indigo-200 bg-white/80 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-200">{{ $isArabic ? 'Server-side quote' : 'Server-side quote' }}</span>
+                                </div>
+
+                                <form method="POST" action="{{ route('admin.commercial-catalog.preview', $businessType) }}" class="mt-4 space-y-4">
+                                    @csrf
+                                    <div class="grid gap-3 sm:grid-cols-3">
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
+                                            <input name="currency" required maxlength="3" value="EGP" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
+                                            <select name="billing_period" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                                @foreach($billingPeriods as $period)
+                                                    <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+                                            <input type="checkbox" name="for_renewal" value="1" class="h-4 w-4 rounded border-slate-300">
+                                            <span>{{ $isArabic ? 'اختبار سعر التجديد' : 'Preview renewal pricing' }}</span>
+                                        </label>
+                                    </div>
+                                    <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                        @foreach($modules as $module)
+                                            @php
+                                                $previewRule = $businessType->moduleRules->firstWhere('module_id', $module->id);
+                                                $previewAvailability = $previewRule?->availability?->value
+                                                    ?? ($module->is_core || in_array($module->key, $businessType->default_modules ?? [], true)
+                                                        ? 'included'
+                                                        : match($module->pricing_mode->value) {
+                                                            'free' => 'optional_free',
+                                                            'paid' => 'optional_paid',
+                                                            'admin_only' => 'admin_only',
+                                                            default => 'unavailable',
+                                                        });
+                                            @endphp
+                                            @if(in_array($previewAvailability, ['optional_paid', 'optional_free'], true) && ! $module->is_core)
+                                                <label class="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950">
+                                                    <input type="checkbox" name="module_ids[]" value="{{ $module->id }}" @checked(in_array((int) $module->id, array_map('intval', $previewModuleIds))) class="h-4 w-4 rounded border-slate-300">
+                                                    <span class="min-w-0 flex-1 truncate">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') }}</span>
+                                                    <span class="shrink-0 text-[10px] text-slate-400">{{ $previewAvailability === 'optional_free' ? ($isArabic ? 'مجاني' : 'Free') : ($isArabic ? 'مدفوع' : 'Paid') }}</span>
+                                                </label>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                    <button class="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">{{ $isArabic ? 'احسب السعر النهائي' : 'Calculate final price' }}</button>
+                                </form>
+
+                                @if(is_array($previewQuote))
+                                    <div class="mt-5 border-t border-indigo-200 pt-5 dark:border-indigo-900">
+                                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                                            <div class="rounded-xl bg-white p-3 dark:bg-slate-900">
+                                                <p class="text-xs text-slate-500">{{ $isArabic ? 'الاشتراك الأساسي' : 'Industry base' }}</p>
+                                                <p class="mt-1 text-lg font-bold tabular-nums">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['base_price']['amount_minor'] ?? 0) / 100, 2) }}</p>
+                                            </div>
+                                            <div class="rounded-xl bg-white p-3 dark:bg-slate-900">
+                                                <p class="text-xs text-slate-500">{{ $isArabic ? 'الإضافات' : 'Selected add-ons' }}</p>
+                                                <p class="mt-1 text-lg font-bold tabular-nums">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['addon_total_minor'] ?? 0) / 100, 2) }}</p>
+                                            </div>
+                                            <div class="rounded-xl bg-white p-3 dark:bg-slate-900">
+                                                <p class="text-xs text-slate-500">{{ $isArabic ? 'السعر قبل العرض' : 'Regular total' }}</p>
+                                                <p class="mt-1 text-lg font-bold tabular-nums">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['regular_total_minor'] ?? 0) / 100, 2) }}</p>
+                                            </div>
+                                            <div class="rounded-xl bg-indigo-700 p-3 text-white dark:bg-indigo-600">
+                                                <p class="text-xs text-indigo-100">{{ $isArabic ? 'المبلغ النهائي' : 'Final amount' }}</p>
+                                                <p class="mt-1 text-xl font-bold tabular-nums">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['final_total_minor'] ?? 0) / 100, 2) }}</p>
+                                            </div>
+                                        </div>
+                                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-3 text-xs dark:bg-slate-900">
+                                            <span class="text-slate-500">{{ $isArabic ? 'الخصم' : 'Discount' }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['discount_minor'] ?? 0) / 100, 2) }}</strong></span>
+                                            <span class="text-slate-500">{{ $isArabic ? 'تعديل السعر' : 'Price adjustment' }}: <strong>{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['adjustment_minor'] ?? 0) / 100, 2) }}</strong></span>
+                                            <span class="text-slate-500">{{ $isArabic ? 'التوفير' : 'Customer savings' }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $previewQuote['currency'] }} {{ number_format(($previewQuote['savings_minor'] ?? 0) / 100, 2) }}</strong></span>
+                                        </div>
+                                        @if(!empty($previewQuote['matched_price_rule']))
+                                            <p class="mt-3 text-xs text-indigo-700 dark:text-indigo-300">{{ $isArabic ? 'القاعدة المطبقة:' : 'Applied rule:' }} {{ $previewQuote['matched_price_rule']['name'] }} · {{ str_replace('_', ' ', $previewQuote['matched_price_rule']['rule_type']) }}</p>
+                                        @endif
+                                        @if(!empty($previewQuote['selected_modules']))
+                                            <div class="mt-3 flex flex-wrap gap-2">
+                                                @foreach($previewQuote['selected_modules'] as $selectedModule)
+                                                    <span class="rounded-full bg-white px-3 py-1.5 text-xs dark:bg-slate-900">{{ data_get($selectedModule['name'], app()->getLocale()) ?? data_get($selectedModule['name'], 'en') }} · {{ $previewQuote['currency'] }} {{ number_format($selectedModule['amount_minor'] / 100, 2) }}</span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
                         </section>
                     </div>
                 </details>
