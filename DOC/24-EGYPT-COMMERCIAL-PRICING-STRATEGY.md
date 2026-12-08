@@ -5,13 +5,13 @@
 **First launch segment:** Beauty salons and barbershops  
 **Commercial owner:** Founder / Business Development  
 **Research snapshot:** 2026-12-07  
-**Product reference:** Current feature-selection and consolidated workspace invoice model in DOC/23
+**Product reference:** Industry-based mandatory base subscription, modular add-ons and Super Admin group pricing in DOC/30
 
-This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.
+This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.\n\n**Commercial architecture update — 2026-12-08:** DOC/30 is now the authoritative product-pricing model. BookResa will charge a mandatory industry base subscription plus selected paid add-ons, with Super Admin control over per-industry/module pricing and the final price of a configured module group. The market anchors in this document remain research hypotheses only; they are not approved base prices, module prices, group prices or public offers. The older feature-only billing description below documents the implementation baseline and must not override DOC/30.
 
 ## 1. Executive decisions
 
-1. Keep the current **feature-based model**. Do not reintroduce Starter/Team/Growth plan purchases as the customer-facing checkout without a separate product and engineering decision.
+1. Use the **industry-based modular model** in DOC/30: mandatory base subscription per industry, eligible add-on selection and Super Admin-controlled group final price/discount. Do not introduce fixed Starter/Team/Growth packages.
 2. Keep the six core workspace modules included: Appointments, Calendar, Customers, Services, Staff and Notifications.
 3. Charge only for optional features whose customer value, implementation scope, support burden, payment path and production readiness have been verified.
 4. Start commercial validation with one-location beauty salons and barbershops, initially prioritizing owner-led teams with approximately 2–10 staff. This matches the current five-business pilot playbook in DOC/22.
@@ -20,11 +20,11 @@ This document separates confirmed product behavior, recommended commercial polic
 7. Do not charge a customer-count surcharge or a default percentage of a business's direct bookings as the base SaaS subscription. Current unique-customer usage charges are zero; the separate platform booking-commission policy is disabled by default and requires its own approval.
 8. Do not open live paid-feature sales until the Feature Billing release gates in DOC/17 are completed.
 
-## 2. Current BookResa billing model — verified from repository documentation and source
+## 2. Existing feature-billing implementation baseline — not the final commercial model
 
-### 2.1 What customers buy
+### 2.1 What the existing feature-billing foundation currently represents
 
-The current customer-facing model is not a conventional package/plan checkout:
+The existing source foundation documents a feature-only billing path. It is retained as technical context, but the approved target customer pricing is now the industry-based model in DOC/30:
 
 - The six core modules are included in the workspace capability.
 - Eligible Free Catalog features can be activated without payment.
@@ -81,7 +81,7 @@ Prices below were taken from public vendor pages checked on 2026-12-07. They are
 
 ### 4.1 Pricing unit
 
-For the first release, price at the **workspace level** for each selected feature. Do not introduce per-customer, per-booking, per-user or per-branch charges unless the product has an explicit, reliable meter and the customer-facing terms explain it.
+For the first industry-based release, price at the **workspace level**: mandatory industry base subscription plus selected paid add-ons. Do not introduce per-customer, per-booking, per-user or per-branch charges unless the product has an explicit, reliable meter and the customer-facing terms explain it.
 
 Reasons:
 
@@ -99,9 +99,9 @@ Reasons:
 - Do not combine a feature selection with a different currency or billing period from the workspace's other live selections; the current consolidated invoice design requires a consistent currency and cycle.
 - Tax/VAT presentation is not approved by this document. Finance/legal must decide the applicable treatment and the exact inclusive/exclusive wording before prices are published or invoices are issued.
 
-### 4.3 What stays included
+### 4.3 Industry base and included modules
 
-The six core modules remain included in the base workspace capability. Do not make access to the fundamental booking workflow depend on a paid add-on.
+The six platform core modules remain part of the fundamental workspace capability. In addition, the Super Admin configures the essential module set included in each industry's mandatory base subscription. An industry may include a normally optional module in its base; the customer must not be charged for a module already included in that industry's base.
 
 The 14-day onboarding trial remains a product activation mechanism, not a paid package. Trial access must be distinguished from an active paid feature and from a collected invoice.
 
