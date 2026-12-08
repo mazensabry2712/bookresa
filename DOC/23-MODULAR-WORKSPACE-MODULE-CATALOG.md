@@ -2,8 +2,8 @@
 
 **Document status:** Product and technical reference  
 **Current source baseline:** `7fb57cd1578f5cfeaf50b7a597068957434114d9`  
-**Production migration note:** earlier entitlement and ModulePurchase migrations are documented below; the new workspace feature-billing migration is not yet confirmed on production.  
-**Last reviewed:** 2026-12-07
+**Production migration note (2026-12-08):** the production read-only audit found all current migration files recorded as Ran and confirmed the workspace feature-billing tables exist; all four workspace feature-billing tables were empty at audit time. This verifies schema presence only, not live paid-feature E2E or commercial readiness.  
+**Last reviewed:** 2026-12-08
 
 This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's twelve supported business types.
 
