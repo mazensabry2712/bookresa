@@ -558,7 +558,7 @@ test('platform finance refunds only the outstanding balance after a partial refu
 test('super admin sidebar organizes pages into localized operational specialties', function (): void {
     $admin = v2Admin();
 
-    $this->actingAs($admin)
+    $arabicResponse = $this->actingAs($admin)
         ->get(route('admin.dashboard', ['locale' => 'ar']))
         ->assertOk()
         ->assertSeeText('إدارة مساحات العمل')
@@ -573,6 +573,8 @@ test('super admin sidebar organizes pages into localized operational specialties
         ->assertSeeText('عمولات الحجوزات والتسويات')
         ->assertSeeText('الإعلانات والتنبيهات');
 
+    expect(substr_count($arabicResponse->getContent(), 'data-nav-group-icon'))->toBe(7);
+
     $this->actingAs($admin)
         ->get(route('admin.dashboard', ['locale' => 'en']))
         ->assertOk()
@@ -584,4 +586,20 @@ test('super admin sidebar organizes pages into localized operational specialties
         ->assertSeeText('Product & Platform Operations')
         ->assertSeeText('Security & Governance')
         ->assertSeeText('Booking Commissions & Settlements');
+
+    $this->actingAs($admin)
+        ->get(route('admin.sales.index', ['locale' => 'en']))
+        ->assertOk()
+        ->assertSee('data-nav-group="sales-growth" data-active="true"', false)
+        ->assertSee('aria-current="page"', false);
+
+    $salesAdmin = v2Admin('sales_admin');
+
+    $this->actingAs($salesAdmin)
+        ->get(route('admin.sales.index', ['locale' => 'en']))
+        ->assertOk()
+        ->assertSeeText('Sales & Growth')
+        ->assertDontSeeText('Finance & Billing')
+        ->assertDontSeeText('Workspace Management')
+        ->assertSee('data-nav-group="sales-growth" data-active="true"', false);
 });

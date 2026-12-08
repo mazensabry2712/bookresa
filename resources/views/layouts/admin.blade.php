@@ -65,6 +65,8 @@
                 @php
                     $navigationGroups = [
                         [
+                            'key' => 'workspace-management',
+                            'icon' => 'workspace',
                             'label' => __('platform.nav_workspace_management'),
                             'active_routes' => ['admin.businesses.*', 'admin.entitlements.*', 'admin.users.*'],
                             'links' => [
@@ -74,6 +76,8 @@
                             ],
                         ],
                         [
+                            'key' => 'finance-billing',
+                            'icon' => 'finance',
                             'label' => __('platform.nav_finance_billing'),
                             'active_routes' => ['admin.plans.*', 'admin.subscriptions.*', 'admin.payments.*', 'admin.feature-invoices.*', 'admin.usage.*', 'admin.commissions.*'],
                             'links' => [
@@ -86,6 +90,8 @@
                             ],
                         ],
                         [
+                            'key' => 'sales-growth',
+                            'icon' => 'sales',
                             'label' => __('platform.nav_sales_growth'),
                             'active_routes' => ['admin.sales.*'],
                             'links' => [
@@ -93,6 +99,8 @@
                             ],
                         ],
                         [
+                            'key' => 'customer-experience',
+                            'icon' => 'customers',
                             'label' => __('platform.nav_customer_success'),
                             'active_routes' => ['admin.customers.*', 'admin.support.*', 'admin.broadcasts.*'],
                             'links' => [
@@ -102,6 +110,8 @@
                             ],
                         ],
                         [
+                            'key' => 'analytics-reporting',
+                            'icon' => 'analytics',
                             'label' => __('platform.nav_analytics'),
                             'active_routes' => ['admin.reports.*'],
                             'links' => [
@@ -109,6 +119,8 @@
                             ],
                         ],
                         [
+                            'key' => 'platform-operations',
+                            'icon' => 'operations',
                             'label' => __('platform.nav_platform_operations'),
                             'active_routes' => ['admin.modules.*', 'admin.health.*', 'admin.settings.*'],
                             'links' => [
@@ -118,6 +130,8 @@
                             ],
                         ],
                         [
+                            'key' => 'security-governance',
+                            'icon' => 'security',
                             'label' => __('platform.nav_security_governance'),
                             'active_routes' => ['admin.two-factor.*', 'admin.audit.*', 'admin.security.*'],
                             'links' => [
@@ -145,6 +159,7 @@
                     @if (auth()->user()?->platformAdmin?->hasPlatformPermission('dashboard.view'))
                         <a href="{{ route('admin.dashboard') }}"
                            data-active="{{ request()->routeIs('admin.dashboard') ? 'true' : 'false' }}"
+                           @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif
                            class="br-nav-link mb-3">
                             <span class="br-nav-icon text-brand-indigo" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -159,22 +174,54 @@
                     @endif
 
                     @foreach ($navigationGroups as $group)
-                        <details class="group rounded-xl"
-                                 @if (request()->routeIs(...$group['active_routes'])) open @endif>
+                        @php($groupIsActive = request()->routeIs(...$group['active_routes']))
+                        <details class="br-admin-nav-group group rounded-xl"
+                                 data-nav-group="{{ $group['key'] }}"
+                                 data-active="{{ $groupIsActive ? 'true' : 'false' }}"
+                                 @if ($groupIsActive) open @endif>
                             <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100 group-open:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:group-open:bg-slate-800/50 [&::-webkit-details-marker]:hidden">
                                 <span class="flex min-w-0 items-center gap-2.5">
-                                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
-                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                                            <rect x="4" y="4" width="6" height="6" rx="1"/>
-                                            <rect x="14" y="4" width="6" height="6" rx="1"/>
-                                            <rect x="4" y="14" width="6" height="6" rx="1"/>
-                                            <rect x="14" y="14" width="6" height="6" rx="1"/>
+                                    <span data-nav-group-icon class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                            @switch ($group['icon'])
+                                                @case('workspace')
+                                                    <rect x="4" y="3" width="16" height="18" rx="2"/>
+                                                    <path d="M9 21v-5h6v5M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01"/>
+                                                    @break
+                                                @case('finance')
+                                                    <rect x="3" y="5" width="18" height="15" rx="2"/>
+                                                    <path d="M3 9h18M16 14h2"/>
+                                                    @break
+                                                @case('sales')
+                                                    <path d="M4 19V5M4 19h16M7 15l4-4 3 2 5-6"/>
+                                                    <path d="M15 7h4v4"/>
+                                                    @break
+                                                @case('customers')
+                                                    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/>
+                                                    <path d="M8 11h.01M12 11h.01M16 11h.01"/>
+                                                    @break
+                                                @case('analytics')
+                                                    <rect x="4" y="11" width="3" height="9" rx="1"/>
+                                                    <rect x="10.5" y="7" width="3" height="13" rx="1"/>
+                                                    <rect x="17" y="3" width="3" height="17" rx="1"/>
+                                                    @break
+                                                @case('operations')
+                                                    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/>
+                                                    <circle cx="15" cy="6" r="2"/>
+                                                    <circle cx="9" cy="12" r="2"/>
+                                                    <circle cx="17" cy="18" r="2"/>
+                                                    @break
+                                                @case('security')
+                                                    <path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/>
+                                                    <path d="m9 12 2 2 4-4"/>
+                                                    @break
+                                            @endswitch
                                         </svg>
                                     </span>
                                     <span class="truncate">{{ $group['label'] }}</span>
                                 </span>
                                 <span class="flex shrink-0 items-center gap-2">
-                                    <span class="text-[10px] font-semibold tabular-nums text-slate-400">{{ count($group['links']) }}</span>
+                                    <span data-nav-group-count class="min-w-6 rounded-full bg-slate-100 px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums text-slate-500 dark:bg-slate-800 dark:text-slate-300">{{ count($group['links']) }}</span>
                                     <svg class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
                                     </svg>
@@ -185,6 +232,9 @@
                                 @foreach ($group['links'] as $link)
                                     <a href="{{ route($link['route']) }}"
                                        data-active="{{ request()->routeIs($link['active']) ? 'true' : 'false' }}"
+                                       data-nav-item
+                                       title="{{ $link['label'] }}"
+                                       @if (request()->routeIs($link['active'])) aria-current="page" @endif
                                        class="br-nav-link text-[13px]">
                                         <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden="true"></span>
                                         <span class="min-w-0 truncate">{{ $link['label'] }}</span>

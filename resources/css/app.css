@@ -415,6 +415,35 @@ html[lang='ar'] {
         min-width: 0;
     }
 
+    .br-admin-nav-group > summary {
+        transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .br-admin-nav-group > summary:focus-visible {
+        outline: 2px solid var(--br-accent);
+        outline-offset: 2px;
+    }
+
+    .br-admin-nav-group[data-active="true"] > summary {
+        background: var(--br-accent-soft);
+        color: var(--br-accent);
+    }
+
+    .br-admin-nav-group[data-active="true"] > summary [data-nav-group-icon] {
+        background: var(--br-accent);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+    }
+
+    .br-admin-nav-group[data-active="true"] > summary [data-nav-group-count] {
+        background: rgba(99, 102, 241, 0.12);
+        color: var(--br-accent);
+    }
+
+    .dark .br-admin-nav-group[data-active="true"] > summary [data-nav-group-count] {
+        background: rgba(129, 140, 248, 0.16);
+    }
+
     .br-admin-shell .br-nav-link > span:last-child {
         min-width: 0;
         overflow: hidden;
