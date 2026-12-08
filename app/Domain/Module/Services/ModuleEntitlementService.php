@@ -406,6 +406,26 @@ final class ModuleEntitlementService
                         ->first();
 
                     if ($existing instanceof TenantModuleEntitlement) {
+                        $existing->forceFill([
+                            'status' => ModuleEntitlementStatus::Active,
+                            'starts_at' => $startsAt,
+                            'ends_at' => $endsAt,
+                            'currency' => strtoupper(trim($currency)),
+                            'billing_period' => $billingPeriod,
+                            'price_snapshot' => $priceSnapshot,
+                            'revoked_at' => null,
+                            'reason' => 'Included in the paid industry base subscription.',
+                            'metadata' => array_merge($existing->metadata ?? [], [
+                                'access_context' => 'industry_base_subscription',
+                                'industry_base_invoice_id' => $invoiceId,
+                                'payment_id' => $paymentId,
+                                'provider' => $provider,
+                                'provider_reference' => $providerReference,
+                                'auto_renew' => true,
+                                'paid_at' => now()->toIso8601String(),
+                            ]),
+                        ])->save();
+
                         $this->enableTenantModule($tenant, $lockedModule);
 
                         return $existing;
