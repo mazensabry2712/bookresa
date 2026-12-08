@@ -51,7 +51,7 @@ function salesManagementAdmin(string $role = 'sales_admin'): User
 
 function salesTransferProof(): UploadedFile
 {
-    return \Illuminate\Http\UploadedFile::fake()->create(
+    return UploadedFile::fake()->create(
         'bank-transfer-proof.pdf',
         80,
         'application/pdf',
