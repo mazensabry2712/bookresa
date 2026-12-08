@@ -33,8 +33,8 @@
         <h3 class="font-bold">{{ __('Ticket controls') }}</h3>
         <form method="POST" action="{{ route('admin.support.update', $ticket->id) }}" class="mt-4 grid gap-4 md:grid-cols-3">
             @csrf @method('PATCH')
-            <select name="status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">@foreach($statuses as $status)<option value="{{ $status->value }}" @selected($ticket->status === $status)>{{ str($status->value)->headline() }}</option>@endforeach</select>
-            <select name="priority" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">@foreach($priorities as $priority)<option value="{{ $priority->value }}" @selected($ticket->priority === $priority)>{{ str($priority->value)->headline() }}</option>@endforeach</select>
+            <select name="status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">@foreach($statuses as $status)<option value="{{ $status->value }}" @selected($ticket->status === $status)>{{ __('platform.statuses.'.$status->value) }}</option>@endforeach</select>
+            <select name="priority" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">@foreach($priorities as $priority)<option value="{{ $priority->value }}" @selected($ticket->priority === $priority)>{{ __('platform.priorities.'.$priority->value) }}</option>@endforeach</select>
             <input name="admin_notes" value="{{ $ticket->admin_notes }}" placeholder="{{ __('Internal notes') }}" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
             <button class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white dark:bg-white dark:text-slate-900 md:col-span-3">{{ __('Save controls') }}</button>
         </form>
