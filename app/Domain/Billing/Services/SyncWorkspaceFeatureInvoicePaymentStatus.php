@@ -3,7 +3,9 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
@@ -118,10 +120,11 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
 
         if (
             $lines->isEmpty()
-            || (int) $lines->sum('amount_minor') !== (int) $invoice->total_minor
+            || (int) $lines->sum('amount_minor') !== (int) $invoice->subtotal_minor
             || (int) $invoice->total_minor !== (
                 (int) $invoice->subtotal_minor
                 - (int) $invoice->discount_minor
+                + (int) $invoice->adjustment_minor
                 + (int) $invoice->tax_minor
             )
             || $lines->pluck('billing_period')->unique()->count() !== 1
@@ -145,8 +148,73 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             : $paidAt;
         $serviceEndsAt = $serviceStartsAt->addMonths($period->months());
         $blockedSelections = [];
+        $blockedBaseModules = [];
+        $containsBaseLine = $lines->contains(
+            static fn ($line): bool => $line->line_type === WorkspaceFeatureInvoiceLineType::IndustryBase,
+        );
 
         foreach ($lines as $line) {
+            if ($line->line_type === WorkspaceFeatureInvoiceLineType::IndustryBase) {
+                $industryPriceId = (int) ($account->business_type_price_id ?? 0);
+
+                if (
+                    $line->selection_id !== null
+                    || $line->module_id !== null
+                    || $line->module_key !== 'industry-base'
+                    || $industryPriceId < 1
+                    || (int) $line->business_type_price_id !== $industryPriceId
+                    || (int) data_get($line->price_snapshot, 'price.id', 0) !== $industryPriceId
+                    || (int) data_get($line->price_snapshot, 'price.amount_minor', -1) !== (int) $line->amount_minor
+                    || strtoupper((string) data_get($line->price_snapshot, 'price.currency')) !== strtoupper((string) $line->currency)
+                    || (string) data_get($line->price_snapshot, 'price.billing_period') !== (string) $line->billing_period
+                    || (int) $line->amount_minor < 1
+                ) {
+                    throw new LogicException('The mandatory industry base invoice line does not match its locked price snapshot.');
+                }
+
+                $includedModules = data_get($line->price_snapshot, 'included_modules', []);
+
+                if (! is_array($includedModules)) {
+                    throw new LogicException('The industry base invoice line is missing its included-module snapshot.');
+                }
+
+                foreach ($includedModules as $includedModule) {
+                    $moduleId = (int) ($includedModule['id'] ?? 0);
+                    $module = $moduleId > 0 ? Module::query()->find($moduleId) : null;
+
+                    if (! $module instanceof Module || ! $module->is_active) {
+                        $blockedBaseModules[] = $moduleId > 0 ? $moduleId : 0;
+
+                        continue;
+                    }
+
+                    $this->entitlements->grantBaseSubscriptionAccess(
+                        tenant: $tenant,
+                        module: $module,
+                        reference: sprintf(
+                            'industry-base-invoice:%d:module:%d',
+                            $invoice->getKey(),
+                            $module->getKey(),
+                        ),
+                        currency: (string) $line->currency,
+                        billingPeriod: (string) $line->billing_period,
+                        priceSnapshot: (array) data_get($line->price_snapshot, 'industry', []),
+                        startsAt: $serviceStartsAt,
+                        endsAt: $serviceEndsAt,
+                        invoiceId: (int) $invoice->getKey(),
+                        paymentId: (int) $payment->getKey(),
+                        provider: (string) $payment->provider,
+                        providerReference: $payment->provider_reference,
+                    );
+                }
+
+                continue;
+            }
+
+            if ($line->line_type !== WorkspaceFeatureInvoiceLineType::ModuleAddon || $line->selection_id === null) {
+                throw new LogicException('A consolidated invoice contains an unsupported line type or a module line without a selection.');
+            }
+
             $selection = WorkspaceFeatureSelection::withoutGlobalScopes()
                 ->where('tenant_id', $invoice->tenant_id)
                 ->whereKey($line->selection_id)
@@ -162,6 +230,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 || (int) $selection->module_id !== (int) $line->module_id
                 || (int) $selection->amount_minor !== (int) $line->amount_minor
                 || strtoupper((string) $selection->currency) !== strtoupper((string) $line->currency)
+                || (int) ($selection->business_type_module_price_id ?? 0) !== (int) ($line->business_type_price_id ?? 0)
                 || ! ($module instanceof Module)
                 || $module->key !== $line->module_key
                 || (int) data_get($line->price_snapshot, 'price.amount_minor', -1) !== (int) $line->unit_amount_minor
@@ -234,7 +303,14 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             ])->save();
         }
 
-        $billedSelectionIds = $lines->pluck('selection_id')->map(static fn ($id): int => (int) $id)->all();
+        $billedSelectionIds = $lines
+            ->where('line_type', WorkspaceFeatureInvoiceLineType::ModuleAddon)
+            ->pluck('selection_id')
+            ->filter()
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+
 
         WorkspaceFeatureSelection::withoutGlobalScopes()
             ->where('tenant_id', $invoice->tenant_id)
