@@ -88,7 +88,7 @@
                     <label class="text-sm font-semibold">{{ __('platform.status') }}</label>
                     <select name="status" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
                         @foreach(['active','suspended','archived'] as $status)
-                            <option value="{{ $status }}" @selected(old('status', 'active') === $status)>{{ str($status)->headline() }}</option>
+                            <option value="{{ $status }}" @selected(old('status', 'active') === $status)>{{ __('platform.statuses.'.$status) }}</option>
                         @endforeach
                     </select>
                 </div>
