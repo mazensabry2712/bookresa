@@ -147,15 +147,15 @@ final class GenerateWorkspaceFeatureInvoice
             ? (string) ($account->billing_period ?? data_get($baseSnapshot, 'billing_period', ''))
             : (string) $selections->first()->billing_period;
 
-        $periods = $selections
-            ->pluck('billing_period')
+        $periods = collect($selections->pluck('billing_period')->all())
             ->push($billingPeriod)
             ->filter()
             ->unique()
             ->values();
 
-        $currencies = $selections
+        $currencies = collect($selections
             ->map(static fn (WorkspaceFeatureSelection $selection): string => strtoupper($selection->currency))
+            ->all())
             ->push(strtoupper((string) $account->currency))
             ->filter()
             ->unique()
