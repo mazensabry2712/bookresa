@@ -84,14 +84,14 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 ## Latest CI and production checkpoint — 2026-12-08
 
-The current main application commit reviewed for this checkpoint is **9009de245c64c20baf1ed71c6a26ebfe4786a392**. GitHub Actions [run 47994204063](https://github.com/mazensabry2712/bookresa/actions/runs/47994204063) completed successfully:
+The latest source/main application commit for this checkpoint is **ed3e6826eb428197ed4a522cced17a98b81f3f06**. GitHub Actions [run 48084802999](https://github.com/mazensabry2712/bookresa/actions/runs/48084802999) completed successfully:
 
-- **740 passed**
+- **743 passed**
 - **1 skipped**
-- **4,384 assertions**
+- **4,411 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit and the Vite production build passed in that workflow.
 
-The same application commit is deployed on Hostinger. The Customer Portal migration was run explicitly and recorded in batch 16; production routes and the mail transport received smoke tests. The Customer Portal has **not** yet passed the complete real-browser booking → email invitation → account claim → dashboard journey. The SMTP test email was received, but that is not a substitute for testing the queued booking notification and signed claim flow.
+Production remains deployed at **9009de245c64c20baf1ed71c6a26ebfe4786a392**; the newer source-only Customer Portal auth-routing fix has not yet been deployed. The Customer Portal migration remains recorded in batch 16. Production routes and direct SMTP delivery received smoke tests, but the complete real-browser booking → queued email invitation → account claim → dashboard journey remains unverified. The new source CI adds coverage for customer-guard redirects, signed 72-hour claim-link generation/opening, and customer password reset/login.
 
 Two hPanel Cron Jobs now invoke the BookResa scheduler and the isolated live-queue worker every minute. Automatic invocations were observed in logs; consistent one-minute cadence and successful execution of every due business command still need monitoring. The 16 older jobs remain isolated on the default queue. Do not start a default-queue worker or retry the backlog blindly.
 
