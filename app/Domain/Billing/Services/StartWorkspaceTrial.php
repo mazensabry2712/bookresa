@@ -166,8 +166,11 @@ final class StartWorkspaceTrial
             $baseSnapshot = $quote;
             $billingPeriod = (string) $quote['billing_period'];
 
-            $isComplimentaryForRenewals = (bool) ($quote['base_price']['is_complimentary'] ?? false)
-                && ($quote['base_price']['application_scope'] ?? null) === 'both';
+            $capturedBasePrice = $effectiveBasePrices->first();
+            $isComplimentaryForRenewals = $capturedBasePrice instanceof BusinessTypePrice
+                && $capturedBasePrice->is_complimentary
+                && $capturedBasePrice->application_scope === 'both'
+                && $capturedBasePrice->ends_at === null;
 
             if ($isComplimentaryForRenewals) {
                 $baseStatus = WorkspaceBaseSubscriptionStatus::Complimentary;
