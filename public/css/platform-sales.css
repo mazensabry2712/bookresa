@@ -73,3 +73,63 @@
 @media(prefers-reduced-motion:reduce){.br-sales-tab{transition:none}}
 
 .br-sales-stats>.br-sales-overview-guide{grid-column:1/-1}
+
+
+/* Premium individual commission agreement workspace. */
+.br-sales-agreement-inheritance{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.62fr);gap:1.15rem;align-items:center;margin:0 0 1.1rem;border:1px solid #d5e1f1;border-radius:18px;background:linear-gradient(115deg,#f4f8fe,#fff);padding:1.1rem 1.2rem}
+.br-sales-agreement-inheritance__eyebrow{display:block;margin-bottom:.35rem;color:#54749b;font-size:.65rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.br-sales-agreement-inheritance__copy strong{display:block;color:#203958;font-size:.95rem;font-weight:900}
+.br-sales-agreement-inheritance__copy p{max-width:720px;margin:.35rem 0 0;color:#647993;font-size:.72rem;line-height:1.75}
+.br-sales-agreement-inheritance__rates{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.br-sales-agreement-inheritance__rates>div{display:grid;gap:.2rem;border:1px solid #dce6f2;border-radius:12px;background:rgba(255,255,255,.8);padding:.7rem .8rem}
+.br-sales-agreement-inheritance__rates span{color:#75879e;font-size:.65rem;font-weight:800}
+.br-sales-agreement-inheritance__rates strong{color:#244d7d;font-size:1.2rem;font-weight:950;font-variant-numeric:tabular-nums}
+.br-sales-agreement-inheritance__rates a{grid-column:1/-1;display:flex;min-height:2.35rem;align-items:center;justify-content:center;border-radius:10px;background:#244d7d;padding:.55rem .8rem;color:#fff;font-size:.7rem;font-weight:850;text-decoration:none}
+.br-sales-agreement-workspace{display:block;min-width:0}
+.br-sales-agreement-builder{min-width:0;border:1px solid var(--sales-line);border-radius:19px;background:var(--sales-card);padding:1.1rem;box-shadow:0 8px 24px rgba(31,51,79,.045)}
+.br-sales-agreement-builder__heading{display:flex;align-items:center;gap:.75rem;margin-bottom:1rem}
+.br-sales-agreement-builder__heading h3{margin:0;color:var(--sales-ink);font-size:.9rem;font-weight:900}
+.br-sales-agreement-builder__heading p{margin:.25rem 0 0;color:var(--sales-muted);font-size:.68rem;line-height:1.6}
+.br-sales-agreement-form{display:grid;gap:.9rem;background:transparent!important;padding:0!important;border:0!important}
+.br-sales-agreement-form .br-sales-field{font-size:.72rem}
+.br-sales-agreement-form .br-sales-field input,.br-sales-agreement-form .br-sales-field select,.br-sales-agreement-form .br-sales-field textarea{min-height:2.65rem;border-radius:11px;font-size:.75rem}
+.br-sales-agreement-form__fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.br-sales-agreement-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.br-sales-agreement-switches .br-sales-field{display:flex;align-items:center;gap:.55rem;border:1px solid var(--sales-line);border-radius:11px;background:var(--sales-soft);padding:.7rem}
+.br-sales-agreement-switches input[type=checkbox]{width:1rem;height:1rem;min-height:1rem;flex:0 0 auto;accent-color:#315e91}
+.br-sales-agreement-form .br-sales-primary{justify-self:start;margin:0;min-height:2.65rem;padding:.7rem 1.1rem;font-size:.73rem}
+.br-sales-agreement-footnote{margin:0;border-inline-start:3px solid #739bc7;border-radius:8px;background:var(--sales-soft);padding:.7rem .8rem;color:var(--sales-muted);font-size:.68rem;line-height:1.7}
+.br-sales-agreement-live{border:1px solid #d8e4f2;border-radius:14px;background:linear-gradient(145deg,#f2f7fd,#fff);padding:.85rem}
+.br-sales-agreement-live__top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem;color:#526c8a;font-size:.67rem;font-weight:850}
+.br-sales-agreement-live__rates{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-top:.75rem}
+.br-sales-agreement-live__rates>div{display:grid;gap:.2rem;border:1px solid #dce6f2;border-radius:11px;background:rgba(255,255,255,.9);padding:.7rem}
+.br-sales-agreement-live__rates span{color:#71839a;font-size:.65rem;font-weight:800}
+.br-sales-agreement-live__rates strong{color:#244d7d;font-size:1.25rem;font-weight:950;font-variant-numeric:tabular-nums}
+.br-sales-agreement-live>p{margin:.6rem 0 0;color:#667a93;font-size:.66rem;line-height:1.65}
+.br-sales-agreement-live .br-sales-agreement-live__reason{border-top:1px solid #dce6f2;padding-top:.55rem;color:#48617f}
+.br-sales-agreement-empty{display:grid;gap:.6rem;border:1px dashed var(--sales-line);border-radius:14px;background:var(--sales-soft);padding:1.1rem;color:var(--sales-ink)}
+.br-sales-agreement-empty strong{font-size:.85rem;font-weight:900}
+.br-sales-agreement-empty p{margin:0;color:var(--sales-muted);font-size:.7rem}
+.br-sales-agreement-empty .br-sales-secondary{justify-self:start;text-decoration:none}
+.br-sales-agreement-register{margin-top:1.2rem;border-top:1px solid var(--sales-line);padding-top:1.15rem}
+.br-sales-agreement-register>.br-sales-section__heading{margin-bottom:.85rem}
+.br-sales-agreement-register .br-sales-section__heading h3{margin:.35rem 0;color:var(--sales-ink);font-size:1rem;font-weight:900}
+.br-sales-agreement-register__table{min-width:900px}
+.br-sales-agreement-register__table td strong{font-variant-numeric:tabular-nums}
+.br-sales-agreement-register__table td .br-sales-badge{display:inline-flex;margin:0}
+.br-sales-agreement-register__table td .br-sales-badge--paid{border-color:#c5e7d4;background:#eef9f2;color:#24754c}
+.dark .br-sales-agreement-inheritance{border-color:#344c68;background:linear-gradient(115deg,#172b43,#142235)}
+.dark .br-sales-agreement-inheritance__copy strong{color:#e5eefb}
+.dark .br-sales-agreement-inheritance__copy p,.dark .br-sales-agreement-inheritance__eyebrow{color:#a9bdd6}
+.dark .br-sales-agreement-inheritance__rates>div{border-color:#344c68;background:#1a2b40}
+.dark .br-sales-agreement-inheritance__rates span{color:#a8bad0}
+.dark .br-sales-agreement-inheritance__rates strong{color:#cfe2fc}
+.dark .br-sales-agreement-builder{background:var(--sales-card)}
+.dark .br-sales-agreement-live{border-color:#344d69;background:linear-gradient(145deg,#172b43,#142235)}
+.dark .br-sales-agreement-live__top{color:#bed0e6}
+.dark .br-sales-agreement-live__rates>div{border-color:#344d69;background:#1b3049}
+.dark .br-sales-agreement-live__rates span,.dark .br-sales-agreement-live>p{color:#a9bdd6}
+.dark .br-sales-agreement-live__rates strong{color:#d4e6ff}
+.dark .br-sales-agreement-live .br-sales-agreement-live__reason{border-color:#344d69;color:#c2d4e9}
+@media(max-width:900px){.br-sales-agreement-inheritance{grid-template-columns:1fr}}
+@media(max-width:640px){.br-sales-agreement-builder{padding:.85rem}.br-sales-agreement-form__fields{grid-template-columns:1fr}.br-sales-agreement-switches{grid-template-columns:1fr}.br-sales-agreement-inheritance{padding:.9rem}.br-sales-agreement-inheritance__rates strong{font-size:1.05rem}.br-sales-agreement-live__rates strong{font-size:1.1rem}.br-sales-agreement-form .br-sales-primary{width:100%}}

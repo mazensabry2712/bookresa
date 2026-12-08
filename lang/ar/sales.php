@@ -220,4 +220,13 @@ return [
     'awaiting_payout_correction' => 'بانتظار منشئ الطلب لتصحيح الإثبات',
     'payout_proof_resubmitted' => 'تم إعادة إرسال إثبات التحويل إلى Finance للمراجعة.',
     'transferred_at' => 'تاريخ ووقت التحويل الخارجي',
-];
+    'agreement_form_title' => 'إنشاء اتفاق فردي لمندوب',
+    'agreement_form_description' => 'اختر مندوبًا واحدًا، ثم حدّد نسبته وشروط استحقاقه وتاريخ بدء الاتفاق. يظل باقي الفريق على السياسة العامة.',
+    'agreement_current_terms' => 'القاعدة المطبقة حاليًا على المندوب المختار',
+    'agreement_register_title' => 'سجل قواعد العمولات حسب المندوب',
+    'agreement_register_description' => 'راجع مصدر العمولة الفعلي لكل مندوب، ونسب أول دفعة والتجديد، وشروط الاتفاق الساري.',
+    'agreement_rate_source' => 'مصدر العمولة',
+    'agreement_renewal_terms' => 'حدود التجديد',
+    'agreement_new_terms_note' => 'يبدأ الاتفاق من التاريخ المحدد ويظل ساريًا لهذا المندوب حتى استبداله باتفاق أحدث. لا تتغير العمولات التي استُحقت سابقًا.',
+    'agreement_no_active_representatives' => 'لا يوجد مندوب نشط لإعداد اتفاق فردي له.',
+]; 

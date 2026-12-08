@@ -74,8 +74,13 @@ final class PlatformSalesController
             ->orderBy('name')
             ->get();
 
+        $agreementRepresentativeIds = array_values(array_unique([
+            ...$representatives->getCollection()->modelKeys(),
+            ...$activeRepresentatives->modelKeys(),
+        ]));
+
         $representativeCommissionPolicies = SalesRepresentativeCommissionPolicy::query()
-            ->whereIn('representative_id', $representatives->getCollection()->modelKeys())
+            ->whereIn('representative_id', $agreementRepresentativeIds)
             ->where('effective_from', '<=', now('UTC'))
             ->where(function ($query): void {
                 $query->whereNull('effective_until')

@@ -221,4 +221,13 @@ return [
     'payout_proof_resubmitted' => 'Updated transfer proof resubmitted for Finance review.',
 
     'transferred_at' => 'External transfer date and time',
-];
+    'agreement_form_title' => 'Create an individual representative agreement',
+    'agreement_form_description' => 'Choose one representative, then define their rates, eligibility rules and start date. Everyone else continues to use the global policy.',
+    'agreement_current_terms' => 'Currently applied rule for the selected representative',
+    'agreement_register_title' => 'Commission rules by representative',
+    'agreement_register_description' => 'Review each representative’s effective commission source, acquisition and renewal rates, and current agreement terms.',
+    'agreement_rate_source' => 'Commission source',
+    'agreement_renewal_terms' => 'Renewal limits',
+    'agreement_new_terms_note' => 'The agreement starts on the selected date and remains in effect for this representative until replaced by a later agreement. Previously earned commissions are never changed.',
+    'agreement_no_active_representatives' => 'There are no active representatives available for an individual agreement.',
+]; 

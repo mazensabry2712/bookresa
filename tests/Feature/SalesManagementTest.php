@@ -14,6 +14,7 @@ use App\Domain\Sales\Models\SalesCommissionPayout;
 use App\Domain\Sales\Models\SalesCommissionPolicy;
 use App\Domain\Sales\Models\SalesLead;
 use App\Domain\Sales\Models\SalesRepresentative;
+use App\Domain\Sales\Models\SalesRepresentativeCommissionPolicy;
 use App\Domain\Sales\Models\SalesRepresentativePayable;
 use App\Domain\Sales\Models\SalesRepresentativePayablePayoutItem;
 use App\Domain\Sales\Services\CaptureSalesReferral;
@@ -175,6 +176,57 @@ test('sales admin can access the sales workspace while read only platform users 
     $this->actingAs($viewer)
         ->get(route('admin.sales.index'))
         ->assertForbidden();
+});
+
+test('sales agreement workspace uses one editor and clearly resolves global and individual commission rules', function (): void {
+    $salesAdmin = salesManagementAdmin('sales_admin');
+    $defaultRepresentative = salesManagementRepresentative('BR-AGREEMENT-GLOBAL');
+    $individualRepresentative = salesManagementRepresentative('BR-AGREEMENT-INDIVIDUAL');
+
+    SalesCommissionPolicy::query()->create([
+        'acquisition_rate_basis_points' => 2500,
+        'renewal_rate_basis_points' => 1000,
+        'renewal_limit' => 6,
+        'renewal_window_months' => 6,
+        'attribution_window_days' => 14,
+        'subscriptions_enabled' => true,
+        'feature_invoices_enabled' => false,
+        'effective_from' => now('UTC')->subDay(),
+        'change_reason' => 'Approved global default commission policy.',
+        'created_by' => $salesAdmin->getKey(),
+    ]);
+
+    SalesRepresentativeCommissionPolicy::query()->create([
+        'representative_id' => $individualRepresentative->getKey(),
+        'acquisition_rate_basis_points' => 1850,
+        'renewal_rate_basis_points' => 725,
+        'renewal_limit' => 3,
+        'renewal_window_months' => 4,
+        'attribution_window_days' => 30,
+        'subscriptions_enabled' => true,
+        'feature_invoices_enabled' => false,
+        'effective_from' => now('UTC')->subHour(),
+        'change_reason' => 'Signed individual commission agreement.',
+        'created_by' => $salesAdmin->getKey(),
+    ]);
+
+    $this->withoutVite()
+        ->actingAs($salesAdmin);
+
+    $response = $this->get(route('admin.sales.index', ['section' => 'agreements']))
+        ->assertOk()
+        ->assertSee(__('sales.agreement_form_title'))
+        ->assertSee(__('sales.agreement_register_title'))
+        ->assertSee($defaultRepresentative->name)
+        ->assertSee($individualRepresentative->name)
+        ->assertSee('data-sales-agreement-select', false)
+        ->assertSee('data-current-source="global"', false)
+        ->assertSee('data-current-source="individual"', false)
+        ->assertSee('data-acquisition-rate="25.00"', false)
+        ->assertSee('data-acquisition-rate="18.50"', false)
+        ->assertDontSee('br-sales-agreement-editor', false);
+
+    expect(substr_count($response->getContent(), 'id="sales-agreement-form"'))->toBe(1);
 });
 
 test('sales referral copy controls support clipboard fallback and accessible feedback', function (): void {
