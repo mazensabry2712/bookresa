@@ -182,11 +182,19 @@ final class PlatformCommercialCatalogController
         $validated = $request->validate([
             'availability' => ['required', Rule::in($this->availabilityValues())],
             'display_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
+            'trial_access_enabled' => ['nullable', 'boolean'],
         ]);
 
         abort_unless($module->is_active, 404);
 
         $availability = BusinessTypeModuleAvailability::from($validated['availability']);
+        $trialAccessEnabled = (bool) ($validated['trial_access_enabled'] ?? false);
+
+        if ($trialAccessEnabled && $availability !== BusinessTypeModuleAvailability::OptionalPaid) {
+            throw ValidationException::withMessages([
+                'trial_access_enabled' => 'Temporary trial access can only be enabled for optional paid modules.',
+            ]);
+        }
 
         if ($module->is_core && $availability !== BusinessTypeModuleAvailability::Included) {
             throw ValidationException::withMessages([
@@ -199,12 +207,13 @@ final class PlatformCommercialCatalogController
             ->where('module_id', $module->getKey())
             ->first();
 
-        $before = $existing?->only(['availability', 'display_order', 'metadata']);
+        $before = $existing?->only(['availability', 'display_order', 'trial_access_enabled', 'metadata']);
 
         $rule = DB::transaction(function () use (
             $businessType,
             $module,
             $availability,
+            $trialAccessEnabled,
             $validated,
         ): BusinessTypeModuleRule {
             BusinessType::query()->whereKey($businessType->getKey())->lockForUpdate()->firstOrFail();
@@ -218,6 +227,7 @@ final class PlatformCommercialCatalogController
                 [
                     'availability' => $availability,
                     'display_order' => (int) ($validated['display_order'] ?? 0),
+                    'trial_access_enabled' => $trialAccessEnabled,
                 ],
             );
         });
@@ -231,10 +241,11 @@ final class PlatformCommercialCatalogController
             'after' => [
                 'availability' => $availability->value,
                 'display_order' => (int) ($validated['display_order'] ?? 0),
+                'trial_access_enabled' => $trialAccessEnabled,
             ],
         ]);
 
-        return back()->with('status', 'Industry module availability updated successfully.');
+        return back()->with('status', 'Industry module availability and trial policy updated successfully.');
     }
 
     public function storeModulePrice(
