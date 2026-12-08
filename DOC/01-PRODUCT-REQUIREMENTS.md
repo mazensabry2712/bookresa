@@ -1,6 +1,6 @@
 # BookResa — Product Requirements
 
-> **Commercial model update — 2026-12-07:** The new customer journey is Feature Catalog selection, not package/plan purchase. Core workspace modules are included; Free features are activated without charge; Paid features are grouped into one consolidated invoice per workspace/billing cycle. The 14-day trial is retained. Existing Plan/Subscription and standalone ModulePurchase data remain for history and already-started payment reconciliation. See DOC/23 for current implementation and DOC/17 for production release status.
+> **Commercial model update — 2026-12-08:** The approved target is an industry-based modular catalog (DOC/30), not fixed commercial packages. Every workspace has a mandatory base subscription price determined by its industry. The Super Admin controls each industry's essential/optional/unavailable modules, module prices and group final price/discount. The workspace selects eligible add-ons; base subscription plus selected add-ons and any group discount appear in one consolidated invoice. The 14-day onboarding trial and legacy billing records are retained during migration. This is an approved product direction, not a statement that the complete flow is implemented.
 
 
 ## 1. Product definition
