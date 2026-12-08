@@ -128,7 +128,7 @@ test('platform administrator roles and permissions are localized in the user acc
         ->and(__('platform.priorities.urgent'))->toBe('عاجلة');
 
     $this->actingAs($admin)
-        ->get(route('admin.users.show', $target))
+        ->get(route('admin.users.show', [$target, 'locale' => 'ar']))
         ->assertOk()
         ->assertSeeText('مسؤول العمليات')
         ->assertSeeText('مدير المنصة الأعلى')
@@ -141,7 +141,7 @@ test('platform administrator roles and permissions are localized in the user acc
         ->and(__('platform.priorities.urgent'))->toBe('Urgent');
 
     $this->actingAs($admin)
-        ->get(route('admin.users.show', $target))
+        ->get(route('admin.users.show', [$target, 'locale' => 'en']))
         ->assertOk()
         ->assertSeeText('Operations Admin')
         ->assertSeeText('Super Admin')
