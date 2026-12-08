@@ -148,6 +148,7 @@ Work through one phase at a time. The first incomplete phase is the current task
 | 7 | WhatsApp Business and AI receptionist | P2 | Integration/source exists; Meta activation and real-number E2E incomplete | Meta onboarding complete and real inbound-to-booking workflow verified |
 | 8 | Production hardening and browser QA | P1 | Partial smoke checks complete | Restore drill, UX/accessibility/load/security and operational monitoring signed off |
 | 9 | Egypt pilot and commercial launch | P2 | Playbooks and CRM exist; real pilot evidence still required | Five-business pilot evidence and approved pricing/finance/legal gates |
+| 10 | Premium Catalog Studio and commercial growth layer | P2/P3 | Product direction documented in DOC/31; not implemented as a complete workflow | Versioned Catalog Studio, workspace builder, custom offers, dependency controls, metered-capacity safeguards, industry switching and pricing intelligence pass the DOC/31 acceptance matrix |
 
 ## 4. Phase 1 — Customer Portal end-to-end acceptance
 
@@ -336,6 +337,25 @@ The source currently supports twelve business types: clinic, dental clinic, beau
 - Full accounting, tax and invoice/legal compliance.
 
 Do not sell a proposed capability as available. For clinics, appointment management is not an electronic medical record: patient charts, diagnoses, prescriptions, lab records and clinical workflows require a separate, privacy-focused product scope and legal review.
+
+### Premium Catalog Studio and commercial growth layer — future work
+
+DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. DOC/31 expands the premium administration and growth experience. This is future roadmap work and must not jump ahead of P0 production operations, feature-invoice verification, Kashier E2E and the first safe commercial billing release.
+
+Recommended sequence after the commercial foundation is approved:
+
+1. Catalog Studio with draft, validation, price/impact preview, approval, immutable publish history and safe rollback.
+2. Server-backed Build Your Business Workspace with clear base price, essential modules, optional add-ons and regular/final price presentation.
+3. Editable Smart Configuration Recipes; they are suggestions, not fixed plans or entitlement sources.
+4. Group Pricing Studio with deterministic precedence, non-stacking discount defaults and price-version snapshots.
+5. CRM-linked Custom Offers with secure one-time acceptance, expiry, approval and sales attribution.
+6. Module dependency/conflict graph, followed by customer-safe industry switching.
+7. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
+8. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
+
+Keep the future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
+
+The detailed permissions, architecture, UI behaviors, data safeguards and test matrix are in DOC/31.
 
 ## 9. Phase 6 — WhatsApp Business and AI receptionist
 
