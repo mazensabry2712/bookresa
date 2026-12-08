@@ -51,6 +51,15 @@ final class ModuleEntitlementService
             return true;
         }
 
+        if ($this->hasActiveEntitlement(
+            $tenant,
+            $module,
+            ModuleEntitlementSource::BaseSubscription,
+            $at,
+        )) {
+            return true;
+        }
+
         // An existing usable subscription snapshot is a historical entitlement.
         // Catalog changes must not revoke access that was already included and paid/trialed.
         if ($this->isIncludedInSubscription($tenant, $module)) {
@@ -316,6 +325,118 @@ final class ModuleEntitlementService
 
                     return $entitlement;
                 });
+            },
+        );
+    }
+
+    public function grantBaseSubscriptionAccess(
+        Tenant $tenant,
+        Module $module,
+        string $reference,
+        string $currency,
+        string $billingPeriod,
+        array $priceSnapshot,
+        CarbonInterface $startsAt,
+        CarbonInterface $endsAt,
+        int $invoiceId,
+        int $paymentId,
+        string $provider,
+        ?string $providerReference,
+    ): TenantModuleEntitlement {
+        return $this->currentTenant->run(
+            $tenant,
+            function () use (
+                $tenant,
+                $module,
+                $reference,
+                $currency,
+                $billingPeriod,
+                $priceSnapshot,
+                $startsAt,
+                $endsAt,
+                $invoiceId,
+                $paymentId,
+                $provider,
+                $providerReference,
+            ): TenantModuleEntitlement {
+                if (
+                    trim($reference) === ''
+                    || trim($currency) === ''
+                    || $startsAt->greaterThanOrEqualTo($endsAt)
+                    || blank(data_get($priceSnapshot, 'industry.slug'))
+                ) {
+                    throw new \LogicException('Base subscription entitlement details are invalid.');
+                }
+
+                if (! $module->is_active) {
+                    throw new \LogicException('An inactive module cannot be granted by a base subscription.');
+                }
+
+                return DB::transaction(function () use (
+                    $tenant,
+                    $module,
+                    $reference,
+                    $currency,
+                    $billingPeriod,
+                    $priceSnapshot,
+                    $startsAt,
+                    $endsAt,
+                    $invoiceId,
+                    $paymentId,
+                    $provider,
+                    $providerReference,
+                ): TenantModuleEntitlement {
+                    Tenant::query()->whereKey($tenant->getKey())->lockForUpdate()->firstOrFail();
+
+                    $lockedModule = Module::query()
+                        ->whereKey($module->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if (! $lockedModule->is_active) {
+                        throw new \LogicException('The base subscription includes a module that is no longer active.');
+                    }
+
+                    $existing = TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $tenant->getKey())
+                        ->where('module_id', $lockedModule->getKey())
+                        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+                        ->where('reference', $reference)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($existing instanceof TenantModuleEntitlement) {
+                        $this->enableTenantModule($tenant, $lockedModule);
+
+                        return $existing;
+                    }
+
+                    $entitlement = TenantModuleEntitlement::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenant->getKey(),
+                        'module_id' => $lockedModule->getKey(),
+                        'source' => ModuleEntitlementSource::BaseSubscription,
+                        'status' => ModuleEntitlementStatus::Active,
+                        'starts_at' => $startsAt,
+                        'ends_at' => $endsAt,
+                        'currency' => strtoupper(trim($currency)),
+                        'billing_period' => $billingPeriod,
+                        'price_snapshot' => $priceSnapshot,
+                        'reference' => $reference,
+                        'reason' => 'Included in the paid industry base subscription.',
+                        'metadata' => [
+                            'access_context' => 'industry_base_subscription',
+                            'industry_base_invoice_id' => $invoiceId,
+                            'payment_id' => $paymentId,
+                            'provider' => $provider,
+                            'provider_reference' => $providerReference,
+                            'auto_renew' => true,
+                        ],
+                    ]);
+
+                    $this->enableTenantModule($tenant, $lockedModule);
+
+                    return $entitlement;
+                }, 3);
             },
         );
     }
