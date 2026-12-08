@@ -15,9 +15,12 @@ Each Business:
 - configures services, staff and working hours;
 - publishes a public booking page;
 - manages customers, bookings and calendar activity;
-- selects the features it needs from the Feature Catalog;
+- selects an active business industry with a mandatory base subscription price;
+- receives the essential modules configured for that industry;
+- chooses eligible optional modules from the industry catalog;
+- sees the regular total, any Super Admin-configured group discount/final price and the actual amount due;
 - receives the 14-day onboarding trial;
-- pays one consolidated invoice for its selected paid features per billing cycle, when it has paid selections;
+- pays one consolidated invoice for the industry base subscription and selected paid add-ons after the applicable trial/complimentary period;
 - keeps customer counts separate from qualifying-booking commission calculations.
 
 The older extra-customer surcharge requirement is superseded by the current product direction shown in Plan Admin: additional-customer surcharges are replaced by booking commissions. The runtime currently applies no extra-customer surcharge. The monthly booking-allocation and commission policy is now implemented in code on main; its cash collection and commission-remittance ledger is also present. Commission remains independently disabled by default, and production migration/provider/legal gates are separate. See DOC/15, DOC/17 and DOC/21.
