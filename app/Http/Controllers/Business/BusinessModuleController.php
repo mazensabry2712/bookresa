@@ -57,7 +57,7 @@ final class BusinessModuleController
             ->orderBy('id')
             ->get()
             ->filter(fn (Module $module): bool => $entitlements->isCustomerCatalogAvailableForTenant($tenant, $module)
-                || $subscriptionModuleKeys->contains($module->key)
+                || $entitledModuleKeys->contains($module->key)
                 || $adminGrantedModuleIds->contains((int) $module->getKey()))
             ->values();
 
@@ -387,9 +387,7 @@ final class BusinessModuleController
             }
 
             $sourceForMode = match ($availability) {
-                BusinessTypeModuleAvailability::Included => $subscriptionModuleKeys->contains($module->key)
-                    ? 'included'
-                    : null,
+                BusinessTypeModuleAvailability::Included => null,
                 BusinessTypeModuleAvailability::OptionalFree => $sources->contains(ModuleEntitlementSource::FreeCatalog->value)
                     ? ModuleEntitlementSource::FreeCatalog->value
                     : null,
