@@ -257,7 +257,14 @@ final class WorkspaceFeatureSelectionService
                         ->whereIn('status', $openStatuses)
                         ->value('billing_period');
 
-                    if ($existingPeriod !== null && $existingPeriod !== $period->value) {
+                    $baseBillingPeriod = $account->base_subscription_status?->value !== 'unconfigured'
+                        ? $account->billing_period
+                        : null;
+
+                    if (
+                        ($baseBillingPeriod !== null && $baseBillingPeriod !== $period->value)
+                        || ($existingPeriod !== null && $existingPeriod !== $period->value)
+                    ) {
                         throw ValidationException::withMessages([
                             'module_price_id' => 'All selected features must use the same billing period so they can appear on one consolidated invoice.',
                         ]);
@@ -328,6 +335,14 @@ final class WorkspaceFeatureSelectionService
                             'access_until' => $hasPreInvoiceAccess ? $invoiceAt->toIso8601String() : null,
                         ],
                     ]);
+
+                    $accountNextInvoiceAt = $account->next_invoice_at;
+
+                    if ($accountNextInvoiceAt === null || $invoiceAt->lessThan($accountNextInvoiceAt)) {
+                        $account->forceFill([
+                            'next_invoice_at' => $invoiceAt,
+                        ])->save();
+                    }
 
                     if ($hasPreInvoiceAccess) {
                         $this->entitlements->grantTrialAddonAccess(
