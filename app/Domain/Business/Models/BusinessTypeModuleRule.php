@@ -10,6 +10,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Commercial availability of a module inside one business industry.
+ *
+ * @property int $business_type_id
+ * @property int $module_id
+ * @property BusinessTypeModuleAvailability $availability
+ * @property int $display_order
+ * @property array<string, mixed>|null $metadata
  */
 class BusinessTypeModuleRule extends Model
 {
