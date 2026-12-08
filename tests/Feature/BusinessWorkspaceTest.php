@@ -63,7 +63,6 @@ test('business onboarding page renders active business types from cached arrays'
         ->toHaveKeys(['id', 'slug', 'name']);
 });
 
-
 test('the industry trial snapshot includes industry essentials but excludes unselected optional modules', function (): void {
     $owner = User::factory()->create();
     $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
@@ -584,7 +583,6 @@ test('a missing industry base price leaves the trial valid but marks commercial 
         ->and($account->business_type_price_id)->toBeNull()
         ->and($account->base_price_snapshot)->toBeNull();
 });
-
 
 test('a new-workspace complimentary offer remains trialing when renewals must be priced separately', function (): void {
     $owner = User::factory()->create();
