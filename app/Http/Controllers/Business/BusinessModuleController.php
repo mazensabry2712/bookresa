@@ -80,22 +80,20 @@ final class BusinessModuleController
             ->get()
             ->groupBy('module_id');
 
-        $industryOverrideModuleIds = $tenant->business_type_id === null
-            ? collect()
-            : BusinessTypeModulePrice::query()
-                ->where('business_type_id', $tenant->business_type_id)
-                ->whereIn('module_id', $paidModuleIds)
-                ->where('is_active', true)
-                ->where('starts_at', '<=', $now)
-                ->where(static function (Builder $query) use ($now): void {
-                    $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-                })
-                ->get()
-                ->filter(static fn (BusinessTypeModulePrice $price): bool => $price->isEffectiveAt($now))
-                ->pluck('module_id')
-                ->map(static fn ($id): int => (int) $id)
-                ->unique()
-                ->values();
+        $industryOverrideModuleIds = BusinessTypeModulePrice::query()
+            ->where('business_type_id', $tenant->business_type_id)
+            ->whereIn('module_id', $paidModuleIds)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $now)
+            ->where(static function (Builder $query) use ($now): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+            })
+            ->get()
+            ->filter(static fn (BusinessTypeModulePrice $price): bool => $price->isEffectiveAt($now))
+            ->pluck('module_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
 
         $activePaidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
