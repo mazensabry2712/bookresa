@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1E2A44">
-    <title>@yield('title', 'BookResa Admin')</title>
+    <title>@yield('title', __('app.platform_administration').' — BookResa')</title>
     <meta name="robots" content="noindex,nofollow,noarchive">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -42,7 +42,7 @@
                data-bookresa-sidebar
                aria-label="{{ __('app.admin') }}">
             <div class="flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 dark:border-slate-800 lg:px-5">
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-lg" aria-label="BookResa Admin">
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-lg" aria-label="{{ __('app.platform_administration') }}">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy text-sm font-extrabold text-white">B</span>
                     <span>
                         <span class="block text-sm font-extrabold tracking-tight text-slate-950 dark:text-white">BookResa</span>
@@ -61,7 +61,7 @@
 
             <div class="flex-1 overflow-y-auto px-3 py-4">
                 <p class="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('app.platform') }}</p>
-                <nav class="space-y-1" aria-label="{{ __('Admin') }}">
+                <nav class="space-y-1" aria-label="{{ __('app.platform_administration') }}">
                     <p class="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ __('platform.workspace_control') }}</p>
                     @php
                         $workspaceControlLinks = [
@@ -143,8 +143,8 @@
                             </svg>
                         </button>
                         <div class="min-w-0">
-                            <p class="hidden text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:block">BookResa Admin</p>
-                            <h1 class="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white sm:text-lg">@yield('heading', __('app.admin'))</h1>
+                            <p class="hidden text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 sm:block">{{ __('app.platform_administration') }}</p>
+                            <h1 class="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white sm:text-lg">@yield('heading', __('app.platform_administration'))</h1>
                         </div>
                     </div>
 
