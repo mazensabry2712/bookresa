@@ -12,7 +12,6 @@ use App\Domain\Billing\Services\ScheduleWorkspaceFeatureSelectionCancellation;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
-use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModuleEntitlement;
@@ -386,6 +385,4 @@ final class BusinessModuleController
             'module_access_sources' => $moduleAccessSources,
         ];
     }
-
-
 }
