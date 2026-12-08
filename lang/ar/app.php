@@ -45,7 +45,7 @@ return [
     'support' => 'الدعم',
     'plans' => 'الخطط',
     'admin' => 'الإدارة',
-    'super_admin' => 'المدير العام',
+    'super_admin' => 'مدير المنصة الأعلى',
     'open_workspace' => 'فتح مساحة العمل',
     'feature_invoice_admin_ui' => [
         'title' => 'فواتير المزايا',
@@ -87,6 +87,7 @@ return [
         ],
     ],
     'platform' => 'المنصة',
+    'platform_administration' => 'إدارة المنصة',
     'businesses' => 'الأنشطة',
     'service' => 'الخدمة',
     'select_service' => 'اختر خدمة',
