@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Business;
 
+use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
@@ -16,6 +17,7 @@ use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Models\TenantModuleEntitlement;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
@@ -25,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use LogicException;
 use RuntimeException;
@@ -62,6 +65,13 @@ final class BusinessModuleController
             ->values();
 
         $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys, $entitlements);
+
+        $configurationModules = $modules
+            ->filter(fn (Module $module): bool => in_array($entitlements->availabilityForTenant($tenant, $module), [
+                BusinessTypeModuleAvailability::OptionalFree,
+                BusinessTypeModuleAvailability::OptionalPaid,
+            ], true))
+            ->values();
 
         $paidModules = $modules
             ->where('is_core', false)
@@ -172,6 +182,7 @@ final class BusinessModuleController
         return view('business.modules.index', [
             'tenant' => $tenant->loadMissing(['profile', 'modules']),
             'modules' => $modules,
+            'configurationModules' => $configurationModules,
             'entitledModuleKeys' => $entitledModuleKeys,
             'manageableModuleKeys' => $catalogState['manageable_module_keys'],
             'freeCatalogModules' => $catalogState['free_catalog_modules'],
@@ -186,6 +197,51 @@ final class BusinessModuleController
             'openFeatureInvoice' => $openFeatureInvoice,
             'featureBillingPeriod' => $featureBillingPeriod,
             'featureBillingCurrency' => $featureBillingCurrency,
+        ]);
+    }
+
+    public function previewConfiguration(
+        Request $request,
+        Tenant $tenant,
+        CurrentTenant $currentTenant,
+        WorkspaceConfigurationPricingService $pricing,
+    ): RedirectResponse {
+        abort_unless($currentTenant->get()?->is($tenant), 404);
+
+        $validated = $request->validate([
+            'module_ids' => ['nullable', 'array', 'max:50'],
+            'module_ids.*' => ['integer', 'distinct'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in(array_map(
+                static fn (PlanBillingPeriod $period): string => $period->value,
+                PlanBillingPeriod::cases(),
+            ))],
+            'for_renewal' => ['nullable', 'boolean'],
+        ]);
+
+        $businessType = $tenant->businessType()->first();
+
+        abort_unless($businessType !== null, 422, 'The workspace has no active business industry.');
+
+        $moduleIds = collect($validated['module_ids'] ?? [])
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $quote = $pricing->quote(
+            $businessType,
+            $moduleIds,
+            strtoupper($validated['currency']),
+            $validated['billing_period'],
+            now()->toImmutable(),
+            (bool) ($validated['for_renewal'] ?? false),
+        );
+
+        return back()->with('workspace_configuration_preview', [
+            'business_type_id' => (int) $businessType->getKey(),
+            'module_ids' => $moduleIds,
+            'quote' => $quote,
         ]);
     }
 
