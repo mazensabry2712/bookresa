@@ -137,6 +137,55 @@ function workspaceInvoicePaymentFixture(Tenant $tenant, string $moduleKey = 'inv
     return [$account, $selection, $invoice, $module];
 }
 
+
+/** @return array{0: WorkspaceFeatureBillingAccount, 1: WorkspaceFeatureInvoice, 2: BusinessTypePrice, 3: array<string, mixed>} */
+function workspaceBaseInvoicePaymentFixture(Tenant $tenant, int $amountMinor = 50000): array
+{
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $now = CarbonImmutable::now('UTC');
+    $dueAt = $now->subHour()->startOfSecond();
+
+    $price = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => $amountMinor,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $snapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $dueAt->subDay(),
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'trial_ends_at' => $dueAt,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $price->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $snapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $now);
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class);
+
+    return [$account, $invoice, $price, $snapshot];
+}
+
 function workspaceInvoicePaymentRecord(
     WorkspaceFeatureInvoice $invoice,
     PaymentStatus $status = PaymentStatus::Processing,
@@ -543,6 +592,79 @@ test('paid industry base invoice grants included modules and schedules the next 
         ->and($baseEntitlements)->not->toBeEmpty()
         ->and($baseEntitlements->pluck('module_id')->unique())->toHaveCount(count($baseSnapshot['included_modules']))
         ->and($baseEntitlements->every(fn ($entitlement): bool => $entitlement->metadata['payment_id'] === $payment->getKey()))->toBeTrue();
+});
+
+test('full refund of an industry base invoice revokes included-module entitlements and suspends the base subscription', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Industry Base Refund');
+    [$account, $invoice, $basePrice, $snapshot] = workspaceBaseInvoicePaymentFixture($tenant);
+
+    $payment = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => workspaceInvoicePaymentRecord($invoice, PaymentStatus::Paid),
+    );
+
+    $currentTenant = app(CurrentTenant::class);
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+    $currentTenant->run($tenant, fn () => $sync->handle($payment, PaymentStatus::Paid));
+
+    $paidEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->where('reference', 'industry-base-invoice:'.$invoice->getKey().':module:'.Module::query()->where('key', 'appointments')->value('id'))
+        ->get();
+
+    expect($paidEntitlements)->not->toBeEmpty();
+
+    app(CurrentTenant::class)->run($tenant, fn () => $payment->forceFill([
+        'status' => PaymentStatus::Refunded,
+        'refunded_amount_minor' => $invoice->total_minor,
+    ])->save());
+
+    $currentTenant->run($tenant, fn () => $sync->handle($payment->fresh(), PaymentStatus::Refunded));
+
+    $baseEntitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->get();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Refunded)
+        ->and($invoice->fresh()->refunded_minor)->toBe($invoice->total_minor)
+        ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Suspended)
+        ->and($account->fresh()->next_invoice_at)->toBeNull()
+        ->and($baseEntitlements)->not->toBeEmpty()
+        ->and($baseEntitlements->every(fn ($entitlement): bool => $entitlement->status === ModuleEntitlementStatus::Revoked))->toBeTrue()
+        ->and($basePrice->amount_minor)->toBe(50000)
+        ->and($snapshot['base_price']['amount_minor'])->toBe(50000);
+});
+
+test('an overdue industry base invoice suspends base access after its due date', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Industry Base Overdue');
+    [$account, $invoice] = workspaceBaseInvoicePaymentFixture($tenant);
+
+    $appointments = Module::query()->where('key', 'appointments')->firstOrFail();
+    $accessBeforeDueExpiry = app(ModuleEntitlementService::class)->allows(
+        $tenant,
+        $appointments,
+        CarbonImmutable::now('UTC'),
+    );
+
+    $overdueAt = $invoice->due_at->addSecond();
+    $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($overdueAt);
+
+    $baseEntitlement = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $appointments->getKey())
+        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+        ->firstOrFail();
+
+    expect($accessBeforeDueExpiry)->toBeTrue()
+        ->and($marked)->toBe(1)
+        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue)
+        ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Suspended)
+        ->and($account->fresh()->base_grace_ends_at->equalTo($invoice->due_at))->toBeTrue()
+        ->and($baseEntitlement->ends_at->equalTo($invoice->due_at))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $appointments, $overdueAt))->toBeFalse()
+        ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($overdueAt))->toBe(0);
 });
 
 
