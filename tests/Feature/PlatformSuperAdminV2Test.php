@@ -554,3 +554,34 @@ test('platform finance refunds only the outstanding balance after a partial refu
     expect($payment->fresh()->status)->toBe(PaymentStatus::Refunded)
         ->and($payment->fresh()->refunded_amount_minor)->toBe(5000);
 });
+
+test('super admin sidebar organizes pages into localized operational specialties', function (): void {
+    $admin = v2Admin();
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard', ['locale' => 'ar']))
+        ->assertOk()
+        ->assertSeeText('إدارة مساحات العمل')
+        ->assertSeeText('المالية والاشتراكات')
+        ->assertSeeText('المبيعات والنمو')
+        ->assertSeeText('تجربة العملاء والدعم')
+        ->assertSeeText('التحليلات والتقارير')
+        ->assertSeeText('المنتج وتشغيل المنصة')
+        ->assertSeeText('الأمان والحوكمة')
+        ->assertSeeText('مساحات العمل')
+        ->assertSeeText('الاشتراكات')
+        ->assertSeeText('عمولات الحجوزات والتسويات')
+        ->assertSeeText('الإعلانات والتنبيهات');
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard', ['locale' => 'en']))
+        ->assertOk()
+        ->assertSeeText('Workspace Management')
+        ->assertSeeText('Finance & Billing')
+        ->assertSeeText('Sales & Growth')
+        ->assertSeeText('Customer Experience & Support')
+        ->assertSeeText('Analytics & Reporting')
+        ->assertSeeText('Product & Platform Operations')
+        ->assertSeeText('Security & Governance')
+        ->assertSeeText('Booking Commissions & Settlements');
+});
