@@ -7,6 +7,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
@@ -67,6 +68,50 @@ function workspaceFeatureSelectionTestPrice(Module $module, int $amount = 25000)
     ]);
 }
 
+
+
+test('legacy checkout refuses a global price when an active industry override is configured', function (): void {
+    [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Override Checkout Guard');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    $globalPrice = workspaceFeatureSelectionTestPrice($module, 10000);
+
+    BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 7500,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    expect(fn () => app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+        $tenant,
+        $module,
+        $globalPrice,
+        $owner,
+    )))->toThrow(ValidationException::class);
+
+    expect(WorkspaceFeatureSelection::withoutGlobalScopes()->where('tenant_id', $tenant->getKey())->count())->toBe(0)
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $module->getKey())
+            ->where('source', ModuleEntitlementSource::TrialAddon->value)
+            ->count())->toBe(0);
+});
 
 test('industry optional paid rule can select a module despite its legacy global included-only mode', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Optional Paid Selection');
