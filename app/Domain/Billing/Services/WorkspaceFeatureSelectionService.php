@@ -292,7 +292,14 @@ final class WorkspaceFeatureSelectionService
                         $invoiceAt = $now;
                     }
 
-                    $hasPreInvoiceAccess = $invoiceAt->greaterThan($now);
+                    $isTrialing = $account->status === WorkspaceFeatureBillingAccountStatus::Trialing;
+                    $trialAccessAllowed = ! $isTrialing
+                        || (
+                            $account->trial_ends_at?->greaterThan($now) === true
+                            && $this->entitlements->trialAccessEnabledForTenant($tenant, $lockedModule)
+                        );
+                    $hasPreInvoiceAccess = $invoiceAt->greaterThan($now) && $trialAccessAllowed;
+
                     $selection = WorkspaceFeatureSelection::withoutGlobalScopes()->create([
                         'tenant_id' => $tenant->getKey(),
                         'billing_account_id' => $account->getKey(),
