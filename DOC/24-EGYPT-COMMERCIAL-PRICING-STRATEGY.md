@@ -5,7 +5,7 @@
 **First launch segment:** Beauty salons and barbershops  
 **Commercial owner:** Founder / Business Development  
 **Research snapshot:** 2026-12-07  
-**Product reference:** Industry-based mandatory base subscription, modular add-ons and Super Admin group pricing in DOC/30
+**Product reference:** Core industry-based commercial model in DOC/30; premium Catalog Studio and commercial growth roadmap in DOC/31
 
 This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.
 
