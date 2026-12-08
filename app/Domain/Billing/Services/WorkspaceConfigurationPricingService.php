@@ -272,6 +272,131 @@ final class WorkspaceConfigurationPricingService
         return hash('sha256', implode("\n", $keys));
     }
 
+    /**
+     * Re-price a locked base/add-on snapshot for one consolidated invoice cycle.
+     *
+     * Component amounts remain immutable; this method applies only the matching
+     * group-price rule to their regular total.
+     *
+     * @param  array<int, array<string, mixed>>  $selectedModuleSnapshots
+     * @return array<string, mixed>
+     */
+    public function quoteFromSnapshots(
+        BusinessType $businessType,
+        int $baseAmountMinor,
+        array $selectedModuleSnapshots,
+        string $currency,
+        PlanBillingPeriod|string $billingPeriod,
+        ?CarbonInterface $at = null,
+        bool $forRenewal = false,
+    ): array {
+        $at = CarbonImmutable::instance($at ?? now())->utc();
+        $currency = strtoupper(trim($currency));
+        $period = $billingPeriod instanceof PlanBillingPeriod
+            ? $billingPeriod
+            : PlanBillingPeriod::tryFrom(trim($billingPeriod));
+
+        if ($baseAmountMinor < 0) {
+            throw new LogicException('A base subscription snapshot cannot have a negative amount.');
+        }
+
+        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+            $this->reject('currency', 'A valid three-letter billing currency is required.');
+        }
+
+        if (! $period instanceof PlanBillingPeriod) {
+            $this->reject('billing_period', 'The selected billing period is not supported.');
+        }
+
+        $moduleKeys = [];
+        $normalizedModules = [];
+
+        foreach ($selectedModuleSnapshots as $item) {
+            $key = trim((string) ($item['key'] ?? data_get($item, 'module.key', '')));
+            $amountMinor = (int) ($item['amount_minor'] ?? data_get($item, 'price.amount_minor', -1));
+            $itemCurrency = strtoupper((string) ($item['currency'] ?? data_get($item, 'price.currency', $currency)));
+            $itemPeriod = (string) ($item['billing_period'] ?? data_get($item, 'price.billing_period', $period->value));
+
+            if (
+                $key === ''
+                || $amountMinor < 0
+                || $itemCurrency !== $currency
+                || $itemPeriod !== $period->value
+            ) {
+                throw new LogicException('A locked add-on snapshot is invalid for consolidated invoice pricing.');
+            }
+
+            if (in_array($key, $moduleKeys, true)) {
+                throw new LogicException('A module cannot be charged more than once in one consolidated invoice.');
+            }
+
+            $moduleKeys[] = $key;
+            $normalizedModules[] = [
+                'key' => $key,
+                'name' => $item['name'] ?? data_get($item, 'module.name', []),
+                'amount_minor' => $amountMinor,
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'price_source' => $item['price_source'] ?? data_get($item, 'price.source'),
+                'price_id' => $item['price_id'] ?? data_get($item, 'price.id'),
+            ];
+        }
+
+        sort($moduleKeys);
+        $addonTotalMinor = array_sum(array_column($normalizedModules, 'amount_minor'));
+        $regularTotalMinor = $baseAmountMinor + $addonTotalMinor;
+
+        $matchedRule = $this->resolvePriceRule(
+            $businessType,
+            $moduleKeys,
+            $currency,
+            $period,
+            $at,
+            $forRenewal,
+        );
+
+        [$discountMinor, $adjustmentMinor, $finalTotalMinor] = $this->applyPriceRule(
+            $matchedRule,
+            $regularTotalMinor,
+        );
+
+        return [
+            'schema_version' => 1,
+            'pricing_model' => 'industry_based_modular',
+            'business_type' => [
+                'id' => (int) $businessType->getKey(),
+                'slug' => $businessType->slug,
+                'name' => $businessType->name,
+            ],
+            'currency' => $currency,
+            'billing_period' => $period->value,
+            'for_renewal' => $forRenewal,
+            'quoted_at' => $at->toIso8601String(),
+            'base_price' => [
+                'amount_minor' => $baseAmountMinor,
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'source' => 'locked_base_snapshot',
+            ],
+            'selected_modules' => $normalizedModules,
+            'selected_module_keys' => $moduleKeys,
+            'addon_total_minor' => $addonTotalMinor,
+            'regular_total_minor' => $regularTotalMinor,
+            'discount_minor' => $discountMinor,
+            'adjustment_minor' => $adjustmentMinor,
+            'final_total_minor' => $finalTotalMinor,
+            'savings_minor' => max(0, $regularTotalMinor - $finalTotalMinor),
+            'matched_price_rule' => $matchedRule === null ? null : [
+                'id' => (int) $matchedRule->getKey(),
+                'name' => $matchedRule->name,
+                'configuration_key' => $matchedRule->configuration_key,
+                'rule_type' => $matchedRule->rule_type->value,
+                'value_minor' => $matchedRule->value_minor,
+                'percentage_basis_points' => $matchedRule->percentage_basis_points,
+            ],
+        ];
+    }
+
     private function resolveBasePrice(
         BusinessType $businessType,
         string $currency,
