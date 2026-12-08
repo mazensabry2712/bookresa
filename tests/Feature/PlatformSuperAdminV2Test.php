@@ -125,7 +125,9 @@ test('platform administrator roles and permissions are localized in the user acc
     app()->setLocale('ar');
 
     expect(__('platform.statuses.no_show'))->toBe('لم يحضر')
-        ->and(__('platform.priorities.urgent'))->toBe('عاجلة');
+        ->and(__('platform.priorities.urgent'))->toBe('عاجلة')
+        ->and(__('platform.permissions.workspaces.view'))->toBe('عرض مساحات العمل')
+        ->and(__('platform.permissions.workspaces.create'))->toBe('إنشاء مساحات العمل');
 
     $this->actingAs($admin)
         ->get(route('admin.users.show', [$target, 'locale' => 'ar']))
@@ -138,7 +140,9 @@ test('platform administrator roles and permissions are localized in the user acc
     app()->setLocale('en');
 
     expect(__('platform.statuses.no_show'))->toBe('No-show')
-        ->and(__('platform.priorities.urgent'))->toBe('Urgent');
+        ->and(__('platform.priorities.urgent'))->toBe('Urgent')
+        ->and(__('platform.permissions.workspaces.view'))->toBe('View workspaces')
+        ->and(__('platform.permissions.workspaces.create'))->toBe('Create workspaces');
 
     $this->actingAs($admin)
         ->get(route('admin.users.show', [$target, 'locale' => 'en']))
