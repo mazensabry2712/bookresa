@@ -107,22 +107,20 @@ final class StartWorkspaceTrial
     ): void {
         $businessType = $tenant->businessType()->first();
 
-        if ($businessType === null) {
-            return;
-        }
-
-        $effectiveBasePrices = BusinessTypePrice::query()
-            ->where('business_type_id', $businessType->getKey())
-            ->where('currency', strtoupper((string) $plan->currency))
-            ->where('billing_period', $plan->billing_period->value)
-            ->where('is_active', true)
-            ->where('starts_at', '<=', $startAt)
-            ->where(static function ($query) use ($startAt): void {
-                $query->whereNull('ends_at')->orWhere('ends_at', '>', $startAt);
-            })
-            ->get()
-            ->filter(static fn (BusinessTypePrice $price): bool => $price->isEffectiveAt($startAt))
-            ->values();
+        $effectiveBasePrices = $businessType === null
+            ? collect()
+            : BusinessTypePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('currency', strtoupper((string) $plan->currency))
+                ->where('billing_period', $plan->billing_period->value)
+                ->where('is_active', true)
+                ->where('starts_at', '<=', $startAt)
+                ->where(static function ($query) use ($startAt): void {
+                    $query->whereNull('ends_at')->orWhere('ends_at', '>', $startAt);
+                })
+                ->get()
+                ->filter(static fn (BusinessTypePrice $price): bool => $price->isEffectiveAt($startAt))
+                ->values();
 
         if ($effectiveBasePrices->count() > 1) {
             throw new \LogicException('Multiple effective industry base prices match the workspace trial currency and billing period.');
@@ -231,7 +229,7 @@ final class StartWorkspaceTrial
             ->values()
             ->all();
         $subscriptionSnapshot['industry_based_access'] = [
-            'business_type_id' => (int) $businessType->getKey(),
+            'business_type_id' => $businessType === null ? null : (int) $businessType->getKey(),
             'included_module_ids' => $includedModuleIds,
             'captured_at' => $startAt->toIso8601String(),
             'source' => $baseSnapshot === null ? 'core_fallback' : 'industry_base_price_snapshot',
