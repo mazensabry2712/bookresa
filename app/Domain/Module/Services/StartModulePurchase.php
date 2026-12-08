@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Models\BusinessProfile;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
@@ -130,6 +131,28 @@ final class StartModulePurchase
                         throw ValidationException::withMessages([
                             'module_price_id' => __('app.module_ui.price_unavailable'),
                         ]);
+                    }
+
+                    if ($tenant->business_type_id !== null) {
+                        $industryOverrides = BusinessTypeModulePrice::query()
+                            ->where('business_type_id', $tenant->business_type_id)
+                            ->where('module_id', $lockedModule->getKey())
+                            ->where('currency', strtoupper((string) $price->currency))
+                            ->where('billing_period', $price->billing_period)
+                            ->where('is_active', true)
+                            ->where('starts_at', '<=', $now)
+                            ->where(static function ($query) use ($now): void {
+                                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+                            })
+                            ->get()
+                            ->filter(static fn (BusinessTypeModulePrice $industryPrice): bool => $industryPrice->isEffectiveAt($now))
+                            ->values();
+
+                        if ($industryOverrides->isNotEmpty()) {
+                            throw ValidationException::withMessages([
+                                'module_price_id' => 'This industry has a dedicated module price. The legacy checkout cannot safely charge it until industry pricing is connected to consolidated invoicing.',
+                            ]);
+                        }
                     }
 
                     $period = PlanBillingPeriod::tryFrom((string) $price->billing_period);
