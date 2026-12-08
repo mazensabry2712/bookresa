@@ -2,9 +2,9 @@
 
 **Snapshot date:** 2026-12-08  
 **Source branch:** main  
-**Reviewed application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
-**CI run:** 47994204063 — 740 passed, 1 skipped, 4,384 assertions  
-**Verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392  
+**Latest source/main commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
+**Latest full CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
+**Verified production application commit:** 9009de245c64c20baf1ed71c6a26ebfe4786a392 (the newer source-only auth routing fix is not deployed yet)  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
@@ -27,14 +27,28 @@ A task is complete only when its acceptance evidence is recorded. Never mark a b
 
 | Item | Verified state |
 |---|---|
-| Main HEAD | 9009de245c64c20baf1ed71c6a26ebfe4786a392 |
-| GitHub Actions | CI run 47994204063 completed successfully |
-| Pest | 740 passed, 1 skipped, 4,384 assertions |
+| Main HEAD | ed3e6826eb428197ed4a522cced17a98b81f3f06 |
+| GitHub Actions | CI run 48084802999 completed successfully on source commit ed3e6826eb428197ed4a522cced17a98b81f3f06 |
+| Pest | 743 passed, 1 skipped, 4,411 assertions |
 | Static analysis | PHPStan passed |
 | Build and dependencies | PHP syntax scan, changed-file Pint, npm audit and Vite production build passed in the successful CI run |
 | Workflow | Direct-to-main maintenance; no feature branches or PRs for this work |
 
-The CI run verifies the repository commit. It does not prove live Kashier transactions, production restore readiness, complete browser QA, external WhatsApp activation or customer-portal end-to-end behavior.
+The CI run verifies the source commit only. Production remains deployed at 9009de245c64c20baf1ed71c6a26ebfe4786a392. It does not prove deployment of the new Customer Portal auth-routing change, live Kashier transactions, production restore readiness, complete browser QA, external WhatsApp activation or the Customer Portal production end-to-end journey.
+
+### 2.1.1 Customer Portal source follow-up — 2026-12-08
+
+A code review of the deployed Customer Portal identified a guard-specific redirect gap:
+- Guest requests protected by `auth:customer` could fall back to the generic application login route instead of `customer.portal.login`.
+- An authenticated customer opening a `guest:customer` route could fall through the generic web-user redirect and land on the public home page instead of the customer dashboard.
+
+Source fix committed directly to `main`:
+- Commit `8a3cbf1cfa72a5418ee2db89e83fc466c3000c1e` — configures Customer Portal-specific guest and authenticated-user redirects while preserving existing workspace/admin redirect behavior.
+- Commit `3d36f54622f2b13ecd05b8b47d1eacb98e6e3a02` — adds regression coverage for guard redirects, signed 72-hour claim-link generation/opening and dedicated customer password reset/login.
+- Commit `ed3e6826eb428197ed4a522cced17a98b81f3f06` — Pint formatting correction; this is the latest source/main commit.
+- CI run `48084802999` completed successfully: 743 passed, 1 skipped, 4,411 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
+
+**Release boundary:** these changes are source/CI verified only. Production remains at `9009de245c64c20baf1ed71c6a26ebfe4786a392`. No deployment, production browser test or real booking/email workflow has been performed for the fix yet. Do not mark Phase 1 complete.
 
 ### 2.2 Production application and database
 
