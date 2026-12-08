@@ -68,6 +68,12 @@ final class WorkspaceFeatureSelectionService
                         ]);
                     }
 
+                    if ($this->entitlements->isIncludedInSubscription($tenant, $lockedModule)) {
+                        throw ValidationException::withMessages([
+                            'module' => 'This feature is already included in the current subscription snapshot and cannot be charged again.',
+                        ]);
+                    }
+
                     $now = CarbonImmutable::now('UTC');
                     $lockedPrice = ModulePrice::query()
                         ->whereKey($price->getKey())
