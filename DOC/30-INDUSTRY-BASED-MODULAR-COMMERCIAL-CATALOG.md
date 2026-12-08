@@ -4,7 +4,7 @@
 **Decision date:** 2026-12-08  
 **Document role:** Canonical product and technical design for industry-based subscription pricing  
 **Implementation status:** Requirements and architecture direction only; do not read this document as proof that the new commercial flow is implemented or production-ready  
-**Related references:** DOC/00, DOC/01, DOC/07, DOC/15, DOC/17, DOC/23 and DOC/24
+**Related references:** DOC/00, DOC/01, DOC/07, DOC/15, DOC/17, DOC/23, DOC/24 and DOC/31
 
 This document defines the intended BookResa commercial model. It supersedes earlier descriptions that treated individual paid-feature selection without a mandatory industry base subscription as the final customer-facing pricing model. Existing entitlement and feature-billing code remains a reusable technical foundation, but the target customer billing journey must follow this document.
 
@@ -412,3 +412,7 @@ Until the required payment, legal, operational and production gates are complete
 | Admin Grant | Audited no-charge entitlement, distinct from a customer purchase |
 
 This document is the source of truth for the intended industry-based commercial pricing model. DOC/15 tracks implementation, DOC/17 tracks production evidence, DOC/23 tracks module and entitlement foundations, and DOC/24 tracks market research and price hypotheses.
+
+## 12. Premium administration and commercial growth layer
+
+DOC/31 defines the premium capabilities that extend this model: Catalog Studio with draft/preview/publish and rollback, editable Smart Configuration Recipes, Build Your Business Workspace, advanced pricing safeguards, CRM-linked Custom Offers, module dependency/conflict rules, metered capacity add-ons, safe industry switching and Pricing Intelligence. These capabilities are roadmap requirements, not current implementation claims. DOC/30 remains authoritative for base subscription, module eligibility, regular total, group final price, invoice amount and immutable billing rules; DOC/31 governs the premium experience around them.
