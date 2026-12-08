@@ -749,3 +749,47 @@ test('staff updates reject foreign-workspace services without changing status or
 
     unset($otherOwner);
 });
+
+
+test('workspace sidebar groups navigation by operational specialty in Arabic and English', function (): void {
+    [$owner, $tenant] = workspaceOwner('Workspace Navigation Owner');
+
+    $arabicResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('dashboard', ['tenant' => $tenant->slug, 'locale' => 'ar']))
+        ->assertOk()
+        ->assertSeeText('الحجوزات والمواعيد')
+        ->assertSeeText('العملاء والتواصل')
+        ->assertSeeText('الخدمات والموارد')
+        ->assertSeeText('المالية والاشتراكات')
+        ->assertSeeText('التحليلات والتقارير')
+        ->assertSeeText('إعدادات المنشأة والتكاملات')
+        ->assertSeeText('لوحة التحكم')
+        ->assertSeeText('الحجوزات')
+        ->assertSeeText('الخدمات')
+        ->assertSeeText('العملاء');
+
+    expect(substr_count($arabicResponse->getContent(), 'data-workspace-nav-icon'))->toBe(6);
+
+    $servicesResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('services.index', ['tenant' => $tenant->slug, 'locale' => 'en']))
+        ->assertOk()
+        ->assertSeeText('Services & Resources')
+        ->assertSee('data-nav-group="services-resources"', false)
+        ->assertSee('aria-current="page"', false);
+
+    expect(preg_match('/<details\\b(?=[^>]*data-nav-group="services-resources")(?=[^>]*data-active="true")(?=[^>]*\\bopen(?:\\s|>))[^>]*>/s', $servicesResponse->getContent()))->toBe(1);
+
+    $englishResponse = $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->id])
+        ->get(route('dashboard', ['tenant' => $tenant->slug, 'locale' => 'en']))
+        ->assertOk()
+        ->assertSeeText('Bookings & Scheduling')
+        ->assertSeeText('Customers & Communication')
+        ->assertSeeText('Services & Resources')
+        ->assertSeeText('Finance & Billing')
+        ->assertSeeText('Analytics & Reporting')
+        ->assertSeeText('Business Settings & Integrations')
+        ->assertSeeText('Dashboard');
+});
