@@ -247,7 +247,16 @@
                                                         @endforeach
                                                     </select>
                                                     <input type="number" name="display_order" min="0" max="65535" value="{{ $existingRule?->display_order ?? 0 }}" aria-label="{{ $isArabic ? 'ترتيب العرض' : 'Display order' }}" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                    @if($availability === 'optional_paid' && ! $module->is_core)
+                                                        <label class="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-2.5 py-2 text-xs font-semibold text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
+                                                            <input type="checkbox" name="trial_access_enabled" value="1" @checked($existingRule?->trial_access_enabled === true) class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 dark:border-indigo-700">
+                                                            <span>{{ $isArabic ? 'السماح بتجربته خلال الـ 14 يومًا' : 'Allow during 14-day trial' }}</span>
+                                                        </label>
+                                                    @endif
                                                     <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">{{ $isArabic ? 'حفظ' : 'Save' }}</button>
+                                                    @error('trial_access_enabled')
+                                                        <p class="basis-full text-xs text-rose-600">{{ $message }}</p>
+                                                    @enderror
                                                 </form>
                                             </div>
 
