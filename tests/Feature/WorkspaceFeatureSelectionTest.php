@@ -4,6 +4,7 @@ use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
@@ -69,6 +70,68 @@ function workspaceFeatureSelectionTestPrice(Module $module, int $amount = 25000)
 }
 
 
+
+
+test('industry-specific paid price can be selected and its source survives the consolidated invoice snapshot', function (): void {
+    [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Override Feature Selection');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    $globalPrice = workspaceFeatureSelectionTestPrice($module, 10000);
+
+    $industryPrice = BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 7500,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $now = CarbonImmutable::now('UTC');
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $now,
+        'current_period_start' => $now,
+        'current_period_end' => $now,
+        'next_invoice_at' => $now,
+    ]));
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+        $tenant,
+        $module,
+        $industryPrice,
+        $owner,
+    ));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account->fresh(), $now);
+    $line = $invoice?->lines()->firstOrFail();
+
+    expect($selection->module_price_id)->toBeNull()
+        ->and($selection->business_type_module_price_id)->toBe($industryPrice->getKey())
+        ->and($selection->amount_minor)->toBe(7500)
+        ->and(data_get($selection->price_snapshot, 'price.source'))->toBe('industry_override')
+        ->and($invoice)->not->toBeNull()
+        ->and($invoice->total_minor)->toBe(7500)
+        ->and($line)->not->toBeNull()
+        ->and(data_get($line->price_snapshot, 'price.source'))->toBe('industry_override')
+        ->and(data_get($line->price_snapshot, 'price.id'))->toBe($industryPrice->getKey())
+        ->and($globalPrice->amount_minor)->toBe(10000);
+});
 
 test('legacy checkout refuses a global price when an active industry override is configured', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Override Checkout Guard');
