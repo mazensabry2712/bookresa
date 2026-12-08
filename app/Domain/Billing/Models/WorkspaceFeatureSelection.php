@@ -3,9 +3,9 @@
 namespace App\Domain\Billing\Models;
 
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
-use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
 use App\Domain\Tenant\Models\Tenant;
 use App\Models\User;
