@@ -13,7 +13,9 @@ use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
@@ -411,6 +413,93 @@ test('a due industry base subscription creates one invoice line even when the wo
         ->and(data_get($invoice->lines->first()->price_snapshot, 'price.amount_minor'))->toBe(50000)
         ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::PastDue)
         ->and($account->fresh()->base_grace_ends_at)->not->toBeNull();
+});
+
+test('one industry invoice combines base and add-ons then applies the exact group final price once', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('Industry Base And Add-on Group Invoice');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $dueAt = CarbonImmutable::now('UTC')->subMinute()->startOfSecond();
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $moduleKeys = ['inventory'];
+    $configurationKey = WorkspaceConfigurationPricingService::configurationKey($moduleKeys);
+
+    BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Clinic inventory final price',
+        'configuration_key' => $configurationKey,
+        'module_keys' => $moduleKeys,
+        'rule_type' => BusinessTypePriceRuleType::FixedFinalPrice,
+        'value_minor' => 50000,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'priority' => 100,
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $dueAt->subDay(),
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'trial_ends_at' => $dueAt,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    workspaceInvoiceGenerationSelection($tenant, $account, 'inventory', 10000, $dueAt);
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        CarbonImmutable::now('UTC'),
+    );
+
+    $lines = $invoice->lines->sortBy('line_type')->values();
+    $baseLine = $lines->firstWhere('line_type', WorkspaceFeatureInvoiceLineType::IndustryBase);
+    $addonLine = $lines->firstWhere('line_type', WorkspaceFeatureInvoiceLineType::ModuleAddon);
+
+    expect($invoice)->not->toBeNull()
+        ->and($invoice->subtotal_minor)->toBe(60000)
+        ->and($invoice->discount_minor)->toBe(10000)
+        ->and($invoice->adjustment_minor)->toBe(0)
+        ->and($invoice->total_minor)->toBe(50000)
+        ->and($lines)->toHaveCount(2)
+        ->and($baseLine)->not->toBeNull()
+        ->and($baseLine->amount_minor)->toBe(50000)
+        ->and($baseLine->business_type_price_id)->toBe($basePrice->getKey())
+        ->and($baseLine->business_type_module_price_id)->toBeNull()
+        ->and($addonLine)->not->toBeNull()
+        ->and($addonLine->amount_minor)->toBe(10000)
+        ->and($addonLine->selection_id)->not->toBeNull()
+        ->and($addonLine->business_type_price_id)->toBeNull()
+        ->and($addonLine->business_type_module_price_id)->toBeNull()
+        ->and(data_get($invoice->pricing_snapshot, 'matched_price_rule.rule_type'))->toBe('fixed_final_price');
 });
 
 
