@@ -229,7 +229,7 @@ test('system managed 14 day workspace trial is visible in the plan catalog witho
         ->get(route('admin.plans.index'))
         ->assertOk()
         ->assertSee('14-Day Free Trial')
-        ->assertSee('System managed')
+        ->assertSee('System-managed')
         ->assertViewHas('systemTrialPlan', function ($plan): bool {
             return $plan !== null
                 && $plan->isSystemTrial()
