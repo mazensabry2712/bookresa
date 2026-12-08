@@ -190,6 +190,172 @@ test('invoice generation is idempotent and returns the existing open invoice', f
     expect($invoiceCount)->toBe(1);
 });
 
+test('a new-workspace complimentary base uses the separately configured paid renewal price', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('New Workspace Complimentary Renewal');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $trialEndsAt = $now->subMinute();
+    $trialStartedAt = $trialEndsAt->subDays(14);
+
+    $newWorkspacePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => 'Complimentary first workspace term only.',
+        'application_scope' => 'new_workspaces',
+        'is_active' => true,
+        'starts_at' => $trialStartedAt->subDay(),
+    ]);
+
+    $renewalPrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 35000,
+        'is_complimentary' => false,
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $trialEndsAt->subDay(),
+    ]);
+
+    $trialSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $trialStartedAt,
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
+        'trial_ends_at' => $trialEndsAt,
+        'billing_anchor_at' => $trialEndsAt,
+        'current_period_start' => $trialStartedAt,
+        'current_period_end' => $trialEndsAt,
+        'next_invoice_at' => $trialEndsAt,
+        'business_type_price_id' => $newWorkspacePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $trialSnapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $now);
+
+    expect($invoice)->not->toBeNull()
+        ->and($invoice->total_minor)->toBe(35000)
+        ->and($invoice->lines)->toHaveCount(1)
+        ->and($invoice->lines->first()->line_type)->toBe(WorkspaceFeatureInvoiceLineType::IndustryBase)
+        ->and($invoice->lines->first()->business_type_price_id)->toBe($renewalPrice->getKey())
+        ->and($invoice->lines->first()->amount_minor)->toBe(35000)
+        ->and($account->fresh()->business_type_price_id)->toBe($renewalPrice->getKey())
+        ->and($account->fresh()->base_price_snapshot['base_price']['amount_minor'])->toBe(35000);
+});
+
+test('a complimentary renewal period expires and a later paid renewal is invoiced', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('Temporary Complimentary Renewal Period');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $trialEndsAt = $now->subMinute();
+    $trialStartedAt = $trialEndsAt->subDays(14);
+    $complimentaryPeriodEnd = $trialEndsAt->addMonth();
+
+    $newWorkspacePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'new_workspaces',
+        'is_active' => true,
+        'starts_at' => $trialStartedAt->subDay(),
+        'ends_at' => $trialEndsAt,
+    ]);
+
+    $complimentaryRenewalPrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => 'Approved one-cycle renewal credit.',
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $trialEndsAt->subMinute(),
+        'ends_at' => $complimentaryPeriodEnd,
+    ]);
+
+    $paidRenewalPrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 40000,
+        'is_complimentary' => false,
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $complimentaryPeriodEnd,
+    ]);
+
+    $trialSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $trialStartedAt,
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
+        'trial_ends_at' => $trialEndsAt,
+        'billing_anchor_at' => $trialEndsAt,
+        'current_period_start' => $trialStartedAt,
+        'current_period_end' => $trialEndsAt,
+        'next_invoice_at' => $trialEndsAt,
+        'business_type_price_id' => $newWorkspacePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $trialSnapshot,
+    ]));
+
+    $firstCycleInvoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $now);
+    $complimentaryAccount = $account->fresh();
+    $complimentaryEntitlements = \App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('source', \App\Domain\Module\Enums\ModuleEntitlementSource::BaseSubscription->value)
+        ->where('reference', 'like', 'industry-base-complimentary:%')
+        ->get();
+
+    expect($firstCycleInvoice)->toBeNull()
+        ->and($complimentaryAccount->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Active)
+        ->and($complimentaryAccount->business_type_price_id)->toBe($complimentaryRenewalPrice->getKey())
+        ->and($complimentaryAccount->next_invoice_at->equalTo($complimentaryPeriodEnd))->toBeTrue()
+        ->and($complimentaryEntitlements)->not->toBeEmpty()
+        ->and($complimentaryEntitlements->every(
+            fn ($entitlement): bool => $entitlement->ends_at?->equalTo($complimentaryPeriodEnd) === true,
+        ))->toBeTrue()
+        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())
+            ->count())->toBe(0);
+
+    $paidRenewalInvoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account->fresh(),
+        $complimentaryPeriodEnd->addMinute(),
+    );
+
+    expect($paidRenewalInvoice)->not->toBeNull()
+        ->and($paidRenewalInvoice->total_minor)->toBe(40000)
+        ->and($paidRenewalInvoice->lines)->toHaveCount(1)
+        ->and($paidRenewalInvoice->lines->first()->line_type)->toBe(WorkspaceFeatureInvoiceLineType::IndustryBase)
+        ->and($paidRenewalInvoice->lines->first()->business_type_price_id)->toBe($paidRenewalPrice->getKey())
+        ->and($paidRenewalInvoice->lines->first()->amount_minor)->toBe(40000)
+        ->and($account->fresh()->business_type_price_id)->toBe($paidRenewalPrice->getKey());
+});
+
 test('an overdue industry base is invoiced without add-ons and applies one group final price', function (): void {
     [$tenant] = workspaceInvoiceGenerationTenant('Industry Base Only Invoice');
     $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
