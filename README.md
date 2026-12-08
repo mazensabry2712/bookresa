@@ -84,16 +84,19 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 ## Latest CI and production checkpoint — 2026-12-08
 
-The latest source/main application commit for this checkpoint is **ed3e6826eb428197ed4a522cced17a98b81f3f06**. GitHub Actions [run 48084802999](https://github.com/mazensabry2712/bookresa/actions/runs/48084802999) completed successfully:
+The application-code commit for this checkpoint is **ed3e6826eb428197ed4a522cced17a98b81f3f06**. GitHub Actions [run 48084802999](https://github.com/mazensabry2712/bookresa/actions/runs/48084802999) completed successfully:
 
 - **743 passed**
 - **1 skipped**
 - **4,411 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit and the Vite production build passed in that workflow.
+- Documentation follow-up CI [run 48085539595](https://github.com/mazensabry2712/bookresa/actions/runs/48085539595) also passed.
 
-Production remains deployed at **9009de245c64c20baf1ed71c6a26ebfe4786a392**; the newer source-only Customer Portal auth-routing fix has not yet been deployed. The Customer Portal migration remains recorded in batch 16. Production routes and direct SMTP delivery received smoke tests, but the complete real-browser booking → queued email invitation → account claim → dashboard journey remains unverified. The new source CI adds coverage for customer-guard redirects, signed 72-hour claim-link generation/opening, and customer password reset/login.
+Production is deployed at **e30e21dc35ad14fc181cf208565b6efe34067ab6**. The Customer Portal auth-routing fix is deployed and its production smoke checks passed: unauthenticated Customer Portal dashboard requests redirect to the dedicated login, the Customer Portal login returns HTTP 200, and workspace login remains HTTP 200. The Customer Portal migration remains recorded in batch 16.
 
-Two hPanel Cron Jobs now invoke the BookResa scheduler and the isolated live-queue worker every minute. Automatic invocations were observed in logs; consistent one-minute cadence and successful execution of every due business command still need monitoring. The 16 older jobs remain isolated on the default queue. Do not start a default-queue worker or retry the backlog blindly.
+The Customer Portal production E2E journey was completed with demo booking **BR-277993**: the customer and workspace-owner emails were both received; the signed 72-hour claim created and linked the customer account; the dashboard showed the booking; logout/login and password-reset email, password change and re-login succeeded. Production probes returned HTTP 403 for an expired claim URL and HTTP 409 for replay of an already-claimed profile. Four live queue jobs drained, two expected database notifications were recorded and failed_jobs remained zero.
+
+Two hPanel Cron Jobs invoke the BookResa scheduler and isolated live-queue worker every minute. Automatic invocations were observed, but sustained one-minute cadence and successful execution of every due business command still need monitoring. The 16 older jobs remain isolated on the default queue and have not been processed. Do not start a default-queue worker or retry the backlog blindly. Full migration audit, database/upload restore drill, Kashier sandbox E2E, broader browser/accessibility QA, WhatsApp activation and commercial launch gates remain open.
 
 The complete current remaining-work and acceptance plan is [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md). Production evidence and release gates are in [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md).
 
