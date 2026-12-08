@@ -573,10 +573,31 @@
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/90 px-4 py-3 text-xs dark:bg-slate-900">
                             <span class="text-slate-500">{{ __('app.module_ui.configuration_preview_discount') }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['discount_minor'] / 100, 2) }}</strong></span>
                             <span class="text-slate-500">{{ __('app.module_ui.configuration_preview_savings') }}: <strong class="text-emerald-700 dark:text-emerald-300">{{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['savings_minor'] / 100, 2) }}</strong></span>
+                            @if (($configurationPreviewQuote['adjustment_minor'] ?? 0) > 0)
+                                <span class="font-semibold text-indigo-700 dark:text-indigo-300">{{ __('app.module_ui.configuration_preview_custom_price') }} · {{ __('app.module_ui.configuration_preview_final_adjustment') }}: {{ $configurationPreviewQuote['currency'] }} {{ number_format($configurationPreviewQuote['adjustment_minor'] / 100, 2) }}</span>
+                            @endif
                             @if (!empty($configurationPreviewQuote['matched_price_rule']))
                                 <span class="text-slate-500">{{ $configurationPreviewQuote['matched_price_rule']['name'] }}</span>
                             @endif
                         </div>
+                        @if (!empty($configurationPreviewQuote['selected_modules']))
+                            <div class="mt-4 rounded-2xl border border-slate-200 bg-white/80 p-3.5 dark:border-slate-800 dark:bg-slate-900/80">
+                                <p class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ __('app.module_ui.configuration_preview_selected_modules') }}</p>
+                                <div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+                                    @foreach ($configurationPreviewQuote['selected_modules'] as $selectedModule)
+                                        <div class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                                            <span class="font-semibold text-slate-700 dark:text-slate-300">{{ data_get($selectedModule['name'], app()->getLocale()) ?? data_get($selectedModule['name'], 'en') ?? $selectedModule['key'] }}</span>
+                                            <span class="tabular-nums font-bold text-slate-900 dark:text-white">
+                                                {{ $configurationPreviewQuote['currency'] }} {{ number_format($selectedModule['amount_minor'] / 100, 2) }}
+                                                @if (($selectedModule['amount_minor'] ?? 0) === 0)
+                                                    <span class="font-medium text-emerald-700 dark:text-emerald-300">· {{ __('app.module_ui.configuration_preview_included_free') }}</span>
+                                                @endif
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 @endif
             </section>
