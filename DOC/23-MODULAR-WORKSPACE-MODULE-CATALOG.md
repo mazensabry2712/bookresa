@@ -62,7 +62,7 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 
 **Current release gates**
 - The feature-billing source and its automated tests are implemented on main. CI verifies 702 tests passed, 1 skipped and 4,019 assertions on commit 4d59fe85dd0840e0473462cdc2bc0fa3235255f.
-- The new workspace feature-billing migration and this application source have not yet been confirmed on production.
+- Production read-only verification on 2026-12-08 confirmed the workspace feature-billing tables exist and all current migration files are recorded as Ran; the billing tables were empty. This is schema verification only, not live invoice/checkout E2E or commercial approval.
 - Real Kashier sandbox evidence for invoice success, decline, timeout, duplicate webhook, late settlement, refund and reversal is still required.
 - Tax calculation, legal invoice numbering/PDF policy, grace/dunning and partial-refund accounting need explicit product/legal/finance decisions before live commercial release.
 - Cross-workspace entitlement, invoice-line, workspace-selection and all-payment-attempt traceability is implemented in main and CI-verified; it is still part of the unreleased application source. Add-on financial reporting and live operational scheduler verification remain release tasks.
