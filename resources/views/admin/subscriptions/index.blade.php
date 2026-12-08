@@ -78,7 +78,7 @@
                         <option value="">{{ __('All statuses') }}</option>
                         @foreach (\App\Domain\Billing\Enums\SubscriptionStatus::cases() as $statusOption)
                             <option value="{{ $statusOption->value }}" @selected($activeStatus === $statusOption->value)>
-                                {{ __(str($statusOption->value)->headline()->toString()) }}
+                                {{ __('platform.statuses.'.$statusOption->value) }}
                             </option>
                         @endforeach
                     </select>
@@ -146,7 +146,7 @@
                         };
                         $paymentLabel = $paymentValue === 'paid'
                             ? __('Payment completed')
-                            : __(str($paymentValue)->headline()->toString());
+                            : __('platform.statuses.'.$paymentValue);
                         $periodLabel = match ($subscription->billing_period?->value) {
                             'monthly' => __('Monthly'),
                             '3_months' => __('Every 3 months'),
@@ -178,7 +178,7 @@
                                 </div>
                             </div>
                             <div class="br-subscriptions-badges">
-                                <span class="br-subscriptions-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
+                                <span class="br-subscriptions-badge {{ $statusClass }}">{{ __('platform.statuses.'.$statusValue) }}</span>
                                 <span class="br-subscriptions-badge {{ $paymentClass }}">{{ $paymentLabel }}</span>
                             </div>
                         </div>
@@ -236,7 +236,7 @@
                             @elseif (! $canManageSubscriptions && $canToggleStatus)
                                 <span class="br-subscriptions-action-hint">{{ __('Read only') }}</span>
                             @else
-                                <span class="br-subscriptions-action-hint">{{ __(str($statusValue)->headline()->toString()) }}</span>
+                                <span class="br-subscriptions-action-hint">{{ __('platform.statuses.'.$statusValue) }}</span>
                             @endif
                         </div>
                     </article>
