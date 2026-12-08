@@ -152,7 +152,7 @@
                             '3_months' => __('Every 3 months'),
                             '6_months' => __('Every 6 months'),
                             'yearly' => __('Yearly'),
-                            default => str($subscription->billing_period?->value ?? '—')->replace('_', ' ')->title(),
+                            default => '—',
                         };
                         $canToggleStatus = in_array($subscription->status, [
                             \App\Domain\Billing\Enums\SubscriptionStatus::Trial,
