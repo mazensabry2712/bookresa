@@ -118,6 +118,31 @@ test('platform role matrix limits platform routes and tenant permissions', funct
         ->and(Gate::forUser($viewer)->allows('bookings.update'))->toBeFalse();
 });
 
+test('platform administrator roles and permissions are localized in the user access controls', function (): void {
+    $admin = v2Admin('super_admin');
+    $target = v2Admin('operations_admin');
+
+    app()->setLocale('ar');
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.show', $target))
+        ->assertOk()
+        ->assertSeeText('مسؤول العمليات')
+        ->assertSeeText('مدير المنصة الأعلى')
+        ->assertSeeText('عرض مساحات العمل')
+        ->assertSeeText('إنشاء مساحات العمل');
+
+    app()->setLocale('en');
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.show', $target))
+        ->assertOk()
+        ->assertSeeText('Operations Admin')
+        ->assertSeeText('Super Admin')
+        ->assertSeeText('View workspaces')
+        ->assertSeeText('Create workspaces');
+});
+
 test('custom platform permissions can extend a read only role without changing the preset', function (): void {
     $viewer = v2Admin('viewer', ['plans.manage']);
 
