@@ -1,6 +1,8 @@
 <?php
 
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\SchedulePlanChange;
@@ -9,7 +11,10 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Actions\UpdateBusinessProfile;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\TenantModuleAccess;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Tenant\Enums\MembershipStatus;
@@ -437,3 +442,130 @@ test('workspace booking maximum advance days can be cleared back to unlimited', 
 
     expect(data_get($updated->booking_settings, 'maximum_advance_days'))->toBeNull();
 });
+
+test('the 14-day onboarding trial captures the mandatory industry base price for the first invoice', function (): void {
+    $owner = User::factory()->create();
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Base Trial Clinic',
+    ]);
+
+    $price = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $settings = $tenant->settings ?? [];
+        data_set($settings, 'onboarding.completed', true);
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
+    $startedAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $subscription = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(StartWorkspaceTrial::class)->handle($startedAt),
+    );
+
+    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    expect($subscription)->not->toBeNull()
+        ->and($subscription->status)->toBe(SubscriptionStatus::Trial)
+        ->and($subscription->end_at->equalTo($startedAt->addDays(14)))->toBeTrue()
+        ->and($account->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Trialing)
+        ->and($account->business_type_price_id)->toBe($price->getKey())
+        ->and($account->base_price_snapshot['base_price']['amount_minor'])->toBe(50000)
+        ->and($account->next_invoice_at->equalTo($subscription->end_at))->toBeTrue()
+        ->and($account->base_price_snapshot['business_type']['slug'])->toBe('clinic');
+});
+
+test('a missing industry base price leaves the trial valid but marks commercial configuration unconfigured', function (): void {
+    $owner = User::factory()->create();
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Unconfigured Base Trial Clinic',
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $settings = $tenant->settings ?? [];
+        data_set($settings, 'onboarding.completed', true);
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
+    $startedAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $subscription = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(StartWorkspaceTrial::class)->handle($startedAt),
+    );
+
+    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    expect($subscription)->not->toBeNull()
+        ->and($subscription->status)->toBe(SubscriptionStatus::Trial)
+        ->and($subscription->end_at->equalTo($startedAt->addDays(14)))->toBeTrue()
+        ->and($account->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Unconfigured)
+        ->and($account->business_type_price_id)->toBeNull()
+        ->and($account->base_price_snapshot)->toBeNull();
+});
+
+test('an explicitly complimentary industry base remains free and grants included modules without payment', function (): void {
+    $owner = User::factory()->create();
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Complimentary Base Clinic',
+    ]);
+
+    $price = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => 'Founder-approved complimentary pilot workspace.',
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    app(CurrentTenant::class)->run($tenant, function () use ($tenant): void {
+        $settings = $tenant->settings ?? [];
+        data_set($settings, 'onboarding.completed', true);
+        $tenant->forceFill(['settings' => $settings])->save();
+    });
+
+    $startedAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $subscription = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(StartWorkspaceTrial::class)->handle($startedAt),
+    );
+
+    $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->firstOrFail();
+
+    $includedModules = collect($account->base_price_snapshot['included_modules'] ?? []);
+    $firstIncludedModuleId = (int) $includedModules->first()['id'];
+
+    expect($subscription)->not->toBeNull()
+        ->and($account->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::Complimentary)
+        ->and($account->business_type_price_id)->toBe($price->getKey())
+        ->and($account->next_invoice_at)->toBeNull()
+        ->and($includedModules)->not->toBeEmpty()
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $firstIncludedModuleId)
+            ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+            ->where('status', 'active')
+            ->exists())->toBeTrue();
+});
+
