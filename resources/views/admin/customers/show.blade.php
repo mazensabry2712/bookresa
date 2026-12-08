@@ -132,8 +132,8 @@
                         <td class="px-5 py-4 font-semibold">{{ $booking->booking_reference }}</td>
                         <td class="px-5 py-4">{{ data_get($booking->service?->name, app()->getLocale()) ?? data_get($booking->service?->name, 'en') ?? '—' }}</td>
                         <td class="px-5 py-4 text-slate-500">{{ $booking->starts_at->format('Y-m-d H:i') }}</td>
-                        <td class="px-5 py-4">{{ str($booking->status->value)->headline() }}</td>
-                        <td class="px-5 py-4">{{ str($booking->payment_status->value)->headline() }}</td>
+                        <td class="px-5 py-4">{{ __('platform.statuses.'.$booking->status->value) }}</td>
+                        <td class="px-5 py-4">{{ __('platform.statuses.'.$booking->payment_status->value) }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="5" class="px-5 py-10 text-center text-sm text-slate-500">{{ __('platform.no_booking_history') }}</td></tr>
@@ -164,7 +164,7 @@
                         <td class="px-5 py-4 font-semibold">{{ $payment->reference }}</td>
                         <td class="px-5 py-4 font-bold">{{ number_format($payment->amount_minor / 100, 2) }} {{ $payment->currency }}</td>
                         <td class="px-5 py-4">{{ $payment->provider }}</td>
-                        <td class="px-5 py-4">{{ str($payment->status->value)->headline() }}</td>
+                        <td class="px-5 py-4">{{ __('platform.statuses.'.$payment->status->value) }}</td>
                         <td class="px-5 py-4 text-slate-500">{{ $payment->paid_at?->format('Y-m-d H:i') ?? $payment->created_at?->format('Y-m-d H:i') }}</td>
                     </tr>
                 @empty
