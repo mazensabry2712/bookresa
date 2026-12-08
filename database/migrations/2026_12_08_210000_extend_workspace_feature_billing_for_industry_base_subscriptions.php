@@ -5,8 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
@@ -42,19 +41,54 @@ return new class extends Migration
                 ->restrictOnDelete();
 
             $table->string('line_type', 32)->default('module_addon');
+            $table->string('line_key', 160)->nullable();
             $table->foreignId('business_type_price_id')
                 ->nullable()
                 ->constrained('business_type_prices')
                 ->nullOnDelete();
         });
+
+        DB::table('workspace_feature_invoice_lines')
+            ->whereNotNull('selection_id')
+            ->orderBy('id')
+            ->chunkById(100, function ($lines): void {
+                foreach ($lines as $line) {
+                    DB::table('workspace_feature_invoice_lines')
+                        ->where('id', $line->id)
+                        ->update([
+                            'line_key' => 'module-addon:'.$line->selection_id,
+                        ]);
+                }
+            });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->string('line_key', 160)->nullable(false)->change();
+            $table->unique(
+                ['invoice_id', 'line_key'],
+                'workspace_feature_invoice_line_key_unique',
+            );
+        });
     }
 
     public function down(): void
     {
+        if (DB::table('workspace_feature_invoice_lines')->where('line_type', '!=', 'module_addon')->exists()) {
+            throw new RuntimeException(
+                'Cannot roll back industry base invoice lines while non-add-on invoice lines exist.',
+            );
+        }
+
+        if (DB::table('workspace_feature_invoice_lines')->whereNull('selection_id')->exists()) {
+            throw new RuntimeException(
+                'Cannot restore required feature selections while invoice lines without selections exist.',
+            );
+        }
+
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->dropUnique('workspace_feature_invoice_line_key_unique');
             $table->dropForeign(['business_type_price_id']);
             $table->dropForeign(['selection_id']);
-            $table->dropColumn(['line_type', 'business_type_price_id']);
+            $table->dropColumn(['line_type', 'line_key', 'business_type_price_id']);
             $table->foreignId('selection_id')
                 ->nullable(false)
                 ->change();
