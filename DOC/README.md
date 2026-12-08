@@ -53,13 +53,14 @@ The documents serve different purposes:
 
 ## Latest operational checkpoint — 2026-12-08
 
-- Latest application-code commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; deployed production release commit: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
+- Latest application-code commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; latest verified production checkout at the 2026-12-08 read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (documentation-only descendant of application code commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`).
 - Application CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed. Documentation follow-up CI run 48085539595 passed.
 - Customer Portal source auth-routing hardening is deployed. Production smoke checks confirmed the guest redirect to customer login, customer login HTTP 200 and workspace login HTTP 200.
 - Customer Portal production E2E passed for demo booking `BR-277993`: customer and workspace-owner notification emails were received; the signed claim created an account and linked one customer profile; dashboard, logout/login and password reset were verified.
 - Production claim security probes confirmed HTTP 403 for an expired signed claim and HTTP 409 for replay of an already-claimed profile. CI separately covers cross-account claim rejection, cross-tenant dashboard isolation and second-workspace linking.
 - Four live queue jobs were consumed; two expected database notification records exist and failed_jobs remained zero. Sixteen old jobs remain isolated on `default`; do not retry them blindly.
-- Queue/scheduler monitoring, disposition of old queue jobs, complete production migration status, database and upload restore drill, Kashier sandbox E2E, WhatsApp activation and commercial launch gates remain open.
+- The 2026-12-08 production migration audit found all 77 current source migration files Ran with zero pending; 15 older migration-history rows have no current source file and remain preserved for provenance review. All 43 expected tables were present. Database and uploaded/private-file restore drills remain open.
+- Queue/scheduler monitoring, disposition of old queue jobs, Kashier sandbox E2E, WhatsApp activation and commercial launch gates remain open.
 - Read [DOC/29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered backlog and acceptance criteria. Read DOC/17 for detailed production evidence and release gates.
 
 The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
