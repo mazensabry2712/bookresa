@@ -78,6 +78,32 @@ final class CustomerPortalController
             ->orderBy('customer_payments.currency')
             ->get();
 
+        $cashTotals = DB::table('booking_cash_movements as customer_cash')
+            ->join('bookings as cash_bookings', function ($join): void {
+                $join->on('cash_bookings.id', '=', 'customer_cash.booking_id')
+                    ->on('cash_bookings.tenant_id', '=', 'customer_cash.tenant_id');
+            })
+            ->whereExists(function ($query) use ($account): void {
+                $query->selectRaw('1')
+                    ->from('customer_account_customers as account_links')
+                    ->whereColumn('account_links.customer_id', 'cash_bookings.customer_id')
+                    ->whereColumn('account_links.tenant_id', 'cash_bookings.tenant_id')
+                    ->where('account_links.customer_account_id', $account->getKey());
+            })
+            ->select('customer_cash.currency')
+            ->selectRaw("SUM(CASE WHEN customer_cash.type = 'collection' THEN customer_cash.amount_minor WHEN customer_cash.type = 'refund' THEN -customer_cash.amount_minor ELSE 0 END) as net_paid_minor")
+            ->groupBy('customer_cash.currency')
+            ->orderBy('customer_cash.currency')
+            ->get();
+
+        $paidTotals = $paidTotals->concat($cashTotals)
+            ->groupBy('currency')
+            ->map(fn ($totals, $currency) => (object) [
+                'currency' => (string) $currency,
+                'net_paid_minor' => (int) $totals->sum('net_paid_minor'),
+            ])
+            ->values();
+
         return view('customer-portal.dashboard', [
             'account' => $account,
             'profiles' => $profiles,

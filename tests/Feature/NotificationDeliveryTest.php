@@ -140,9 +140,13 @@ test('creating a booking queues a bilingual booking receipt', function (): void 
     Notification::assertSentTo($booking->customer, BookingNotification::class, function (BookingNotification $notification) use ($booking): bool {
         $data = $notification->toArray($booking->customer);
 
+        $mail = $notification->toMail($booking->customer);
+
         return $data['type'] === 'booking_created'
             && $data['title']['en'] === 'Booking received'
-            && $data['title']['ar'] === 'تم استلام الحجز';
+            && $data['title']['ar'] === 'تم استلام الحجز'
+            && str_contains((string) $mail->actionUrl, '/customer-portal/claim/notify-created/')
+            && str_contains((string) $mail->actionUrl, 'signature=');
     });
 });
 

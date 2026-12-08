@@ -6,6 +6,7 @@ use App\Domain\Booking\Models\Booking;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Customer\Models\CustomerAccount;
+use App\Domain\Payment\Models\BookingCashMovement;
 use App\Domain\Service\Actions\CreateService;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
@@ -187,4 +188,60 @@ test('expired booking claim links cannot open a customer profile', function (): 
     );
 
     $this->get($url)->assertForbidden();
+});
+
+
+test('customer payment totals include net cash collections and refunds by currency', function (): void {
+    [$tenant, $customer, $booking] = customerPortalFixture(
+        'cash-studio',
+        'BR-PORTAL-CASH-001',
+        'cash.customer@example.com',
+    );
+
+    BookingCashMovement::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'booking_id' => $booking->getKey(),
+        'reference' => 'CASH-PORTAL-COLLECT',
+        'type' => 'collection',
+        'amount_minor' => 30000,
+        'currency' => 'EGP',
+        'recorded_at' => now(),
+        'metadata' => ['source' => 'test'],
+    ]);
+
+    BookingCashMovement::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'booking_id' => $booking->getKey(),
+        'reference' => 'CASH-PORTAL-REFUND',
+        'type' => 'refund',
+        'amount_minor' => 5000,
+        'currency' => 'EGP',
+        'recorded_at' => now(),
+        'metadata' => ['source' => 'test'],
+    ]);
+
+    $account = CustomerAccount::query()->create([
+        'name' => 'Cash Customer',
+        'email' => 'cash.customer@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
+    DB::table('customer_account_customers')->insert([
+        'customer_account_id' => $account->getKey(),
+        'customer_id' => $customer->getKey(),
+        'tenant_id' => $tenant->getKey(),
+        'linked_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $this->actingAs($account, 'customer')
+        ->get(route('customer.portal.dashboard'))
+        ->assertOk()
+        ->assertSee('250.00')
+        ->assertSee('EGP');
 });
