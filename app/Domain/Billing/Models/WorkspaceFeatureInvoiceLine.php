@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $line_key
  * @property WorkspaceFeatureInvoiceLineType $line_type
  * @property int|null $business_type_price_id
+ * @property int|null $business_type_module_price_id
  * @property int|null $module_id
  * @property string $module_key
  * @property array<string, mixed> $module_name
@@ -61,6 +62,7 @@ class WorkspaceFeatureInvoiceLine extends Model
         'line_key',
         'line_type',
         'business_type_price_id',
+        'business_type_module_price_id',
         'module_id',
         'module_key',
         'module_name',
@@ -80,6 +82,7 @@ class WorkspaceFeatureInvoiceLine extends Model
         return [
             'line_type' => WorkspaceFeatureInvoiceLineType::class,
             'business_type_price_id' => 'integer',
+            'business_type_module_price_id' => 'integer',
             'module_name' => 'array',
             'quantity' => 'integer',
             'unit_amount_minor' => 'integer',
@@ -112,6 +115,12 @@ class WorkspaceFeatureInvoiceLine extends Model
     public function businessTypePrice(): BelongsTo
     {
         return $this->belongsTo(BusinessTypePrice::class);
+    }
+
+    /** @return BelongsTo<BusinessTypeModulePrice, $this> */
+    public function businessTypeModulePrice(): BelongsTo
+    {
+        return $this->belongsTo(BusinessTypeModulePrice::class);
     }
 
     /** @return BelongsTo<Module, $this> */
