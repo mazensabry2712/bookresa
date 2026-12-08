@@ -2,6 +2,7 @@
 
 namespace App\Domain\Business\Models;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $currency
  * @property string $billing_period
  * @property int $amount_minor
+ * @property bool $is_complimentary
+ * @property string|null $reason
  * @property string $application_scope
  * @property bool $is_active
  * @property CarbonImmutable $starts_at
@@ -29,6 +32,8 @@ class BusinessTypePrice extends Model
         'currency',
         'billing_period',
         'amount_minor',
+        'is_complimentary',
+        'reason',
         'application_scope',
         'is_active',
         'starts_at',
@@ -41,6 +46,7 @@ class BusinessTypePrice extends Model
     {
         return [
             'amount_minor' => 'integer',
+            'is_complimentary' => 'boolean',
             'is_active' => 'boolean',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
@@ -52,6 +58,12 @@ class BusinessTypePrice extends Model
     public function businessType(): BelongsTo
     {
         return $this->belongsTo(BusinessType::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
     public function isEffectiveAt(
