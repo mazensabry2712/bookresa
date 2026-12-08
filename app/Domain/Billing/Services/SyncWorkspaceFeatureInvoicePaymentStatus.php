@@ -197,7 +197,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                         ),
                         currency: (string) $line->currency,
                         billingPeriod: (string) $line->billing_period,
-                        priceSnapshot: (array) data_get($line->price_snapshot, 'industry', []),
+                        priceSnapshot: (array) $line->price_snapshot,
                         startsAt: $serviceStartsAt,
                         endsAt: $serviceEndsAt,
                         invoiceId: (int) $invoice->getKey(),
