@@ -12,9 +12,14 @@ use App\Domain\Service\Actions\CreateService;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Notifications\Auth\CustomerAccountPasswordResetNotification;
+use App\Notifications\BookingNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 
 uses(RefreshDatabase::class);
@@ -298,4 +303,95 @@ test('one customer account can link another workspace profile with a different v
         'customer_id' => $secondCustomer->getKey(),
         'tenant_id' => $secondTenant->getKey(),
     ]);
+});
+
+
+test('customer portal redirects guests and signed-in customers to the correct guard pages', function (): void {
+    $this->get(route('customer.portal.dashboard'))
+        ->assertRedirect(route('customer.portal.login'));
+
+    $account = CustomerAccount::query()->create([
+        'name' => 'Portal Redirect Customer',
+        'email' => 'portal.redirect@example.com',
+        'email_verified_at' => now(),
+        'password' => 'PortalPassword123',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($account, 'customer')
+        ->get(route('customer.portal.login'))
+        ->assertRedirect(route('customer.portal.dashboard'));
+
+    $this->post(route('customer.portal.logout'))
+        ->assertRedirect(route('customer.portal.login'));
+
+    $this->get(route('customer.portal.dashboard'))
+        ->assertRedirect(route('customer.portal.login'));
+});
+
+test('customer booking notification contains a signed 72-hour customer portal claim link', function (): void {
+    [$tenant, $customer, $booking] = customerPortalFixture(
+        'claim-mail-studio',
+        'BR-PORTAL-MAIL-001',
+        'claim.mail@example.com',
+    );
+
+    $mail = (new BookingNotification($booking, 'created'))->toMail($customer);
+    $claimUrl = $mail->actionUrl;
+
+    expect($claimUrl)->toBeString()->toContain('signature=');
+
+    parse_str((string) parse_url($claimUrl, PHP_URL_QUERY), $query);
+
+    expect($query)->toHaveKeys(['expires', 'signature']);
+
+    $expiresAt = CarbonImmutable::createFromTimestamp((int) $query['expires'], 'UTC');
+
+    expect($expiresAt->greaterThanOrEqualTo(now('UTC')->addHours(71)))->toBeTrue()
+        ->and($expiresAt->lessThanOrEqualTo(now('UTC')->addHours(72)))->toBeTrue();
+
+    $this->get($claimUrl)
+        ->assertOk()
+        ->assertSee($tenant->slug)
+        ->assertSee($customer->email)
+        ->assertSee($booking->booking_reference);
+});
+
+test('customer portal password reset notification and token update the dedicated customer account', function (): void {
+    $account = CustomerAccount::query()->create([
+        'name' => 'Portal Password Customer',
+        'email' => 'portal.password@example.com',
+        'email_verified_at' => now(),
+        'password' => 'OldPortalPassword123',
+        'is_active' => true,
+    ]);
+
+    Notification::fake();
+
+    $this->post(route('customer.portal.password.email'), [
+        'email' => $account->email,
+    ])->assertRedirect()
+        ->assertSessionHas('status');
+
+    Notification::assertSentTo($account, CustomerAccountPasswordResetNotification::class);
+
+    $token = Password::broker('customer_accounts')->createToken($account);
+
+    $this->post(route('customer.portal.password.update'), [
+        'token' => $token,
+        'email' => $account->email,
+        'password' => 'NewPortalPassword456',
+        'password_confirmation' => 'NewPortalPassword456',
+    ])->assertRedirect(route('customer.portal.login'));
+
+    $account->refresh();
+
+    expect(Hash::check('NewPortalPassword456', $account->password))->toBeTrue();
+
+    $this->post(route('customer.portal.login.store'), [
+        'email' => $account->email,
+        'password' => 'NewPortalPassword456',
+    ])->assertRedirect(route('customer.portal.dashboard'));
+
+    $this->get(route('customer.portal.dashboard'))->assertOk();
 });
