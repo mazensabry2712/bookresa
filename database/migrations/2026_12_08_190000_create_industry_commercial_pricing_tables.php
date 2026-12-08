@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -18,6 +18,8 @@ return new class extends Migration
             $table->char('currency', 3);
             $table->string('billing_period', 16);
             $table->unsignedBigInteger('amount_minor');
+            $table->boolean('is_complimentary')->default(false);
+            $table->text('reason')->nullable();
             $table->string('application_scope', 24)->default('both');
             $table->boolean('is_active')->default(true);
             $table->timestamp('starts_at')->useCurrent();
