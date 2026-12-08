@@ -29,7 +29,7 @@
             <p class="br-payments-description">{{ $businessName }} · {{ str($payment->provider)->headline()->toString() }}</p>
         </div>
         <div class="br-payment-detail-heading__badges">
-            <span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span>
+            <span class="br-payments-badge {{ $statusClass }}">{{ __('platform.statuses.'.$statusValue) }}</span>
             <span class="br-payments-flow {{ $isModulePurchase ? 'is-module-addon' : (($isSubscriptionPayment || $isFeatureInvoicePayment) ? 'is-subscription' : 'is-booking') }}">{{ $isModulePurchase ? __('app.module_ui.module_addon_payment') : ($isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking'))) }}</span>
         </div>
     </div>
@@ -55,13 +55,13 @@
                 <div><dt>{{ __('Workspace email') }}</dt><dd>{{ $payment->tenant?->profile?->email ?? '—' }}</dd></div>
                 <div><dt>{{ __('Provider') }}</dt><dd>{{ str($payment->provider)->headline()->toString() }}</dd></div>
                 <div><dt>{{ __('Provider reference') }}</dt><dd class="br-payments-mono">{{ $payment->provider_reference ?: __('Not available') }}</dd></div>
-                <div><dt>{{ __('Method') }}</dt><dd>{{ $payment->method ? str($payment->method)->headline()->toString() : __('Not available') }}</dd></div>
+                <div><dt>{{ __('Method') }}</dt><dd>{{ $payment->method ? __('platform.payment_methods.'.$payment->method) : __('Not available') }}</dd></div>
                 <div><dt>{{ __('Payment flow') }}</dt><dd>{{ $isModulePurchase ? __('app.module_ui.module_addon_payment') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking')) }}</dd></div>
                 @if ($isModulePurchase)
                     <div><dt>{{ __('Module') }}</dt><dd>{{ data_get($modulePurchase->module?->name, app()->getLocale()) ?? $modulePurchase->module?->key ?? '—' }}</dd></div>
                     <div><dt>{{ __('Purchase reference') }}</dt><dd class="br-payments-mono">{{ $modulePurchase->reference }}</dd></div>
                     <div><dt>{{ __('Billing term') }}</dt><dd>{{ __('app.module_ui.billing_periods.'.$modulePurchase->billing_period) }}</dd></div>
-                    <div><dt>{{ __('Fulfillment') }}</dt><dd>{{ data_get($modulePurchase->metadata, 'fulfillment_status', 'pending') }}</dd></div>
+                    <div><dt>{{ __('Fulfillment') }}</dt><dd>{{ __('platform.statuses.'.data_get($modulePurchase->metadata, 'fulfillment_status', 'pending')) }}</dd></div>
                 @endif
 
                 @if ($isFeatureInvoicePayment)
@@ -80,7 +80,7 @@
                 <div><dt>{{ __('Created at') }}</dt><dd>{{ $payment->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
                 <div><dt>{{ __('Paid at') }}</dt><dd>{{ $payment->paid_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
                 <div><dt>{{ __('Expires at') }}</dt><dd>{{ $payment->expires_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</dd></div>
-                <div><dt>{{ __('Status') }}</dt><dd><span class="br-payments-badge {{ $statusClass }}">{{ __(str($statusValue)->headline()->toString()) }}</span></dd></div>
+                <div><dt>{{ __('Status') }}</dt><dd><span class="br-payments-badge {{ $statusClass }}">{{ __('platform.statuses.'.$statusValue) }}</span></dd></div>
             </dl>
         </section>
 
