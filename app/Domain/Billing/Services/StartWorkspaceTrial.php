@@ -7,7 +7,6 @@ use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
-use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -105,6 +104,7 @@ final class StartWorkspaceTrial
             return $subscription;
         });
     }
+
     private function initializeIndustryBaseBilling(
         \App\Domain\Tenant\Models\Tenant $tenant,
         Plan $plan,
@@ -166,7 +166,10 @@ final class StartWorkspaceTrial
             $baseSnapshot = $quote;
             $billingPeriod = (string) $quote['billing_period'];
 
-            if ((bool) ($quote['base_price']['is_complimentary'] ?? false)) {
+            $isComplimentaryForRenewals = (bool) ($quote['base_price']['is_complimentary'] ?? false)
+                && ($quote['base_price']['application_scope'] ?? null) === 'both';
+
+            if ($isComplimentaryForRenewals) {
                 $baseStatus = WorkspaceBaseSubscriptionStatus::Complimentary;
                 $nextInvoiceAt = null;
             } else {
