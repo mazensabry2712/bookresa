@@ -146,7 +146,7 @@ final class GenerateWorkspaceFeatureInvoice
 
         $billingPeriod = $baseSnapshot !== null
             ? (string) ($account->billing_period ?? data_get($baseSnapshot, 'billing_period', ''))
-            : (string) ($selections->first()?->billing_period ?? '');
+            : (string) $selections->first()->billing_period;
 
         $periods = $selections
             ->pluck('billing_period')
