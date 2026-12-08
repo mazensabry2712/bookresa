@@ -193,7 +193,7 @@
                                     <span class="mb-1.5 block">{{ __('Billing period') }}</span>
                                     <select name="billing_period" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
                                         @foreach($billingPeriods as $period)
-                                            <option value="{{ $period->value }}">{{ __(ucfirst(str_replace('_', ' ', $period->value))) }}</option>
+                                            <option value="{{ $period->value }}">{{ __('app.module_ui.billing_periods.'.$period->value) }}</option>
                                         @endforeach
                                     </select>
                                 </label>
