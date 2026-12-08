@@ -11,8 +11,10 @@ use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
@@ -186,6 +188,90 @@ test('invoice generation is idempotent and returns the existing open invoice', f
     expect($second)->not->toBeNull();
     expect($second->is($first))->toBeTrue();
     expect($invoiceCount)->toBe(1);
+});
+
+
+test('an overdue industry base is invoiced without add-ons and applies one group final price', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('Industry Base Only Invoice');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $issueAt = CarbonImmutable::now('UTC')->startOfSecond();
+    $trialStartedAt = $issueAt->subDays(14);
+    $trialEndsAt = $issueAt->subSecond();
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $trialStartedAt->subMonth(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $trialStartedAt,
+    );
+
+    $groupRule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Base-only founder offer',
+        'configuration_key' => '*',
+        'module_keys' => [],
+        'rule_type' => BusinessTypePriceRuleType::FixedFinalPrice,
+        'value_minor' => 45000,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'priority' => 100,
+        'is_active' => true,
+        'starts_at' => $issueAt->subDay(),
+    ]);
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
+        'trial_ends_at' => $trialEndsAt,
+        'billing_anchor_at' => $trialEndsAt,
+        'current_period_start' => $trialStartedAt,
+        'current_period_end' => $trialEndsAt,
+        'next_invoice_at' => $trialEndsAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $issueAt);
+    $lines = $invoice?->lines()->get();
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
+        ->and($invoice->subtotal_minor)->toBe(50000)
+        ->and($invoice->discount_minor)->toBe(5000)
+        ->and($invoice->adjustment_minor)->toBe(0)
+        ->and($invoice->total_minor)->toBe(45000)
+        ->and(data_get($invoice->pricing_snapshot, 'matched_price_rule.id'))->toBe($groupRule->getKey())
+        ->and($lines)->toHaveCount(1)
+        ->and($lines->first()->line_type)->toBe(WorkspaceFeatureInvoiceLineType::IndustryBase)
+        ->and($lines->first()->selection_id)->toBeNull()
+        ->and($lines->first()->business_type_price_id)->toBe($basePrice->getKey())
+        ->and($lines->first()->amount_minor)->toBe(50000)
+        ->and($lines->first()->line_key)->toBe('industry-base:'.$basePrice->getKey().':'.$trialEndsAt->format('YmdHis'))
+        ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::PastDue)
+        ->and($account->fresh()->base_grace_ends_at->equalTo($invoice->due_at))->toBeTrue();
+
+    $retry = app(GenerateWorkspaceFeatureInvoice::class)->handle($account->fresh(), $issueAt);
+
+    expect($retry?->is($invoice))->toBeTrue()
+        ->and(WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())
+            ->count())->toBe(1);
 });
 
 test('invoice generation does not bill before the workspace trial ends', function (): void {
