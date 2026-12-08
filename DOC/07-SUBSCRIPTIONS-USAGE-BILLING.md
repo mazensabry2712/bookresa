@@ -27,7 +27,7 @@ Do not combine unique-customer usage counts with booking counts, and do not pres
 - Invoice checkout uses the existing PaymentService/Kashier integration with WorkspaceFeatureInvoice as the payable. Verified webhooks and signed returns synchronize settlement and grant paid feature entitlements.
 - Invoice generation is recurring, but off-session automatic card collection is not implemented. The Workspace Owner starts hosted checkout for each open invoice.
 - Feature cancellation at period end prevents future invoice lines while preserving the paid access window. Super Admin free grants override future paid renewal without deleting existing invoices.
-- The new feature-billing migration and application code are CI-verified on main but have not yet been confirmed on production. See DOC/15, DOC/17 and DOC/23.
+- Production read-only verification on 2026-12-08 found the workspace feature-billing tables present and all current migration files recorded as Ran; the feature-billing account, selection, invoice and invoice-line tables were empty. This is schema verification only; live invoice/checkout E2E and scheduler execution remain unverified. See DOC/15, DOC/17, DOC/23 and DOC/30.
 
 
 ## Plan
