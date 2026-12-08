@@ -21,6 +21,7 @@ use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -184,10 +185,10 @@ final class PlatformSalesController
             : collect();
 
         $activePayoutStatuses = ['pending_review', 'requires_correction', 'approved', 'processing'];
-        $commissionIds = $commissions instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
+        $commissionIds = $commissions instanceof LengthAwarePaginator
             ? $commissions->getCollection()->modelKeys()
             : [];
-        $payableIds = $payables instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
+        $payableIds = $payables instanceof LengthAwarePaginator
             ? $payables->getCollection()->modelKeys()
             : [];
 
@@ -632,7 +633,6 @@ final class PlatformSalesController
         return back()->with('status', __('sales.commission_rates_updated'));
     }
 
-
     public function storeRepresentativeCommissionPolicy(
         Request $request,
         SalesRepresentative $representative,
@@ -766,7 +766,6 @@ final class PlatformSalesController
             ->with('status', __('sales.payable_created'));
     }
 
-
     public function storePayout(Request $request, AuditLogger $audit): RedirectResponse
     {
         $this->authorizeSalesPayout();
@@ -850,7 +849,6 @@ final class PlatformSalesController
         return to_route('admin.sales.index', ['section' => 'commissions'])
             ->with('status', __('sales.payout_submitted_for_review'));
     }
-
 
     public function updatePayoutProof(
         Request $request,
