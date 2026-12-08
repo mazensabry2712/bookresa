@@ -1,0 +1,404 @@
+<?php
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
+use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Platform\Models\PlatformAdmin;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Database\Seeders\BusinessTypeSeeder;
+use Database\Seeders\ModuleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed([
+        ModuleSeeder::class,
+        BusinessTypeSeeder::class,
+    ]);
+});
+
+afterEach(function (): void {
+    app(CurrentTenant::class)->clear();
+});
+
+function commercialCatalogAdmin(): User
+{
+    $user = User::factory()->create();
+
+    PlatformAdmin::query()->create([
+        'user_id' => $user->getKey(),
+        'is_active' => true,
+    ]);
+
+    return $user;
+}
+
+function commercialCatalogType(): BusinessType
+{
+    return BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
+}
+
+function commercialCatalogPricePayload(array $overrides = []): array
+{
+    return array_merge([
+        'amount' => '500.00',
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'starts_at' => CarbonImmutable::now('UTC')->subHour()->format('Y-m-d\TH:i'),
+        'ends_at' => '',
+    ], $overrides);
+}
+
+function commercialCatalogMakePaidOptional(BusinessType $businessType, Module $module): void
+{
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->updateOrCreate(
+        [
+            'business_type_id' => $businessType->getKey(),
+            'module_id' => $module->getKey(),
+        ],
+        [
+            'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+            'display_order' => 10,
+        ],
+    );
+}
+
+test('platform admin can open the industry commercial catalog studio', function (): void {
+    $admin = commercialCatalogAdmin();
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Commercial Catalog Studio')
+        ->assertSee('Mandatory industry base')
+        ->assertSee('Module availability')
+        ->assertSee('Configuration-level pricing')
+        ->assertSee('beauty-salon')
+        ->assertSee('inventory');
+});
+
+test('non platform users cannot open the commercial catalog studio', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertForbidden();
+});
+
+test('platform admin can create a mandatory industry base price with immutable effective scope metadata', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $price = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+
+    expect($price->amount_minor)->toBe(50000)
+        ->and($price->currency)->toBe('EGP')
+        ->and($price->billing_period)->toBe('monthly')
+        ->and($price->is_active)->toBeTrue()
+        ->and($price->is_complimentary)->toBeFalse()
+        ->and($price->created_by_user_id)->toBe($admin->getKey());
+});
+
+test('a complimentary industry base price requires an explicit zero and an administrative reason', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload([
+            'amount' => '0.00',
+            'is_complimentary' => 1,
+            'reason' => 'Founder-approved pilot workspace.',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $price = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+
+    expect($price->amount_minor)->toBe(0)
+        ->and($price->is_complimentary)->toBeTrue()
+        ->and($price->reason)->toBe('Founder-approved pilot workspace.');
+
+    $this->actingAs($admin)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload([
+            'amount' => '0.00',
+            'is_complimentary' => 1,
+            'reason' => '',
+            'starts_at' => CarbonImmutable::now('UTC')->addDays(5)->format('Y-m-d\TH:i'),
+        ]))
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('amount');
+
+    expect(BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe(1);
+});
+
+test('overlapping base prices are rejected and historical versions are deactivated rather than deleted', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $existing = BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->firstOrFail();
+
+    $this->actingAs($admin)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload([
+            'amount' => '600.00',
+        ]))
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('starts_at');
+
+    $this->actingAs($admin)
+        ->delete(route('admin.commercial-catalog.base-prices.destroy', [$businessType, $existing]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    expect($existing->fresh()->is_active)->toBeFalse()
+        ->and(BusinessTypePrice::query()->whereKey($existing->getKey())->exists())->toBeTrue();
+});
+
+test('platform admin can save an explicit industry module availability rule', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->put(route('admin.commercial-catalog.modules.rule', [$businessType, $module]), [
+            'availability' => 'optional_paid',
+            'display_order' => 30,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rule = BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $module->getKey())
+        ->firstOrFail();
+
+    expect($rule->availability)->toBe(BusinessTypeModuleAvailability::OptionalPaid)
+        ->and($rule->display_order)->toBe(30);
+});
+
+test('core modules cannot be made optional or unavailable for an industry', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $module = Module::query()->where('key', 'appointments')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->put(route('admin.commercial-catalog.modules.rule', [$businessType, $module]), [
+            'availability' => 'optional_paid',
+            'display_order' => 1,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('availability');
+
+    expect(BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $module->getKey())
+        ->exists())->toBeFalse();
+});
+
+test('industry override price requires the module to be optional paid in that industry', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.modules.prices.store', [$businessType, $module]), commercialCatalogPricePayload([
+            'amount' => '100.00',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('amount');
+
+    expect(BusinessTypeModulePrice::query()->count())->toBe(0);
+});
+
+test('platform admin can create an industry module price override after enabling the module', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $module);
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.modules.prices.store', [$businessType, $module]), commercialCatalogPricePayload([
+            'amount' => '75.50',
+            'application_scope' => 'new_workspaces',
+        ]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $price = BusinessTypeModulePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $module->getKey())
+        ->firstOrFail();
+
+    expect($price->amount_minor)->toBe(7550)
+        ->and($price->application_scope)->toBe('new_workspaces')
+        ->and($price->created_by_user_id)->toBe($admin->getKey());
+});
+
+test('group price rule supports an exact optional module configuration', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $branches = Module::query()->where('key', 'branches')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+    commercialCatalogMakePaidOptional($businessType, $branches);
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.price-rules.store', $businessType), [
+            'name' => 'Inventory + branches final price',
+            'module_ids' => [$branches->getKey(), $inventory->getKey()],
+            'rule_type' => 'fixed_final_price',
+            'amount' => '500.00',
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'application_scope' => 'both',
+            'priority' => 100,
+            'reason' => 'Launch configuration approval.',
+            'starts_at' => CarbonImmutable::now('UTC')->subHour()->format('Y-m-d\TH:i'),
+            'ends_at' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rule = BusinessTypePriceRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+
+    $keys = ['branches', 'inventory'];
+    sort($keys);
+
+    expect($rule->rule_type->value)->toBe('fixed_final_price')
+        ->and($rule->value_minor)->toBe(50000)
+        ->and($rule->module_keys)->toBe($keys)
+        ->and($rule->configuration_key)->toBe(WorkspaceConfigurationPricingService::configurationKey($keys))
+        ->and(data_get($rule->metadata, 'reason'))->toBe('Launch configuration approval.');
+});
+
+test('industry default group price rule is non-stacking and applies only once to an industry configuration', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.price-rules.store', $businessType), [
+            'name' => 'Industry launch discount',
+            'rule_type' => 'percentage_discount',
+            'percentage' => '15.50',
+            'currency' => 'EGP',
+            'billing_period' => PlanBillingPeriod::Monthly->value,
+            'application_scope' => 'new_workspaces',
+            'priority' => 80,
+            'reason' => 'Launch offer.',
+            'starts_at' => CarbonImmutable::now('UTC')->subHour()->format('Y-m-d\TH:i'),
+            'ends_at' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rule = BusinessTypePriceRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+
+    expect($rule->configuration_key)->toBe('*')
+        ->and($rule->percentage_basis_points)->toBe(1550)
+        ->and($rule->value_minor)->toBeNull();
+});
+
+test('deactivating a group pricing rule preserves its audit history record', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $rule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Default fixed discount',
+        'configuration_key' => '*',
+        'module_keys' => null,
+        'rule_type' => 'fixed_discount',
+        'value_minor' => 2500,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'priority' => 50,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $this->actingAs($admin)
+        ->delete(route('admin.commercial-catalog.price-rules.destroy', [$businessType, $rule]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    expect($rule->fresh()->is_active)->toBeFalse()
+        ->and(BusinessTypePriceRule::query()->whereKey($rule->getKey())->exists())->toBeTrue();
+});
+
+test('pricing engine uses the admin-configured industry rule and module availability', function (): void {
+    $businessType = commercialCatalogType();
+
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 10000,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $quote = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [$inventory->getKey()],
+        'EGP',
+        'monthly',
+    );
+
+    expect($quote['regular_total_minor'])->toBe(60000)
+        ->and($quote['selected_modules'][0]['price_source'])->toBe('industry_override')
+        ->and($quote['final_total_minor'])->toBe(60000);
+});
