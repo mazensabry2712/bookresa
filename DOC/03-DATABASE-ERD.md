@@ -140,6 +140,7 @@ One row per feature selected by a workspace. The selection snapshots its price a
 | billing_account_id | FK → workspace_feature_billing_accounts.id, cascade delete |
 | module_id | FK → modules.id, restrict delete |
 | module_price_id | nullable FK → module_prices.id, set null on delete |
+| business_type_module_price_id | nullable FK → business_type_module_prices.id, set null on delete |
 | selected_by_user_id | nullable FK → users.id, set null on delete |
 | reference | varchar(64), unique |
 | status | varchar(32), default `pending_invoice` |
@@ -204,7 +205,7 @@ Unique line identity: `(invoice_id, selection_id)` named `workspace_feature_invo
 
 - Tenant has one `featureBillingAccount`, many `featureSelections` and many `featureInvoices`.
 - WorkspaceFeatureBillingAccount belongs to Tenant and has many selections/invoices.
-- WorkspaceFeatureSelection belongs to a billing account, module, optional module price and selecting user; it has many invoice lines.
+- WorkspaceFeatureSelection belongs to a billing account, module, optional global module price, optional industry-specific module price and selecting user; exactly one applicable price source is captured in its immutable `price_snapshot`; it has many invoice lines.
 - WorkspaceFeatureInvoice belongs to the billing account, has many invoice lines and has a polymorphic `payments()` relation.
 - WorkspaceFeatureInvoiceLine belongs to one invoice and one selection; its module relation may become null if a module row is later removed, while the stored module key/name and price snapshot remain.
 - The database enforces one billing account per tenant, unique selection references, unique invoice references/numbers/idempotency keys, one invoice per account/period and one invoice line per selection per invoice.
@@ -300,3 +301,116 @@ Unique identity: `(tenant_id, module_id, source, reference)` named `tenant_modul
 - A `paid_addon` source value is supported by the model/service access vocabulary, but payment creation and webhook activation are not yet integrated.
 
 See DOC/23 for entitlement decision order, seed defaults, and commercial lifecycle requirements.
+
+## 2026-12-08 industry-based commercial catalog schema extension
+
+Migrations:
+- \`2026_12_08_190000_create_industry_commercial_pricing_tables\`
+- \`2026_12_08_200000_add_industry_module_price_to_workspace_feature_selections\`
+
+### \`business_type_prices\`
+
+Versioned mandatory base subscription price for one business industry.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| business_type_id | FK → business_types.id, cascade delete |
+| currency | char(3) |
+| billing_period | varchar(16) |
+| amount_minor | unsigned bigint |
+| is_complimentary | boolean, default false |
+| reason | nullable text; required by application validation for a zero-price complimentary record |
+| application_scope | varchar(24), default \`both\`; supported values: \`both\`, \`new_workspaces\`, \`renewals\` |
+| is_active | boolean, default true |
+| starts_at / ends_at | effective window; ends_at nullable |
+| created_by_user_id | nullable FK → users.id, null on delete |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Lookup index: \`business_type_prices_lookup_idx\` on business type, currency, period, active state and start date. The application rejects overlapping effective windows for the same industry/currency/period/scope; missing prices never imply complimentary pricing.
+
+### \`business_type_module_rules\`
+
+One commercial classification per industry/module.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| business_type_id | FK → business_types.id, cascade delete |
+| module_id | FK → modules.id, cascade delete |
+| availability | varchar(24): \`included\`, \`optional_paid\`, \`optional_free\`, \`admin_only\`, \`unavailable\` |
+| display_order | unsigned smallint, default 0 |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Unique pair: \`(business_type_id, module_id)\` named \`business_type_module_rules_unique\`. Catalog index: \`business_type_module_rules_catalog_idx\` on business type, availability and display order. Core modules are enforced as Included by the runtime entitlement service.
+
+### \`business_type_module_prices\`
+
+Versioned optional paid price override for a module inside one industry.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| business_type_id | FK → business_types.id, cascade delete |
+| module_id | FK → modules.id, cascade delete |
+| currency | char(3) |
+| billing_period | varchar(16) |
+| amount_minor | unsigned bigint |
+| application_scope | varchar(24), default \`both\` |
+| is_active | boolean, default true |
+| starts_at / ends_at | effective window; ends_at nullable |
+| created_by_user_id | nullable FK → users.id, null on delete |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Lookup index: \`business_type_module_prices_lookup_idx\` on industry/module/currency/period/active/start date. When an effective industry override matches a currency and billing period, it takes precedence over the global \`module_prices\` row. Global pricing is the fallback only for combinations without an effective industry override.
+
+### \`business_type_price_rules\`
+
+One deterministic final-price or discount rule for an industry and module configuration.
+
+| Column | Definition |
+|---|---|
+| id | unsigned bigint primary key |
+| business_type_id | FK → business_types.id, cascade delete |
+| name | varchar(160) |
+| configuration_key | varchar(64); exact SHA-256 module configuration or \`*\` for industry default |
+| module_keys | nullable JSON list |
+| rule_type | varchar(24): \`fixed_final_price\`, \`fixed_discount\`, \`percentage_discount\` |
+| value_minor | nullable unsigned bigint |
+| percentage_basis_points | nullable unsigned smallint |
+| currency | char(3) |
+| billing_period | varchar(16) |
+| application_scope | varchar(24), default \`both\` |
+| priority | unsigned smallint, default 100 |
+| is_active | boolean, default true |
+| starts_at / ends_at | effective window; ends_at nullable |
+| created_by_user_id | nullable FK → users.id, null on delete |
+| metadata | nullable JSON |
+| created_at / updated_at | timestamps |
+
+Indexes: \`business_type_price_rules_lookup_idx\` for effective rule lookup and \`business_type_price_rules_match_idx\` for exact configuration/priority resolution. Application validation prevents overlapping equal-priority rules for the same scope. The pricing engine selects one exact-configuration rule before a wildcard industry rule and does not stack discounts.
+
+### \`workspace_feature_selections\` pricing-source extension
+
+The nullable \`business_type_module_price_id\` foreign key references \`business_type_module_prices.id\` and uses \`ON DELETE SET NULL\`. For every new selection, the application stores either:
+- \`module_price_id\` when the global default price is selected; or
+- \`business_type_module_price_id\` when an industry override is selected.
+
+The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industry_override\`. The invoice line preserves the original selection snapshot, so future catalog changes do not rewrite the invoiced amount or its price source.
+
+### Relationships and invariants
+
+- BusinessType has many base prices, module rules, module-price overrides and group-price rules.
+- BusinessTypeModuleRule uniquely classifies one module inside one business type.
+- BusinessTypeModulePrice belongs to one business type and one module.
+- BusinessTypePriceRule belongs to one business type and matches either an exact module configuration hash or the industry wildcard.
+- WorkspaceFeatureSelection may reference a global price or industry override; the source and amount are retained in its price snapshot.
+- The server-side \`WorkspaceConfigurationPricingService\` is the source of truth for base/add-on/regular/final totals, discounts and customer savings.
+- Catalog writes are permission-protected, effective-dated and audited. Historical price rows are deactivated rather than deleted.
+- This extension does not yet implement a base-only invoice after the 14-day trial. Base invoice lines, base subscription settlement/access lifecycle and renewal/dunning policy remain separate release requirements.
+
+**Deployment status:** these migrations and models are present on GitHub main and covered by CI. They have not been verified as applied in production. Apply only through the reviewed release process, with a fresh verified database backup and explicit release approval. See DOC/17.
+
