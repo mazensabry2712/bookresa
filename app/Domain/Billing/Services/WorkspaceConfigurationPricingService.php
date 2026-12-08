@@ -126,6 +126,7 @@ final class WorkspaceConfigurationPricingService
             }
 
             $availability = $this->availabilityFor(
+                $businessType,
                 $module,
                 $moduleRules->get($module->getKey()),
             );
@@ -328,6 +329,7 @@ final class WorkspaceConfigurationPricingService
             }
 
             $availability = $this->availabilityFor(
+                $businessType,
                 $module,
                 $moduleRules->get($module->getKey()),
             );
@@ -349,6 +351,7 @@ final class WorkspaceConfigurationPricingService
     }
 
     private function availabilityFor(
+        BusinessType $businessType,
         Module $module,
         ?BusinessTypeModuleRule $rule,
     ): BusinessTypeModuleAvailability {
@@ -360,8 +363,14 @@ final class WorkspaceConfigurationPricingService
             return $rule->availability;
         }
 
+        if (in_array($module->key, $businessType->default_modules ?? [], true)) {
+            return BusinessTypeModuleAvailability::Included;
+        }
+
         return match ($module->pricing_mode) {
-            ModulePricingMode::IncludedOnly => BusinessTypeModuleAvailability::Included,
+            // Non-core modules need an explicit industry rule or default_modules
+            // entry before they become part of a commercial workspace catalog.
+            ModulePricingMode::IncludedOnly => BusinessTypeModuleAvailability::Unavailable,
             ModulePricingMode::Free => BusinessTypeModuleAvailability::OptionalFree,
             ModulePricingMode::Paid => BusinessTypeModuleAvailability::OptionalPaid,
             ModulePricingMode::AdminOnly => BusinessTypeModuleAvailability::AdminOnly,
