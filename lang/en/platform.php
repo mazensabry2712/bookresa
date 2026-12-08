@@ -186,36 +186,68 @@ return [
         'viewer' => 'Read-only viewer',
     ],
     'permissions' => [
-        'dashboard.view' => 'View platform dashboard',
-        'workspaces.view' => 'View workspaces',
-        'workspaces.create' => 'Create workspaces',
-        'workspaces.update' => 'Update workspaces',
-        'workspaces.delete' => 'Archive workspaces',
-        'workspaces.members' => 'Manage workspace members',
-        'workspaces.modules' => 'Manage workspace modules',
-        'workspaces.payment_accounts' => 'Manage workspace payment accounts',
-        'workspaces.impersonate' => 'Start workspace support sessions',
-        'modules.manage' => 'Manage the platform module catalog',
-        'customers.view' => 'View customer records',
-        'customers.manage' => 'Manage customer records',
-        'users.view' => 'View user accounts',
-        'users.manage' => 'Manage user accounts',
-        'finance.view' => 'View financial records',
-        'finance.manage' => 'Manage financial operations',
-        'sales.view' => 'View sales operations',
-        'sales.manage' => 'Manage sales operations',
-        'sales.payouts.manage' => 'Manage sales commission payouts',
-        'sales.payouts.review' => 'Review sales commission payouts',
-        'plans.manage' => 'Manage subscription plans',
-        'reports.view' => 'View platform reports',
-        'support.view' => 'View support tickets',
-        'support.manage' => 'Manage support tickets and replies',
-        'settings.manage' => 'Manage platform settings',
-        'audit.view' => 'View the audit log',
-        'audit.export' => 'Export the audit log',
-        'security.manage' => 'Manage security and administrator access',
-        'health.view' => 'View system health',
-        'broadcast.manage' => 'Manage platform announcements',
+            'dashboard' => [
+                'view' => 'View platform dashboard',
+            ],
+            'workspaces' => [
+                'view' => 'View workspaces',
+                'create' => 'Create workspaces',
+                'update' => 'Update workspaces',
+                'delete' => 'Archive workspaces',
+                'members' => 'Manage workspace members',
+                'modules' => 'Manage workspace modules',
+                'payment_accounts' => 'Manage workspace payment accounts',
+                'impersonate' => 'Start workspace support sessions',
+            ],
+            'modules' => [
+                'manage' => 'Manage the platform module catalog',
+            ],
+            'customers' => [
+                'view' => 'View customer records',
+                'manage' => 'Manage customer records',
+            ],
+            'users' => [
+                'view' => 'View user accounts',
+                'manage' => 'Manage user accounts',
+            ],
+            'finance' => [
+                'view' => 'View financial records',
+                'manage' => 'Manage financial operations',
+            ],
+            'sales' => [
+                'view' => 'View sales operations',
+                'manage' => 'Manage sales operations',
+                'payouts' => [
+                    'manage' => 'Manage sales commission payouts',
+                    'review' => 'Review sales commission payouts',
+                ],
+            ],
+            'plans' => [
+                'manage' => 'Manage subscription plans',
+            ],
+            'reports' => [
+                'view' => 'View platform reports',
+            ],
+            'support' => [
+                'view' => 'View support tickets',
+                'manage' => 'Manage support tickets and replies',
+            ],
+            'settings' => [
+                'manage' => 'Manage platform settings',
+            ],
+            'audit' => [
+                'view' => 'View the audit log',
+                'export' => 'Export the audit log',
+            ],
+            'security' => [
+                'manage' => 'Manage security and administrator access',
+            ],
+            'health' => [
+                'view' => 'View system health',
+            ],
+            'broadcast' => [
+                'manage' => 'Manage platform announcements',
+            ],
     ],
     'statuses' => [
         'active' => 'Active',
