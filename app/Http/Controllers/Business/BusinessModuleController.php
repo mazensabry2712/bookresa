@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Business;
 
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
@@ -30,7 +31,7 @@ use RuntimeException;
 
 final class BusinessModuleController
 {
-    public function index(CurrentTenant $currentTenant): View
+    public function index(CurrentTenant $currentTenant, ModuleEntitlementService $entitlements): View
     {
         $tenant = $currentTenant->get();
         abort_unless($tenant !== null, 404);
@@ -53,15 +54,16 @@ final class BusinessModuleController
             ->orderByDesc('is_core')
             ->orderBy('id')
             ->get()
-            ->filter(fn (Module $module): bool => $this->isEligibleForTenant($tenant, $module)
+            ->filter(fn (Module $module): bool => $entitlements->isCustomerCatalogAvailableForTenant($tenant, $module)
                 || $adminGrantedModuleIds->contains((int) $module->getKey()))
             ->values();
 
-        $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys);
+        $catalogState = $this->catalogState($tenant, $modules, $entitledModuleKeys, $entitlements);
 
         $paidModules = $modules
             ->where('is_core', false)
-            ->filter(static fn (Module $module): bool => $module->pricing_mode === ModulePricingMode::Paid)
+            ->filter(fn (Module $module): bool => $entitlements->availabilityForTenant($tenant, $module)
+                === BusinessTypeModuleAvailability::OptionalPaid)
             ->values();
         $paidModuleIds = $paidModules->pluck('id')->map(static fn ($id): int => (int) $id);
         $now = now();
@@ -306,6 +308,7 @@ final class BusinessModuleController
         Tenant $tenant,
         Collection $modules,
         Collection $subscriptionModuleKeys,
+        ModuleEntitlementService $entitlements,
     ): array {
         $activeSourcesByModule = TenantModuleEntitlement::withoutGlobalScopes()
             ->where('tenant_id', $tenant->getKey())
@@ -342,27 +345,30 @@ final class BusinessModuleController
                 continue;
             }
 
-            if (!$this->isEligibleForTenant($tenant, $module)) {
+            $availability = $entitlements->availabilityForTenant($tenant, $module);
+
+            if ($availability === BusinessTypeModuleAvailability::Unavailable) {
                 continue;
             }
 
-            if ($module->pricing_mode === ModulePricingMode::Free) {
+            if ($availability === BusinessTypeModuleAvailability::OptionalFree) {
                 $freeCatalogModules->push($module);
             }
 
-            $sourceForMode = match ($module->pricing_mode) {
-                ModulePricingMode::IncludedOnly => $subscriptionModuleKeys->contains($module->key)
+            $sourceForMode = match ($availability) {
+                BusinessTypeModuleAvailability::Included => $subscriptionModuleKeys->contains($module->key)
                     ? 'included'
                     : null,
-                ModulePricingMode::Free => $sources->contains(ModuleEntitlementSource::FreeCatalog->value)
+                BusinessTypeModuleAvailability::OptionalFree => $sources->contains(ModuleEntitlementSource::FreeCatalog->value)
                     ? ModuleEntitlementSource::FreeCatalog->value
                     : null,
-                ModulePricingMode::Paid => $sources->contains(ModuleEntitlementSource::PaidAddon->value)
+                BusinessTypeModuleAvailability::OptionalPaid => $sources->contains(ModuleEntitlementSource::PaidAddon->value)
                     ? ModuleEntitlementSource::PaidAddon->value
                     : ($sources->contains(ModuleEntitlementSource::TrialAddon->value)
                         ? ModuleEntitlementSource::TrialAddon->value
                         : null),
-                ModulePricingMode::AdminOnly => null,
+                BusinessTypeModuleAvailability::AdminOnly,
+                BusinessTypeModuleAvailability::Unavailable => null,
             };
 
             if ($sourceForMode !== null) {
@@ -381,13 +387,5 @@ final class BusinessModuleController
         ];
     }
 
-    private function isEligibleForTenant(Tenant $tenant, Module $module): bool
-    {
-        if (!$module->business_type_restricted) {
-            return true;
-        }
 
-        return $tenant->business_type_id !== null
-            && $module->businessTypes->contains('id', (int) $tenant->business_type_id);
-    }
 }
