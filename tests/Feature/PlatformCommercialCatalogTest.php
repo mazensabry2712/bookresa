@@ -10,7 +10,6 @@ use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
-use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
