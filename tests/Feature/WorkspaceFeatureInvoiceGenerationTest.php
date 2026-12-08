@@ -1,14 +1,18 @@
 <?php
 
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
@@ -262,3 +266,65 @@ test('invoice generation refuses mixed billing periods instead of partially bill
     expect($generationAttempt)->toThrow(LogicException::class);
     expect(WorkspaceFeatureInvoice::withoutGlobalScopes()->count())->toBe(0);
 });
+
+test('a due industry base subscription creates one invoice line even when the workspace has no add-ons', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('Industry Base Only Invoice');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $dueAt = CarbonImmutable::now('UTC')->subMinute()->startOfSecond();
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $dueAt->subMonth(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $dueAt->subDay(),
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'trial_ends_at' => $dueAt,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle(
+        $account,
+        CarbonImmutable::now('UTC'),
+    );
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
+        ->and($invoice->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and($invoice->subtotal_minor)->toBe(50000)
+        ->and($invoice->discount_minor)->toBe(0)
+        ->and($invoice->adjustment_minor)->toBe(0)
+        ->and($invoice->total_minor)->toBe(50000)
+        ->and($invoice->lines)->toHaveCount(1)
+        ->and($invoice->lines->first()->line_type)->toBe(WorkspaceFeatureInvoiceLineType::IndustryBase)
+        ->and($invoice->lines->first()->selection_id)->toBeNull()
+        ->and($invoice->lines->first()->business_type_price_id)->toBe($basePrice->getKey())
+        ->and($invoice->lines->first()->amount_minor)->toBe(50000)
+        ->and(data_get($invoice->lines->first()->price_snapshot, 'price.amount_minor'))->toBe(50000)
+        ->and($account->fresh()->base_subscription_status)->toBe(WorkspaceBaseSubscriptionStatus::PastDue)
+        ->and($account->fresh()->base_grace_ends_at)->not->toBeNull();
+});
+
+
