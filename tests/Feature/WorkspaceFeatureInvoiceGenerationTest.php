@@ -13,9 +13,7 @@ use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Models\BusinessTypePrice;
-use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
@@ -191,7 +189,6 @@ test('invoice generation is idempotent and returns the existing open invoice', f
     expect($second->is($first))->toBeTrue();
     expect($invoiceCount)->toBe(1);
 });
-
 
 test('an overdue industry base is invoiced without add-ons and applies one group final price', function (): void {
     [$tenant] = workspaceInvoiceGenerationTenant('Industry Base Only Invoice');
@@ -501,5 +498,3 @@ test('one industry invoice combines base and add-ons then applies the exact grou
         ->and($addonLine->business_type_module_price_id)->toBeNull()
         ->and(data_get($invoice->pricing_snapshot, 'matched_price_rule.rule_type'))->toBe('fixed_final_price');
 });
-
-
