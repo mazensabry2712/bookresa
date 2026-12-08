@@ -97,7 +97,7 @@
                 <div class="mt-4 space-y-2">
                     @forelse ($user->tenantMemberships as $membership)
                         <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-800">
-                            <div><p class="font-semibold">{{ data_get($membership->tenant?->profile?->name, app()->getLocale()) ?? $membership->tenant?->slug }}</p><p class="text-xs text-slate-500">{{ $membership->status->value === 'active' ? __('Active') : __('Suspended') }} @if($membership->is_primary) · {{ __('Owner') }} @endif</p></div>
+                            <div><p class="font-semibold">{{ data_get($membership->tenant?->profile?->name, app()->getLocale()) ?? $membership->tenant?->slug }}</p><p class="text-xs text-slate-500">{{ __('platform.statuses.'.$membership->status->value) }} @if($membership->is_primary) · {{ __('Owner') }} @endif</p></div>
                             @if ($membership->tenant)<a href="{{ route('admin.businesses.show', $membership->tenant) }}" class="text-xs font-bold text-brand-indigo hover:underline">{{ __('Open workspace') }}</a>@endif
                         </div>
                     @empty
