@@ -15,27 +15,27 @@ It deliberately separates:
 
 A proposed capability must never be described as an existing or purchasable feature.
 
-## Current customer billing model — authoritative from 2026-12-07
+## Commercial model relationship — updated 2026-12-08
 
-This section supersedes older customer-facing plan, subscription-purchase and one-time module-purchase wording elsewhere in this document.
+The 2026-12-07 feature-only customer billing design below is retained as an implementation/foundation snapshot. It is **not** the final customer-facing commercial model. The approved industry-based model in DOC/30 supersedes it.
 
-- **No new customer-facing package/plan purchase:** a Workspace Owner selects individual features from the Feature Catalog. The existing Plan and Subscription records remain for the 14-day trial, historical billing, audit and backward compatibility.
-- **Core is included:** the six core workspace modules remain available as the base workspace capability. Their access must not depend on purchasing an optional feature.
-- **Free features:** the workspace can activate eligible Free Catalog features without a charge. Existing access is retained and shown with its source.
-- **Paid features:** each selection records its own module, price, currency, billing period and immutable price snapshot. Active paid selections in one billing account must share one currency and billing period so they can be invoiced together.
-- **One consolidated invoice:** the billing account issues one invoice containing the due paid feature selections for that workspace and cycle. The invoice and its lines are the financial source of truth; the price catalogue may change later without changing an issued invoice.
-- **14-day trial:** the existing onboarding trial remains. During the trial, paid feature selections can be explored with trial access; the first consolidated paid invoice is scheduled after the trial boundary. No payment is required during the free trial.
-- **Collection method:** invoice issuance is scheduled, but there is no off-session automatic card charge. The workspace owner opens the issued invoice and starts the hosted Kashier checkout. Payment is fulfilled only after verified server-side reconciliation.
-- **Renewal and cancellation:** selected paid features renew by generating the next cycle's consolidated invoice. A cancellation scheduled at period end prevents future invoices while preserving access to the paid period already in force.
-- **Super Admin grants:** an active administrative grant gives no-charge feature access and takes priority over the paid catalogue mode. If a paid selection already has an open invoice or paid service period, the financial history is preserved and future renewal is stopped; a not-yet-invoiced selection can be cancelled immediately.
-- **Demo:** the dedicated demo Workspace enables every globally active registered module for no-charge exploration. Its public demo role remains read-only.
-- **Legacy compatibility:** old Plan, Subscription and ModulePurchase records are not deleted. Customer-facing legacy plan purchase/renew/change/cancel actions and the standalone module purchase endpoint now redirect to Features & Billing. Existing payment webhook/return reconciliation remains available for already-created legacy payments.
+The target customer model is:
 
-### Current source and release boundary
+- Every workspace has a mandatory base subscription price determined by its selected active business industry.
+- The Super Admin configures the essential modules included in each industry's base price, the optional modules available there, and modules that are unavailable.
+- An optional module may be included in one industry and paid in another.
+- The Super Admin can configure global/default module prices, industry-specific module price overrides and an exact group final-price/discount rule for an industry/module combination.
+- The customer selects eligible add-ons. The regular total is the mandatory industry base price plus the selected paid add-ons.
+- The Super Admin may override the whole group to a fixed final selling price or configure an approved fixed/percentage discount. The customer sees the reference total, genuine saving and actual final amount.
+- The target invoice combines the industry base subscription, selected paid add-ons and the group discount/final-price adjustment.
+- The existing 14-day onboarding trial remains. After the trial, the mandatory base price is due even if no add-ons are selected, unless an explicit complimentary/admin exception applies.
+- Traditional fixed customer-facing package/plan selection remains out of scope.
 
-The current source baseline is `7fb57cd1578f5cfeaf50b7a597068957434114d9`. GitHub Actions run 47860743191 passed with **714 passed, 1 skipped and 4,116 assertions**, including PHPStan, PHP syntax, Pint, npm audit and Vite production build.
+### Reuse versus required extension
 
-The source migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` creates the new workspace billing account, feature selection, consolidated invoice and invoice-line tables. This migration and the feature-billing application changes have **not** been confirmed as deployed to production. Do not infer production readiness from CI success. DOC/17 remains the production release checklist.
+The module registry, pricing modes, module prices, business-type eligibility mapping, tenant entitlements, workspace feature selections and consolidated invoice services are reusable foundations. The current feature invoice path was designed around paid feature selections and does not by itself prove that the mandatory industry base subscription, group price override or unified invoice are complete.
+
+The target needs verified industry-specific inclusion rules and base-price configuration, per-industry module price overrides, group pricing rules, a single server-side pricing engine, and invoice snapshots that include the base subscription and group discount. DOC/30 is the source of truth for the target behavior and acceptance criteria.
 
 ## 1. Historical entitlement and standalone purchase release status
 
