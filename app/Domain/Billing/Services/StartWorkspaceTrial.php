@@ -125,7 +125,7 @@ final class StartWorkspaceTrial
                 ->values();
 
         if ($effectiveBasePrices->count() > 1) {
-            throw new \LogicException('Multiple effective industry base prices match the workspace trial currency and billing period.');
+            throw new LogicException('Multiple effective industry base prices match the workspace trial currency and billing period.');
         }
 
         $account = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
@@ -284,5 +284,5 @@ final class StartWorkspaceTrial
                 providerReference: null,
             );
         }
-        }
+    }
 }
