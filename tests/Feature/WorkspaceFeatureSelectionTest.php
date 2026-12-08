@@ -6,6 +6,8 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -64,6 +66,39 @@ function workspaceFeatureSelectionTestPrice(Module $module, int $amount = 25000)
         'starts_at' => CarbonImmutable::now('UTC')->subDay(),
     ]);
 }
+
+
+test('industry optional paid rule can select a module despite its legacy global included-only mode', function (): void {
+    [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Industry Optional Paid Selection');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    $price = workspaceFeatureSelectionTestPrice($module, 18000);
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+        $tenant,
+        $module,
+        $price,
+        $owner,
+    ));
+
+    expect($selection->amount_minor)->toBe(18000)
+        ->and($selection->price_snapshot['billing_model'])->toBe('consolidated_workspace_invoice')
+        ->and($selection->status)->toBe(WorkspaceFeatureSelectionStatus::Active)
+        ->and(app(ModuleEntitlementService::class)->availabilityForTenant($tenant, $module))
+        ->toBe(BusinessTypeModuleAvailability::OptionalPaid)
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module))->toBeTrue();
+});
 
 test('selecting a paid feature during trial creates temporary access and captures its price', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Trial');
