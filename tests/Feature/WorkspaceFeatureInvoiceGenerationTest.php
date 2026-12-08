@@ -414,7 +414,7 @@ test('an overdue industry base is invoiced without add-ons and applies one group
     ]));
 
     $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account, $issueAt);
-    $lines = $invoice?->lines()->get();
+    $lines = $invoice?->lines;
 
     expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
         ->and($invoice->subtotal_minor)->toBe(50000)
