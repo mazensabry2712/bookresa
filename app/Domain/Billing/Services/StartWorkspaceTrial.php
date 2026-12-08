@@ -13,6 +13,7 @@ use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 final class StartWorkspaceTrial
 {
@@ -243,8 +244,8 @@ final class StartWorkspaceTrial
 
         if (
             $baseStatus !== WorkspaceBaseSubscriptionStatus::Complimentary
-            || ! is_array($baseSnapshot)
-            || ! is_array($quote)
+            || !is_array($baseSnapshot)
+            || !is_array($quote)
         ) {
             return;
         }
@@ -258,7 +259,7 @@ final class StartWorkspaceTrial
 
             $module = Module::query()->whereKey($moduleId)->first();
 
-            if (! $module instanceof Module || ! $module->is_active) {
+            if (!$module instanceof Module || !$module->is_active) {
                 continue;
             }
 
@@ -282,6 +283,4 @@ final class StartWorkspaceTrial
                 providerReference: null,
             );
         }
-    }
-
-}
+    }}
