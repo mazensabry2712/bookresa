@@ -470,6 +470,13 @@ final class BusinessModuleController
                 continue;
             }
 
+            if ($sources->contains(ModuleEntitlementSource::BaseSubscription->value)) {
+                $manageableModuleKeys->push($module->key);
+                $moduleAccessSources[$module->key] = ModuleEntitlementSource::BaseSubscription->value;
+
+                continue;
+            }
+
             // Existing plan snapshots keep their included access until that subscription ends.
             if ($subscriptionModuleKeys->contains($module->key)) {
                 $manageableModuleKeys->push($module->key);
