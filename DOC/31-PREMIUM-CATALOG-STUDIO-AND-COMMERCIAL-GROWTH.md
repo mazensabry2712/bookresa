@@ -1,0 +1,680 @@
+# BookResa — Premium Catalog Studio, Smart Workspace Builder & Commercial Growth Layer
+
+**Decision status:** Product expansion approved for documentation and roadmap planning  
+**Decision date:** 2026-12-08  
+**Document role:** Canonical premium experience and commercial-control supplement to DOC/30  
+**Implementation status:** Proposed capabilities and acceptance requirements; none of the features in this document should be treated as implemented merely because the existing module catalog, entitlement or feature-billing foundations exist  
+**Primary reference:** DOC/30 — Industry-Based Modular Commercial Catalog & Pricing Control  
+**Related references:** DOC/15, DOC/17, DOC/20, DOC/22, DOC/23, DOC/24 and DOC/29
+
+This document turns the premium and creative product ideas into a coherent BookResa capability roadmap. It extends the approved industry-based commercial model; it does not replace it.
+
+The commercial foundation remains mandatory:
+
+**Industry → Mandatory Base Subscription → Industry Essential Modules → Customer-Selected Add-ons → Regular Total → Super Admin Group Price / Discount → Final Selling Price → Consolidated Invoice.**
+
+The premium layer makes this model easier to configure, sell, explain, govern and expand. It must not reintroduce fixed Starter/Team/Pro packages as the required purchase model.
+
+## 1. Product vision
+
+BookResa should become a configurable vertical SaaS platform in which:
+
+- The Super Admin can assemble and publish industry catalogs without changing application code for every new industry.
+- Each industry has its own mandatory base subscription price and a deliberate set of included, optional and unavailable modules.
+- Module prices can vary by industry.
+- The Super Admin can price a complete industry/module configuration, not just individual line items.
+- A workspace owner can build the operating setup needed by the business and understand the final recurring amount before accepting.
+- Sales can prepare controlled, trackable commercial offers for qualified prospects.
+- The product can explain module compatibility and recommend useful configurations.
+- Capacity and usage products can be introduced later with accurate metering and predictable customer billing.
+- The Super Admin can see commercial performance without changing prices based on unverified or noisy data.
+
+The quality bar is a premium, explainable, auditable commercial product—not a collection of manual price exceptions.
+
+## 2. Catalog Studio — the Super Admin workspace
+
+### 2.1 One control center
+
+Create a Catalog Studio as the central Super Admin experience. It should organize the commercial catalog into clear work areas:
+
+1. Industries.
+2. Global Modules.
+3. Industry Module Configuration.
+4. Base Subscription Pricing.
+5. Global and Industry Module Pricing.
+6. Group Pricing and Promotions.
+7. Smart Configuration Recipes.
+8. Custom Offers.
+9. Catalog Versions and Publish History.
+10. Commercial Analytics.
+
+The first release may use separate screens under one coherent navigation structure; it does not need to force every capability into one oversized form.
+
+### 2.2 Industry builder
+
+For each industry, Super Admin can manage:
+
+- Localized name, description, icon and display order.
+- Active/inactive state and public onboarding visibility.
+- Mandatory base price, currency and billing period.
+- Essential modules included in the base subscription.
+- Optional free modules.
+- Optional paid modules.
+- Admin-only modules.
+- Modules unavailable for that industry.
+- Industry-specific module price overrides.
+- Group-price rules and promotions.
+- Smart configuration recipes available as suggestions.
+- Effective date and published catalog version.
+
+A module may have a different classification in different industries. For example, inventory may be included for one industry, optional-paid for another, and unavailable for a third.
+
+Deactivating an industry prevents new registrations into it. It must not silently disable existing workspaces, remove data or change their current commercial terms.
+
+### 2.3 Global module studio
+
+For each module, Super Admin can manage:
+
+- Stable technical key.
+- Localized name, description and customer-facing value statement.
+- Icon, category, display order and status.
+- Global availability.
+- Default price by currency and billing period.
+- Industry-specific price overrides.
+- Industry eligibility.
+- Essential/optional/free/paid/admin-only/unavailable classification per industry.
+- Dependencies, conflicts and compatibility requirements.
+- Setup requirements and whether the module is customer self-service or requires platform onboarding.
+- Commercial notes and support readiness.
+
+The technical module key is immutable after use in production. A display-name change must not break entitlement, billing, reporting or historical invoices.
+
+### 2.4 Draft, preview, publish and rollback
+
+Catalog changes should follow a controlled publishing lifecycle:
+
+**Draft → Validation → Preview → Approval (where required) → Publish → Monitor → Roll back (when safe).**
+
+A draft must not affect customer pricing, onboarding or existing workspaces.
+
+Before publishing, the system should show:
+
+- Added, edited, disabled and repriced industries/modules.
+- Old and new base prices.
+- Old and new module prices.
+- Eligibility and dependency changes.
+- Group-price and promotion changes.
+- Workspaces that could be affected.
+- New-workspace price impact.
+- Future-renewal impact, if the configured policy permits it.
+- Validation errors and warnings.
+
+Validation must block invalid publication, including:
+- An active industry without a valid mandatory base price.
+- An optional paid module without an effective price.
+- A mandatory module that is globally disabled or not eligible.
+- A module dependency cycle.
+- Conflicting active group-price rules with no deterministic precedence.
+- A price/currency/billing-period combination that cannot be invoiced.
+- A change that would silently revoke current customer access.
+
+Every published catalog version must be immutable and identifiable. A rollback creates a new version based on the previous configuration; it must not rewrite old invoices or erase audit history. Publishing a new version does not retroactively alter an issued invoice or paid service period.
+
+Critical price changes may require a second administrator's approval under a configurable maker/checker policy. At minimum, record the preparer, approver, publisher, timestamps and affected scope.
+
+## 3. Smart Configuration Recipes — recommendations, not fixed plans
+
+### 3.1 Purpose
+
+Give customers a simpler starting point without returning to compulsory predefined packages.
+
+A Smart Configuration Recipe is a saved suggestion for an industry and business goal. It is not a subscription plan and does not have independent entitlement authority.
+
+Examples of recipe labels:
+- Start with online bookings.
+- Run a full salon operation.
+- Manage a growing team.
+- Prepare for multiple locations.
+- Manage classes and memberships.
+
+These names are examples only. Each recipe must contain a transparent list of modules and a price preview generated by the same server-side pricing engine as the normal catalog.
+
+### 3.2 Recipe behavior
+
+- Super Admin creates, edits, orders, activates and deactivates recipes per industry.
+- A recipe may highlight recommended modules and explain why they are useful.
+- The customer can inspect every included, optional and excluded module.
+- The customer can add or remove any optional module allowed for the industry.
+- The mandatory base subscription and essential modules cannot be removed.
+- The recipe is not a discount unless a separate approved group-price rule or offer explicitly grants one.
+- The customer must see the regular total and final selling price after all selections are resolved.
+
+The product must never describe a recipe as a fixed package, hide an optional charge inside it, or make a recommendation look mandatory.
+
+### 3.3 Recommendation intelligence
+
+Start with deterministic rules controlled by Super Admin. For example, a business that selects inventory may be shown a recommendation for a compatible retail-sales capability if it is actually available.
+
+Later, recommendations may use aggregate adoption and customer behavior. Recommendations must remain explainable, optional and based only on permitted product data. Do not use an AI recommendation to invent a capability or to silently add a paid module.
+
+## 4. Build Your Business Workspace — premium customer configurator
+
+### 4.1 Experience
+
+Use a guided experience named **Build Your Business Workspace** rather than a conventional package-selection page.
+
+Suggested steps:
+
+1. Choose an active business industry.
+2. Review the required base subscription and essential modules.
+3. See eligible optional modules grouped by value or category.
+4. Select the additional modules needed.
+5. Review dependencies and conflicts.
+6. Preview the regular total, group discount and final price.
+7. Review the trial, billing cycle and payment terms.
+8. Confirm the configuration and continue registration.
+
+This may be a focused wizard or a responsive single-page configurator. Keep the journey fast and do not ask for module decisions before the customer understands the business value.
+
+### 4.2 Real-time server-backed price preview
+
+As the customer changes selections, display:
+
+- Mandatory industry base subscription.
+- Essential modules included in the base.
+- Selected paid add-ons and their effective prices.
+- Optional free modules.
+- Dependencies that are included or required.
+- Regular total before group pricing.
+- Applied price rule and genuine savings, if any.
+- Final amount payable.
+- Currency and billing period.
+- Trial end and first invoice timing.
+
+The browser may provide a responsive preview, but the server must calculate and validate the authoritative amount. Recalculate again on confirmation and checkout. Never accept an amount, discount or module price submitted by the browser.
+
+### 4.3 Clear price communication
+
+The customer must understand the difference between:
+
+- Included in the base subscription.
+- Selected as a paid add-on.
+- Free by explicit catalog policy.
+- Granted free by an administrator.
+- Temporarily available during the trial.
+- Not available for this industry.
+
+Show the undiscounted regular total crossed out only when the valid final price is lower. Show the discount amount and percentage only when mathematically accurate. If a custom final price is higher than the regular total, do not show a crossed-out amount or claim a saving.
+
+A customer should never discover the mandatory base price, a dependency charge, a billing-period mismatch or an add-on charge only after reaching payment.
+
+## 5. Advanced Pricing Studio — rules, precedence and safeguards
+
+DOC/30 defines the base pricing formula. This section expands its operational controls.
+
+### 5.1 Price tools
+
+Super Admin may use:
+
+- Mandatory base price per industry.
+- Global default module price.
+- Industry-specific module price override.
+- Fixed amount discount.
+- Percentage discount.
+- Exact group/module-combination final price.
+- Time-limited promotion.
+- New-customer-only promotion.
+- Custom Offer final price.
+- Explicit complimentary/admin grant.
+
+Every rule must declare scope, currency, billing period, eligible industry, included module configuration, activation dates, expiry, customer eligibility and combination policy.
+
+### 5.2 Deterministic pricing precedence
+
+Resolve one commercial result in a documented order:
+
+1. A valid, accepted, unexpired Custom Offer explicitly linked to the workspace/registration and matching its locked configuration.
+2. An active exact industry/module-group final-price override.
+3. An active applicable industry promotion.
+4. Otherwise the regular total calculated from the mandatory base price and selected module prices.
+
+The selected rule and reason must be visible in the Super Admin preview and captured in the pricing snapshot.
+
+A Custom Offer is not allowed to override module eligibility, required modules, currency compatibility, taxes or security checks. It changes the approved commercial amount only.
+
+### 5.3 Discount stacking
+
+The default policy is no stacking.
+
+- One final-price mechanism is selected for a given checkout.
+- Exact fixed group FinalPrice takes precedence over percentage/fixed discount rules for the same configuration.
+- A promotion cannot be applied twice through both a recipe and a checkout.
+- Two active rules with equal priority and overlapping scope must be rejected at publish time or resolved by an explicitly configured priority.
+- A free/admin grant is not a discount or payment.
+- A final amount cannot be negative.
+- A discount cannot exceed the regular total unless the Super Admin explicitly creates an auditable complimentary configuration.
+- Customer savings must be calculated from the same currency and billing period.
+
+### 5.4 Pricing guardrails
+
+- Missing base prices or paid module prices block publication/checkout; they never silently become zero.
+- Prices use integer minor units.
+- Currency and billing period must be consistent for the first-release consolidated invoice.
+- Tax is calculated and displayed separately according to an approved finance/legal policy.
+- Price changes are effective-dated and versioned.
+- Existing issued invoices and paid periods are immutable.
+- Renewal repricing follows an explicit published policy and customer-notice requirement.
+- Never use a crossed-out reference price unless it was a real configured regular price for the exact same configuration, currency and billing period.
+
+## 6. Custom Offers — controlled sales proposals
+
+### 6.1 Offer use case
+
+Allow an authorized Super Admin or approved Sales role to prepare a commercial offer for a qualified prospect without creating a permanent global price change.
+
+An offer may include:
+
+- Target industry.
+- Base subscription.
+- Selected add-on modules.
+- Regular total.
+- Fixed discount, percentage discount or explicit final selling price.
+- Final amount and claimed saving.
+- Billing period and currency.
+- Trial/complimentary terms if explicitly permitted.
+- Valid-from and expiry timestamps.
+- Customer/prospect or CRM lead reference.
+- Offer owner, notes and approval status.
+- Offer terms and any restrictions.
+
+### 6.2 Offer lifecycle
+
+**Draft → Reviewed/Approved → Sent → Viewed → Accepted / Rejected / Expired / Revoked.**
+
+An accepted offer may be used only once for the intended workspace/registration and only for the locked configuration, unless the offer explicitly defines a permitted variation.
+
+The acceptance must revalidate:
+- offer expiry and status;
+- industry and module eligibility;
+- price and discount policy;
+- currency and billing period;
+- current catalog safety constraints;
+- whether the offer has already been redeemed.
+
+If the catalog changes after an offer is sent, preserve the offer snapshot. The acceptance policy must explicitly state whether the sent offer remains valid until expiry or must be refreshed after a critical eligibility/security change. A price snapshot never forces BookResa to allow a globally disabled or unsafe module.
+
+### 6.3 Secure links and CRM attribution
+
+- Use a high-entropy, unguessable acceptance token; store a hash rather than the raw bearer token.
+- Support expiry, one-time redemption, revocation and resend.
+- Do not place customer secrets or private CRM notes in the URL.
+- Confirm the recipient/lead and show the full offer before acceptance.
+- Record who created, approved, sent, viewed and accepted/rejected the offer.
+- Attribute acceptance and resulting paid conversion to the appropriate lead and sales owner.
+- Do not auto-create a paid subscription from a simple page view.
+
+### 6.4 Maker/checker
+
+For offers beyond configurable discount or amount thresholds, require an independent approver. The offer creator must not approve their own offer when the policy requires separation.
+
+## 7. Module Dependencies, Bundles and Compatibility Graph
+
+### 7.1 Dependency model
+
+Some modules require another capability, conflict with a different module, or need a prerequisite configuration.
+
+Support relationships such as:
+- Requires module X.
+- Conflicts with module Y.
+- Recommended with module Z.
+- Available only when industry A and operational requirement B are met.
+- Requires platform setup or manual activation.
+
+The examples above are relationship types, not a claim that any current BookResa modules already have these dependencies.
+
+### 7.2 Rules
+
+- Validate the dependency graph for cycles before publishing.
+- A required dependency already included in the base must not be charged again.
+- If a dependency is optional-paid, explain its price before it is selected or charged.
+- Do not silently add a paid module.
+- If a conflict exists, explain why the combination is unavailable and show safe alternatives.
+- Removing a required prerequisite must either block the removal or require explicit confirmation of the dependent module's impact.
+- Entitlements and every protected server-side action must validate the effective configuration; UI hiding alone is insufficient.
+
+### 7.3 Bundles are not fixed plans
+
+A module bundle may group compatible add-ons for easy selection or apply a group price. It must remain an editable catalog configuration and must not become a forced fixed plan.
+
+The same module may be part of several recipes or bundles, but the invoice must charge it once per applicable billing period. Bundle discounts must not duplicate or stack with another rule accidentally.
+
+## 8. Capacity and Usage Add-ons — future metered monetization
+
+Capacity add-ons are a later commercial layer, separate from feature modules.
+
+Possible examples:
+- Additional staff seats.
+- Additional branches/locations.
+- Additional storage.
+- WhatsApp message-credit bundles.
+- AI assistant usage credits.
+- Additional resource capacity.
+
+These are product proposals, not currently approved or sellable capacities. A registered branches module does not prove that branch capacity metering exists.
+
+### 8.1 Safe billing model
+
+Before monetizing a usage unit, implement a reliable meter with:
+- precisely defined billable event and unit;
+- tenant ownership and server-side event source;
+- idempotency key and immutable usage ledger;
+- billing-window boundaries and timezone policy;
+- correction/reversal procedure;
+- quota and remaining-balance calculation;
+- audit and reporting.
+
+For the first release, prefer explicit prepaid capacity bundles or hard limits over surprise overage charges.
+
+### 8.2 Customer protections
+
+- Show included allowance, purchased capacity, consumed amount and remaining balance.
+- Notify the owner at configurable thresholds such as 70%, 85% and 100%.
+- Define whether the system blocks, pauses or asks the owner to buy more at the limit.
+- Do not incur third-party messaging or AI costs beyond an approved limit without an explicit policy.
+- Do not charge an overage unless the customer has accepted that exact overage policy.
+- Keep usage charges separate from the industry base and module prices in the invoice.
+
+### 8.3 Meter integrity
+
+Never meter from browser counters or client-submitted totals. Events must be emitted by trusted backend operations, deduplicated, attributable to a tenant and reconcilable to a usage ledger. Usage corrections must not overwrite history.
+
+## 9. Industry Switching — safe business-type migration
+
+A workspace may eventually change its business type. Treat this as a migration, not a simple dropdown update.
+
+### 9.1 Preflight preview
+
+Before confirmation, show:
+- Current and target industry.
+- Current base price and target base price.
+- Current essential modules and target essential modules.
+- Add-ons that remain eligible.
+- Modules that become optional, included, unavailable or incompatible.
+- Data/workflow impact.
+- Any required setup or customer action.
+- New regular total, applied group price and final amount.
+- Effective date and billing impact.
+
+### 9.2 Execution safeguards
+
+- Preserve all workspace data by default.
+- Do not delete bookings, customers, services, staff, invoices or history because a module is no longer included.
+- Do not silently revoke a paid entitlement or remove access to a currently paid period.
+- Require explicit confirmation and permission.
+- Apply the new industry and access configuration atomically where possible.
+- Keep an auditable migration record with before/after snapshots and actor.
+- Define a safe rollback/compensation strategy before allowing the change.
+- Apply any price difference only at the disclosed effective date and according to the renewal/proration policy.
+- If data cannot be safely mapped, block the switch and require support-assisted migration.
+
+### 9.3 Future enhancement
+
+A guided mapping assistant may recommend how current services, staff, resources and modules map into the destination industry. Any automated mapping must be previewed and approved by the workspace owner. AI must never migrate or delete business records autonomously.
+
+## 10. Revenue and Pricing Intelligence
+
+Provide a read-only commercial intelligence area for Super Admin and authorized Finance roles.
+
+### 10.1 Useful views
+
+- Active workspaces by industry.
+- Base subscription revenue by industry.
+- Add-on revenue by module and industry.
+- Regular total versus final selling price.
+- Average discount value and percentage.
+- Most frequently selected modules.
+- Module attach rate by industry.
+- Recipe selection and modification patterns.
+- Custom Offer sent, viewed, accepted, expired and converted funnel.
+- Renewal, cancellation and paid-feature churn trends.
+- Revenue by catalog version, promotion and sales owner.
+- Trial-to-paid conversion when the definitions and source events are verified.
+
+### 10.2 Metric definitions and controls
+
+- Distinguish billed, paid, refunded, overdue and voided amounts.
+- Do not equate invoice issuance with collected cash.
+- Separate BookResa subscription revenue, booking payments collected for businesses, booking commissions, payment-provider fees and third-party messaging/AI spend.
+- Define currency handling before combining revenue. Do not sum different currencies without a sourced exchange-rate policy.
+- Exclude internal/demo/test workspaces where identified by an approved rule.
+- Use tenant-isolated, aggregate reporting by default; do not expose customer personal data in pricing analytics.
+- Allow drill-down only for roles with the necessary workspace/finance permissions and a legitimate operational reason.
+- Every chart must show its period, currency, filters and metric definition.
+
+### 10.3 Recommendations, not autonomous pricing
+
+The intelligence layer may suggest:
+- a module with strong adoption in an industry;
+- a configuration that customers commonly combine;
+- a price point to test;
+- a discount that appears unusually deep;
+- a promotion that has low conversion.
+
+It must not change prices, publish offers, change entitlements or renew subscriptions automatically. All commercial changes remain explicit Super Admin actions with audit and preview.
+
+## 11. Premium UX and visual language
+
+The experience should feel like a polished SaaS product, not an administrative CRUD form.
+
+### 11.1 Super Admin design
+
+- Clear split between catalog configuration and live customer impact.
+- Industry overview cards showing status, base price, included modules and add-on count.
+- Module catalog with search, category filters, status, pricing mode and industry availability.
+- Module editor with global price and industry overrides visible together.
+- Visual dependency graph or a clear prerequisite/conflict panel.
+- Group-price simulator that lets an admin select an industry and modules, then previews RegularTotal, applied rule, discount and FinalPrice.
+- Draft/publish history with change comparison and approval state.
+- Affected-workspace count and renewal impact before a change is published.
+- Audit history available from each industry, module, pricing rule and offer.
+
+### 11.2 Workspace customer design
+
+- Guided Build Your Business Workspace experience.
+- Essential modules shown as included, not as checkboxes that can be removed.
+- Optional modules presented with concise value, price and compatibility.
+- Categories and recommendations to avoid an overwhelming catalog.
+- Sticky order summary on desktop and a compact bottom summary on mobile.
+- Live, accessible price breakdown with a clear billing period.
+- Clear explanation of trial and first invoice timing.
+- Arabic-first readiness for Egypt, complete RTL, English LTR, keyboard accessibility, mobile and desktop.
+
+### 11.3 Microcopy principles
+
+Use transparent language:
+- Included in your industry subscription.
+- Optional module.
+- Required to enable this feature.
+- Not available for this industry.
+- Regular price.
+- Discount.
+- Final price.
+- First invoice after trial.
+
+Avoid misleading phrases such as "free" when a feature is only temporarily accessible during a trial, or "save" when the final price is not actually lower than a valid regular price.
+
+## 12. Security, permissions and commercial governance
+
+- Only authorized platform roles manage industry/module configuration, price publishing, discounts and group prices.
+- Separate catalog editing, discount approval and finance review where business risk requires it.
+- Workspace owners can only select eligible modules and accept offers intended for their workspace.
+- All price calculations are server-side.
+- Never trust module IDs, prices, totals, discount amounts, currency or entitlement state submitted by the browser.
+- Enforce tenant scope on selections, quotes, invoices, usage meters and analytics.
+- Use idempotency for offer acceptance, invoice generation, usage events and payment reconciliation.
+- Require reason and actor for administrative grants and customer-specific exceptions.
+- Protect offer tokens, private sales notes and customer data.
+- Log before/after configuration, actor, approver, version, timestamp, effective window and affected scope.
+- Preserve published catalog versions and financial snapshots.
+- A catalog rollback must not reverse completed invoices, paid service periods or verified payment events.
+- No automation or AI agent may publish a price, grant an entitlement, accept an offer, charge money or switch an industry's configuration without an authorized human action.
+
+## 13. Suggested domain architecture
+
+These are conceptual responsibilities, not mandatory table names. Inspect and extend the existing schema before introducing new tables.
+
+| Domain service / concept | Responsibility |
+|---|---|
+| CatalogVersion | Draft/published catalog version, version comparison and rollback |
+| IndustryCatalog | Industry status, base price and industry module rules |
+| ModuleCatalog | Module metadata, global availability and technical identity |
+| IndustryModulePolicy | Included/optional/free/paid/admin-only/unavailable rules |
+| EffectiveModulePrice | Global fallback and per-industry effective price resolution |
+| ModuleDependencyGraph | Prerequisites, conflicts and compatible combinations |
+| WorkspaceConfigurator | Validates the customer's industry and module selections |
+| SmartConfigurationRecipe | Editable suggested module combinations; not an entitlement or fixed plan |
+| PricingEngine | Authoritative base/add-on/regular/group-price/final-price calculation |
+| GroupPriceRule | Versioned fixed final price or approved discount rule |
+| CustomOffer | CRM-linked, expiring, approved offer and one-time redemption |
+| WorkspaceFeatureSelection | Persisted workspace-selected paid add-ons and lifecycle |
+| UsageMeter / UsageLedger | Trusted metered capacity/consumption and immutable usage history |
+| IndustrySwitchAssessment | Preview and controlled migration between industries |
+| WorkspaceBillingAccount | Owns consolidated workspace billing relationship |
+| WorkspaceFeatureInvoice / InvoiceLine | Immutable base, add-on, discount, tax and adjustment lines |
+| TenantModuleEntitlement | Effective module access and source |
+| PricingAnalytics | Aggregated invoice-, payment- and selection-based metrics |
+
+A key architectural decision is required for unified invoices: the current feature invoice line model was built around paid feature selections. Do not fabricate a fake add-on selection for the mandatory base subscription or group discount merely to fit that shape. Review the existing foreign keys and lifecycle, then extend the invoice-line abstraction or introduce a generalized charge-line structure that can safely represent:
+- base subscription charge;
+- paid module add-on;
+- group discount / final-price adjustment;
+- approved tax or adjustment;
+- future usage/capacity charge.
+
+Keep each line attributable and immutable. The total of invoice lines must reconcile exactly to the invoice total and provider payment amount.
+
+## 14. Delivery roadmap
+
+The premium layer must not jump ahead of production safety and the first commercial billing foundation.
+
+### Stage 0 — Release and safety gates
+
+- Complete current queue/scheduler operational work and full production recovery/restore checks.
+- Verify feature-billing application, migration, scheduler and live payment behavior.
+- Complete Kashier sandbox matrix and invoice/refund policy.
+- Confirm legal/tax/terms and support readiness.
+- Keep live paid-feature collection closed until approved.
+
+### Stage 1 — Commercial Catalog Foundation
+
+- Industry base-price administration.
+- Industry-specific essential/optional/free/paid/admin-only/unavailable module policy.
+- Global and per-industry module pricing.
+- Server-side PricingEngine.
+- Regular total, group final price and discount rules.
+- Versioned catalog with draft, preview, validation and publish.
+- Audit, approval and effective-date controls.
+- Unified base-plus-add-on invoice and immutable financial snapshots.
+
+### Stage 2 — Customer Workspace Builder
+
+- Build Your Business Workspace journey.
+- Included-module clarity and optional add-on selection.
+- Smart Configuration Recipes.
+- Dependency/conflict explanation.
+- Server-backed price preview and final confirmation.
+- Public Pricing page redesigned around active industries and approved catalog data.
+
+### Stage 3 — Sales and Offer Experience
+
+- CRM-linked Custom Offers.
+- Offer approval and expiry.
+- Secure one-time acceptance and redemption.
+- Sales attribution and conversion tracking.
+- Offer price snapshots and consistent checkout/invoice behavior.
+
+### Stage 4 — Expansion Controls
+
+- Module dependency graph and reusable bundles.
+- Industry switching preview and controlled migration.
+- Capacity/usage add-ons only after trusted metering and customer protections.
+- Customer-facing usage balances and threshold notifications.
+
+### Stage 5 — Commercial Intelligence
+
+- Pricing and catalog performance analytics.
+- Attach-rate, offer-funnel, discounts and retention views.
+- Explainable recommendations.
+- Human-approved pricing experiments; no autonomous price changes.
+
+## 15. Acceptance criteria
+
+The premium catalog layer is not complete until tests and operational evidence demonstrate:
+
+1. Super Admin can create and edit an industry with a mandatory base price.
+2. Super Admin can assign a different module classification to the same module in different industries.
+3. A module can have a global price and a distinct effective industry price.
+4. Missing prices block paid selection and do not become zero.
+5. Draft catalog changes do not affect customers before publishing.
+6. Publish validation catches invalid prices, missing required modules, dependency cycles and overlapping ambiguous rules.
+7. A catalog version records actor, approver, publisher, date and complete configuration.
+8. Rollback publishes a new version and does not rewrite invoices.
+9. A Smart Configuration Recipe suggests modules but the customer can edit all optional selections.
+10. Essential modules cannot be removed from the selected industry's required configuration.
+11. The customer configurator shows the mandatory base price even when no optional module is selected.
+12. Price preview, server confirmation, checkout and invoice all resolve the same amount.
+13. A fixed group final price of EGP 500 on a valid EGP 750 configuration shows EGP 750 crossed out, EGP 250 saving and EGP 500 due.
+14. A final price higher than the regular total does not show a false discount or saving.
+15. Fixed and percentage discounts cannot stack unless an explicit policy allows it.
+16. A Custom Offer expires, can be revoked, and cannot be redeemed twice.
+17. A Custom Offer is bound to its intended workspace/configuration and does not override module safety eligibility.
+18. A module dependency already included in the base is not charged twice.
+19. A required paid dependency is disclosed before confirmation.
+20. Conflicting modules are blocked with a clear explanation.
+21. Usage events are tenant-scoped, server-generated, idempotent and immutable.
+22. Customers receive configured usage warnings and are not charged unapproved surprise overages.
+23. Industry switching shows the complete module and price impact before confirmation.
+24. Industry switching preserves business data and current paid periods.
+25. Pricing analytics separates issued, paid, overdue, refunded and voided amounts.
+26. Analytics never mixes currencies without an approved conversion policy.
+27. Workspace users cannot read or mutate another workspace's offers, module selections, usage or invoices.
+28. Price publishing, discounts, offers, grants and industry switches are audit logged.
+29. Arabic/English, RTL/LTR, mobile/desktop and accessibility behavior passes QA.
+30. Every commercial capability has automated regression coverage and production release evidence before live use.
+
+## 16. Decisions still required
+
+Before implementation of later stages, explicitly decide:
+
+- Whether all industries use monthly billing initially or may use annual billing from launch.
+- Whether an exact group price is attached to a reusable catalog offer, exact module combination, or both.
+- Whether offers remain honored until expiry after a catalog version changes, except for security/eligibility changes.
+- Maximum discount thresholds and which offers require independent approval.
+- Whether workspace-specific negotiated recurring pricing is required in the first release.
+- Whether module additions are billed immediately, prorated or start next cycle.
+- Whether usage products are prepaid bundles, hard caps or approved postpaid overages.
+- What happens at usage limit: warn, block, pause or ask the owner to purchase more.
+- Industry-switch timing, current-period treatment, data mapping and rollback.
+- Trial eligibility and whether add-ons are trial-enabled for every industry.
+- Tax/VAT, legal invoice content, cancellations, refunds, chargebacks and dunning.
+- Which roles may view detailed pricing analytics and CRM-linked offers.
+
+Do not invent prices for these capabilities. DOC/24's Egyptian market anchors remain research hypotheses until separately approved and configured.
+
+## 17. Terminology
+
+| Term | Meaning |
+|---|---|
+| Catalog Studio | Super Admin control center for industries, modules, pricing, offers and publication |
+| Catalog Version | Immutable published snapshot of industry/module eligibility and pricing rules |
+| Smart Configuration Recipe | Editable suggested combination of modules; not a fixed commercial plan |
+| Workspace Builder | Customer journey for selecting an industry and configuring optional modules |
+| Regular Total | Mandatory industry base price plus selected add-on list prices |
+| Group Price Rule | Super Admin rule setting a group final price or approved discount |
+| Final Price | Actual amount payable after the applicable offer/group-price rule |
+| Custom Offer | Approved, expiring, trackable commercial proposal for a prospect/workspace |
+| Dependency | Required module or configuration prerequisite |
+| Capacity Add-on | Purchasable allowance for a metered resource or usage unit |
+| Industry Switch | Controlled migration of an existing workspace to a different business type |
+
+DOC/30 remains the canonical source for the core commercial pricing rules. This DOC/31 is the canonical source for the premium administration, configuration, offer, dependency, capacity, switching and pricing-intelligence expansion. DOC/15 records implementation state, DOC/17 records production evidence, and DOC/29 orders the delivery work.
