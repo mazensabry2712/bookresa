@@ -359,6 +359,7 @@ return [
         'reset_changes' => 'Discard changes',
         'validation_title' => 'We could not update your modules',
         'unavailable_selection' => 'One or more selected modules are not available through your plan or an active module entitlement. Review the available options and try again.',
+        'configuration_preview_server_calculated' => 'Server-calculated estimate',
         'configuration_preview_title' => 'Build your workspace configuration',
         'configuration_preview_help' => 'Choose eligible optional modules and preview the industry base, add-ons, group pricing and final amount before making any changes.',
         'configuration_preview_submit' => 'Preview configuration price',
