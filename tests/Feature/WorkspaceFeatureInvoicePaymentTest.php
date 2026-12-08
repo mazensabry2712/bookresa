@@ -137,7 +137,6 @@ function workspaceInvoicePaymentFixture(Tenant $tenant, string $moduleKey = 'inv
     return [$account, $selection, $invoice, $module];
 }
 
-
 /** @return array{0: WorkspaceFeatureBillingAccount, 1: WorkspaceFeatureInvoice, 2: BusinessTypePrice, 3: array<string, mixed>} */
 function workspaceBaseInvoicePaymentFixture(Tenant $tenant, int $amountMinor = 50000): array
 {
@@ -416,7 +415,6 @@ test('failed payment marks an overdue invoice and its selections past due withou
             ->count())->toBe(0);
 });
 
-
 test('a full refund of an industry base invoice revokes its paid and grace entitlements', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Industry Base Invoice Refund');
     $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
@@ -666,5 +664,3 @@ test('an overdue industry base invoice suspends base access after its due date',
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $appointments, $overdueAt))->toBeFalse()
         ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($overdueAt))->toBe(0);
 });
-
-
