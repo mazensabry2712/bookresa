@@ -49,7 +49,7 @@ class WorkspaceFeatureInvoiceLine extends Model
             }
 
             if (blank($line->line_key)) {
-                throw new \\LogicException('An invoice line requires a stable line key.');
+                throw new \LogicException('An invoice line requires a stable line key.');
             }
         });
     }
