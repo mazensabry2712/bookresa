@@ -62,6 +62,7 @@
                         [
                             'key' => 'bookings-scheduling',
                             'icon' => 'calendar',
+                            'icon_path' => 'M8 3v2M16 3v2M4 7h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1ZM8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01',
                             'label' => __('app.workspace_nav_bookings'),
                             'active_routes' => ['calendar.index', 'booking.management.*', 'scheduling.*'],
                             'count' => ($workspaceCanCalendar ? 2 : 0) + ($workspaceCanBookings ? 1 : 0),
@@ -69,6 +70,7 @@
                         [
                             'key' => 'customer-communication',
                             'icon' => 'customers',
+                            'icon_path' => 'M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5ZM8 11h.01M12 11h.01M16 11h.01',
                             'label' => __('app.workspace_nav_customers'),
                             'active_routes' => ['business.whatsapp.inbox.*', 'customers.*', 'support.*', 'notifications.*'],
                             'count' => (int) $workspaceCanInbox + (int) $workspaceCanCustomers + (int) $workspaceCanSupport + (int) $workspaceCanNotifications,
@@ -76,6 +78,7 @@
                         [
                             'key' => 'services-resources',
                             'icon' => 'resources',
+                            'icon_path' => 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 1 1 0 5.8M16 15.5a4.5 4.5 0 0 1 4.5 4.5',
                             'label' => __('app.workspace_nav_resources'),
                             'active_routes' => ['services.*', 'staff.*', 'inventory.*'],
                             'count' => (int) $workspaceCanServices + (int) $workspaceCanStaff + (int) ($workspaceCanInventory && $workspaceInventoryEnabled),
@@ -83,6 +86,7 @@
                         [
                             'key' => 'finance-billing',
                             'icon' => 'finance',
+                            'icon_path' => 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6ZM3 9h18M16 14h2',
                             'label' => __('app.workspace_nav_finance'),
                             'active_routes' => ['payments.index', 'business.modules.*', 'billing.*'],
                             'count' => $workspaceCanBilling ? 1 + (int) $workspacePaymentsEnabled : 0,
@@ -90,6 +94,7 @@
                         [
                             'key' => 'analytics-reporting',
                             'icon' => 'analytics',
+                            'icon_path' => 'M4 19V9M12 19V5M20 19v-7M2 19h20',
                             'label' => __('app.workspace_nav_analytics'),
                             'active_routes' => ['reports.business'],
                             'count' => (int) $workspaceCanReports,
@@ -97,6 +102,7 @@
                         [
                             'key' => 'workspace-settings',
                             'icon' => 'settings',
+                            'icon_path' => 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 6a2 2 0 1 0 0 .01M9 12a2 2 0 1 0 0 .01M17 18a2 2 0 1 0 0 .01',
                             'label' => __('app.workspace_nav_settings'),
                             'active_routes' => ['business.profile.*', 'business.whatsapp.index'],
                             'count' => (int) $workspaceCanBusiness + (int) $workspaceCanSettings,
@@ -133,33 +139,7 @@
                                     <span class="flex min-w-0 items-center gap-2.5">
                                         <span data-workspace-nav-icon class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors dark:bg-slate-800 dark:text-slate-300" aria-hidden="true">
                                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                                @switch ($group['icon'])
-                                                    @case('calendar')
-                                                        <rect x="3.5" y="5" width="17" height="16" rx="2"/>
-                                                        <path d="M8 3v4M16 3v4M3.5 10h17M8 14h2M14 14h2"/>
-                                                        @break
-                                                    @case('customers')
-                                                        <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/>
-                                                        <path d="M8 11h.01M12 11h.01M16 11h.01"/>
-                                                        @break
-                                                    @case('resources')
-                                                        <circle cx="9" cy="8" r="3"/>
-                                                        <path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 1 1 0 5.8M16 15.5a4.5 4.5 0 0 1 4.5 4.5"/>
-                                                        @break
-                                                    @case('finance')
-                                                        <rect x="3" y="5" width="18" height="15" rx="2"/>
-                                                        <path d="M3 9h18M16 14h2"/>
-                                                        @break
-                                                    @case('analytics')
-                                                        <path d="M4 19V9M12 19V5M20 19v-7M2 19h20"/>
-                                                        @break
-                                                    @case('settings')
-                                                        <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/>
-                                                        <circle cx="15" cy="6" r="2"/>
-                                                        <circle cx="9" cy="12" r="2"/>
-                                                        <circle cx="17" cy="18" r="2"/>
-                                                        @break
-                                                @endswitch
+                                                <path d="{{ $group['icon_path'] }}"/>
                                             </svg>
                                         </span>
                                         <span class="br-sidebar-label min-w-0 truncate">{{ $group['label'] }}</span>
