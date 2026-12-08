@@ -41,7 +41,7 @@ function workspaceConfigurationPricingBase(
     return BusinessTypePrice::query()->create([
         'business_type_id' => $businessType->getKey(),
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => PlanBillingPeriod::Monthly->value,
         'amount_minor' => $amountMinor,
         'application_scope' => $applicationScope,
         'is_active' => true,
@@ -74,7 +74,7 @@ function workspaceConfigurationPricingGlobalModulePrice(
     return ModulePrice::query()->create([
         'module_id' => $module->getKey(),
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => PlanBillingPeriod::Monthly->value,
         'amount_minor' => $amountMinor,
         'is_active' => true,
         'starts_at' => CarbonImmutable::now('UTC')->subDay(),
@@ -113,7 +113,7 @@ test('an industry-specific module price overrides its global default price', fun
         'business_type_id' => $businessType->getKey(),
         'module_id' => $inventory->getKey(),
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => PlanBillingPeriod::Monthly->value,
         'amount_minor' => 7500,
         'application_scope' => 'both',
         'is_active' => true,
@@ -179,7 +179,7 @@ test('a fixed group final price overrides component totals without rewriting com
         'value_minor' => 50000,
         'percentage_basis_points' => null,
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => PlanBillingPeriod::Monthly->value,
         'application_scope' => 'both',
         'priority' => 100,
         'is_active' => true,
@@ -219,7 +219,7 @@ test('one percentage rule applies to a configuration and discounts never stack',
         'value_minor' => null,
         'percentage_basis_points' => 1500,
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => PlanBillingPeriod::Monthly->value,
         'application_scope' => 'both',
         'priority' => 100,
         'is_active' => true,
@@ -310,4 +310,69 @@ test('overlapping effective base prices are treated as a catalog configuration e
         'EGP',
         'monthly',
     ))->toThrow(LogicException::class);
+});
+
+
+test('a zero-price industry base is accepted only as an explicit complimentary price with a reason', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => 'Founder-approved complimentary launch workspace.',
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $quote = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+    );
+
+    expect($quote['base_price']['is_complimentary'])->toBeTrue()
+        ->and($quote['base_price']['reason'])->toBe('Founder-approved complimentary launch workspace.')
+        ->and($quote['final_total_minor'])->toBe(0);
+});
+
+test('a complimentary base price without an administrative reason is rejected', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 0,
+        'is_complimentary' => true,
+        'reason' => null,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    expect(fn () => app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+    ))->toThrow(LogicException::class);
+});
+
+test('essential modules cannot be charged again as customer-selected add-ons', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+    workspaceConfigurationPricingBase($businessType);
+
+    $appointments = Module::query()->where('key', 'appointments')->firstOrFail();
+
+    expect(fn () => app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [$appointments->getKey()],
+        'EGP',
+        'monthly',
+    ))->toThrow(ValidationException::class);
 });
