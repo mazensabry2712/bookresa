@@ -1,0 +1,456 @@
+@extends('layouts.admin')
+
+@section('title', (app()->isLocale('ar') ? 'كتالوج التسعير التجاري' : 'Commercial Catalog Studio').' — BookResa')
+@section('heading', app()->isLocale('ar') ? 'كتالوج التسعير التجاري' : 'Commercial Catalog Studio')
+
+@section('content')
+@php
+    $isArabic = app()->isLocale('ar');
+    $labels = [
+        'base' => $isArabic ? 'الاشتراك الأساسي الإلزامي' : 'Mandatory industry base',
+        'modules' => $isArabic ? 'سياسة الموديولات' : 'Module availability',
+        'rules' => $isArabic ? 'تسعير التكوينات والعروض' : 'Configuration pricing rules',
+        'included' => $isArabic ? 'مشمولة في الأساس' : 'Included in base',
+        'optional_paid' => $isArabic ? 'إضافة مدفوعة' : 'Optional paid',
+        'optional_free' => $isArabic ? 'إضافة مجانية' : 'Optional free',
+        'admin_only' => $isArabic ? 'لإدارة المنصة فقط' : 'Admin only',
+        'unavailable' => $isArabic ? 'غير متاحة' : 'Unavailable',
+        'both' => $isArabic ? 'العملاء الجدد والتجديدات' : 'New workspaces & renewals',
+        'new_workspaces' => $isArabic ? 'مساحات جديدة فقط' : 'New workspaces only',
+        'renewals' => $isArabic ? 'التجديدات فقط' : 'Renewals only',
+        'monthly' => $isArabic ? 'شهري' : 'Monthly',
+        '3_months' => $isArabic ? 'كل 3 أشهر' : 'Every 3 months',
+        '6_months' => $isArabic ? 'كل 6 أشهر' : 'Every 6 months',
+        'yearly' => $isArabic ? 'سنوي' : 'Yearly',
+    ];
+    $configuredBaseCount = $businessTypes->filter(fn ($type) => $type->prices->contains(fn ($price) => $price->is_active))->count();
+    $moduleRuleCount = $businessTypes->sum(fn ($type) => $type->moduleRules->count());
+    $groupRuleCount = $businessTypes->sum(fn ($type) => $type->priceRules->where('is_active', true)->count());
+@endphp
+
+<div class="space-y-6">
+    <section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 px-5 py-7 text-white shadow-sm sm:px-7 sm:py-8">
+        <div class="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl"></div>
+        <div class="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <div class="max-w-3xl">
+                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-200">{{ $isArabic ? 'منصة التسعير والتحكم التجاري' : 'Commercial control plane' }}</p>
+                <h2 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{{ $isArabic ? 'ابنِ كتالوجًا مختلفًا لكل مجال.' : 'Shape a distinct catalog for every industry.' }}</h2>
+                <p class="mt-3 max-w-2xl text-sm leading-7 text-slate-300">
+                    {{ $isArabic
+                        ? 'تحكم في السعر الأساسي، وما يدخل ضمن الاشتراك، والإضافات، والتسعير المخصص للتكوينات — من مصدر مركزي واحد.'
+                        : 'Configure the mandatory base, included capabilities, optional modules and configuration-level pricing from one governed catalog.' }}
+                </p>
+            </div>
+            <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-cyan-100">
+                <span class="h-2 w-2 rounded-full bg-cyan-300"></span>
+                {{ $isArabic ? 'المرحلة الأولى — كتالوج المجالات' : 'Phase 1 · Industry catalog' }}
+            </div>
+        </div>
+        <div class="relative mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            @foreach([
+                [$businessTypes->count(), $isArabic ? 'مجال أعمال' : 'Industries'],
+                [$configuredBaseCount, $isArabic ? 'مجالات لها سعر أساسي' : 'Base prices configured'],
+                [$moduleRuleCount, $isArabic ? 'قاعدة موديول' : 'Module rules'],
+                [$groupRuleCount, $isArabic ? 'قاعدة سعر مجموعة' : 'Group price rules'],
+            ] as [$value, $label])
+                <div class="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
+                    <p class="text-2xl font-bold tabular-nums">{{ number_format($value) }}</p>
+                    <p class="mt-1 text-xs text-slate-300">{{ $label }}</p>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
+    @if($errors->any())
+        <section class="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100" role="alert">
+            <p class="font-semibold">{{ $isArabic ? 'لم يتم حفظ التغييرات' : 'The catalog change was not saved' }}</p>
+            <ul class="mt-2 list-inside list-disc space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
+    <section class="rounded-2xl border border-amber-300/70 bg-amber-50/70 px-4 py-4 text-sm leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">
+        <div class="flex items-start gap-3">
+            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-200/70 font-bold dark:bg-amber-900/60">!</span>
+            <div>
+                <p class="font-semibold">{{ $isArabic ? 'حماية التفعيل والتحصيل' : 'Commercial activation safeguard' }}</p>
+                <p class="mt-1">
+                    {{ $isArabic
+                        ? 'هذه الشاشة تحفظ إعدادات الكتالوج وأسعارها بإصدارات وتواريخ سريان. محرك التسعير أصبح موجودًا، لكن ربط عروض العملاء واختيار الموديولات والفواتير والتحصيل لم يكتمل بعد؛ لا تعتبر الأسعار هنا منشورة للبيع ولا تغيّر اشتراكات التجربة الحالية.'
+                        : 'This screen stores versioned catalog rules and effective dates. The pricing engine exists, but customer configuration, invoice integration and payment activation are not complete yet. These records do not publish live offers or alter existing trial subscriptions.' }}
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section class="space-y-5">
+        @forelse($businessTypes as $businessType)
+            @php
+                $industryName = data_get($businessType->name, app()->getLocale()) ?? data_get($businessType->name, 'en') ?? $businessType->slug;
+                $activeBasePrice = $businessType->prices->first(fn ($price) => $price->isEffectiveAt());
+            @endphp
+            <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+                <details @if($loop->first) open @endif>
+                    <summary class="flex cursor-pointer list-none flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 [&::-webkit-details-marker]:hidden">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-sm font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200">{{ str_pad((string) $businessType->id, 2, '0', STR_PAD_LEFT) }}</span>
+                            <div class="min-w-0">
+                                <h3 class="truncate text-lg font-bold">{{ $industryName }}</h3>
+                                <p class="mt-0.5 truncate font-mono text-xs text-slate-400">{{ $businessType->slug }}</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $businessType->is_active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
+                                {{ $businessType->is_active ? ($isArabic ? 'نشط' : 'Active') : ($isArabic ? 'متوقف' : 'Inactive') }}
+                            </span>
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $businessType->moduleRules->count() }} {{ $isArabic ? 'قاعدة موديول' : 'module rules' }}</span>
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $businessType->prices->where('is_active', true)->count() }} {{ $isArabic ? 'سعر أساسي' : 'base price versions' }}</span>
+                            <span class="ml-1 text-slate-400" aria-hidden="true">⌄</span>
+                        </div>
+                    </summary>
+
+                    <div class="space-y-6 border-t border-slate-200 p-4 dark:border-slate-800 sm:p-6">
+                        <section class="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+                            <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:p-5">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">{{ $labels['base'] }}</p>
+                                        <h4 class="mt-1 text-base font-bold">{{ $isArabic ? 'حدد المبلغ الذي لا يسقط باختيار صفر إضافات' : 'Set the subscription floor before add-ons' }}</h4>
+                                    </div>
+                                    @if($activeBasePrice)
+                                        <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{{ $activeBasePrice->currency }} {{ number_format($activeBasePrice->amount_minor / 100, 2) }}</span>
+                                    @else
+                                        <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{{ $isArabic ? 'غير مضبوط' : 'Not configured' }}</span>
+                                    @endif
+                                </div>
+
+                                <form method="POST" action="{{ route('admin.commercial-catalog.base-prices.store', $businessType) }}" class="mt-4 space-y-3">
+                                    @csrf
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'السعر' : 'Amount' }}</span>
+                                            <input name="amount" required inputmode="decimal" placeholder="500.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                        </label>
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
+                                            <input name="currency" required maxlength="3" minlength="3" value="EGP" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-900">
+                                        </label>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
+                                            <select name="billing_period" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                                @foreach($billingPeriods as $period)
+                                                    <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
+                                            <select name="application_scope" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                                <option value="both">{{ $labels['both'] }}</option>
+                                                <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
+                                                <option value="renewals">{{ $labels['renewals'] }}</option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                    <label class="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900">
+                                        <input type="checkbox" name="is_complimentary" value="1" class="mt-0.5 h-4 w-4 rounded">
+                                        <span>
+                                            <span class="block font-semibold">{{ $isArabic ? 'سعر أساسي مجاني بموافقة إدارية' : 'Explicitly approve a complimentary base' }}</span>
+                                            <span class="mt-0.5 block text-slate-500">{{ $isArabic ? 'يتطلب مبلغًا صفرًا وسببًا موثقًا.' : 'Requires a zero amount and a documented reason.' }}</span>
+                                        </span>
+                                    </label>
+                                    <label class="block text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'سبب الموافقة / ملاحظة إدارية' : 'Administrative reason / note' }}</span>
+                                        <input name="reason" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                    </label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'يبدأ في' : 'Starts at' }}</span>
+                                            <input type="datetime-local" name="starts_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                        </label>
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'ينتهي في (اختياري)' : 'Ends at (optional)' }}</span>
+                                            <input type="datetime-local" name="ends_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                                        </label>
+                                    </div>
+                                    <button class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">{{ $isArabic ? 'إضافة إصدار سعر أساسي' : 'Add base price version' }}</button>
+                                </form>
+
+                                <div class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+                                    <h5 class="text-sm font-semibold">{{ $isArabic ? 'سجل أسعار الأساس' : 'Base price history' }}</h5>
+                                    <div class="mt-3 space-y-2">
+                                        @forelse($businessType->prices as $price)
+                                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3 text-sm dark:bg-slate-900">
+                                                <div>
+                                                    <p class="font-semibold tabular-nums">{{ $price->currency }} {{ number_format($price->amount_minor / 100, 2) }} <span class="text-xs font-normal text-slate-500">/ {{ $labels[$price->billing_period] ?? $price->billing_period }}</span></p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ $labels[$price->application_scope] ?? $price->application_scope }} · {{ $price->starts_at?->format('Y-m-d') }}{{ $price->ends_at ? ' → '.$price->ends_at->format('Y-m-d') : '' }}</p>
+                                                    @if($price->is_complimentary)
+                                                        <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">{{ $isArabic ? 'مجاني بموافقة: ' : 'Complimentary: ' }}{{ $price->reason }}</p>
+                                                    @endif
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $price->isEffectiveAt() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : ($price->is_active ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400') }}">{{ $price->isEffectiveAt() ? ($isArabic ? 'ساري' : 'Effective') : ($price->is_active ? ($isArabic ? 'مجدول' : 'Scheduled') : ($isArabic ? 'متوقف' : 'Inactive')) }}</span>
+                                                    @if($price->is_active)
+                                                        <form method="POST" action="{{ route('admin.commercial-catalog.base-prices.destroy', [$businessType, $price]) }}">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button class="text-xs font-semibold text-rose-600 hover:underline">{{ $isArabic ? 'تعطيل' : 'Deactivate' }}</button>
+                                                        </form>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        @empty
+                                            <p class="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-xs text-slate-500 dark:border-slate-700">{{ $isArabic ? 'لم يتم تحديد سعر أساسي لهذا المجال بعد.' : 'No industry base price has been configured yet.' }}</p>
+                                        @endforelse
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:p-5">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">{{ $labels['modules'] }}</p>
+                                <h4 class="mt-1 text-base font-bold">{{ $isArabic ? 'قرر ما يراه كل نشاط' : 'Define what each industry can use' }}</h4>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">{{ $isArabic ? 'القواعد هنا تتقدم على إعدادات التقييد القديمة عند حساب التسعير الجديد.' : 'Explicit industry rules take precedence over legacy global restrictions when producing new quotes.' }}</p>
+
+                                <div class="mt-4 space-y-3">
+                                    @foreach($modules as $module)
+                                        @php
+                                            $existingRule = $businessType->moduleRules->firstWhere('module_id', $module->id);
+                                            $defaultAvailability = $module->is_core || in_array($module->key, $businessType->default_modules ?? [], true)
+                                                ? 'included'
+                                                : match($module->pricing_mode->value) {
+                                                    'free' => 'optional_free',
+                                                    'paid' => 'optional_paid',
+                                                    'admin_only' => 'admin_only',
+                                                    default => 'unavailable',
+                                                };
+                                            $availability = $existingRule?->availability?->value ?? $defaultAvailability;
+                                            $industryPrices = $businessType->modulePrices->where('module_id', $module->id);
+                                        @endphp
+                                        <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                                <div class="min-w-0">
+                                                    <p class="truncate text-sm font-semibold">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') }}</p>
+                                                    <p class="mt-0.5 truncate font-mono text-[11px] text-slate-400">{{ $module->key }}</p>
+                                                </div>
+                                                <form method="POST" action="{{ route('admin.commercial-catalog.modules.rule', [$businessType, $module]) }}" class="flex flex-wrap items-center gap-2">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <select name="availability" required @disabled($module->is_core) class="min-w-36 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900">
+                                                        @foreach($availabilityOptions as $option)
+                                                            <option value="{{ $option->value }}" @selected($availability === $option->value)>{{ $labels[$option->value] ?? $option->value }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <input type="number" name="display_order" min="0" max="65535" value="{{ $existingRule?->display_order ?? 0 }}" aria-label="{{ $isArabic ? 'ترتيب العرض' : 'Display order' }}" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                    <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">{{ $isArabic ? 'حفظ' : 'Save' }}</button>
+                                                </form>
+                                            </div>
+
+                                            @if($availability === 'optional_paid' && ! $module->is_core)
+                                                <div class="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <p class="text-xs font-semibold">{{ $isArabic ? 'أسعار مخصصة لهذا المجال' : 'Industry-specific price overrides' }}</p>
+                                                        <span class="text-[11px] text-slate-500">{{ $industryPrices->count() }} {{ $isArabic ? 'إصدار' : 'versions' }}</span>
+                                                    </div>
+                                                    @if($industryPrices->isNotEmpty())
+                                                        <div class="mt-2 space-y-1.5">
+                                                            @foreach($industryPrices as $price)
+                                                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900">
+                                                                    <span class="font-semibold tabular-nums">{{ $price->currency }} {{ number_format($price->amount_minor / 100, 2) }} / {{ $labels[$price->billing_period] ?? $price->billing_period }} <span class="font-normal text-slate-500">· {{ $labels[$price->application_scope] ?? $price->application_scope }}</span></span>
+                                                                    @if($price->is_active)
+                                                                        <form method="POST" action="{{ route('admin.commercial-catalog.modules.prices.destroy', [$businessType, $price]) }}">
+                                                                            @csrf
+                                                                            @method('DELETE')
+                                                                            <button class="font-semibold text-rose-600 hover:underline">{{ $isArabic ? 'تعطيل' : 'Deactivate' }}</button>
+                                                                        </form>
+                                                                    @else
+                                                                        <span class="text-slate-400">{{ $isArabic ? 'متوقف' : 'Inactive' }}</span>
+                                                                    @endif
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
+                                                    <form method="POST" action="{{ route('admin.commercial-catalog.modules.prices.store', [$businessType, $module]) }}" class="mt-3 grid gap-2 sm:grid-cols-[1fr_0.7fr_1fr]">
+                                                        @csrf
+                                                        <input name="amount" required inputmode="decimal" placeholder="{{ $isArabic ? 'السعر مثل 100.00' : 'Amount e.g. 100.00' }}" class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                        <input name="currency" required maxlength="3" value="EGP" class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-950">
+                                                        <select name="billing_period" required class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            @foreach($billingPeriods as $period)
+                                                                <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                        <select name="application_scope" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950 sm:col-span-2">
+                                                            <option value="both">{{ $labels['both'] }}</option>
+                                                            <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
+                                                            <option value="renewals">{{ $labels['renewals'] }}</option>
+                                                        </select>
+                                                        <button class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-indigo-600 dark:hover:bg-indigo-500">{{ $isArabic ? 'إضافة سعر مخصص' : 'Add override price' }}</button>
+                                                    </form>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:p-5">
+                            <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">{{ $labels['rules'] }}</p>
+                                    <h4 class="mt-1 text-base font-bold">{{ $isArabic ? 'سعر نهائي للتكوين — بدون تكديس خصومات' : 'Configuration-level pricing — no stacked discounts' }}</h4>
+                                    <p class="mt-1 text-xs leading-5 text-slate-500">{{ $isArabic ? 'السعر الثابت النهائي يتقدم على الخصم، والتكوين المحدد يتقدم على قاعدة المجال العامة.' : 'An exact configuration rule wins over the industry default. Only one rule applies to a quote.' }}</p>
+                                </div>
+                                <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200">{{ $businessType->priceRules->where('is_active', true)->count() }} {{ $isArabic ? 'قاعدة نشطة' : 'active rules' }}</span>
+                            </div>
+
+                            <div class="mt-4 space-y-2">
+                                @forelse($businessType->priceRules as $rule)
+                                    <div class="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                                        <div class="min-w-0">
+                                            <p class="font-semibold">{{ $rule->name }}</p>
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                {{ $rule->configuration_key === '*' ? ($isArabic ? 'قاعدة افتراضية للمجال' : 'Industry default configuration') : implode(' + ', $rule->module_keys ?? []) }}
+                                                · {{ $rule->currency }} / {{ $labels[$rule->billing_period] ?? $rule->billing_period }}
+                                                · {{ $isArabic ? 'أولوية' : 'Priority' }} {{ $rule->priority }}
+                                            </p>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="rounded-lg bg-white px-3 py-2 text-xs font-bold tabular-nums dark:bg-slate-950">
+                                                @if($rule->rule_type->value === 'percentage_discount')
+                                                    {{ number_format(($rule->percentage_basis_points ?? 0) / 100, 2) }}%
+                                                @else
+                                                    {{ $rule->currency }} {{ number_format(($rule->value_minor ?? 0) / 100, 2) }}
+                                                @endif
+                                                <span class="font-normal text-slate-500">· {{ str_replace('_', ' ', $rule->rule_type->value) }}</span>
+                                            </span>
+                                            @if($rule->is_active)
+                                                <form method="POST" action="{{ route('admin.commercial-catalog.price-rules.destroy', [$businessType, $rule]) }}">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="text-xs font-semibold text-rose-600 hover:underline">{{ $isArabic ? 'تعطيل القاعدة' : 'Deactivate rule' }}</button>
+                                                </form>
+                                            @else
+                                                <span class="text-xs text-slate-400">{{ $isArabic ? 'متوقفة' : 'Inactive' }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @empty
+                                    <p class="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-xs text-slate-500 dark:border-slate-700">{{ $isArabic ? 'لم تُضف قواعد أسعار للمجموعات بعد.' : 'No configuration pricing rules have been added yet.' }}</p>
+                                @endforelse
+                            </div>
+
+                            <form method="POST" action="{{ route('admin.commercial-catalog.price-rules.store', $businessType) }}" class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
+                                @csrf
+                                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                                    <label class="text-xs font-medium xl:col-span-2">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'اسم القاعدة' : 'Rule name' }}</span>
+                                        <input name="name" required maxlength="160" placeholder="{{ $isArabic ? 'مثال: عرض الفروع والمخزون' : 'e.g. Inventory + branches offer' }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'نوع التسعير' : 'Pricing rule type' }}</span>
+                                        <select name="rule_type" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                            <option value="fixed_final_price">{{ $isArabic ? 'سعر نهائي ثابت' : 'Fixed final price' }}</option>
+                                            <option value="fixed_discount">{{ $isArabic ? 'خصم ثابت' : 'Fixed discount' }}</option>
+                                            <option value="percentage_discount">{{ $isArabic ? 'خصم بالنسبة المئوية' : 'Percentage discount' }}</option>
+                                        </select>
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'المبلغ' : 'Amount' }}</span>
+                                        <input name="amount" inputmode="decimal" placeholder="500.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'النسبة %' : 'Percentage %' }}</span>
+                                        <input name="percentage" inputmode="decimal" placeholder="15.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
+                                        <input name="currency" required maxlength="3" value="EGP" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
+                                        <select name="billing_period" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                            @foreach($billingPeriods as $period)
+                                                <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'الأولوية' : 'Priority' }}</span>
+                                        <input type="number" name="priority" required min="0" max="65535" value="100" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
+                                        <select name="application_scope" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                            <option value="both">{{ $labels['both'] }}</option>
+                                            <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
+                                            <option value="renewals">{{ $labels['renewals'] }}</option>
+                                        </select>
+                                    </label>
+                                </div>
+
+                                <div class="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                        <p class="text-sm font-semibold">{{ $isArabic ? 'الموديولات التي تكوّن هذا العرض' : 'Modules in this configuration' }}</p>
+                                        <p class="text-xs text-slate-500">{{ $isArabic ? 'اتركها فارغة لقاعدة المجال الافتراضية.' : 'Leave empty to create an industry-wide default rule.' }}</p>
+                                    </div>
+                                    <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                        @foreach($modules as $module)
+                                            @php
+                                                $industryRule = $businessType->moduleRules->firstWhere('module_id', $module->id);
+                                                $moduleAvailability = $industryRule?->availability?->value
+                                                    ?? ($module->is_core || in_array($module->key, $businessType->default_modules ?? [], true)
+                                                        ? 'included'
+                                                        : match($module->pricing_mode->value) {
+                                                            'free' => 'optional_free',
+                                                            'paid' => 'optional_paid',
+                                                            'admin_only' => 'admin_only',
+                                                            default => 'unavailable',
+                                                        });
+                                            @endphp
+                                            @if($moduleAvailability === 'optional_paid' && ! $module->is_core)
+                                                <label class="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900">
+                                                    <input type="checkbox" name="module_ids[]" value="{{ $module->id }}" class="h-4 w-4 rounded border-slate-300">
+                                                    <span class="truncate">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') }}</span>
+                                                </label>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 grid gap-3 md:grid-cols-2">
+                                    <label class="text-xs font-medium">
+                                        <span class="mb-1.5 block">{{ $isArabic ? 'سبب العرض / مرجع الموافقة' : 'Offer reason / approval reference' }}</span>
+                                        <input name="reason" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                    </label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'يبدأ في' : 'Starts at' }}</span>
+                                            <input type="datetime-local" name="starts_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                        <label class="text-xs font-medium">
+                                            <span class="mb-1.5 block">{{ $isArabic ? 'ينتهي في' : 'Ends at (optional)' }}</span>
+                                            <input type="datetime-local" name="ends_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                                        </label>
+                                    </div>
+                                </div>
+                                <button class="mt-4 rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">{{ $isArabic ? 'إنشاء قاعدة سعر' : 'Create pricing rule' }}</button>
+                            </form>
+                        </section>
+                    </div>
+                </details>
+            </article>
+        @empty
+            <div class="rounded-2xl border border-dashed border-slate-300 px-5 py-12 text-center dark:border-slate-700">
+                <p class="font-semibold">{{ $isArabic ? 'لا توجد مجالات معرفة' : 'No business industries found' }}</p>
+                <p class="mt-1 text-sm text-slate-500">{{ $isArabic ? 'أضف مجالًا من إدارة أنواع الأنشطة أولًا.' : 'Create a business type before configuring its commercial catalog.' }}</p>
+            </div>
+        @endforelse
+    </section>
+</div>
+@endsection
