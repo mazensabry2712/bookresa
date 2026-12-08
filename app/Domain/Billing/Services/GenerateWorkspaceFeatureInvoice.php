@@ -40,7 +40,7 @@ final class GenerateWorkspaceFeatureInvoice
     ): ?WorkspaceFeatureInvoice {
         $tenant = Tenant::withTrashed()->find((int) $billingAccount->tenant_id);
 
-        if (! $tenant instanceof Tenant || $tenant->trashed()) {
+        if (!$tenant instanceof Tenant || $tenant->trashed()) {
             return null;
         }
 
@@ -133,7 +133,7 @@ final class GenerateWorkspaceFeatureInvoice
                 WorkspaceBaseSubscriptionStatus::PastDue,
             ], true);
 
-        if ($selections->isEmpty() && ! $baseDue) {
+        if ($selections->isEmpty() && !$baseDue) {
             $account->forceFill([
                 'status' => $account->status === WorkspaceFeatureBillingAccountStatus::Trialing
                     ? WorkspaceFeatureBillingAccountStatus::Active
@@ -190,7 +190,7 @@ final class GenerateWorkspaceFeatureInvoice
                 throw new LogicException('A workspace feature selection has an invalid immutable billing snapshot.');
             }
 
-            if (! ($selection->module instanceof Module)) {
+            if (!($selection->module instanceof Module)) {
                 throw new LogicException('A selected feature is missing its catalog module record.');
             }
 
@@ -226,7 +226,7 @@ final class GenerateWorkspaceFeatureInvoice
             ? null
             : BusinessType::query()->find((int) data_get($baseSnapshot, 'business_type.id'));
 
-        if ($baseSnapshot !== null && ! $businessType instanceof BusinessType) {
+        if ($baseSnapshot !== null && !$businessType instanceof BusinessType) {
             throw new LogicException('The industry base price snapshot is missing its business type.');
         }
 
@@ -397,7 +397,7 @@ final class GenerateWorkspaceFeatureInvoice
                 $moduleId = (int) ($includedModule['id'] ?? 0);
                 $module = $moduleId > 0 ? Module::query()->find($moduleId) : null;
 
-                if (! $module instanceof Module || ! $module->is_active) {
+                if (!$module instanceof Module || !$module->is_active) {
                     throw new LogicException('The industry base invoice includes an inactive module.');
                 }
 
