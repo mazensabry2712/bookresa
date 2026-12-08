@@ -946,5 +946,6 @@
     "Net payments received for platform subscriptions, after recorded refunds.": "Net payments received for platform subscriptions, after recorded refunds.",
     "Customer booking payments confirmed by the provider, after recorded refunds.": "Customer booking payments confirmed by the provider, after recorded refunds.",
     "Usage amounts from paid customer-usage periods.": "Usage amounts from paid customer-usage periods.",
-    "No records for the selected period.": "No records for the selected period."
+    "No records for the selected period.": "No records for the selected period.",
+    "Paid customer payments less provider-confirmed refunds.": "Customer payments confirmed by the provider, less provider-confirmed refunds."
 }
