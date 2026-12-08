@@ -3,6 +3,7 @@
 namespace App\Domain\Billing\Models;
 
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Concerns\BelongsToTenant;
