@@ -144,14 +144,14 @@ test('platform admin can grant and disable platform admin access', function (): 
     $this->actingAs($admin)
         ->patch(route('admin.users.platform-admin-toggle', $target))
         ->assertRedirect()
-        ->assertSessionHas('status', 'Platform admin access activated successfully.');
+        ->assertSessionHas('status', 'Platform administrator access was enabled successfully.');
 
     expect($target->platformAdmin->fresh()->is_active)->toBeTrue();
 
     $this->actingAs($admin)
         ->patch(route('admin.users.platform-admin-toggle', $target))
         ->assertRedirect()
-        ->assertSessionHas('status', 'Platform admin access deactivated successfully.');
+        ->assertSessionHas('status', 'Platform administrator access was disabled successfully.');
 
     expect($target->platformAdmin->fresh()->is_active)->toBeFalse();
 });
@@ -173,5 +173,5 @@ test('platform admin cannot deactivate itself or the last active platform admin'
     $this->actingAs($admin)
         ->patch(route('admin.users.platform-admin-toggle', $other))
         ->assertRedirect()
-        ->assertSessionHas('status', 'Platform admin access deactivated successfully.');
+        ->assertSessionHas('status', 'Platform administrator access was disabled successfully.');
 });
