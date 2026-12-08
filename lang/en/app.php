@@ -88,6 +88,7 @@ return [
         ],
     ],
     'platform' => 'Platform',
+    'platform_administration' => 'Platform administration',
     'businesses' => 'Businesses',
     'service' => 'Service',
     'select_service' => 'Select a service',
