@@ -59,7 +59,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping();
 
         $schedule->command('bookresa:generate-workspace-feature-invoices')
-            ->hourlyAt(25)
+            ->everyFiveMinutes()
             ->withoutOverlapping();
 
         $schedule->command('bookresa:finalize-workspace-feature-cancellations')
