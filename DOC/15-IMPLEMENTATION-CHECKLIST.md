@@ -69,6 +69,23 @@ The product decision is documented in DOC/30. The items below are **not marked i
 - [ ] Verify the redesigned public pricing/onboarding UI in Arabic/English, RTL/LTR, mobile and desktop.
 - [ ] Complete production backup/release, migration, Kashier sandbox and operational scheduler gates in DOC/17 before live collection.
 
+### Premium Catalog Studio and commercial growth layer — DOC/31
+
+All items below are future implementation work. Do not mark them complete because the current module catalog or billing foundation exists.
+
+- [ ] Build the Super Admin Catalog Studio for industry, module, inclusion, price, group-rule and publication management.
+- [ ] Add catalog drafts, validation, preview, impact analysis, immutable published versions and safe rollback.
+- [ ] Add maker/checker approval for high-impact base-price, module-price, group-price and promotion changes.
+- [ ] Add editable Smart Configuration Recipes per industry; recipes must remain suggestions, not fixed plans or independent entitlements.
+- [ ] Build the customer Build Your Business Workspace flow with clear base price, included modules, selectable add-ons and server-backed live price preview.
+- [ ] Add a secure pricing engine with deterministic rule precedence, non-stacking discount defaults, effective dates and consistent results across onboarding, checkout and invoices.
+- [ ] Add CRM-linked Custom Offers with review/approval, expiry, secure one-time acceptance, immutable quote snapshot and sales attribution.
+- [ ] Add module dependency/conflict validation and prevent silent charging for required paid dependencies.
+- [ ] Design trusted usage meters and immutable usage ledgers before introducing staff/branch/storage/WhatsApp/AI capacity add-ons.
+- [ ] Add safe industry-switch assessment, impact preview, explicit owner confirmation and data-preserving migration.
+- [ ] Add aggregate Pricing Intelligence for catalog adoption, attach rate, offer conversion, discounts, paid renewals and churn with correct currency/payment-state definitions.
+- [ ] Complete the DOC/31 acceptance matrix, authorization/audit coverage, Arabic/English RTL/LTR browser QA and production release gates.
+
 ## Foundation and platform
 
 - [x] Laravel 13 / PHP 8.4 application baseline
