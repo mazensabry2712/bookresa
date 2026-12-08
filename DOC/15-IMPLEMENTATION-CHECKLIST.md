@@ -50,6 +50,25 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [ ] Verify the Hostinger/hPanel scheduler actually executes invoice generation and cancellation finalization.
 
 
+## Industry-based modular commercial catalog — approved target (2026-12-08)
+
+The product decision is documented in DOC/30. The items below are **not marked implemented** merely because the module entitlement and feature-invoice foundation exists. Production audit on 2026-12-08 found all ten modules set to included_only, no module_prices records, no tenant entitlements and no workspace feature billing account/selection/invoice records.
+
+- [ ] Replace legacy public Plan-card pricing with an industry-based catalog; do not expose arbitrary active legacy Plan rows as commercial offers.
+- [ ] Configure a mandatory base subscription price, currency and billing period for each active business industry.
+- [ ] Configure essential, optional-free, optional-paid, admin-only and unavailable module rules per industry.
+- [ ] Configure different module prices by industry, with global module price as a controlled fallback.
+- [ ] Build a server-side pricing engine for base price, eligible selected add-ons, regular total and final amount.
+- [ ] Add Super Admin controls for fixed final group prices and approved fixed/percentage discounts for defined industry/module combinations.
+- [ ] Show regular total, real savings and final price consistently in catalog, onboarding, checkout and invoice.
+- [ ] Extend unified workspace invoicing to include the mandatory industry base subscription, paid add-on lines and group discount/final-price adjustment.
+- [ ] Snapshot the industry/base price, selected module prices, group-price rule, discount and final amount at invoice issue; preserve all historical invoices.
+- [ ] Make the 14-day trial cover the approved industry base capability; invoice the mandatory base after trial even when there are no add-ons, unless an explicit administrative complimentary rule applies.
+- [ ] Decide add-on mid-cycle billing/proration, cancellation timing, price-change renewal policy, tax/VAT and dunning/refund rules before commercial release.
+- [ ] Add regression tests for industry-specific module eligibility, price overrides, group final-price overrides, base-only billing, trial expiry, invoice immutability, payment reconciliation and tenant isolation.
+- [ ] Verify the redesigned public pricing/onboarding UI in Arabic/English, RTL/LTR, mobile and desktop.
+- [ ] Complete production backup/release, migration, Kashier sandbox and operational scheduler gates in DOC/17 before live collection.
+
 ## Foundation and platform
 
 - [x] Laravel 13 / PHP 8.4 application baseline
