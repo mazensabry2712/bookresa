@@ -6,12 +6,12 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
-use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
@@ -169,7 +169,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 || (string) data_get($line->price_snapshot, 'price.billing_period') !== (string) $line->billing_period
                 || (string) data_get($line->price_snapshot, 'module.key') !== $line->module_key
                 || ! $module->is_active
-                || $module->pricing_mode !== ModulePricingMode::Paid
+                || $this->entitlements->availabilityForTenant($tenant, $module) !== BusinessTypeModuleAvailability::OptionalPaid
                 || in_array($account->status, [
                     WorkspaceFeatureBillingAccountStatus::Suspended,
                     WorkspaceFeatureBillingAccountStatus::Closed,
