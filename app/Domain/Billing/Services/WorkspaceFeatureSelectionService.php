@@ -181,6 +181,7 @@ final class WorkspaceFeatureSelectionService
 
                     foreach ([
                         ModuleEntitlementSource::AdminGrant,
+                        ModuleEntitlementSource::BaseSubscription,
                         ModuleEntitlementSource::FreeCatalog,
                         ModuleEntitlementSource::PaidAddon,
                         ModuleEntitlementSource::TrialAddon,
