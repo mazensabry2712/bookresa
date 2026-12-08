@@ -4,6 +4,7 @@ namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
+use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
@@ -421,9 +422,16 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         $invoice->forceFill(['metadata' => $metadata])->save();
 
         if ($invoice->due_at !== null && $invoice->due_at->lessThanOrEqualTo(now())) {
-            $account->forceFill([
+            $accountChanges = [
                 'status' => WorkspaceFeatureBillingAccountStatus::PastDue,
-            ])->save();
+            ];
+
+            if ($invoice->lines()->where('line_type', WorkspaceFeatureInvoiceLineType::IndustryBase->value)->exists()) {
+                $accountChanges['base_subscription_status'] = WorkspaceBaseSubscriptionStatus::Suspended;
+                $accountChanges['base_grace_ends_at'] = $invoice->due_at;
+            }
+
+            $account->forceFill($accountChanges)->save();
 
             WorkspaceFeatureSelection::withoutGlobalScopes()
                 ->where('tenant_id', $invoice->tenant_id)
@@ -483,9 +491,56 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
 
         $now = CarbonImmutable::now('UTC');
         $lines = $invoice->lines()->get();
-        $selectionIds = $lines->pluck('selection_id');
+        $containsBaseLine = $lines->contains(
+            static fn ($line): bool => $line->line_type === WorkspaceFeatureInvoiceLineType::IndustryBase,
+        );
+        $selectionIds = $lines
+            ->where('line_type', WorkspaceFeatureInvoiceLineType::ModuleAddon)
+            ->pluck('selection_id')
+            ->filter()
+            ->values();
 
         foreach ($lines as $line) {
+            if ($line->line_type === WorkspaceFeatureInvoiceLineType::IndustryBase) {
+                foreach (data_get($line->price_snapshot, 'included_modules', []) as $includedModule) {
+                    $moduleId = (int) ($includedModule['id'] ?? 0);
+
+                    if ($moduleId < 1) {
+                        continue;
+                    }
+
+                    $reference = sprintf(
+                        'industry-base-invoice:%d:module:%d',
+                        $invoice->getKey(),
+                        $moduleId,
+                    );
+
+                    TenantModuleEntitlement::withoutGlobalScopes()
+                        ->where('tenant_id', $invoice->tenant_id)
+                        ->where('module_id', $moduleId)
+                        ->where('source', ModuleEntitlementSource::BaseSubscription->value)
+                        ->where('reference', $reference)
+                        ->where('status', ModuleEntitlementStatus::Active->value)
+                        ->lockForUpdate()
+                        ->get()
+                        ->each(function (TenantModuleEntitlement $entitlement) use ($now, $payment): void {
+                            $entitlement->forceFill([
+                                'status' => ModuleEntitlementStatus::Revoked,
+                                'revoked_at' => $now,
+                                'reason' => 'The industry base subscription invoice was fully refunded.',
+                                'metadata' => array_merge($entitlement->metadata ?? [], [
+                                    'revocation_reason' => 'The industry base subscription invoice was fully refunded.',
+                                    'refunded_at' => $now->toIso8601String(),
+                                    'refund_payment_id' => (int) $payment->getKey(),
+                                ]),
+                            ])->save();
+                        });
+                
+                }
+
+                continue;
+            }
+
             $reference = sprintf(
                 'workspace-feature-invoice:%d:selection:%d',
                 $invoice->getKey(),
@@ -553,10 +608,19 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             ]),
         ])->save();
 
-        $account->forceFill([
-            'status' => WorkspaceFeatureBillingAccountStatus::Active,
-            'next_invoice_at' => $nextInvoiceAt,
-        ])->save();
+        $accountChanges = [
+            'status' => $containsBaseLine
+                ? WorkspaceFeatureBillingAccountStatus::Suspended
+                : WorkspaceFeatureBillingAccountStatus::Active,
+            'next_invoice_at' => $containsBaseLine ? null : $nextInvoiceAt,
+        ];
+
+        if ($containsBaseLine) {
+            $accountChanges['base_subscription_status'] = WorkspaceBaseSubscriptionStatus::Suspended;
+            $accountChanges['base_grace_ends_at'] = null;
+        }
+
+        $account->forceFill($accountChanges)->save();
 
         $this->audit->log(
             'workspace.feature_invoice_refunded',
