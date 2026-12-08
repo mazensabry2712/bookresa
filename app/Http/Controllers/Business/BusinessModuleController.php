@@ -35,6 +35,8 @@ final class BusinessModuleController
         $tenant = $currentTenant->get();
         abort_unless($tenant !== null, 404);
 
+        $tenant->loadMissing('businessType:id,default_modules');
+
         $subscription = $this->usableSubscription($tenant);
         $entitledModuleKeys = $this->subscriptionModuleKeys($subscription);
         $adminGrantedModuleIds = TenantModuleEntitlement::withoutGlobalScopes()
@@ -49,7 +51,7 @@ final class BusinessModuleController
 
         $modules = Module::query()
             ->where('is_active', true)
-            ->with('businessTypes:id')
+            ->with(['businessTypes:id', 'businessTypeRules'])
             ->orderByDesc('is_core')
             ->orderBy('id')
             ->get()
