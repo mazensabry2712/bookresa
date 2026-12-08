@@ -3,7 +3,6 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
-use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceLineType;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
@@ -376,8 +375,8 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
 
         if ($containsBaseLine) {
             $accountChanges['base_subscription_status'] = $blockedBaseModules === []
-                ? WorkspaceBaseSubscriptionStatus::Active
-                : WorkspaceBaseSubscriptionStatus::Suspended;
+                ? \App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus::Active
+                : \App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus::Suspended;
             $accountChanges['base_grace_ends_at'] = null;
         }
 
@@ -426,7 +425,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
             ];
 
             if ($invoice->lines()->where('line_type', WorkspaceFeatureInvoiceLineType::IndustryBase->value)->exists()) {
-                $accountChanges['base_subscription_status'] = WorkspaceBaseSubscriptionStatus::Suspended;
+                $accountChanges['base_subscription_status'] = \App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus::Suspended;
                 $accountChanges['base_grace_ends_at'] = $invoice->due_at;
             }
 
@@ -615,7 +614,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         ];
 
         if ($containsBaseLine) {
-            $accountChanges['base_subscription_status'] = WorkspaceBaseSubscriptionStatus::Suspended;
+            $accountChanges['base_subscription_status'] = \App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus::Suspended;
             $accountChanges['base_grace_ends_at'] = null;
         }
 
