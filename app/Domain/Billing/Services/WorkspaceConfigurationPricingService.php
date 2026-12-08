@@ -1,0 +1,574 @@
+<?php
+
+namespace App\Domain\Billing\Services;
+
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
+use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+use LogicException;
+
+final class WorkspaceConfigurationPricingService
+{
+    /**
+     * Produce the authoritative server-side quote for an industry-based workspace.
+     *
+     * The selected module IDs represent optional customer selections only.
+     * Essential/included modules are resolved from the industry's catalog rules
+     * and are always added to the quote without being charged separately.
+     *
+     * @param  array<int, int|string>  $selectedModuleIds
+     * @return array<string, mixed>
+     */
+    public function quote(
+        BusinessType $businessType,
+        array $selectedModuleIds,
+        string $currency,
+        PlanBillingPeriod|string $billingPeriod,
+        ?CarbonInterface $at = null,
+        bool $forRenewal = false,
+    ): array {
+        $at = CarbonImmutable::instance($at ?? now())->utc();
+        $currency = strtoupper(trim($currency));
+        $period = $billingPeriod instanceof PlanBillingPeriod
+            ? $billingPeriod
+            : PlanBillingPeriod::tryFrom(trim($billingPeriod));
+
+        if (! $businessType->is_active) {
+            $this->reject('business_type', 'This business industry is not available for new workspaces.');
+        }
+
+        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+            $this->reject('currency', 'A valid three-letter billing currency is required.');
+        }
+
+        if (! $period instanceof PlanBillingPeriod) {
+            $this->reject('billing_period', 'The selected billing period is not supported.');
+        }
+
+        $basePrice = $this->resolveBasePrice(
+            $businessType,
+            $currency,
+            $period,
+            $at,
+            $forRenewal,
+        );
+
+        $selectedIds = $this->normalizeModuleIds($selectedModuleIds);
+        $selectedModules = $selectedIds === []
+            ? collect()
+            : Module::query()
+                ->whereIn('id', $selectedIds)
+                ->orderBy('id')
+                ->get()
+                ->keyBy(static fn (Module $module): int => (int) $module->getKey());
+
+        if ($selectedModules->count() !== count($selectedIds)) {
+            $this->reject('modules', 'One or more selected modules no longer exist.');
+        }
+
+        $moduleRules = BusinessTypeModuleRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->get()
+            ->keyBy('module_id');
+
+        $eligibleModuleIds = $businessType->modules()
+            ->pluck('modules.id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        $includedModules = $this->resolveIncludedModules(
+            $businessType,
+            $moduleRules,
+            $eligibleModuleIds,
+        );
+
+        $includedIds = collect($includedModules)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        $pricedSelections = [];
+
+        foreach ($selectedModules as $module) {
+            if (! $module->is_active) {
+                $this->reject('modules', 'An inactive module cannot be selected.');
+            }
+
+            if (
+                $module->business_type_restricted
+                && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
+            ) {
+                $this->reject('modules', 'A selected module is not available for this business industry.');
+            }
+
+            if (in_array((int) $module->getKey(), $includedIds, true)) {
+                $this->reject('modules', 'Essential modules are already included in the industry base subscription.');
+            }
+
+            $availability = $this->availabilityFor(
+                $module,
+                $moduleRules->get($module->getKey()),
+            );
+
+            if (! in_array($availability, [
+                BusinessTypeModuleAvailability::OptionalPaid,
+                BusinessTypeModuleAvailability::OptionalFree,
+            ], true)) {
+                $this->reject('modules', 'A selected module is not available for customer self-service.');
+            }
+
+            if ($availability === BusinessTypeModuleAvailability::OptionalFree) {
+                $pricedSelections[] = [
+                    'id' => (int) $module->getKey(),
+                    'key' => $module->key,
+                    'name' => $module->name,
+                    'availability' => $availability->value,
+                    'amount_minor' => 0,
+                    'currency' => $currency,
+                    'billing_period' => $period->value,
+                    'price_source' => 'industry_free_catalog',
+                    'price_id' => null,
+                ];
+
+                continue;
+            }
+
+            $resolvedPrice = $this->resolveModulePrice(
+                $businessType,
+                $module,
+                $currency,
+                $period,
+                $at,
+                $forRenewal,
+            );
+
+            $pricedSelections[] = [
+                'id' => (int) $module->getKey(),
+                'key' => $module->key,
+                'name' => $module->name,
+                'availability' => $availability->value,
+                'amount_minor' => (int) $resolvedPrice['amount_minor'],
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'price_source' => $resolvedPrice['source'],
+                'price_id' => $resolvedPrice['id'],
+            ];
+        }
+
+        usort(
+            $pricedSelections,
+            static fn (array $left, array $right): int => strcmp($left['key'], $right['key']),
+        );
+
+        $selectedModuleKeys = array_values(array_map(
+            static fn (array $item): string => (string) $item['key'],
+            $pricedSelections,
+        ));
+
+        $addonTotalMinor = array_sum(array_column($pricedSelections, 'amount_minor'));
+        $regularTotalMinor = (int) $basePrice->amount_minor + $addonTotalMinor;
+
+        $matchedRule = $this->resolvePriceRule(
+            $businessType,
+            $selectedModuleKeys,
+            $currency,
+            $period,
+            $at,
+            $forRenewal,
+        );
+
+        [$discountMinor, $adjustmentMinor, $finalTotalMinor] = $this->applyPriceRule(
+            $matchedRule,
+            $regularTotalMinor,
+        );
+
+        $includedModuleKeys = array_values(array_map(
+            static fn (array $item): string => (string) $item['key'],
+            $includedModules,
+        ));
+
+        sort($includedModuleKeys);
+
+        return [
+            'schema_version' => 1,
+            'pricing_model' => 'industry_based_modular',
+            'business_type' => [
+                'id' => (int) $businessType->getKey(),
+                'slug' => $businessType->slug,
+                'name' => $businessType->name,
+            ],
+            'currency' => $currency,
+            'billing_period' => $period->value,
+            'for_renewal' => $forRenewal,
+            'quoted_at' => $at->toIso8601String(),
+            'base_price' => [
+                'id' => (int) $basePrice->getKey(),
+                'amount_minor' => (int) $basePrice->amount_minor,
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'application_scope' => $basePrice->application_scope,
+            ],
+            'included_modules' => $includedModules,
+            'included_module_keys' => $includedModuleKeys,
+            'selected_modules' => $pricedSelections,
+            'selected_module_keys' => $selectedModuleKeys,
+            'addon_total_minor' => $addonTotalMinor,
+            'regular_total_minor' => $regularTotalMinor,
+            'discount_minor' => $discountMinor,
+            'adjustment_minor' => $adjustmentMinor,
+            'final_total_minor' => $finalTotalMinor,
+            'savings_minor' => max(0, $regularTotalMinor - $finalTotalMinor),
+            'matched_price_rule' => $matchedRule === null ? null : [
+                'id' => (int) $matchedRule->getKey(),
+                'name' => $matchedRule->name,
+                'configuration_key' => $matchedRule->configuration_key,
+                'rule_type' => $matchedRule->rule_type->value,
+                'value_minor' => $matchedRule->value_minor,
+                'percentage_basis_points' => $matchedRule->percentage_basis_points,
+            ],
+        ];
+    }
+
+    /**
+     * Canonical key used by Super Admin rule management for exact configurations.
+     *
+     * @param  array<int, string>  $moduleKeys
+     */
+    public static function configurationKey(array $moduleKeys): string
+    {
+        $keys = array_values(array_unique(array_map(
+            static fn (string $key): string => trim($key),
+            $moduleKeys,
+        )));
+
+        sort($keys);
+
+        return hash('sha256', implode("\n", $keys));
+    }
+
+    private function resolveBasePrice(
+        BusinessType $businessType,
+        string $currency,
+        PlanBillingPeriod $period,
+        CarbonImmutable $at,
+        bool $forRenewal,
+    ): BusinessTypePrice {
+        $prices = BusinessTypePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('currency', $currency)
+            ->where('billing_period', $period->value)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $at)
+            ->where(static function ($query) use ($at): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $at);
+            })
+            ->get()
+            ->filter(static fn (BusinessTypePrice $price): bool => $price->isEffectiveAt($at, $forRenewal))
+            ->values();
+
+        if ($prices->isEmpty()) {
+            $this->reject(
+                'business_type',
+                'The mandatory base subscription price is not configured for this industry, currency and billing period.',
+            );
+        }
+
+        if ($prices->count() !== 1) {
+            throw new LogicException('Multiple effective industry base prices match the same workspace configuration.');
+        }
+
+        return $prices->first();
+    }
+
+    /**
+     * @param  Collection<int, BusinessTypeModuleRule>  $moduleRules
+     * @param  array<int, int>  $eligibleModuleIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function resolveIncludedModules(
+        BusinessType $businessType,
+        Collection $moduleRules,
+        array $eligibleModuleIds,
+    ): array {
+        $modules = Module::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get();
+
+        $included = [];
+
+        foreach ($modules as $module) {
+            if (
+                $module->business_type_restricted
+                && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
+            ) {
+                continue;
+            }
+
+            $availability = $this->availabilityFor(
+                $module,
+                $moduleRules->get($module->getKey()),
+            );
+
+            if ($availability !== BusinessTypeModuleAvailability::Included) {
+                continue;
+            }
+
+            $included[] = [
+                'id' => (int) $module->getKey(),
+                'key' => $module->key,
+                'name' => $module->name,
+                'availability' => $availability->value,
+                'included_in_base' => true,
+            ];
+        }
+
+        return $included;
+    }
+
+    private function availabilityFor(
+        Module $module,
+        ?BusinessTypeModuleRule $rule,
+    ): BusinessTypeModuleAvailability {
+        if ($module->is_core) {
+            return BusinessTypeModuleAvailability::Included;
+        }
+
+        if ($rule instanceof BusinessTypeModuleRule) {
+            return $rule->availability;
+        }
+
+        return match ($module->pricing_mode) {
+            ModulePricingMode::IncludedOnly => BusinessTypeModuleAvailability::Included,
+            ModulePricingMode::Free => BusinessTypeModuleAvailability::OptionalFree,
+            ModulePricingMode::Paid => BusinessTypeModuleAvailability::OptionalPaid,
+            ModulePricingMode::AdminOnly => BusinessTypeModuleAvailability::AdminOnly,
+        };
+    }
+
+    /**
+     * @return array{id: int, amount_minor: int, source: string}
+     */
+    private function resolveModulePrice(
+        BusinessType $businessType,
+        Module $module,
+        string $currency,
+        PlanBillingPeriod $period,
+        CarbonImmutable $at,
+        bool $forRenewal,
+    ): array {
+        $industryPrices = BusinessTypeModulePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $module->getKey())
+            ->where('currency', $currency)
+            ->where('billing_period', $period->value)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $at)
+            ->where(static function ($query) use ($at): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $at);
+            })
+            ->get()
+            ->filter(static fn (BusinessTypeModulePrice $price): bool => $price->isEffectiveAt($at, $forRenewal))
+            ->values();
+
+        if ($industryPrices->count() > 1) {
+            throw new LogicException('Multiple effective industry module prices match the same module configuration.');
+        }
+
+        if ($industryPrices->count() === 1) {
+            $price = $industryPrices->first();
+
+            return [
+                'id' => (int) $price->getKey(),
+                'amount_minor' => (int) $price->amount_minor,
+                'source' => 'industry_override',
+            ];
+        }
+
+        $globalPrices = ModulePrice::query()
+            ->where('module_id', $module->getKey())
+            ->where('currency', $currency)
+            ->where('billing_period', $period->value)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $at)
+            ->where(static function ($query) use ($at): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $at);
+            })
+            ->get()
+            ->filter(static fn (ModulePrice $price): bool => $price->isEffectiveAt($at))
+            ->values();
+
+        if ($globalPrices->isEmpty()) {
+            $this->reject(
+                'modules',
+                sprintf(
+                    'No active %s price is configured for module "%s".',
+                    $currency.' '.$period->value,
+                    $module->key,
+                ),
+            );
+        }
+
+        if ($globalPrices->count() !== 1) {
+            throw new LogicException('Multiple effective global module prices match the same module configuration.');
+        }
+
+        $price = $globalPrices->first();
+
+        return [
+            'id' => (int) $price->getKey(),
+            'amount_minor' => (int) $price->amount_minor,
+            'source' => 'global_default',
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $moduleKeys
+     */
+    private function resolvePriceRule(
+        BusinessType $businessType,
+        array $moduleKeys,
+        string $currency,
+        PlanBillingPeriod $period,
+        CarbonImmutable $at,
+        bool $forRenewal,
+    ): ?BusinessTypePriceRule {
+        $configurationKey = self::configurationKey($moduleKeys);
+
+        $rules = BusinessTypePriceRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->whereIn('configuration_key', [$configurationKey, '*'])
+            ->where('currency', $currency)
+            ->where('billing_period', $period->value)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', $at)
+            ->where(static function ($query) use ($at): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $at);
+            })
+            ->get()
+            ->filter(static fn (BusinessTypePriceRule $rule): bool => $rule->isEffectiveAt($at, $forRenewal))
+            ->values();
+
+        $exactRules = $rules
+            ->where('configuration_key', $configurationKey)
+            ->values();
+
+        $matches = $exactRules->isNotEmpty()
+            ? $exactRules
+            : $rules->where('configuration_key', '*')->values();
+
+        if ($matches->isEmpty()) {
+            return null;
+        }
+
+        if ($matches->count() !== 1) {
+            throw new LogicException('Multiple active group-price rules match the same workspace configuration.');
+        }
+
+        $rule = $matches->first();
+        $this->validatePriceRule($rule);
+
+        return $rule;
+    }
+
+    private function validatePriceRule(BusinessTypePriceRule $rule): void
+    {
+        $valid = match ($rule->rule_type) {
+            BusinessTypePriceRuleType::FixedFinalPrice,
+            BusinessTypePriceRuleType::FixedDiscount => $rule->value_minor !== null
+                && $rule->value_minor >= 0
+                && $rule->percentage_basis_points === null,
+            BusinessTypePriceRuleType::PercentageDiscount => $rule->percentage_basis_points !== null
+                && $rule->percentage_basis_points >= 0
+                && $rule->percentage_basis_points <= 10000
+                && $rule->value_minor === null,
+        };
+
+        if (! $valid) {
+            throw new LogicException('The configured group-price rule has an invalid value for its rule type.');
+        }
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int}
+     */
+    private function applyPriceRule(
+        ?BusinessTypePriceRule $rule,
+        int $regularTotalMinor,
+    ): array {
+        if ($rule === null) {
+            return [0, 0, $regularTotalMinor];
+        }
+
+        $discountMinor = 0;
+        $adjustmentMinor = 0;
+
+        $finalTotalMinor = match ($rule->rule_type) {
+            BusinessTypePriceRuleType::FixedFinalPrice => (int) $rule->value_minor,
+            BusinessTypePriceRuleType::FixedDiscount => $regularTotalMinor - min(
+                $regularTotalMinor,
+                (int) $rule->value_minor,
+            ),
+            BusinessTypePriceRuleType::PercentageDiscount => $regularTotalMinor - min(
+                $regularTotalMinor,
+                intdiv(
+                    ($regularTotalMinor * (int) $rule->percentage_basis_points) + 5000,
+                    10000,
+                ),
+            ),
+        };
+
+        if ($finalTotalMinor < 0) {
+            throw new LogicException('The configured group-price rule cannot produce a negative invoice total.');
+        }
+
+        $discountMinor = max(0, $regularTotalMinor - $finalTotalMinor);
+        $adjustmentMinor = max(0, $finalTotalMinor - $regularTotalMinor);
+
+        return [$discountMinor, $adjustmentMinor, $finalTotalMinor];
+    }
+
+    /**
+     * @param  array<int, int|string>  $moduleIds
+     * @return array<int, int>
+     */
+    private function normalizeModuleIds(array $moduleIds): array
+    {
+        $normalized = [];
+
+        foreach ($moduleIds as $moduleId) {
+            if (
+                (! is_int($moduleId) && ! (is_string($moduleId) && ctype_digit($moduleId)))
+                || (int) $moduleId < 1
+            ) {
+                $this->reject('modules', 'The selected module list contains an invalid module identifier.');
+            }
+
+            $normalized[] = (int) $moduleId;
+        }
+
+        $normalized = array_values(array_unique($normalized));
+        sort($normalized);
+
+        return $normalized;
+    }
+
+    private function reject(string $field, string $message): never
+    {
+        throw ValidationException::withMessages([
+            $field => $message,
+        ]);
+    }
+}
