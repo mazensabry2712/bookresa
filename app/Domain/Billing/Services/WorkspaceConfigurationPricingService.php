@@ -114,9 +114,12 @@ final class WorkspaceConfigurationPricingService
                 $this->reject('modules', 'An inactive module cannot be selected.');
             }
 
+            $moduleRule = $moduleRules->get($module->getKey());
+
             if (
                 $module->business_type_restricted
                 && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
+                && ! $moduleRule instanceof BusinessTypeModuleRule
             ) {
                 $this->reject('modules', 'A selected module is not available for this business industry.');
             }
@@ -128,7 +131,7 @@ final class WorkspaceConfigurationPricingService
             $availability = $this->availabilityFor(
                 $businessType,
                 $module,
-                $moduleRules->get($module->getKey()),
+                $moduleRule,
             );
 
             if (! in_array($availability, [
@@ -321,9 +324,12 @@ final class WorkspaceConfigurationPricingService
         $included = [];
 
         foreach ($modules as $module) {
+            $moduleRule = $moduleRules->get($module->getKey());
+
             if (
                 $module->business_type_restricted
                 && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
+                && ! $moduleRule instanceof BusinessTypeModuleRule
             ) {
                 continue;
             }
@@ -331,7 +337,7 @@ final class WorkspaceConfigurationPricingService
             $availability = $this->availabilityFor(
                 $businessType,
                 $module,
-                $moduleRules->get($module->getKey()),
+                $moduleRule,
             );
 
             if ($availability !== BusinessTypeModuleAvailability::Included) {
