@@ -3,7 +3,7 @@
 **Decision status:** Product expansion approved for documentation and roadmap planning  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical premium experience and commercial-control supplement to DOC/30  
-**Implementation status:** Proposed capabilities and acceptance requirements; none of the features in this document should be treated as implemented merely because the existing module catalog, entitlement or feature-billing foundations exist  
+**Implementation status:** The first Catalog Studio control surface and server-backed customer quote-preview slice are implemented on GitHub main and CI-verified. Draft/publish versioning, recipes, custom offers, dependencies, industry switching, metered products and commercial intelligence remain roadmap work. The complete mandatory base-invoice lifecycle is not implemented or production-ready.  
 **Primary reference:** DOC/30 — Industry-Based Modular Commercial Catalog & Pricing Control  
 **Related references:** DOC/15, DOC/17, DOC/20, DOC/22, DOC/23, DOC/24 and DOC/29
 
@@ -641,6 +641,35 @@ The premium catalog layer is not complete until tests and operational evidence d
 28. Price publishing, discounts, offers, grants and industry switches are audit logged.
 29. Arabic/English, RTL/LTR, mobile/desktop and accessibility behavior passes QA.
 30. Every commercial capability has automated regression coverage and production release evidence before live use.
+
+## 15.1 Implementation checkpoint — 2026-12-08
+
+### Implemented on GitHub main
+
+The first operational slice of Catalog Studio and the workspace pricing experience is now present in source:
+
+- Super Admin can create/deactivate versioned industry base-price records with currency, billing period, effective dates, application scope and explicit complimentary reason.
+- Super Admin can classify each module per industry as Included, Optional Paid, Optional Free, Admin Only or Unavailable.
+- Super Admin can create effective industry-specific module-price overrides; the customer catalog uses the override for matching currency/period and the global default for unmatched combinations.
+- Super Admin can create fixed final-price, fixed-discount and percentage-discount rules for exact module configurations or the industry default.
+- A central server-side WorkspaceConfigurationPricingService calculates mandatory base, selected optional modules, regular total, one matching group rule, final amount, discount/adjustment and savings.
+- A read-only Super Admin quote simulator and a read-only customer workspace-configuration preview use that service.
+- The paid add-on selection flow captures the correct global/industry price reference and source in its immutable selection snapshot; the consolidated add-on invoice line retains the source.
+- Industry availability is enforced in the workspace catalog, entitlement service, free activation, paid add-on selection, legacy direct purchase guards and verified add-on payment fulfillment.
+- New Catalog Studio mutations are permission-protected, effective-dated, audited and deactivated rather than deleted.
+
+CI verification for this source slice: GitHub Actions run 48125972341 — 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax scan, changed-file Pint and Vite production build passed.
+
+### Not implemented / not a live commercial release
+
+- Catalog Draft → Validation → Preview → Approval → Publish → Monitor → Rollback with immutable published catalog versions.
+- Public onboarding and hosted checkout using the final industry/group price.
+- Mandatory base-subscription invoice after the existing 14-day trial, including workspaces with zero selected add-ons.
+- Base-invoice payment reconciliation, essential module fulfillment from verified base payment, overdue/grace/suspension/recovery behavior and integration with the workspace subscription gate.
+- CRM-linked Custom Offers, Smart Configuration Recipes, module dependency/conflict graph, capacity/usage meters, safe industry switching and Pricing Intelligence.
+- Actual approved industry base prices and add-on prices in production. The 2026-12-08 read-only production audit found no module price or feature-billing records, and the new commercial migrations have not been verified as applied in production.
+
+Do not enable live commercial collection until the base-invoice lifecycle, public onboarding/checkout, finance policy, production migration release and Kashier sandbox E2E are all complete and approved. DOC/15 is the implementation checklist and DOC/17 is the production/release evidence source.
 
 ## 16. Decisions still required
 
