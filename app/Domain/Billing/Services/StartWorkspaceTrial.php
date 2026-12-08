@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Services\ModuleEntitlementService;
+use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -101,7 +102,7 @@ final class StartWorkspaceTrial
     }
 
     private function initializeIndustryBaseBilling(
-        \App\Domain\Tenant\Models\Tenant $tenant,
+        Tenant $tenant,
         Plan $plan,
         CarbonImmutable $startAt,
         Subscription $subscription,
@@ -283,4 +284,5 @@ final class StartWorkspaceTrial
                 providerReference: null,
             );
         }
-    }}
+        }
+}
