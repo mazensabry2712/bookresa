@@ -124,6 +124,9 @@ test('platform administrator roles and permissions are localized in the user acc
 
     app()->setLocale('ar');
 
+    expect(__('platform.statuses.no_show'))->toBe('لم يحضر')
+        ->and(__('platform.priorities.urgent'))->toBe('عاجلة');
+
     $this->actingAs($admin)
         ->get(route('admin.users.show', $target))
         ->assertOk()
@@ -133,6 +136,9 @@ test('platform administrator roles and permissions are localized in the user acc
         ->assertSeeText('إنشاء مساحات العمل');
 
     app()->setLocale('en');
+
+    expect(__('platform.statuses.no_show'))->toBe('No-show')
+        ->and(__('platform.priorities.urgent'))->toBe('Urgent');
 
     $this->actingAs($admin)
         ->get(route('admin.users.show', $target))
