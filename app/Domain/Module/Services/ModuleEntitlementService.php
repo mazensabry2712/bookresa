@@ -5,6 +5,9 @@ namespace App\Domain\Module\Services;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Services\StopWorkspaceFeatureRenewalForAdminGrant;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -48,19 +51,15 @@ final class ModuleEntitlementService
             return true;
         }
 
-        if (!$this->isEligibleForTenant($tenant, $module)) {
-            return false;
-        }
-
-        return match ($module->pricing_mode) {
-            ModulePricingMode::IncludedOnly => $this->isIncludedInSubscription($tenant, $module),
-            ModulePricingMode::Free => $this->hasActiveEntitlement(
+        return match ($this->availabilityForTenant($tenant, $module)) {
+            BusinessTypeModuleAvailability::Included => $this->isIncludedInSubscription($tenant, $module),
+            BusinessTypeModuleAvailability::OptionalFree => $this->hasActiveEntitlement(
                 $tenant,
                 $module,
                 ModuleEntitlementSource::FreeCatalog,
                 $at,
             ),
-            ModulePricingMode::Paid => $this->hasActiveEntitlement(
+            BusinessTypeModuleAvailability::OptionalPaid => $this->hasActiveEntitlement(
                 $tenant,
                 $module,
                 ModuleEntitlementSource::PaidAddon,
@@ -71,23 +70,71 @@ final class ModuleEntitlementService
                 ModuleEntitlementSource::TrialAddon,
                 $at,
             ),
-            ModulePricingMode::AdminOnly => false,
+            BusinessTypeModuleAvailability::AdminOnly,
+            BusinessTypeModuleAvailability::Unavailable => false,
+        };
+    }
+
+    public function availabilityForTenant(Tenant $tenant, Module $module): BusinessTypeModuleAvailability
+    {
+        if (!$module->is_active) {
+            return BusinessTypeModuleAvailability::Unavailable;
+        }
+
+        if ($tenant->business_type_id !== null) {
+            $industryRule = BusinessTypeModuleRule::query()
+                ->where('business_type_id', $tenant->business_type_id)
+                ->where('module_id', $module->getKey())
+                ->first();
+
+            if ($industryRule instanceof BusinessTypeModuleRule) {
+                return $industryRule->availability;
+            }
+
+            if (
+                $module->business_type_restricted
+                && ! $module->businessTypes()
+                    ->whereKey($tenant->business_type_id)
+                    ->exists()
+            ) {
+                return BusinessTypeModuleAvailability::Unavailable;
+            }
+
+            $businessType = BusinessType::query()->find($tenant->business_type_id);
+
+            if (
+                $module->is_core
+                || in_array($module->key, $businessType?->default_modules ?? [], true)
+            ) {
+                return BusinessTypeModuleAvailability::Included;
+            }
+        } elseif ($module->business_type_restricted) {
+            return BusinessTypeModuleAvailability::Unavailable;
+        }
+
+        return match ($module->pricing_mode) {
+            ModulePricingMode::IncludedOnly => $this->isIncludedInSubscription($tenant, $module)
+                ? BusinessTypeModuleAvailability::Included
+                : BusinessTypeModuleAvailability::Unavailable,
+            ModulePricingMode::Free => BusinessTypeModuleAvailability::OptionalFree,
+            ModulePricingMode::Paid => BusinessTypeModuleAvailability::OptionalPaid,
+            ModulePricingMode::AdminOnly => BusinessTypeModuleAvailability::AdminOnly,
         };
     }
 
     public function isEligibleForTenant(Tenant $tenant, Module $module): bool
     {
-        if (!$module->business_type_restricted) {
-            return true;
-        }
+        return $this->availabilityForTenant($tenant, $module)
+            !== BusinessTypeModuleAvailability::Unavailable;
+    }
 
-        if ($tenant->business_type_id === null) {
-            return false;
-        }
-
-        return $module->businessTypes()
-            ->whereKey($tenant->business_type_id)
-            ->exists();
+    public function isCustomerCatalogAvailableForTenant(Tenant $tenant, Module $module): bool
+    {
+        return in_array($this->availabilityForTenant($tenant, $module), [
+            BusinessTypeModuleAvailability::Included,
+            BusinessTypeModuleAvailability::OptionalFree,
+            BusinessTypeModuleAvailability::OptionalPaid,
+        ], true);
     }
 
     public function isIncludedInSubscription(Tenant $tenant, Module $module): bool
@@ -138,9 +185,9 @@ final class ModuleEntitlementService
         return $this->currentTenant->run(
             $tenant,
             function () use ($tenant, $module): TenantModuleEntitlement {
-                if ($module->pricing_mode !== ModulePricingMode::Free) {
+                if ($this->availabilityForTenant($tenant, $module) !== BusinessTypeModuleAvailability::OptionalFree) {
                     throw ValidationException::withMessages([
-                        'module' => 'This module is not available as a free catalog module.',
+                        'module' => 'This module is not available as a free catalog module for this industry.',
                     ]);
                 }
 
@@ -200,9 +247,9 @@ final class ModuleEntitlementService
                 $startsAt,
                 $endsAt,
             ): TenantModuleEntitlement {
-                if ($module->pricing_mode !== ModulePricingMode::Paid) {
+                if ($this->availabilityForTenant($tenant, $module) !== BusinessTypeModuleAvailability::OptionalPaid) {
                     throw ValidationException::withMessages([
-                        'module' => 'Temporary paid-feature access requires a paid catalog module.',
+                        'module' => 'Temporary paid-feature access requires an optional paid module for this industry.',
                     ]);
                 }
 
@@ -302,8 +349,8 @@ final class ModuleEntitlementService
                     throw new \LogicException('Paid workspace feature entitlement details are invalid.');
                 }
 
-                if ($module->pricing_mode !== ModulePricingMode::Paid) {
-                    throw new \LogicException('A consolidated invoice can only fulfill a paid catalog feature.');
+                if ($this->availabilityForTenant($tenant, $module) !== BusinessTypeModuleAvailability::OptionalPaid) {
+                    throw new \LogicException('A consolidated invoice can only fulfill an optional paid feature for this industry.');
                 }
 
                 $this->assertGrantable($tenant, $module);
@@ -329,9 +376,8 @@ final class ModuleEntitlementService
                         ->firstOrFail();
 
                     if (
-                        !$lockedModule->is_active
-                        || $lockedModule->pricing_mode !== ModulePricingMode::Paid
-                        || !$this->isEligibleForTenant($tenant, $lockedModule)
+                        $this->availabilityForTenant($tenant, $lockedModule)
+                        !== BusinessTypeModuleAvailability::OptionalPaid
                     ) {
                         throw new \LogicException('The paid feature is no longer available for this workspace.');
                     }
@@ -535,9 +581,12 @@ final class ModuleEntitlementService
             ]);
         }
 
-        if (!$this->isEligibleForTenant($tenant, $module)) {
+        if (
+            $this->availabilityForTenant($tenant, $module)
+            === BusinessTypeModuleAvailability::Unavailable
+        ) {
             throw ValidationException::withMessages([
-                'module' => 'This module is not available for this business type.',
+                'module' => 'This module is not eligible for this business type. Configure an explicit industry rule or review its business-type eligibility.',
             ]);
         }
     }
