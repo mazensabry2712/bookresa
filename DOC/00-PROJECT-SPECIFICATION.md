@@ -2,20 +2,21 @@
 
 Source of truth for the intended BookResa product and technical specification. This is a requirements document, not a live implementation report. Use DOC/15 for code-level status and DOC/17 for production verification; historical or planned statements here must not be read as proof that a feature is already deployed.
 
-## Current commercial model decision — 2026-12-07
+## Current commercial model decision — 2026-12-08
 
-This update supersedes older package/plan-purchase wording in this specification for the new customer journey:
+The approved target commercial model is the industry-based modular catalog documented in DOC/30. This supersedes the 2026-12-07 feature-only pricing direction as the final customer-facing model.
 
-- A new Workspace Owner does not choose or buy a traditional package. The owner receives a workspace with the six core modules included and selects optional features individually from the Feature Catalog.
-- Free features can be activated without charge. Paid feature selections are grouped into one consolidated invoice per workspace and billing cycle.
-- The 14-day onboarding trial remains. The first paid-feature invoice is scheduled after trial completion.
-- Invoice issuance is scheduled, but automatic off-session card charging is not implemented. The owner starts the hosted payment checkout for an open invoice.
-- Admin Grants provide free access to a specific workspace and take priority over paid renewals. Existing invoices/history are preserved.
-- The dedicated demo enables all globally active registered modules without charge and keeps its public viewer read-only.
-- Existing Plan, Subscription and ModulePurchase tables remain for historical billing, trial compatibility and already-started payment reconciliation. Their customer-facing purchase/mutation endpoints redirect to Features & Billing.
+- Every new workspace selects an active business industry and receives a mandatory base subscription price configured for that industry.
+- The Super Admin configures each industry's essential modules, optional modules, unavailable modules, currency, billing period and base price.
+- Customers may select eligible additional modules. A module can be included in one industry and paid or unavailable in another.
+- The regular total is the industry base price plus the effective prices of selected paid add-ons.
+- The Super Admin can set a fixed final selling price for an industry/module group or apply an approved fixed/percentage discount. A lower final price is shown as a real discount; the final amount is what checkout and the invoice collect.
+- The mandatory base subscription remains payable after the existing 14-day onboarding trial even when the workspace selects no add-ons, unless the Super Admin explicitly grants a complimentary exception.
+- The target is one consolidated workspace invoice containing the base subscription, paid add-ons and group discount/final-price adjustment.
+- No conventional fixed Starter/Team/Growth package selection is required. Legacy Plan/Subscription and ModulePurchase records remain for trial/history and already-started payment reconciliation.
+- Existing entitlement and consolidated feature-invoice work is a reusable foundation, not proof that the industry base-price, group-pricing and unified invoice model is implemented.
 
-Use DOC/15 for code status, DOC/23 for module/feature architecture, DOC/07 for billing-domain boundaries and DOC/17 for production evidence. The current feature-billing code is CI-verified but its new migration/application release is not confirmed on production.
-
+Use DOC/30 for the complete business rules, Super Admin controls, pricing precedence, snapshots, acceptance criteria and unresolved finance decisions. Use DOC/15 for code status and DOC/17 for production evidence.
 
 ## Project Name
 BookResa
