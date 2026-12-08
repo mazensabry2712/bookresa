@@ -191,7 +191,7 @@ test('system trial plan is clearly shown as read only and cannot be edited', fun
         ->get(route('admin.plans.index'))
         ->assertOk()
         ->assertSee('14-Day Free Trial')
-        ->assertSee('System managed')
+        ->assertSee('System-managed')
         ->assertDontSee(route('admin.plans.edit', $trialPlan));
 
     $this->actingAs($user)
