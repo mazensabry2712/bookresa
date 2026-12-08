@@ -229,7 +229,8 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 || (int) $selection->module_id !== (int) $line->module_id
                 || (int) $selection->amount_minor !== (int) $line->amount_minor
                 || strtoupper((string) $selection->currency) !== strtoupper((string) $line->currency)
-                || (int) ($selection->business_type_module_price_id ?? 0) !== (int) ($line->business_type_price_id ?? 0)
+                || (int) ($selection->business_type_module_price_id ?? 0) !== (int) ($line->business_type_module_price_id ?? 0)
+                || $line->business_type_price_id !== null
                 || ! ($module instanceof Module)
                 || $module->key !== $line->module_key
                 || (int) data_get($line->price_snapshot, 'price.amount_minor', -1) !== (int) $line->unit_amount_minor
