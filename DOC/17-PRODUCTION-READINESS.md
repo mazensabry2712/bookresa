@@ -2,10 +2,10 @@
 
 **Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
 **Latest application-code commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
-**Latest verified production release commit:** e30e21dc35ad14fc181cf208565b6efe34067ab6  
+**Latest verified production release commit at the 2026-12-08 read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06)  
 **Application CI:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
 **Documentation follow-up CI:** 48085539595 passed  
-**Production evidence last checked:** 2026-12-08 15:30 UTC
+**Production evidence last checked:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
@@ -13,7 +13,7 @@ This file is the production release gate. A green repository build does not prov
 
 This is the latest verified Hostinger production checkpoint and supersedes earlier production-state statements below wherever the evidence differs.
 
-- **Production checkout:** `main`, clean working tree, deployed release commit `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The corresponding application-code fix is in commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`; later commits included documentation updates. The production checkout matched the approved `origin/main` commit at deployment.
+- **Production checkout:** `main`, clean working tree at the last verified checkpoint, commit `59a43cc95fdc9e421a4a485904842283d6b8d8a8`, a documentation-only descendant of application-code commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`. The checkout matched `origin/main` at that checkpoint. Later documentation commits were made on GitHub after this production checkpoint and have not been claimed as deployed.
 - **Runtime:** Laravel 13.32.0 and PHP 8.4.28 were observed on Hostinger.
 - **Application CI:** GitHub Actions run [48084802999](https://github.com/mazensabry2712/bookresa/actions/runs/48084802999) passed on application-code commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`: 743 passed, 1 skipped, 4,411 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed. Documentation-only follow-up run [48085539595](https://github.com/mazensabry2712/bookresa/actions/runs/48085539595) also passed.
 - **Customer Portal migration:** `2026_12_08_000001_create_customer_account_tables.php` was run explicitly using `--path` and recorded in batch 16. The tables `customer_accounts`, `customer_account_password_reset_tokens` and `customer_account_customers` were verified.
@@ -25,13 +25,34 @@ This is the latest verified Hostinger production checkpoint and supersedes earli
 - **Claim security probes:** a newly generated expired signed claim URL returned HTTP 403. Replaying a claim for the already-linked profile while unauthenticated returned HTTP 409. Automated CI additionally covers a different account being unable to claim a profile, cross-tenant dashboard isolation and second-workspace profile linking; those additional cases were not manually exercised on production.
 - **Legacy queue:** 16 old jobs remain on `default` (previously classified as 8 `BookingNotification`, 6 `BusinessBookingNotification` and 2 `SupportReplyNotification`). They were not processed, retried or deleted during the E2E. Never start a default-queue worker or run `queue:retry all`.
 - **hPanel Cron and scheduler:** two every-minute entries were previously saved for `~/bin/bookresa-scheduler.sh` and `~/bin/bookresa-live-queue.sh`. Automatic invocations were observed, but timestamps contain gaps. Continue monitoring cadence and verify each due command's actual effect in logs; an invocation reporting “No scheduled commands are ready to run” only means none was due at that instant.
-- **Database migration boundary:** Customer Portal migration batch 16 is verified. The complete production `migrate:status` has not yet been reconciled against current main. Inventory, workspace feature-billing and sales commission/payout migrations require explicit Ran/Pending classification before any broad migration command.
+- **Database migration audit — 2026-12-08:** the production `migrate:status` output contained 92 migration-history rows; all 77 migration files present in the current source tree were recorded as **Ran**, with zero pending current source migrations. Fifteen historical names remain in the production migration table but no longer have matching files in the current source tree. Preserve those records; do not delete migration history or infer that their original schema effects are absent. Their provenance is listed below for deliberate reconciliation.
+- **Schema and integrity audit:** all 43 expected current application tables were present; the reviewed schema exposed 133 foreign-key column mappings and 124 FK constraints. The checked tenant/product/category and related reference integrity queries returned zero orphan rows in the inspected relationships. This is a schema/integrity review, not a restore drill.
+- **Workspace feature-billing schema:** `workspace_feature_billing_accounts`, `workspace_feature_selections`, `workspace_feature_invoices` and `workspace_feature_invoice_lines` all exist and each contained zero rows. All ten module records were `included_only`; `module_prices`, `tenant_module_entitlements` and `module_purchases` contained zero records at the audit. Schema existence does not prove live checkout, settlement, scheduler or commercial readiness.
+- **Legacy pricing exposure:** four legacy Plan records exist. Plan 1 is the 14-day system trial and the two observed subscriptions use it. Plans 2–4 have no linked subscriptions in the audited data, but the exact public pricing query returns them because they are active and selectable; they are placeholder-like offers and the public pricing page must be retired/replaced through a tested application release. Preserve the records and audit history; do not delete them as a shortcut.
 - **Backup and recovery:** the pre-Customer-Portal backup `~/backups/bookresa-pre-customer-portal-20261208T055046Z.sql.gz` (approximately 85 KB, SHA-256 `d4b770f76c4b8b96d4c473029ab5ce22ed02392635ff03b8e3cc21fb33cae4cc`) passed archive checksum, gzip integrity and representative table-definition checks. A restore drill to a separate database and uploaded/private-file restore are still outstanding.
 - **Other release gates:** real Kashier sandbox E2E, legal/funds-flow approval, paid Feature Billing, full browser/accessibility QA, load/concurrency testing, WhatsApp Meta activation and commercial pilot remain open.
 
 The core Customer Portal production E2E acceptance is complete for the controlled demo journey. Do not overstate the result as complete platform launch readiness; see DOC/29 for remaining ordered phases.
 
 See DOC/29 for the ordered execution plan and acceptance criteria. The prior 2026-12-07 checkpoint below is retained as historical evidence.
+
+The following 15 names were recorded in the production migration history but had no matching file in the current source tree at the audit. Keep them for provenance; do not delete the rows or drop related tables as part of this documentation/release work.
+
+- `2026_10_20_120000_create_categories_table`
+- `2026_10_20_120001_create_quote_requests_table`
+- `2026_10_20_120002_create_seo_settings_table`
+- `2026_10_20_120003_add_site_contact_and_robots_settings`
+- `2026_10_20_120004_create_contact_messages_table`
+- `2026_10_20_120005_add_page_metadata_to_seo_settings`
+- `2026_10_22_120000_add_product_specifications_to_categories`
+- `2026_10_22_120001_add_social_profiles_and_business_hours_to_seo_settings`
+- `2026_10_22_120002_add_product_page_controls_to_categories`
+- `2026_10_24_235959_retire_dashboard_mango_photos`
+- `2026_10_28_000001_create_companies_table`
+- `2026_10_29_000001_create_company_products_table`
+- `2026_10_29_000002_add_page_content_to_seo_settings`
+- `2026_10_29_000003_add_product_placements_and_company_links`
+- `2026_10_29_000004_restore_hadaeq_al_shamal_company_profile`
 
 ## Historical production verification checkpoint — 2026-12-07
 
