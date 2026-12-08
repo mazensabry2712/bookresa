@@ -107,7 +107,7 @@
                                         $optionMinimumEffectiveAt = $optionLatestEffectiveAt && $optionLatestEffectiveAt->greaterThan(now(config('app.timezone')))
                                             ? $optionLatestEffectiveAt
                                             : now(config('app.timezone'));
-                                        $optionNextEffectiveMinimum = $optionMinimumEffectiveAt->startOfMinute()->addMinute()->format('Y-m-d\\\\TH:i');
+                                        $optionNextEffectiveMinimum = $optionMinimumEffectiveAt->startOfMinute()->addMinute()->format('Y-m-d\\TH:i');
                                         $optionHasLegacyRates = $representative->acquisition_rate_basis_points_override !== null
                                             || $representative->renewal_rate_basis_points_override !== null;
                                         $optionAcquisitionRate = $optionPolicy?->acquisition_rate_basis_points

@@ -284,11 +284,6 @@ final class PlatformSalesController
             ->orderBy('name')
             ->get();
 
-        $requestedRepresentativeId = (int) old(
-            'agreement_representative_id',
-            $request->query('representative_id', $activeRepresentatives->first()?->getKey() ?? 0),
-        );
-
         $representativeIds = $activeRepresentatives->modelKeys();
         $now = now('UTC');
 
