@@ -7,6 +7,9 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\CreateSubscription;
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModuleEntitlementSource;
 use App\Domain\Module\Enums\ModulePricingMode;
@@ -303,6 +306,76 @@ test('workspace can activate an eligible free catalog feature and it becomes imm
         ->assertSeeText(__('app.module_ui.free_active'))
         ->assertSeeText(__('app.module_ui.free_catalog_title'))
         ->assertDontSee('data-bookresa-modules-form', false);
+});
+
+
+test('workspace owner sees and selects the effective industry-specific module price', function (): void {
+    [$owner, $tenant] = premiumBusinessModuleWorkspace('Industry Module Price Workspace');
+
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::IncludedOnly,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $inventory->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+    ]);
+
+    ModulePrice::query()->create([
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 10000,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $industryPrice = BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $tenant->business_type_id,
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 7500,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $url = route('business.modules.index', ['tenant' => $tenant->slug]);
+    $selectUrl = route('business.modules.features.select', [
+        'tenant' => $tenant->slug,
+        'module' => $inventory,
+    ]);
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get($url)
+        ->assertOk()
+        ->assertSee('75.00')
+        ->assertDontSee('100.00')
+        ->assertSee(__('app.module_ui.industry_price_badge'));
+
+    $this->actingAs($owner)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->from($url)
+        ->post($selectUrl, [
+            'price_selection' => 'industry_override:'.$industryPrice->getKey(),
+        ])
+        ->assertRedirect($url)
+        ->assertSessionHas('status', __('app.module_ui.feature_selected'));
+
+    $selection = WorkspaceFeatureSelection::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->firstOrFail();
+
+    expect($selection->module_price_id)->toBeNull()
+        ->and($selection->business_type_module_price_id)->toBe($industryPrice->getKey())
+        ->and($selection->amount_minor)->toBe(7500)
+        ->and(data_get($selection->price_snapshot, 'price.source'))->toBe('industry_override');
 });
 
 test('workspace owner selects a paid feature for consolidated invoicing instead of creating a one-off purchase', function (): void {
