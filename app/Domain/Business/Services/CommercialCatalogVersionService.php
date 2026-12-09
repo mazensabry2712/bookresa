@@ -571,7 +571,9 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * @param  array<string, mixed>  $replayReport
+     * Validate a detached draft before it can enter the approval workflow.
+     *
+     * @return array{valid: bool, errors: array<int, array{code: string, path: string, message: string}>, warnings: array<int, array{code: string, path: string, message: string}>, metrics: array<string, int>}
      */
     public function validateDraft(CommercialCatalogVersion $version): array
     {
@@ -778,6 +780,9 @@ final class CommercialCatalogVersionService
      * @param  array<int, string>  $validPeriods
      * @param  callable(string, string, string): void  $addError
      */
+    /**
+     * @param  array<string, mixed>  $replayReport
+     */
     private function recordRenewalImpactEvidence(
         CommercialCatalogVersion $version,
         array $replayReport,
@@ -905,9 +910,9 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * Validate a detached draft before it can enter the approval workflow.
-     *
-     * @return array{valid: bool, errors: array<int, array{code: string, path: string, message: string}>, warnings: array<int, array{code: string, path: string, message: string}>, metrics: array<string, int>}
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, string>  $validPeriods
+     * @param  callable(string, string, string): void  $addError
      */
     private function validatePriceRows(
         array $rows,
