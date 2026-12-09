@@ -962,3 +962,66 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.exclusion_counts.account_not_billable'))->toBe(1)
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.evidence_checksum'))->not->toBeNull();
 });
+
+test('platform admin can add a group-price rule to a detached draft without mutating live pricing', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published source baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft configuration discount');
+    $livePriceCountBefore = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->count();
+    $liveRuleCountBefore = BusinessTypePriceRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->count();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.price-rules.store', [$businessType, $candidate]), [
+            'name' => 'Inventory configuration discount',
+            'module_keys' => ['inventory'],
+            'rule_type' => 'percentage_discount',
+            'percentage' => '12.50',
+            'currency' => 'EGP',
+            'billing_period' => PlanBillingPeriod::Monthly->value,
+            'application_scope' => 'renewals',
+            'priority' => 120,
+            'starts_at' => CarbonImmutable::now('UTC')->addDay()->format('Y-m-d\\TH:i'),
+            'reason' => 'Candidate pricing proposal for finance review.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedCandidate = $candidate->fresh();
+    $draftRule = $updatedCandidate->snapshot['price_rules'][0] ?? [];
+
+    expect($updatedCandidate->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($updatedCandidate->validation_report)->toBeNull()
+        ->and($draftRule['id'])->toBeNull()
+        ->and($draftRule['draft_key'])->not->toBeEmpty()
+        ->and($draftRule['configuration_key'])->toBe(WorkspaceConfigurationPricingService::configurationKey(['inventory']))
+        ->and($draftRule['module_keys'])->toBe(['inventory'])
+        ->and($draftRule['rule_type'])->toBe('percentage_discount')
+        ->and($draftRule['percentage_basis_points'])->toBe(1250)
+        ->and($draftRule['application_scope'])->toBe('renewals')
+        ->and($draftRule['priority'])->toBe(120)
+        ->and(data_get($draftRule, 'metadata.draft_only'))->toBeTrue()
+        ->and(BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe($livePriceCountBefore)
+        ->and(BusinessTypePriceRule::query()->where('business_type_id', $businessType->getKey())->count())->toBe($liveRuleCountBefore);
+
+    expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
+        ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
