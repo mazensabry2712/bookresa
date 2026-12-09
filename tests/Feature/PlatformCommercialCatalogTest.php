@@ -1085,6 +1085,11 @@ test('draft module availability can add a detached rule and protects essential m
     $businessType = commercialCatalogType();
     $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
 
+    BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->delete();
+
     $inventory->forceFill([
         'pricing_mode' => ModulePricingMode::Paid,
         'business_type_restricted' => true,
@@ -1155,6 +1160,9 @@ test('draft optional-free module cannot be configured with paid-trial access', f
         ->assertRedirect()
         ->assertSessionHasErrors('draft_module_rule');
 
+    $unchangedDraftRule = collect($candidate->fresh()->snapshot['module_rules'])
+        ->first(fn ($entry) => (int) data_get($entry, 'module.id') === (int) $inventory->getKey());
+
     expect($candidate->fresh()->snapshot_checksum)->toBe($checksumBefore)
-        ->and(data_get($candidate->fresh()->snapshot, 'module_rules.0.rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalPaid->value);
+        ->and(data_get($unchangedDraftRule, 'rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalPaid->value);
 });
