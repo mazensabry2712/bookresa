@@ -81,6 +81,15 @@ function commercialCatalogType(): BusinessType
     return BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
 }
 
+function expectCommercialCatalogValidationToPass(array $report, string $context = 'commercial catalog validation'): void
+{
+    if (!($report['valid'] ?? false)) {
+        throw new LogicException($context.': '.json_encode($report['errors'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    expect($report['valid'])->toBeTrue();
+}
+
 function commercialCatalogPublishedBaseline(
     BusinessType $businessType,
     User $actor,
@@ -733,8 +742,8 @@ test('platform admins can run a read-only renewal preview from a validated catal
 
     $report = $catalogs->validateDraft($candidate);
 
-    expect($report['valid'])->toBeTrue()
-        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+    expectCommercialCatalogValidationToPass($report, 'catalog renewal validation');
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
         ->and($candidate->fresh()->source_version_id)->toBe($baseline->getKey());
 
     $this->actingAs($admin)
@@ -792,8 +801,8 @@ test('commercial catalog maker cannot approve their own submission and an indepe
 
     $validation = $catalogs->validateDraft($candidate);
 
-    expect($validation['valid'])->toBeTrue()
-        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+    expectCommercialCatalogValidationToPass($validation, 'independent review candidate validation');
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 
     $this->actingAs($maker)
         ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
@@ -874,7 +883,7 @@ test('an independent catalog reviewer can reject a pending version with an audit
         'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
     ])->save();
 
-    expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
+    expectCommercialCatalogValidationToPass($catalogs->validateDraft($candidate), 'catalog review validation');
 
     $this->actingAs($maker)
         ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
@@ -1077,8 +1086,8 @@ test('platform admin can add a group-price rule to a detached draft without muta
         ->and(BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe($livePriceCountBefore)
         ->and(BusinessTypePriceRule::query()->where('business_type_id', $businessType->getKey())->count())->toBe($liveRuleCountBefore);
 
-    expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
-        ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+    expectCommercialCatalogValidationToPass($catalogs->validateDraft($updatedCandidate), 'group rule draft validation');
+    expect($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
 test('platform admin can change module availability inside a draft without mutating live rules', function (): void {
@@ -1306,8 +1315,8 @@ test('platform admin can add and replace an industry module price inside a detac
             ->map(fn (BusinessTypeModulePrice $price) => $price->getAttributes())
             ->all())->toBe($livePricesBefore);
 
-    expect($catalogs->validateDraft($updatedDraft)['valid'])->toBeTrue()
-        ->and($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+    expectCommercialCatalogValidationToPass($catalogs->validateDraft($updatedDraft), 'module price draft validation');
+    expect($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
 test('platform admin can replace a group-price rule in a draft without mutating live pricing', function (): void {
@@ -1377,8 +1386,8 @@ test('platform admin can replace a group-price rule in a draft without mutating 
         ->and($updatedCandidate->validation_report)->toBeNull()
         ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 
-    expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
-        ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+    expectCommercialCatalogValidationToPass($catalogs->validateDraft($updatedCandidate), 'draft group rule validation');
+    expect($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
 test('platform admin can deactivate a group-price rule in a draft while retaining its history', function (): void {
@@ -1664,7 +1673,7 @@ test('industry catalog publication fails closed if live source changes after app
         'Proposed base price increase pending review.',
     );
 
-    expect($catalogs->validateDraft($draft)['valid'])->toBeTrue();
+    expectCommercialCatalogValidationToPass($catalogs->validateDraft($draft), 'publisher candidate validation');
 
     $replay = app(CommercialCatalogRenewalImpactReplayService::class);
     $catalogs->renewalImpactPreview($draft, $replay);
@@ -1780,8 +1789,8 @@ test('draft validation requires active group-price rules to target optional-paid
         'The optional paid group offer was retired with the module price.',
     );
     $validReport = $catalogs->validateDraft($candidate);
+    expectCommercialCatalogValidationToPass($validReport, 'deactivated group rule validation');
 
-    expect($validReport['valid'])->toBeTrue()
-        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
         ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 });
