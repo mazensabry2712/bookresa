@@ -1,7 +1,10 @@
 <?php
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
+use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
@@ -10,8 +13,8 @@ use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\CommercialCatalogVersion;
-use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
+use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
@@ -923,62 +926,29 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
     $pending = $candidate->fresh();
     $previousFingerprint = data_get($pending->metadata, 'renewal_impact_preview.impact_fingerprint');
 
-    $changedReplay = [
-        'source_catalog' => [
-            'checksum' => $baseline->snapshot_checksum,
-        ],
-        'source_live_alignment' => [
-            'verified' => true,
-        ],
-        'generated_at' => CarbonImmutable::now('UTC')->toIso8601String(),
-        'summary' => [
-            'accounts_scanned' => 1,
-            'evaluated_accounts' => 1,
-            'excluded_accounts' => 0,
-            'increased_accounts' => 1,
-            'decreased_accounts' => 0,
-            'unchanged_accounts' => 0,
-        ],
-        'currency_totals' => [
-            'EGP' => [
-                'accounts' => 1,
-                'before_total_minor' => 50000,
-                'after_total_minor' => 69000,
-                'delta_minor' => 19000,
-                'increased_accounts' => 1,
-                'decreased_accounts' => 0,
-                'unchanged_accounts' => 0,
-            ],
-        ],
-        'exclusions' => [
-            'counts_by_reason' => [],
-            'samples' => [],
-            'samples_truncated' => false,
-        ],
-        'workspace_samples' => [[
-            'tenant_id' => 901,
-            'currency' => 'EGP',
-            'before_total_minor' => 50000,
-            'after_total_minor' => 69000,
-            'delta_minor' => 19000,
-        ]],
-        'workspace_samples_truncated' => false,
-        'pricing_policy' => [
-            'existing_addons' => 'locked_selection_price_snapshots',
-            'base_subscription' => 'effective_renewal_price_from_catalog_snapshot',
-            'group_price_rules' => 'matched_only_from_catalog_snapshot',
-            'module_catalog_price_changes_reprice_existing_selections' => false,
-            'issued_invoices_mutated' => false,
-        ],
-    ];
+    $owner = User::factory()->create(['name' => 'Replay Scope Change Owner']);
+    $tenant = app(CreateBusiness::class)->handle($owner, $businessType, [
+        'name' => 'Replay Scope Change Workspace',
+        'name_en' => 'Replay Scope Change Workspace',
+        'name_ar' => 'مساحة اختبار تحديث المراجعة',
+        'timezone' => 'Africa/Cairo',
+        'locale' => 'en',
+    ]);
 
-    $replay = \Mockery::mock(CommercialCatalogRenewalImpactReplayService::class);
-    $replay->shouldReceive('replay')
-        ->once()
-        ->andReturn($changedReplay);
+    // Adding a suspended billing profile changes the live replay population,
+    // but it must not be treated as a billable financial delta.
+    app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Suspended,
+        'next_invoice_at' => CarbonImmutable::now('UTC')->addDays(5),
+    ]));
 
-    expect(fn () => $catalogs->approveForReview($pending, $reviewer, $replay))
-        ->toThrow(LogicException::class, 'renewal impact changed since the reviewer last opened it');
+    expect(fn () => $catalogs->approveForReview(
+        $pending,
+        $reviewer,
+        app(CommercialCatalogRenewalImpactReplayService::class),
+    ))->toThrow(LogicException::class, 'renewal impact changed since the reviewer last opened it');
 
     $refreshed = $candidate->fresh();
 
@@ -987,7 +957,9 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
         ->and(data_get($refreshed->metadata, 'review_refresh_required_by'))->toBe($reviewer->getKey())
         ->and(data_get($refreshed->metadata, 'review_refresh_required_at'))->not->toBeNull()
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.impact_fingerprint'))->not->toBe($previousFingerprint)
-        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.currency_totals.EGP.delta_minor'))->toBe(19000)
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.summary.accounts_scanned'))->toBe(1)
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.summary.excluded_accounts'))->toBe(1)
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.exclusion_counts.account_not_billable'))->toBe(1)
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.evidence_checksum'))->not->toBeNull();
 });
 
