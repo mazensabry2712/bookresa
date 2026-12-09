@@ -249,6 +249,8 @@ return [
         'admin.commercial-catalog.price-rules.store' => 'modules.manage',
         'admin.commercial-catalog.price-rules.destroy' => 'modules.manage',
         'admin.modules.update' => 'modules.manage',
+        'admin.modules.prices.store' => 'modules.manage',
+        'admin.modules.prices.destroy' => 'modules.manage',
         'admin.businesses.toggle-status' => 'workspaces.update',
         'admin.businesses.impersonate' => 'workspaces.impersonate',
         'admin.customers.index' => 'customers.view',
