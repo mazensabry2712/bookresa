@@ -318,9 +318,19 @@ The `global_module_pricing_versions` table stores a platform-wide sequential ver
 
 `GlobalModulePricingVersionService` supports baseline capture, Draft-only pricing-mode edits, global price add/effective-dated replace/reasoned deactivate, complete-catalog validation, immutable source price-history checks, effective-window and overlap checks, and independent reviewer preview/approve/reject. The source baseline is immutable from capture. Module identity, activation and industry restriction metadata cannot be changed through a price proposal. Historical global price IDs, currency, billing period, amount and start date are immutable; a replacement retains the old row and adds a new effective-dated row. A candidate cannot introduce forged references to unrelated live price IDs.
 
-The Global Pricing Governance screen is protected by `modules.manage`, records audit events, and has a separate Maker–Checker boundary. Approval records a review decision only; it does not project the approved snapshot into `modules` or `module_prices`. Direct global price create/deactivate routes are blocked, direct global pricing-mode changes through the legacy Global Modules screen are blocked, and the industry catalog validator rejects changes to its embedded global module/pricing snapshot.
+The Global Pricing Governance screen is protected by `modules.manage`, records audit events, and has a separate Maker–Checker boundary. Draft/validation/review cannot write live prices. The controlled publisher accepts only an independently Approved candidate, rechecks the live source checksum, latest published version, validation checksum, reviewer decision checksum and impact-preview fingerprint, then projects pricing modes and global `module_prices` rows inside one transaction. It stores the pre-projection approved checksum and final published snapshot checksum in an append-only publication event, and moves the prior Published version to Superseded without editing its snapshot or event.
 
-Controlled transactional publication, immutable publication events/history, monitored live activation, rollback-as-new-version and production migration verification are not implemented by this governance slice. Do not infer live price activation or production deployment from an Approved candidate or green CI.
+Rollback selects a previously published/superseded version with matching publication evidence, captures a new Draft, deactivates current rows in that Draft only and restores the target pricing policy with new effective-dated price rows. The new Draft must pass the full validation and independent Maker–Checker workflow before publication; historical rows are never reactivated. Model-level lifecycle transitions prevent direct status jumps, and Published/Superseded records and publication events are immutable except for the Published-to-Superseded transition.
+
+This publisher applies only to platform-wide global module pricing (`modules.pricing_mode` and global `module_prices`). Industry-scoped `commercial_catalog_versions` publication and rollback remain unimplemented. Production migration verification and deployment are also outstanding. Do not infer live activation or production deployment from CI alone.
+
+## 2026-12-09 global module pricing publication history
+
+Migration: `2026_12_09_000004_add_global_module_pricing_publication_history`.
+
+This migration adds `published_by_user_id` and `published_at` to `global_module_pricing_versions`, and creates `global_module_pricing_publication_events`. A publication event records one unique published version, its previous published version, publisher, event type (`publish` or `rollback`), approved candidate checksum, final published snapshot checksum, source checksum, reason and occurrence timestamp. The version FK is restrictive on delete; the event model is append-only.
+
+Global publication and rollback source implementation is CI-verified by run 3590. It has not been verified as applied to Hostinger production. The industry-scoped Catalog Version publisher is still a separate future implementation and is not covered by this global publication event table.
 
 ## 2026-12-08 industry-based commercial catalog schema extension
 
