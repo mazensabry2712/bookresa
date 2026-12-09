@@ -229,7 +229,7 @@ final class CommercialCatalogVersionService
         $version->refresh();
 
         if ($version->status !== CommercialCatalogVersionStatus::Draft) {
-            throw new \\LogicException('Only a draft commercial catalog version can be validated.');
+            throw new \LogicException('Only a draft commercial catalog version can be validated.');
         }
 
         $snapshot = $version->snapshot;
@@ -263,9 +263,9 @@ final class CommercialCatalogVersionService
             $addError('industry_mismatch', 'business_type.id', 'The snapshot industry does not match the version owner.');
         }
 
-        $validPeriods = array_column(\\App\\Domain\\Billing\\Enums\\PlanBillingPeriod::cases(), 'value');
-        $validAvailability = array_column(\\App\\Domain\\Business\\Enums\\BusinessTypeModuleAvailability::cases(), 'value');
-        $validRuleTypes = array_column(\\App\\Domain\\Business\\Enums\\BusinessTypePriceRuleType::cases(), 'value');
+        $validPeriods = array_column(\App\Domain\Billing\Enums\PlanBillingPeriod::cases(), 'value');
+        $validAvailability = array_column(\App\Domain\Business\Enums\BusinessTypeModuleAvailability::cases(), 'value');
+        $validRuleTypes = array_column(\App\Domain\Business\Enums\BusinessTypePriceRuleType::cases(), 'value');
 
         $basePrices = $snapshot['base_prices'] ?? [];
         if (! is_array($basePrices)) {
@@ -442,8 +442,8 @@ final class CommercialCatalogVersionService
             }
 
             try {
-                $startAt = \\Carbon\\CarbonImmutable::parse($start);
-                $endAt = $end !== null ? \\Carbon\\CarbonImmutable::parse((string) $end) : null;
+                $startAt = \Carbon\CarbonImmutable::parse($start);
+                $endAt = $end !== null ? \Carbon\CarbonImmutable::parse((string) $end) : null;
                 if ($endAt !== null && $endAt->lessThanOrEqualTo($startAt)) {
                     $addError('invalid_effective_window', "{$path}.{$index}.ends_at", 'The effective end must be later than the start.');
                     continue;
@@ -461,7 +461,7 @@ final class CommercialCatalogVersionService
                     }
                 }
                 $windows[$key][] = ['scope' => $scope, 'start' => $startAt, 'end' => $endAt];
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 $addError('invalid_effective_date', "{$path}.{$index}.starts_at", 'The effective date window contains an invalid date.');
             }
         }
