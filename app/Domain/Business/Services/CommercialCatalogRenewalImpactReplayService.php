@@ -345,7 +345,7 @@ final class CommercialCatalogRenewalImpactReplayService
 
         $billingPeriod = $baseSnapshot !== null
             ? trim((string) ($account->billing_period ?? data_get($baseSnapshot, 'billing_period', '')))
-            : trim((string) ($selections->first()?->billing_period ?? ''));
+            : trim((string) ($selections->first()->billing_period ?? ''));
 
         $period = PlanBillingPeriod::tryFrom($billingPeriod);
 
