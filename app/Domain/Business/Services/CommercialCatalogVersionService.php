@@ -145,7 +145,7 @@ final class CommercialCatalogVersionService
      */
     public function replaceDraftBasePrice(
         CommercialCatalogVersion $version,
-        int $sourcePriceId,
+        string $sourcePriceKey,
         int $amountMinor,
         CarbonInterface $startsAt,
         ?string $reason = null,
@@ -156,8 +156,19 @@ final class CommercialCatalogVersionService
             throw new \LogicException('Only a draft catalog version can be edited. Capture a new draft after validation.');
         }
 
-        if ($sourcePriceId < 1 || $amountMinor < 1) {
-            throw new \LogicException('A draft base-price replacement requires a valid source row and a positive amount.');
+        $sourcePriceId = null;
+        $sourceDraftKey = null;
+
+        if (str_starts_with($sourcePriceKey, 'id:') && ctype_digit(substr($sourcePriceKey, 3))) {
+            $sourcePriceId = (int) substr($sourcePriceKey, 3);
+        } elseif (str_starts_with($sourcePriceKey, 'draft:') && filled(substr($sourcePriceKey, 6))) {
+            $sourceDraftKey = substr($sourcePriceKey, 6);
+        } else {
+            throw new \LogicException('The selected draft base-price reference is invalid.');
+        }
+
+        if ($amountMinor < 1) {
+            throw new \LogicException('A draft base-price replacement requires a positive amount.');
         }
 
         $snapshot = $version->snapshot;
@@ -170,7 +181,12 @@ final class CommercialCatalogVersionService
         $sourcePrice = null;
 
         foreach ($snapshot['base_prices'] as $index => $price) {
-            if (is_array($price) && (int) ($price['id'] ?? 0) === $sourcePriceId) {
+            $matchesSource = is_array($price) && (
+                ($sourcePriceId !== null && (int) ($price['id'] ?? 0) === $sourcePriceId)
+                || ($sourceDraftKey !== null && (string) ($price['draft_key'] ?? '') === $sourceDraftKey)
+            );
+
+            if ($matchesSource) {
                 if ($sourceIndex !== null) {
                     throw new \LogicException('The selected source price ID is duplicated inside this draft snapshot.');
                 }
@@ -211,6 +227,12 @@ final class CommercialCatalogVersionService
 
         $replacement = $sourcePrice;
         $replacement['id'] = null;
+        $replacement['draft_key'] = hash('sha256', implode('|', [
+            (string) $version->getKey(),
+            $sourcePriceKey,
+            $replacementStartsAtIso,
+            (string) $amountMinor,
+        ]));
         $replacement['amount_minor'] = $amountMinor;
         $replacement['is_complimentary'] = false;
         $replacement['reason'] = null;
@@ -220,7 +242,7 @@ final class CommercialCatalogVersionService
             is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [],
             [
                 'draft_only' => true,
-                'replaces_source_price_id' => $sourcePriceId,
+                'replaces_source_price_key' => $sourcePriceKey,
                 'change_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
             ],
         );
@@ -234,8 +256,8 @@ final class CommercialCatalogVersionService
 
         $summary = trim((string) $version->change_summary);
         $changeLabel = sprintf(
-            'Draft base price %d replaced with %s %s minor units effective %s.',
-            $sourcePriceId,
+            'Draft base price %s replaced with %s %s minor units effective %s.',
+            $sourcePriceKey,
             (string) ($sourcePrice['currency'] ?? ''),
             number_format($amountMinor),
             $replacementStartsAtIso,
