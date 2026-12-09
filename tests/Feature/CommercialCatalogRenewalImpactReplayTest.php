@@ -209,7 +209,7 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $beforeAccount = $account->fresh()->getAttributes();
     $beforeSelection = $selection->fresh()->getAttributes();
     $beforeInvoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()->count();
-    $beforeEntitlementCount = App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
+    $beforeEntitlementCount = TenantModuleEntitlement::withoutGlobalScopes()->count();
 
     $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
         $versions['candidate'],
@@ -219,7 +219,7 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $afterAccount = $account->fresh()->getAttributes();
     $afterSelection = $selection->fresh()->getAttributes();
     $afterInvoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()->count();
-    $afterEntitlementCount = App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
+    $afterEntitlementCount = TenantModuleEntitlement::withoutGlobalScopes()->count();
 
     expect($result['summary'])->toMatchArray([
         'accounts_scanned' => 1,
