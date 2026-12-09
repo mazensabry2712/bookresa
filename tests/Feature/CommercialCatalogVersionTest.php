@@ -5,6 +5,7 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogVersionService;
+use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
@@ -214,6 +215,11 @@ test('catalog validation treats industry module price windows independently per 
     expect($modules->keys()->all())->toContain('inventory', 'branches');
 
     foreach (['inventory', 'branches'] as $key) {
+        $modules[$key]->forceFill([
+            'pricing_mode' => ModulePricingMode::Paid,
+            'business_type_restricted' => true,
+        ])->save();
+
         BusinessTypeModulePrice::query()->create([
             'business_type_id' => $businessType->getKey(),
             'module_id' => $modules[$key]->getKey(),
