@@ -104,7 +104,7 @@ final class PlatformCommercialCatalogController
                 $actor,
                 (string) $validated['reason'],
             );
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             throw ValidationException::withMessages([
                 'catalog_baseline' => $exception->getMessage(),
             ]);
@@ -147,7 +147,7 @@ final class PlatformCommercialCatalogController
                 (string) $validated['reason'],
                 $replay,
             );
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             throw ValidationException::withMessages([
                 'catalog_publication' => $exception->getMessage(),
             ]);
