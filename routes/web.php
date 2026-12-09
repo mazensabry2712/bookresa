@@ -643,6 +643,18 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->whereNumber('version')
             ->middleware('throttle:15,1')
             ->name('commercial-catalog.versions.validate');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/submit', [PlatformCommercialCatalogController::class, 'submitVersion'])
+            ->whereNumber('version')
+            ->middleware('throttle:10,1')
+            ->name('commercial-catalog.versions.submit');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/approve', [PlatformCommercialCatalogController::class, 'approveVersion'])
+            ->whereNumber('version')
+            ->middleware('throttle:5,1')
+            ->name('commercial-catalog.versions.approve');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/reject', [PlatformCommercialCatalogController::class, 'rejectVersion'])
+            ->whereNumber('version')
+            ->middleware('throttle:5,1')
+            ->name('commercial-catalog.versions.reject');
         Route::post('/commercial-catalog/{businessType}/versions/{version}/renewal-preview', [PlatformCommercialCatalogController::class, 'previewRenewalImpact'])
             ->whereNumber('version')
             ->middleware('throttle:5,1')
