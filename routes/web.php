@@ -637,19 +637,19 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->middleware('throttle:10,1')
             ->name('global-module-pricing.versions.store');
         Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/mode', [PlatformGlobalModulePricingController::class, 'storeDraftPricingMode'])
-            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9_-]+')
             ->middleware('throttle:15,1')
             ->name('global-module-pricing.versions.modules.mode');
         Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices', [PlatformGlobalModulePricingController::class, 'storeDraftPrice'])
-            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9_-]+')
             ->middleware('throttle:15,1')
             ->name('global-module-pricing.versions.modules.prices.store');
         Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices/replace', [PlatformGlobalModulePricingController::class, 'replaceDraftPrice'])
-            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9_-]+')
             ->middleware('throttle:15,1')
             ->name('global-module-pricing.versions.modules.prices.replace');
         Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices/deactivate', [PlatformGlobalModulePricingController::class, 'deactivateDraftPrice'])
-            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9_-]+')
             ->middleware('throttle:15,1')
             ->name('global-module-pricing.versions.modules.prices.deactivate');
         Route::post('/global-module-pricing/versions/{version}/validate', [PlatformGlobalModulePricingController::class, 'validateVersion'])
