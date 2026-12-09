@@ -15,6 +15,7 @@ use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
@@ -61,9 +62,9 @@ function commercialCatalogReplayChecksum(array $snapshot): string
 }
 
 /**
- * @return array{source: \App\Domain\Business\Models\CommercialCatalogVersion, candidate: \App\Domain\Business\Models\CommercialCatalogVersion}
+ * @return array{source: CommercialCatalogVersion, candidate: CommercialCatalogVersion}
  */
-function commercialCatalogReplayVersions(\App\Domain\Business\Models\BusinessType $businessType, \Carbon\CarbonImmutable $startsAt): array
+function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmutable $startsAt): array
 {
     $businessTypeSnapshot = [
         'id' => (int) $businessType->getKey(),
@@ -118,7 +119,7 @@ function commercialCatalogReplayVersions(\App\Domain\Business\Models\BusinessTyp
     return ['source' => $source, 'candidate' => $candidate];
 }
 
-function commercialCatalogReplayTenant(\App\Domain\Business\Models\BusinessType $businessType, string $name): \App\Domain\Tenant\Models\Tenant
+function commercialCatalogReplayTenant(BusinessType $businessType, string $name): Tenant
 {
     $owner = User::factory()->create(['name' => $name.' Owner']);
 
@@ -208,7 +209,7 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $beforeAccount = $account->fresh()->getAttributes();
     $beforeSelection = $selection->fresh()->getAttributes();
     $beforeInvoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()->count();
-    $beforeEntitlementCount = \App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
+    $beforeEntitlementCount = App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
 
     $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
         $versions['candidate'],
@@ -218,7 +219,7 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $afterAccount = $account->fresh()->getAttributes();
     $afterSelection = $selection->fresh()->getAttributes();
     $afterInvoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()->count();
-    $afterEntitlementCount = \App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
+    $afterEntitlementCount = App\Domain\Module\Models\TenantModuleEntitlement::withoutGlobalScopes()->count();
 
     expect($result['summary'])->toMatchArray([
         'accounts_scanned' => 1,
