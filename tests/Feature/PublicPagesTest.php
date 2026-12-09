@@ -1,6 +1,5 @@
 <?php
 
-use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Platform\Models\PlatformSetting;
 use App\Notifications\PublicContactMessageNotification;
@@ -12,11 +11,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     Cache::forget('bookresa.platform_settings');
-    Cache::forget('bookresa:sitemap:xml:v6');
+    Cache::forget('bookresa:sitemap:xml:v7');
 });
 afterEach(function (): void {
     Cache::forget('bookresa.platform_settings');
-    Cache::forget('bookresa:sitemap:xml:v6');
+    Cache::forget('bookresa:sitemap:xml:v7');
 });
 
 test('public product and company pages render in English and Arabic', function (): void {
@@ -57,13 +56,13 @@ test('public product and company pages render in English and Arabic', function (
         ->assertDontSee('br-industry-orbit', false);
 });
 
-test('public pricing displays only active plans and their configured values', function (): void {
+test('public pricing keeps legacy plans private while the industry catalog is unpublished', function (): void {
     Plan::query()->create([
         'name' => ['en' => 'Starter', 'ar' => 'البداية'],
-        'description' => ['en' => 'A plan for small teams.', 'ar' => 'خطة للفرق الصغيرة.'],
+        'description' => ['en' => 'A retired legacy plan.', 'ar' => 'خطة قديمة متوقفة.'],
         'price_minor' => 19900,
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => 'monthly',
         'included_customer_limit' => 200,
         'additional_customer_price_minor' => 0,
         'trial_days' => 14,
@@ -73,7 +72,7 @@ test('public pricing displays only active plans and their configured values', fu
         'name' => ['en' => 'Hidden plan', 'ar' => 'خطة مخفية'],
         'price_minor' => 9900,
         'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
+        'billing_period' => 'monthly',
         'included_customer_limit' => 50,
         'additional_customer_price_minor' => 0,
         'trial_days' => 0,
@@ -82,24 +81,34 @@ test('public pricing displays only active plans and their configured values', fu
 
     $this->get(route('pricing'))
         ->assertOk()
-        ->assertSee('Starter')
-        ->assertSee('199.00')
-        ->assertSee('200 included customers')
-        ->assertSee('Plan 01')
-        ->assertSee('name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
+        ->assertSee('A workspace priced around the way your business works.')
+        ->assertSee('Public self-serve pricing is not available yet.')
+        ->assertSee('Talk to our team')
+        ->assertDontSee('Starter')
         ->assertDontSee('Hidden plan')
-        ->assertDontSee('14-Day Free Trial');
+        ->assertDontSee('199.00')
+        ->assertDontSee('99.00')
+        ->assertSee('name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false)
+        ->assertDontSee('name="robots" content="index,follow', false);
+
+    $this->get(route('pricing').'?locale=ar')
+        ->assertOk()
+        ->assertSee('dir="rtl"', false)
+        ->assertSee('اشتراك يتشكل حسب طريقة عمل نشاطك.')
+        ->assertSee('كتالوج الأسعار المباشر لم يُنشر بعد.')
+        ->assertDontSee('البداية')
+        ->assertSee('name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false);
 
     $this->get(route('sitemap'))
         ->assertOk()
-        ->assertSee(route('pricing').'?locale=en', false)
-        ->assertSee(route('pricing').'?locale=ar', false);
+        ->assertDontSee(route('pricing').'?locale=en', false)
+        ->assertDontSee(route('pricing').'?locale=ar', false);
 });
 
 test('internal trial plan alone does not publish the pricing page in the sitemap', function (): void {
     $this->get(route('pricing'))
         ->assertOk()
-        ->assertSee('There are no public plans available right now.');
+        ->assertSee('Public self-serve pricing is not available yet.');
 
     $this->get(route('sitemap'))
         ->assertOk()
