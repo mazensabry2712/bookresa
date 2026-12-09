@@ -64,6 +64,57 @@ class CommercialCatalogVersion extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $version): void {
+            if ($version->status === CommercialCatalogVersionStatus::Draft) {
+                return;
+            }
+
+            $snapshot = $version->snapshot;
+            $sourceSnapshot = $version->source_snapshot;
+            $checksumMatches = is_array($snapshot)
+                && is_array($sourceSnapshot)
+                && $version->source_checksum !== null
+                && hash_equals((string) $version->source_checksum, hash('sha256', json_encode(
+                    self::canonicalizeSnapshot($sourceSnapshot),
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                )))
+                && hash_equals((string) $version->source_checksum, (string) $version->snapshot_checksum)
+                && hash_equals(
+                    (string) $version->snapshot_checksum,
+                    hash('sha256', json_encode(
+                        self::canonicalizeSnapshot($snapshot),
+                        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                    )),
+                );
+
+            $isInitialBaseline = $version->status === CommercialCatalogVersionStatus::Published
+                && $version->source_version_id === null
+                && $version->published_by_user_id !== null
+                && $version->published_at !== null
+                && (int) $version->published_by_user_id === (int) $version->created_by_user_id
+                && $version->approved_by_user_id === null
+                && $version->submitted_by_user_id === null
+                && mb_strlen(trim((string) data_get($version->metadata, 'publication.reason', ''))) >= 8
+                && (string) data_get($version->metadata, 'publication.event_type', '') === 'baseline'
+                && (int) data_get($version->metadata, 'publication.publisher_id', 0) === (int) $version->published_by_user_id
+                && hash_equals(
+                    (string) $version->snapshot_checksum,
+                    (string) data_get($version->metadata, 'publication.approved_candidate_checksum', ''),
+                )
+                && hash_equals(
+                    (string) $version->snapshot_checksum,
+                    (string) data_get($version->metadata, 'publication.published_snapshot_checksum', ''),
+                )
+                && hash_equals(
+                    (string) $version->source_checksum,
+                    (string) data_get($version->metadata, 'publication.source_checksum', ''),
+                );
+
+            if (!$isInitialBaseline || !$checksumMatches) {
+                throw new LogicException('Commercial catalog versions must be created as Draft. The only direct Published creation is an attested initial baseline.');
+            }
+        });
+
         static::updating(function (self $version): void {
             if ($version->isDirty('source_snapshot') || $version->isDirty('source_checksum')) {
                 throw new LogicException('The captured commercial catalog source baseline is immutable.');
@@ -231,6 +282,25 @@ class CommercialCatalogVersion extends Model
         static::deleting(function (): never {
             throw new LogicException('Commercial catalog versions are retained permanently for audit and rollback history.');
         });
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     * @return array<mixed>
+     */
+    private static function canonicalizeSnapshot(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = self::canonicalizeSnapshot($item);
+            }
+        }
+
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 
     /** @return BelongsTo<BusinessType, $this> */
