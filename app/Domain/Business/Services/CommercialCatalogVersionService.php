@@ -3,6 +3,7 @@
 namespace App\Domain\Business\Services;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
@@ -682,33 +683,7 @@ final class CommercialCatalogVersionService
             $addError('invalid_price_rules', 'price_rules', 'Group-price rules must be a list.');
             $priceRules = [];
         }
-        foreach ($priceRules as $index => $rule) {
-            if (!is_array($rule)) {
-                $addError('invalid_group_price_rule', "price_rules.{$index}", 'A group-price rule entry must be an object.');
-
-                continue;
-            }
-            $type = (string) ($rule['rule_type'] ?? '');
-            $value = $rule['value_minor'] ?? null;
-            $percentage = $rule['percentage_basis_points'] ?? null;
-            $valid = match ($type) {
-                'fixed_final_price', 'fixed_discount' => $value !== null && (int) $value >= 0 && $percentage === null,
-                'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage <= 10000 && $value === null,
-                default => false,
-            };
-            if (!$valid || !in_array($type, $validRuleTypes, true)) {
-                $addError('invalid_group_price_rule', "price_rules.{$index}", 'The group-price rule has an unsupported type or invalid value.');
-            }
-            if (!in_array((string) ($rule['billing_period'] ?? ''), $validPeriods, true)) {
-                $addError('invalid_group_price_period', "price_rules.{$index}.billing_period", 'The group-price rule uses an unsupported billing period.');
-            }
-            if (!preg_match('/^[A-Z]{3}$/', (string) ($rule['currency'] ?? ''))) {
-                $addError('invalid_group_price_currency', "price_rules.{$index}.currency", 'The group-price rule must use a three-letter currency code.');
-            }
-            if (blank($rule['configuration_key'] ?? null)) {
-                $addError('missing_configuration_key', "price_rules.{$index}.configuration_key", 'The group-price rule must target a configuration key or the industry wildcard.');
-            }
-        }
+        $this->validateGroupPriceRules($priceRules, $validPeriods, $validRuleTypes, $addError);
 
         $modules = $snapshot['modules'] ?? [];
         if (!is_array($modules) || !array_is_list($modules)) {
@@ -902,6 +877,155 @@ final class CommercialCatalogVersionService
 
         if ($evidenceChecksum === '' || !hash_equals($evidenceChecksum, $actualEvidenceChecksum)) {
             throw new LogicException('The stored renewal impact evidence checksum is invalid.');
+        }
+    }
+
+    /**
+     * Validate group-price rule shape, effective windows and deterministic matching.
+     *
+     * @param  array<int, mixed>  $rules
+     * @param  array<int, string>  $validPeriods
+     * @param  array<int, string>  $validRuleTypes
+     * @param  callable(string, string, string): void  $addError
+     */
+    private function validateGroupPriceRules(
+        array $rules,
+        array $validPeriods,
+        array $validRuleTypes,
+        callable $addError,
+    ): void {
+        $windows = [];
+
+        foreach ($rules as $index => $rule) {
+            if (!is_array($rule)) {
+                $addError('invalid_group_price_rule', "price_rules.{$index}", 'A group-price rule entry must be an object.');
+
+                continue;
+            }
+
+            $type = (string) ($rule['rule_type'] ?? '');
+            $value = $rule['value_minor'] ?? null;
+            $percentage = $rule['percentage_basis_points'] ?? null;
+            $validValue = match ($type) {
+                'fixed_final_price', 'fixed_discount' => $value !== null && (int) $value >= 0 && $percentage === null,
+                'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage <= 10000 && $value === null,
+                default => false,
+            };
+
+            if (!$validValue || !in_array($type, $validRuleTypes, true)) {
+                $addError('invalid_group_price_rule', "price_rules.{$index}", 'The group-price rule has an unsupported type or invalid value.');
+            }
+
+            $period = (string) ($rule['billing_period'] ?? '');
+            if (!in_array($period, $validPeriods, true)) {
+                $addError('invalid_group_price_period', "price_rules.{$index}.billing_period", 'The group-price rule uses an unsupported billing period.');
+            }
+
+            $currency = strtoupper(trim((string) ($rule['currency'] ?? '')));
+            if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+                $addError('invalid_group_price_currency', "price_rules.{$index}.currency", 'The group-price rule must use a three-letter currency code.');
+            }
+
+            $configurationKey = strtolower(trim((string) ($rule['configuration_key'] ?? '')));
+            if ($configurationKey !== '*' && !preg_match('/^[a-f0-9]{64}$/', $configurationKey)) {
+                $addError('invalid_configuration_key', "price_rules.{$index}.configuration_key", 'The group-price rule must target the industry wildcard or a valid configuration hash.');
+            }
+
+            $moduleKeys = $rule['module_keys'] ?? null;
+            if ($configurationKey === '*') {
+                if (is_array($moduleKeys) && $moduleKeys !== []) {
+                    $addError('invalid_group_price_modules', "price_rules.{$index}.module_keys", 'An industry-wide rule cannot carry an exact module list.');
+                }
+            } elseif (!is_array($moduleKeys) || !array_is_list($moduleKeys) || $moduleKeys === []) {
+                $addError('invalid_group_price_modules', "price_rules.{$index}.module_keys", 'An exact configuration rule must include a non-empty module-key list.');
+            } else {
+                $normalizedKeys = [];
+                foreach ($moduleKeys as $moduleKey) {
+                    if (!is_string($moduleKey) || trim($moduleKey) === '') {
+                        $addError('invalid_group_price_modules', "price_rules.{$index}.module_keys", 'Every module key in a configuration rule must be a non-empty string.');
+
+                        continue;
+                    }
+
+                    $normalizedKeys[] = trim($moduleKey);
+                }
+
+                if (count($normalizedKeys) !== count(array_unique($normalizedKeys))) {
+                    $addError('duplicate_group_price_module', "price_rules.{$index}.module_keys", 'A configuration rule cannot contain a module more than once.');
+                }
+
+                if (
+                    count($normalizedKeys) === count($moduleKeys)
+                    && !hash_equals(
+                        $configurationKey,
+                        WorkspaceConfigurationPricingService::configurationKey($normalizedKeys),
+                    )
+                ) {
+                    $addError('configuration_key_mismatch', "price_rules.{$index}.configuration_key", 'The configuration hash does not match its captured module keys.');
+                }
+            }
+
+            $scope = (string) ($rule['application_scope'] ?? '');
+            if (!in_array($scope, ['both', 'new_workspaces', 'renewals'], true)) {
+                $addError('invalid_group_price_scope', "price_rules.{$index}.application_scope", 'The group-price rule application scope is not supported.');
+            }
+
+            $priority = filter_var($rule['priority'] ?? null, FILTER_VALIDATE_INT);
+            if ($priority === false || $priority < 0 || $priority > 65535) {
+                $addError('invalid_group_price_priority', "price_rules.{$index}.priority", 'The group-price rule priority must be between 0 and 65535.');
+            }
+
+            if (!(bool) ($rule['is_active'] ?? false)) {
+                continue;
+            }
+
+            $start = trim((string) ($rule['starts_at'] ?? ''));
+            $end = $rule['ends_at'] ?? null;
+            if ($start === '') {
+                $addError('missing_group_price_start', "price_rules.{$index}.starts_at", 'An active group-price rule must have an effective start date.');
+
+                continue;
+            }
+
+            try {
+                $startAt = CarbonImmutable::parse($start)->utc();
+                $endAt = blank($end) ? null : CarbonImmutable::parse((string) $end)->utc();
+
+                if ($endAt !== null && $endAt->lessThanOrEqualTo($startAt)) {
+                    $addError('invalid_group_price_window', "price_rules.{$index}.ends_at", 'The effective end must be later than the start.');
+
+                    continue;
+                }
+
+                $windowKey = implode('|', [
+                    $configurationKey,
+                    $currency,
+                    $period,
+                    (string) ($priority === false ? -1 : $priority),
+                ]);
+
+                foreach ($windows[$windowKey] ?? [] as $existing) {
+                    $scopesOverlap = $scope === 'both'
+                        || $existing['scope'] === 'both'
+                        || $scope === $existing['scope'];
+                    $datesOverlap = ($endAt === null || $existing['start']->lessThan($endAt))
+                        && ($existing['end'] === null || $startAt->lessThan($existing['end']));
+
+                    if ($scopesOverlap && $datesOverlap) {
+                        $addError('overlapping_effective_price_rules', "price_rules.{$index}", 'Active group-price rules overlap for the same configuration, currency, period, priority and intersecting application scope.');
+
+                        break;
+                    }
+                }
+
+                $windows[$windowKey][] = [
+                    'scope' => $scope,
+                    'start' => $startAt,
+                    'end' => $endAt,
+                ];
+            } catch (Throwable) {
+                $addError('invalid_group_price_date', "price_rules.{$index}.starts_at", 'The effective group-price rule window contains an invalid date.');
+            }
         }
     }
 
