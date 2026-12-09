@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
 **Source branch:** main  
-**Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
-**Application CI run:** [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed  
+**Latest application-code commit verified in CI:** `d1db057b32d5019ccab163ddf1dbac78cff381c4`  
+**Application CI run:** [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) — 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The latest commercial-governance code has not been confirmed deployed.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
@@ -25,7 +25,7 @@ The Customer Portal's core booking-to-account journey was completed on Hostinger
 
 ## Latest source and commercial-governance checkpoint — 2026-12-09
 
-The latest application-code commit verified by CI is `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1` (run 3508: 833 passed, 1 skipped, 5,110 assertions). PHPStan, syntax scan, Pint, npm audit and Vite build all passed. The four commits from this source baseline to the previously inspected main HEAD changed only DOC/15 and DOC/31; no later application-code change was identified in that comparison.
+The latest application-code commit verified by CI is `d1db057b32d5019ccab163ddf1dbac78cff381c4` (run 3559: 848 passed, 1 skipped, 5,205 assertions). PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 
 ### Commercial Catalog Studio — source status
 
@@ -36,14 +36,14 @@ Implemented and CI-verified:
 - Draft-only edits for industry base prices, module availability, industry module prices and group-price rules (add, replace and deactivate).
 - Read-only candidate renewal impact replay, currency-separated exposure, exclusion reasons, source/candidate checksum checks and no-mutation guarantees.
 - Independent Maker–Checker approval, self-approval prevention and stale-impact refresh protection.
+- Separate platform-wide global module-pricing versions, immutable source baselines, draft-only edits, complete-catalog/source-history validation, and independent Maker–Checker review with impact-preview fingerprint protection. Industry candidates cannot change their embedded global module/pricing snapshot.
 
 Still not implemented / not approved for live release:
-- A separate platform-wide global module-price version and approval workflow.
 - Controlled transactional publication, immutable publication history, monitoring and rollback-as-new-version.
 - Public onboarding/customer acceptance and hosted checkout for the final selected industry configuration.
 - Approved production price book, Finance/legal decisions, production migration re-audit and real Kashier E2E.
 
-The Draft editor does not write live pricing tables. Maker–Checker approval is a review decision, not publication. Older direct-write controls remain a separate live-writing surface and must be restricted or retired before broad commercial use.
+Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. The older industry Catalog Studio live-write controls remain a separate write surface and must be retired or explicitly restricted before broad commercial use. Maker–Checker approval is a review decision, not publication.
 
 ### Current production boundary
 
@@ -371,15 +371,14 @@ DOC/30 defines the mandatory industry base subscription, industry-specific modul
 
 Recommended next sequence:
 
-1. Separate platform-wide global module-price versioning and approval from industry-scoped candidates.
-2. Controlled transactional publication with source/version/checksum revalidation, immutable publish history, monitoring and rollback-as-new-version.
-3. Finance-approved real industry prices, billing periods/effective-date rules and existing-trial migration policy.
-4. Public Build Your Business Workspace with final customer acceptance and hosted checkout, linked to the published catalog version.
-5. Editable Smart Configuration Recipes; recommendations only, not fixed plans or entitlement sources.
-6. CRM-linked Custom Offers with secure one-time acceptance, expiry, maker/checker approval and sales attribution.
-7. Module dependency/conflict graph, followed by customer-safe industry switching.
-8. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
-9. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
+1. Controlled transactional publication for both industry and global candidates with source/version/checksum revalidation, immutable publish history, monitored activation and rollback-as-new-version.
+2. Finance-approved real industry and global module prices, billing periods/effective-date rules and existing-trial migration policy.
+3. Public Build Your Business Workspace with final customer acceptance and hosted checkout, linked to the published catalog version.
+4. Editable Smart Configuration Recipes; recommendations only, not fixed plans or entitlement sources.
+5. CRM-linked Custom Offers with secure one-time acceptance, expiry, maker/checker approval and sales attribution.
+6. Module dependency/conflict graph, followed by customer-safe industry switching.
+7. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
+8. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
 
 Keep future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
 
