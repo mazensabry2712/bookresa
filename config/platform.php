@@ -217,6 +217,7 @@ return [
         'admin.modules.index' => 'modules.manage',
         'admin.commercial-catalog.index' => 'modules.manage',
         'admin.commercial-catalog.versions.store' => 'modules.manage',
+        'admin.commercial-catalog.versions.base-prices.store' => 'modules.manage',
         'admin.commercial-catalog.versions.validate' => 'modules.manage',
         'admin.commercial-catalog.versions.renewal-preview' => 'modules.manage',
         'admin.commercial-catalog.preview' => 'modules.manage',
