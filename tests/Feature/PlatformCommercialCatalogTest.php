@@ -1725,7 +1725,7 @@ test('industry catalog publication fails closed if live source changes after app
         $publisher,
         'Attempt publication after live source drift.',
         $replay,
-    ))->toThrow(LogicException::class, 'live industry catalog changed after review');
+    ))->toThrow(LogicException::class, 'changed after this Draft was captured');
 
     expect($approved->fresh()->status)->toBe(CommercialCatalogVersionStatus::Approved)
         ->and($livePrice->fresh()->amount_minor)->toBe(99000)
