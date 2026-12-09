@@ -67,19 +67,43 @@ class GlobalModulePricingVersion extends Model
                 throw new LogicException('The captured global module pricing source baseline is immutable.');
             }
 
-            if (!$version->isDirty('snapshot') && !$version->isDirty('snapshot_checksum')) {
+            $originalStatus = GlobalModulePricingVersionStatus::from(
+                (string) $version->getRawOriginal('status'),
+            );
+
+            if (in_array($originalStatus, [
+                GlobalModulePricingVersionStatus::Published,
+                GlobalModulePricingVersionStatus::Superseded,
+            ], true)) {
+                $isSupersedingPublishedVersion = $originalStatus === GlobalModulePricingVersionStatus::Published
+                    && $version->status === GlobalModulePricingVersionStatus::Superseded
+                    && array_keys($version->getDirty()) === ['status'];
+
+                if (!$isSupersedingPublishedVersion) {
+                    throw new LogicException('Published global module pricing versions are immutable; only the Published to Superseded status transition is permitted.');
+                }
+
                 return;
             }
 
-            $isPublicationProjection = $version->getRawOriginal('status') === GlobalModulePricingVersionStatus::Approved->value
+            if ($originalStatus === GlobalModulePricingVersionStatus::Rejected) {
+                throw new LogicException('Rejected global module pricing versions are immutable.');
+            }
+
+            $isPublicationProjection = $originalStatus === GlobalModulePricingVersionStatus::Approved
                 && $version->status === GlobalModulePricingVersionStatus::Published
                 && hash_equals(
                     (string) $version->getRawOriginal('snapshot_checksum'),
                     (string) data_get($version->metadata, 'publication.approved_candidate_checksum', ''),
                 );
 
+            if ($originalStatus === GlobalModulePricingVersionStatus::Approved && !$isPublicationProjection) {
+                throw new LogicException('An approved global pricing candidate can only change through its controlled publication projection.');
+            }
+
             if (
-                $version->getRawOriginal('status') !== GlobalModulePricingVersionStatus::Draft->value
+                ($version->isDirty('snapshot') || $version->isDirty('snapshot_checksum'))
+                && $originalStatus !== GlobalModulePricingVersionStatus::Draft
                 && !$isPublicationProjection
             ) {
                 throw new LogicException('A reviewed global module pricing candidate is immutable outside its controlled publication projection.');
