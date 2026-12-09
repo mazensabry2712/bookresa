@@ -334,14 +334,19 @@ final class CommercialCatalogVersionService
             if ((int) ($module['id'] ?? 0) < 1 || blank($module['key'] ?? null)) {
                 $addError('invalid_module_snapshot', "modules.{$index}.module", 'Every global module snapshot must include a valid ID and key.');
             }
-            foreach ((array) ($entry['global_prices'] ?? []) as $priceIndex => $price) {
+            $globalPrices = (array) ($entry['global_prices'] ?? []);
+            foreach ($globalPrices as $priceIndex => $price) {
                 if ((int) ($price['amount_minor'] ?? -1) < 1) {
                     $addError('invalid_global_module_price', "modules.{$index}.global_prices.{$priceIndex}", 'A global paid module price must be positive.');
                 }
-                if (! in_array((string) ($price['billing_period'] ?? ''), $validPeriods, true)) {
-                    $addError('invalid_global_module_period', "modules.{$index}.global_prices.{$priceIndex}.billing_period", 'The global module price uses an unsupported billing period.');
-                }
             }
+            $this->validatePriceRows(
+                $globalPrices,
+                "modules.{$index}.global_prices",
+                true,
+                $validPeriods,
+                $addError,
+            );
         }
 
         if ($basePrices === []) {
