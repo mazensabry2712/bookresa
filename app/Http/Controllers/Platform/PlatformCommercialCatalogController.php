@@ -95,7 +95,7 @@ final class PlatformCommercialCatalogController
         abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
 
         $validated = $request->validate([
-            'source_price_id' => ['required', 'integer', 'min:1'],
+            'source_price_key' => ['required', 'string', 'max:128'],
             'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
             'starts_at' => ['required', 'date'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -114,7 +114,7 @@ final class PlatformCommercialCatalogController
         try {
             $updatedVersion = $catalogs->replaceDraftBasePrice(
                 $version,
-                (int) $validated['source_price_id'],
+                (string) $validated['source_price_key'],
                 $amountMinor,
                 $startsAt,
                 isset($validated['reason']) ? (string) $validated['reason'] : null,
@@ -129,7 +129,7 @@ final class PlatformCommercialCatalogController
             'business_type_id' => (int) $businessType->getKey(),
             'version_id' => (int) $updatedVersion->getKey(),
             'version_number' => (int) $updatedVersion->version,
-            'source_price_id' => (int) $validated['source_price_id'],
+            'source_price_key' => (string) $validated['source_price_key'],
             'replacement_amount_minor' => $amountMinor,
             'starts_at' => $startsAt->toIso8601String(),
             'snapshot_checksum' => $updatedVersion->snapshot_checksum,
