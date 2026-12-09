@@ -1131,6 +1131,227 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Replace an existing group-price rule in a detached draft using a new effective window.
+     *
+     * The original row is retained and closed at the replacement start. The new
+     * row is detached from live pricing and keeps the original rule dimensions.
+     */
+    public function replaceDraftPriceRule(
+        CommercialCatalogVersion $version,
+        string $sourceRuleKey,
+        ?int $valueMinor,
+        ?int $percentageBasisPoints,
+        CarbonInterface $startsAt,
+        ?string $reason = null,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $sourceRuleKey,
+            $valueMinor,
+            $percentageBasisPoints,
+            $startsAt,
+            $reason,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can replace a group-price rule.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $priceRules = is_array($snapshot) ? ($snapshot['price_rules'] ?? null) : null;
+
+            if (!is_array($snapshot) || !is_array($priceRules) || !array_is_list($priceRules)) {
+                throw new LogicException('The draft group-price rule section is invalid.');
+            }
+
+            $ruleIndex = $this->draftPriceRuleIndex($priceRules, $sourceRuleKey);
+            $sourceRule = $priceRules[$ruleIndex];
+
+            if (!(bool) ($sourceRule['is_active'] ?? false)) {
+                throw new LogicException('An inactive draft group-price rule cannot be replaced.');
+            }
+
+            $ruleType = BusinessTypePriceRuleType::tryFrom((string) ($sourceRule['rule_type'] ?? ''));
+
+            if (!$ruleType instanceof BusinessTypePriceRuleType) {
+                throw new LogicException('The source group-price rule type is invalid.');
+            }
+
+            if ($ruleType === BusinessTypePriceRuleType::PercentageDiscount) {
+                if (
+                    $percentageBasisPoints === null
+                    || $percentageBasisPoints < 0
+                    || $percentageBasisPoints > 10000
+                    || $valueMinor !== null
+                ) {
+                    throw new LogicException('A percentage replacement requires a value from 0 to 10000 basis points only.');
+                }
+            } elseif (
+                $valueMinor === null
+                || $valueMinor < 0
+                || $percentageBasisPoints !== null
+            ) {
+                throw new LogicException('A fixed-price replacement requires a non-negative amount only.');
+            }
+
+            $reason = trim((string) $reason);
+            if (
+                $ruleType === BusinessTypePriceRuleType::FixedFinalPrice
+                && $valueMinor === 0
+                && $reason === ''
+            ) {
+                throw new LogicException('A zero-price final offer requires an explicit administrative reason.');
+            }
+
+            try {
+                $sourceStartAt = CarbonImmutable::parse((string) ($sourceRule['starts_at'] ?? ''))->utc();
+                $sourceEndAt = blank($sourceRule['ends_at'] ?? null)
+                    ? null
+                    : CarbonImmutable::parse((string) $sourceRule['ends_at'])->utc();
+                $replacementStartsAt = CarbonImmutable::instance($startsAt)->utc();
+            } catch (Throwable) {
+                throw new LogicException('The source or replacement group-price effective date is invalid.');
+            }
+
+            if (!$replacementStartsAt->greaterThan($sourceStartAt)) {
+                throw new LogicException('A replacement must start strictly after its source rule.');
+            }
+
+            if ($sourceEndAt !== null && !$replacementStartsAt->lessThan($sourceEndAt)) {
+                throw new LogicException('A replacement must start before the source rule end date.');
+            }
+
+            $draftKey = hash('sha256', json_encode([
+                'version_id' => (int) $lockedVersion->getKey(),
+                'source_rule_key' => $sourceRuleKey,
+                'starts_at' => $replacementStartsAt->toIso8601String(),
+                'value_minor' => $valueMinor,
+                'percentage_basis_points' => $percentageBasisPoints,
+                'reason' => $reason,
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+            $sourceMetadata = is_array($sourceRule['metadata'] ?? null) ? $sourceRule['metadata'] : [];
+            $sourceMetadata = array_merge($sourceMetadata, [
+                'draft_only' => true,
+                'replacement_draft_key' => $draftKey,
+                'replacement_effective_at' => $replacementStartsAt->toIso8601String(),
+                'replacement_reason' => $reason !== '' ? $reason : null,
+            ]);
+
+            $sourceRule['ends_at'] = $replacementStartsAt->toIso8601String();
+            $sourceRule['metadata'] = $sourceMetadata;
+            $priceRules[$ruleIndex] = $sourceRule;
+
+            $replacementRule = $sourceRule;
+            $replacementRule['id'] = null;
+            $replacementRule['draft_key'] = $draftKey;
+            $replacementRule['value_minor'] = $valueMinor;
+            $replacementRule['percentage_basis_points'] = $percentageBasisPoints;
+            $replacementRule['starts_at'] = $replacementStartsAt->toIso8601String();
+            $replacementRule['ends_at'] = $sourceEndAt?->toIso8601String();
+            $replacementRule['is_active'] = true;
+            $replacementRule['metadata'] = array_merge($sourceMetadata, [
+                'draft_only' => true,
+                'reason' => $reason !== '' ? $reason : null,
+                'replacement_of' => $sourceRuleKey,
+            ]);
+
+            $priceRules[] = $replacementRule;
+            $snapshot['price_rules'] = $priceRules;
+
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $summary = trim((string) $lockedVersion->change_summary);
+            $changeLabel = sprintf(
+                'Draft group-price rule %s replaced effective %s.',
+                $sourceRuleKey,
+                $replacementStartsAt->toIso8601String(),
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Deactivate one group-price rule in a draft without deleting its audit history.
+     */
+    public function deactivateDraftPriceRule(
+        CommercialCatalogVersion $version,
+        string $sourceRuleKey,
+        string $reason,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use ($version, $sourceRuleKey, $reason): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can deactivate a group-price rule.');
+            }
+
+            $reason = trim($reason);
+            if ($reason === '') {
+                throw new LogicException('A reason is required to deactivate a draft group-price rule.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $priceRules = is_array($snapshot) ? ($snapshot['price_rules'] ?? null) : null;
+
+            if (!is_array($snapshot) || !is_array($priceRules) || !array_is_list($priceRules)) {
+                throw new LogicException('The draft group-price rule section is invalid.');
+            }
+
+            $ruleIndex = $this->draftPriceRuleIndex($priceRules, $sourceRuleKey);
+            $rule = $priceRules[$ruleIndex];
+
+            if (!(bool) ($rule['is_active'] ?? false)) {
+                throw new LogicException('The selected draft group-price rule is already inactive.');
+            }
+
+            $metadata = is_array($rule['metadata'] ?? null) ? $rule['metadata'] : [];
+            $rule['is_active'] = false;
+            $rule['metadata'] = array_merge($metadata, [
+                'draft_only' => true,
+                'deactivated_at' => now()->toIso8601String(),
+                'deactivation_reason' => $reason,
+            ]);
+
+            $priceRules[$ruleIndex] = $rule;
+            $snapshot['price_rules'] = $priceRules;
+
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $summary = trim((string) $lockedVersion->change_summary);
+            $changeLabel = sprintf('Draft group-price rule %s deactivated.', $sourceRuleKey);
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Produce a read-only exposure inventory for a validated or draft snapshot.
      *
      * Counts are operational exposure indicators, not a claim that existing
@@ -2019,6 +2240,54 @@ final class CommercialCatalogVersionService
      * @param  array<string|int, mixed>  $value
      * @return array<string|int, mixed>
      */
+    /**
+     * Resolve a draft group-price rule by its captured database ID or detached draft key.
+     *
+     * @param  array<int, mixed>  $rules
+     */
+    private function draftPriceRuleIndex(array $rules, string $sourceRuleKey): int
+    {
+        $sourceRuleKey = trim($sourceRuleKey);
+        $databaseId = null;
+        $draftKey = null;
+
+        if (preg_match('/^id:([1-9][0-9]*)$/D', $sourceRuleKey, $matches) === 1) {
+            $databaseId = (int) $matches[1];
+        } elseif (preg_match('/^draft:([a-f0-9]{64})$/D', $sourceRuleKey, $matches) === 1) {
+            $draftKey = $matches[1];
+        } else {
+            throw new LogicException('The selected draft group-price rule reference is invalid.');
+        }
+
+        $matchIndex = null;
+
+        foreach ($rules as $index => $rule) {
+            if (!is_array($rule)) {
+                throw new LogicException('The draft group-price rules contain an invalid row.');
+            }
+
+            $matchesSource = $databaseId !== null
+                ? (int) ($rule['id'] ?? 0) === $databaseId
+                : (string) ($rule['draft_key'] ?? '') === $draftKey;
+
+            if (!$matchesSource) {
+                continue;
+            }
+
+            if ($matchIndex !== null) {
+                throw new LogicException('The selected draft group-price rule reference is ambiguous.');
+            }
+
+            $matchIndex = $index;
+        }
+
+        if ($matchIndex === null) {
+            throw new LogicException('The selected group-price rule does not belong to this draft snapshot.');
+        }
+
+        return $matchIndex;
+    }
+
     private function canonicalize(array $value): array
     {
         foreach ($value as $key => $item) {
