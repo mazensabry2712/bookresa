@@ -53,12 +53,16 @@ final class CommercialCatalogVersionService
                 ->orderByDesc('version')
                 ->first();
 
+            $snapshotChecksum = hash('sha256', $canonicalJson);
+
             return CommercialCatalogVersion::query()->create([
                 'business_type_id' => $lockedType->getKey(),
                 'version' => $nextVersion,
                 'status' => CommercialCatalogVersionStatus::Draft,
                 'snapshot' => $snapshot,
-                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'source_snapshot' => $snapshot,
+                'snapshot_checksum' => $snapshotChecksum,
+                'source_checksum' => $snapshotChecksum,
                 'change_summary' => $changeSummary !== null ? trim($changeSummary) : null,
                 'source_version_id' => $sourceVersion?->getKey(),
                 'created_by_user_id' => $actor->getKey(),
@@ -1484,12 +1488,17 @@ final class CommercialCatalogVersionService
 
             $this->assertReadyForIndependentReview($lockedVersion);
 
+            $metadata = $lockedVersion->metadata ?? [];
+            $metadata['submitted_checksum'] = $lockedVersion->snapshot_checksum;
+            $metadata['submitted_source_checksum'] = $lockedVersion->source_checksum;
+
             $lockedVersion->forceFill([
                 'status' => CommercialCatalogVersionStatus::PendingApproval,
                 'submitted_by_user_id' => $actor->getKey(),
                 'submitted_at' => now()->toImmutable(),
                 'approved_by_user_id' => null,
                 'approved_at' => null,
+                'metadata' => $metadata,
             ])->save();
 
             return $lockedVersion->refresh();
@@ -1579,10 +1588,14 @@ final class CommercialCatalogVersionService
             $metadata = $lockedVersion->metadata ?? [];
 
             unset($metadata['review_refresh_required_at'], $metadata['review_refresh_required_by']);
+            $impactEvidence = data_get($metadata, 'renewal_impact_preview', []);
             $metadata['review_decision'] = [
                 'action' => 'approved',
                 'reviewer_id' => (int) $actor->getKey(),
                 'reviewed_at' => now()->toIso8601String(),
+                'candidate_checksum' => (string) $lockedVersion->snapshot_checksum,
+                'source_checksum' => (string) $lockedVersion->source_checksum,
+                'impact_fingerprint' => (string) data_get($impactEvidence, 'impact_fingerprint', ''),
                 'publication_status' => 'not_published',
             ];
 
@@ -1624,11 +1637,16 @@ final class CommercialCatalogVersionService
                 throw new LogicException('The submitter cannot review or reject their own commercial catalog version.');
             }
 
+            $this->assertReadyForIndependentReview($lockedVersion);
             $metadata = $lockedVersion->metadata ?? [];
+            $impactEvidence = data_get($metadata, 'renewal_impact_preview', []);
             $metadata['review_decision'] = [
                 'action' => 'rejected',
                 'reviewer_id' => (int) $actor->getKey(),
                 'reviewed_at' => now()->toIso8601String(),
+                'candidate_checksum' => (string) $lockedVersion->snapshot_checksum,
+                'source_checksum' => (string) $lockedVersion->source_checksum,
+                'impact_fingerprint' => (string) data_get($impactEvidence, 'impact_fingerprint', ''),
                 'reason' => $reason,
             ];
 
