@@ -85,6 +85,60 @@ final class PlatformCommercialCatalogController
         return back()->with('status', 'Commercial catalog draft captured successfully.');
     }
 
+    public function storeDraftBasePrice(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'source_price_id' => ['required', 'integer', 'min:1'],
+            'amount' => ['required', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/'],
+            'starts_at' => ['required', 'date'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+
+        if ($amountMinor < 1) {
+            throw ValidationException::withMessages([
+                'amount' => 'A draft mandatory base price must be greater than zero.',
+            ]);
+        }
+
+        $startsAt = CarbonImmutable::parse((string) $validated['starts_at'])->utc();
+
+        try {
+            $updatedVersion = $catalogs->replaceDraftBasePrice(
+                $version,
+                (int) $validated['source_price_id'],
+                $amountMinor,
+                $startsAt,
+                isset($validated['reason']) ? (string) $validated['reason'] : null,
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_base_price' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_base_price_replaced', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'source_price_id' => (int) $validated['source_price_id'],
+            'replacement_amount_minor' => $amountMinor,
+            'starts_at' => $startsAt->toIso8601String(),
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Base price updated in the draft snapshot only. Validate the draft again before previewing renewal impact.');
+    }
+
     public function validateVersion(
         BusinessType $businessType,
         CommercialCatalogVersion $version,
