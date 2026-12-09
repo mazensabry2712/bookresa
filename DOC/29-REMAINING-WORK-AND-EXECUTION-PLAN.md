@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
 **Source branch:** main  
-**Latest application-code commit verified in CI:** `d1db057b32d5019ccab163ddf1dbac78cff381c4`  
-**Application CI run:** [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) — 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed  
+**Latest application-code commit verified in CI:** `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`  
+**Application CI run:** [3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) — 854 passed, 1 skipped, 5,267 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The latest commercial-governance code has not been confirmed deployed.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
@@ -25,7 +25,7 @@ The Customer Portal's core booking-to-account journey was completed on Hostinger
 
 ## Latest source and commercial-governance checkpoint — 2026-12-09
 
-The latest application-code commit verified by CI is `d1db057b32d5019ccab163ddf1dbac78cff381c4` (run 3559: 848 passed, 1 skipped, 5,205 assertions). PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
+The latest application-code commit verified by CI is `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd` (run 3590: 854 passed, 1 skipped, 5,267 assertions). PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 
 ### Commercial Catalog Studio — source status
 
@@ -39,11 +39,11 @@ Implemented and CI-verified:
 - Separate platform-wide global module-pricing versions, immutable source baselines, draft-only edits, complete-catalog/source-history validation, and independent Maker–Checker review with impact-preview fingerprint protection. Industry candidates cannot change their embedded global module/pricing snapshot.
 
 Still not implemented / not approved for live release:
-- Controlled transactional publication, immutable publication history, monitoring and rollback-as-new-version.
+- Controlled transactional publication/rollback for industry-scoped `CommercialCatalogVersion` candidates and their industry base/module/group pricing tables.
 - Public onboarding/customer acceptance and hosted checkout for the final selected industry configuration.
 - Approved production price book, Finance/legal decisions, production migration re-audit and real Kashier E2E.
 
-Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. The older industry Catalog Studio live-write controls remain a separate write surface and must be retired or explicitly restricted before broad commercial use. Maker–Checker approval is a review decision, not publication.
+Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. Global module pricing now has a controlled atomic publisher, append-only publication events and rollback-as-new-version; publishing still requires an independent approval and a separate publisher. This publisher does not activate industry base prices, industry module overrides or group-price rules. The older industry Catalog Studio live-write controls remain a separate write surface and must be retired or explicitly restricted before broad commercial use.
 
 ### Current production boundary
 
@@ -371,14 +371,7 @@ DOC/30 defines the mandatory industry base subscription, industry-specific modul
 
 Recommended next sequence:
 
-1. Controlled transactional publication for both industry and global candidates with source/version/checksum revalidation, immutable publish history, monitored activation and rollback-as-new-version.
-2. Finance-approved real industry and global module prices, billing periods/effective-date rules and existing-trial migration policy.
-3. Public Build Your Business Workspace with final customer acceptance and hosted checkout, linked to the published catalog version.
-4. Editable Smart Configuration Recipes; recommendations only, not fixed plans or entitlement sources.
-5. CRM-linked Custom Offers with secure one-time acceptance, expiry, maker/checker approval and sales attribution.
-6. Module dependency/conflict graph, followed by customer-safe industry switching.
-7. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
-8. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
+1. Implement controlled transactional publication, immutable publish history and rollback-as-new-version for industry-scoped catalog candidates. Global module pricing has this mechanism in source and CI-verified.
 
 Keep future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
 
