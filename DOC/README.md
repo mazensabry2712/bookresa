@@ -49,21 +49,26 @@ The documents serve different purposes:
 | [28 — Egypt Sales Representative Hiring & Commission Policy](28-EGYPT-SALES-REPRESENTATIVE-HIRING-COMMISSION-POLICY.md) | Hiring gates, existing CRM/commission implementation, attribution, proposed compensation and payout controls |
 | [29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) | Current verified baseline, ordered remaining work, production evidence and acceptance criteria |
 | [30 — Industry-Based Modular Commercial Catalog & Pricing Control](30-INDUSTRY-BASED-MODULAR-COMMERCIAL-CATALOG.md) | Mandatory base price per industry, essential/optional modules, Super Admin module and group-price control, unified billing requirements and implementation gaps |
-| [31 — Premium Catalog Studio & Commercial Growth](31-PREMIUM-CATALOG-STUDIO-AND-COMMERCIAL-GROWTH.md) | Draft/publish Catalog Studio, smart configuration recipes, customer workspace builder, pricing safeguards, CRM-linked offers, dependencies, usage add-ons, industry switching and pricing intelligence |
+| [31 — Premium Catalog Studio & Commercial Growth](31-PREMIUM-CATALOG-STUDIO-AND-COMMERCIAL-GROWTH.md) | Draft/validation/impact/Maker–Checker Catalog Studio, public workspace builder, smart configuration recipes, CRM-linked offers, dependencies, usage add-ons, industry switching and pricing intelligence |
+| [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
 
-## Latest operational checkpoint — 2026-12-08
+## Latest operational checkpoint — 2026-12-09
 
-- Latest application-code commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; latest verified production checkout at the 2026-12-08 read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (documentation-only descendant of application code commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`).
-- Application CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed. Documentation follow-up CI run 48085539595 passed.
-- Customer Portal source auth-routing hardening is deployed. Production smoke checks confirmed the guest redirect to customer login, customer login HTTP 200 and workspace login HTTP 200.
-- Customer Portal production E2E passed for demo booking `BR-277993`: customer and workspace-owner notification emails were received; the signed claim created an account and linked one customer profile; dashboard, logout/login and password reset were verified.
-- Production claim security probes confirmed HTTP 403 for an expired signed claim and HTTP 409 for replay of an already-claimed profile. CI separately covers cross-account claim rejection, cross-tenant dashboard isolation and second-workspace linking.
-- Four live queue jobs were consumed; two expected database notification records exist and failed_jobs remained zero. Sixteen old jobs remain isolated on `default`; do not retry them blindly.
-- The 2026-12-08 production migration audit found all 77 current source migration files Ran with zero pending; 15 older migration-history rows have no current source file and remain preserved for provenance review. All 43 expected tables were present. Database and uploaded/private-file restore drills remain open.
-- Queue/scheduler monitoring, disposition of old queue jobs, Kashier sandbox E2E, WhatsApp activation and commercial launch gates remain open.
-- Read [DOC/29 — Remaining Work & Step-by-Step Execution Plan](29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered backlog and acceptance criteria. Read DOC/17 for detailed production evidence and release gates.
+### Source and CI
+- Latest application-code baseline: `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`.
+- GitHub Actions CI run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) passed: **833 passed, 1 skipped, 5,110 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
+- The four commits between this application-code baseline and the previously inspected `main` HEAD were documentation-only changes to DOC/15 and DOC/31. Current implementation status is summarized in DOC/15 and DOC/32.
+- Commercial Catalog Studio source now includes detached versioned snapshots, canonical checksums, snapshot validation, draft-only industry base/module/group price editing, read-only renewal impact replay and independent Maker–Checker approval.
+- Draft editing and approval do not publish or mutate live pricing tables. Controlled transactional publication, rollback-as-new-version, platform-wide global module-price governance and public hosted checkout remain incomplete.
 
-The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
+### Production — last independently checked 2026-12-08
+- Latest verified production checkout at the read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
+- Production Customer Portal demo E2E `BR-277993` passed for invitation, owner/customer email, signed claim, account creation, profile link, dashboard, logout/login, password reset, expired-link HTTP 403 and replay HTTP 409.
+- The last production audit found 77/77 migration files then present as Ran, 43 expected tables, no industry base prices/module prices configured and no live entitlements. Later commercial source changes have **not** been production-migration-audited or claimed deployed.
+- Sixteen old default-queue jobs remained isolated; scheduler cadence and due-command outcomes, database/file restore drills, Kashier sandbox E2E, WhatsApp activation, broader QA and commercial release gates remain open.
+- See DOC/17 for the immutable production evidence snapshot, DOC/29 for ordered execution, DOC/15 for code implementation, and DOC/32 for the consolidated status/authority rules.
+
+The 2026-12-07 repository snapshot belowThe 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
 ## Current repository snapshot — 2026-12-07
 
