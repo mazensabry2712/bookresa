@@ -432,3 +432,8 @@ The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industr
 ### Commercial catalog validation
 
 The version service verifies the canonical SHA-256 checksum, snapshot schema and industry ownership, then validates billing periods, currency formats, base/add-on price amounts, complimentary base-price reasons, effective-date overlap including intersecting `both` scopes, module availability rules, group-price rule values and global module price structure. Structured validation reports are stored on the version. A valid draft becomes `validated`; an invalid one remains `draft`. This is not publication.
+
+
+### Commercial catalog impact preview
+
+The version service can compare each draft snapshot section against its source published version and inventory the industry's non-deleted workspaces, subscriptions, feature billing accounts, selections and invoices. The report is read-only and explicitly preserves existing price snapshots and issued invoices. It is an exposure inventory only; it does not yet calculate per-workspace renewal deltas or revenue forecasts.
