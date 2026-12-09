@@ -12,6 +12,21 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+function commercialCatalogVersionCanonicalize(array $value): array
+{
+    foreach ($value as $key => $item) {
+        if (is_array($item)) {
+            $value[$key] = commercialCatalogVersionCanonicalize($item);
+        }
+    }
+
+    if (!array_is_list($value)) {
+        ksort($value);
+    }
+
+    return $value;
+}
+
 test('commercial catalog versions persist detached snapshots with unique industry version numbers', function (): void {
     $businessType = BusinessType::query()->create([
         'slug' => 'catalog-version-test',
@@ -259,6 +274,93 @@ test('catalog validation rejects malformed snapshot collection shapes without cr
             'invalid_module_prices',
             'invalid_price_rules',
             'invalid_modules',
+        )
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
+});
+
+test('catalog validation rejects overlapping and malformed group-price rule windows', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'group-price-window-validation',
+        'name' => ['en' => 'Group Price Window Validation'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor, 'Group price window validation');
+
+    $startsAt = now()->subDay()->toIso8601String();
+    $snapshot = $draft->snapshot;
+    $snapshot['price_rules'] = [
+        [
+            'id' => 1,
+            'name' => 'First renewal rule',
+            'configuration_key' => '*',
+            'module_keys' => null,
+            'rule_type' => 'fixed_final_price',
+            'value_minor' => 40000,
+            'percentage_basis_points' => null,
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'application_scope' => 'renewals',
+            'priority' => 100,
+            'is_active' => true,
+            'starts_at' => $startsAt,
+            'ends_at' => null,
+        ],
+        [
+            'id' => 2,
+            'name' => 'Overlapping renewal rule',
+            'configuration_key' => '*',
+            'module_keys' => null,
+            'rule_type' => 'fixed_final_price',
+            'value_minor' => 42000,
+            'percentage_basis_points' => null,
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'application_scope' => 'both',
+            'priority' => 100,
+            'is_active' => true,
+            'starts_at' => $startsAt,
+            'ends_at' => null,
+        ],
+        [
+            'id' => 3,
+            'name' => 'Invalid scoped rule',
+            'configuration_key' => '*',
+            'module_keys' => ['inventory'],
+            'rule_type' => 'percentage_discount',
+            'value_minor' => null,
+            'percentage_basis_points' => 15000,
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'application_scope' => 'unknown_scope',
+            'priority' => 70000,
+            'is_active' => true,
+            'starts_at' => 'not-a-date',
+            'ends_at' => null,
+        ],
+    ];
+
+    $draft->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => hash('sha256', json_encode(
+            commercialCatalogVersionCanonicalize($snapshot),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        )),
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+    $errorCodes = collect($report['errors'])->pluck('code')->all();
+
+    expect($report['valid'])->toBeFalse()
+        ->and($errorCodes)->toContain(
+            'overlapping_effective_price_rules',
+            'invalid_group_price_modules',
+            'invalid_group_price_scope',
+            'invalid_group_price_priority',
+            'invalid_group_price_date',
         )
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
 });
