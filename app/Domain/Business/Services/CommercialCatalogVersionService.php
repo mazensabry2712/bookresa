@@ -2691,14 +2691,20 @@ final class CommercialCatalogVersionService
                     $addError('missing_candidate_replacement_source', "{$path}.{$index}.metadata", 'A replacement row must retain a verifiable source row in the captured baseline or earlier in this Draft.');
                 } else {
                     $sourceMetadata = is_array($replacementSource['metadata'] ?? null) ? $replacementSource['metadata'] : [];
-                    $preservedMetadata = array_intersect_key($metadata, $sourceMetadata);
+                    $replacementSourceIsDraft = (int) ($replacementSource['id'] ?? 0) === 0;
+                    $mutableDraftLinkKeys = $replacementSourceIsDraft
+                        ? ['replaces_source_price_key', 'replacement_of', 'change_reason', 'replacement_reason', 'replacement_effective_at']
+                        : [];
+                    $comparableSourceMetadata = array_diff_key($sourceMetadata, array_flip($mutableDraftLinkKeys));
+                    $comparableCandidateMetadata = array_diff_key($metadata, array_flip($mutableDraftLinkKeys));
+                    $preservedMetadata = array_intersect_key($comparableCandidateMetadata, $comparableSourceMetadata);
                     $addedMetadataKeys = array_diff(array_keys($metadata), array_keys($sourceMetadata));
 
                     if (
-                        $this->snapshotChecksum($sourceMetadata) !== $this->snapshotChecksum($preservedMetadata)
+                        $this->snapshotChecksum($comparableSourceMetadata) !== $this->snapshotChecksum($preservedMetadata)
                         || array_diff($addedMetadataKeys, array_merge($allowedMetadataAdditions, ['draft_only'])) !== []
                     ) {
-                        $addError('unapproved_candidate_metadata', "{$path}.{$index}.metadata", 'A replacement row must preserve source metadata exactly and may append only documented governance fields.');
+                        $addError('unapproved_candidate_metadata', "{$path}.{$index}.metadata", 'A replacement row must preserve captured metadata exactly; only a draft-only predecessor may update its immediate replacement link and reason.');
                     }
 
                     $replacementMutableFields = match ($path) {
