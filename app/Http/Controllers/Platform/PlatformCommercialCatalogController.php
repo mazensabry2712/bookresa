@@ -162,9 +162,9 @@ final class PlatformCommercialCatalogController
         $trialAccessEnabled = (bool) ($validated['trial_access_enabled'] ?? false);
 
         try {
-            $updatedVersion = $catalogs->replaceDraftModuleRule(
+            $updatedVersion = $catalogs->setDraftModuleAvailability(
                 $version,
-                (int) $module->getKey(),
+                (string) $module->key,
                 $availability,
                 $displayOrder,
                 $trialAccessEnabled,
