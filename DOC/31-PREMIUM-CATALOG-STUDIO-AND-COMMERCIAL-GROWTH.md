@@ -743,3 +743,17 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Publish only approved snapshots through an explicit activation strategy; preserve rollback as a new version rather than editing history.
 - Add admin UI actions and audit events for capture, validation, submit, approve, publish, reject, and rollback.
 - Run full CI and database migration tests before any production rollout. No production migration or commercial price activation is implied by these commits.
+
+
+## 2026-12-09 — Catalog validation engine checkpoint
+
+- Added `CommercialCatalogVersionService::validateDraft()` with canonical checksum verification and schema/industry ownership checks.
+- Validation covers supported billing periods, currencies, effective-date windows, intersecting application scopes, complimentary base-price requirements, module availability references, positive add-on prices, group-price rule values, and global module price structure.
+- Validation persists a structured report with errors, warnings, metrics, timestamp, and checksum. A clean draft transitions to `validated`; an invalid draft remains `draft`.
+- A missing base-price catalog is currently a warning rather than a hard failure so incomplete drafts can be captured and reviewed without being mistaken for publishable pricing.
+- Feature tests cover successful validation and tampered snapshot rejection. Latest commits still require full CI confirmation.
+
+### Next implementation slice
+
+- Build impact analysis against actual workspace counts/configurations and renewal exposure, using the existing pricing service rather than duplicating its pricing logic.
+- Then add maker-checker state transitions and audit logging. Validation alone does not authorize publication or change live pricing.
