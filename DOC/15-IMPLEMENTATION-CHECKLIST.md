@@ -76,7 +76,7 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Allow paid add-on selection from either a global price or a matching industry override; store the selected price-source FK and immutable price.source snapshot, and retain that source in the consolidated invoice line.
 - [x] Prevent the legacy direct ModulePurchase/checkout path from bypassing industry module availability or charging a global price where an effective industry override applies.
 - [x] Add regression tests for base price resolution, complimentary rules, module availability and entitlement precedence, override/fallback resolution, exact group price/discount calculation, quote-preview no-side-effects, industry-priced add-on selection and invoice-line snapshot, and tenant isolation.
-- [x] Earlier implementation milestone CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: [run 48125972341](https://github.com/mazensabry2712/bookresa/actions/runs/48125972341) — 785 passed, 1 skipped, 4,601 assertions. The latest combined industry/global pricing-governance verification is run 3559, recorded below.
+- [x] Earlier implementation milestone CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: [run 48125972341](https://github.com/mazensabry2712/bookresa/actions/runs/48125972341) — 785 passed, 1 skipped, 4,601 assertions. The latest combined publication/governance verification is run 3639, recorded below.
 
 ### Still required before a complete commercial release
 
@@ -100,7 +100,9 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Draft-only editing for mandatory industry base prices, module availability, industry-specific module prices, and group-price add/replace/deactivate actions.
 - [x] Read-only, snapshot-isolated renewal impact replay with currency-separated deltas, exclusion reason codes, source/candidate checksum checks and no-mutation tests.
 - [x] Independent Maker–Checker review with self-approval prevention, persisted decisions and stale-impact refresh protection.
-- [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions. Latest combined industry + global-pricing governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions.
+- [x] Historical combined governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions.
+- [x] Latest combined global + industry publisher CI run 3639: 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 - [x] Controlled industry-catalog publication and immutable publication event/history with a separate publisher and one transaction; verified by the atomic four-section projection and source-drift regression tests.
 - [ ] Industry-catalog rollback-as-new-version, release monitoring and post-publish reconciliation.
 - [x] Platform-wide global module-price publication/history/rollback-as-new-version.
@@ -495,7 +497,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Publish only an Approved global candidate after rechecking live/source/published-version baselines, reviewer/decision checksum and preview fingerprint.
 - [x] Persist append-only publication evidence and lock Published/Superseded versions against historical edits.
 - [x] Roll back through a newly captured and independently reviewed Draft; do not reactivate old price rows.
-- [ ] Implement equivalent controlled publication and rollback for industry-scoped commercial catalog candidates. Global pricing approval/publication does not publish industry base prices, overrides or group-price rules.
+- [x] Implement controlled publication for industry-scoped commercial catalog candidates. Global pricing approval/publication does not publish industry base prices, overrides or group-price rules; those are published only by the separate Industry Catalog Publisher.
 - [ ] Re-audit the exact release migration/schema on production; no deployment or live-price activation is included in this source implementation.
 
 ### Final verification — 2026-12-09
@@ -508,6 +510,8 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Maker/checker approval remains separate from publication; approval does not activate live prices.
 - [x] Platform-wide global module price versioning, isolated source baseline, draft-only edits, validation and independent approval.
 - [x] Controlled, transactional publication, immutable history and rollback-as-new-version for platform-wide global module pricing.
+- [x] Controlled, transactional publication for industry base prices, module availability, module price overrides and group-price rules, with immutable publication history and previous Published-version superseding.
+- [ ] Industry-catalog rollback-as-new-version, release monitoring and post-publish reconciliation.
 - [x] Controlled, transactional industry-catalog publication across all four industry pricing sections with immutable publication history and previous-version superseding.
 - [ ] Industry-catalog rollback-as-new-version and production reconciliation.
 - [ ] Controlled, transactional publication and rollback for industry-scoped catalog versions and every supported industry pricing table.
