@@ -612,6 +612,8 @@ test('platform admin can replace a base price inside a draft snapshot without ch
 
     $finalDraft = $draft->fresh();
     $finalPrices = $finalDraft->snapshot['base_prices'];
+    $firstReplacementAfterSecond = collect($finalPrices)->first(fn ($price) => is_array($price)
+        && (string) ($price['draft_key'] ?? '') === (string) $replacement['draft_key']);
     $secondReplacement = collect($finalPrices)->first(fn ($price) => is_array($price)
         && (int) ($price['amount_minor'] ?? 0) === 70000
         && (string) data_get($price, 'metadata.replaces_source_price_key') === 'draft:'.$replacement['draft_key']);
@@ -619,8 +621,9 @@ test('platform admin can replace a base price inside a draft snapshot without ch
     expect($finalDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
         ->and($finalDraft->validation_report)->toBeNull()
         ->and(count($finalPrices))->toBe(3)
+        ->and($firstReplacementAfterSecond)->not->toBeNull()
         ->and($secondReplacement)->not->toBeNull()
-        ->and($replacement['ends_at'])->toBe($secondReplacement['starts_at'])
+        ->and($firstReplacementAfterSecond['ends_at'])->toBe($secondReplacement['starts_at'])
         ->and($livePrice->fresh()->getAttributes())->toBe($originalLiveAttributes)
         ->and(BusinessTypePrice::query()->count())->toBe(1);
 
