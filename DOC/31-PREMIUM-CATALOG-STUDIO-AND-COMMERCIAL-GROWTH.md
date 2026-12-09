@@ -671,6 +671,20 @@ CI verification for this source slice: GitHub Actions run 48125972341 — 785 pa
 
 Do not enable live commercial collection until the base-invoice lifecycle, public onboarding/checkout, finance policy, production migration release and Kashier sandbox E2E are all complete and approved. DOC/15 is the implementation checklist and DOC/17 is the production/release evidence source.
 
+### Trial access policy — 2026-12-09
+
+The 14-day workspace trial now follows the industry catalog instead of granting every active module:
+
+- The shared system trial plan is no longer mutated per workspace and no longer receives every active module.
+- New trial subscriptions capture the industry-included module set in their immutable pricing snapshot and grant only those modules.
+- If an industry has no configured base-price snapshot, the trial falls back to active core modules only.
+- Optional Paid modules remain selectable during trial, but access is locked until billing unless Super Admin explicitly enables **Allow during 14-day trial** for that exact industry/module rule.
+- The policy defaults to off, is available only for Optional Paid rules, and is audited with the industry rule change.
+- An approved trial add-on receives temporary entitlement ending at the trial boundary; the selected price remains captured for the first consolidated invoice.
+- Existing active subscriptions and previously captured trial snapshots are not rewritten by this change.
+
+This is a source-level implementation slice. It is not a production release: the new migration must be applied through the approved deployment process, and the end-to-end invoice/payment/recovery lifecycle remains a release blocker.
+
 ## 16. Decisions still required
 
 Before implementation of later stages, explicitly decide:
