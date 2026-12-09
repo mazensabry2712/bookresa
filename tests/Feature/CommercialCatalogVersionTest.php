@@ -81,3 +81,35 @@ test('published commercial catalog snapshots cannot be mutated', function (): vo
 
     expect($version->fresh()->snapshot)->toBe($snapshot);
 });
+
+
+test('catalog capture creates sequential detached snapshots with canonical checksums', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'snapshot-capture-test',
+        'name' => ['en' => 'Snapshot Capture Test'],
+        'description' => ['en' => 'Initial description'],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+
+    $first = $service->captureDraft($businessType, $actor, 'Initial commercial baseline');
+
+    expect($first->version)->toBe(1)
+        ->and($first->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($first->snapshot['business_type']['slug'])->toBe('snapshot-capture-test')
+        ->and($first->snapshot_checksum)->toMatch('/^[a-f0-9]{64}$/')
+        ->and($first->created_by_user_id)->toBe($actor->getKey());
+
+    $businessType->update([
+        'name' => ['en' => 'Updated Snapshot Capture Test'],
+    ]);
+
+    $second = $service->captureDraft($businessType->fresh(), $actor, 'Updated industry metadata');
+
+    expect($second->version)->toBe(2)
+        ->and($second->snapshot['business_type']['name']['en'])->toBe('Updated Snapshot Capture Test')
+        ->and($first->fresh()->snapshot['business_type']['name']['en'])->toBe('Snapshot Capture Test')
+        ->and($second->snapshot_checksum)->not->toBe($first->snapshot_checksum);
+});
