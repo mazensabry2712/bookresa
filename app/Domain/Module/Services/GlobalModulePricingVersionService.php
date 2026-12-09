@@ -43,7 +43,7 @@ final class GlobalModulePricingVersionService
                 ->first();
 
             return GlobalModulePricingVersion::query()->create([
-                'version' => ((int) $latest?->version) + 1,
+                'version' => ((int) ($latest?->version ?? 0)) + 1,
                 'status' => GlobalModulePricingVersionStatus::Draft,
                 'snapshot' => $snapshot,
                 'snapshot_checksum' => $checksum,
@@ -765,6 +765,17 @@ final class GlobalModulePricingVersionService
             }
 
             $this->assertIndependentReviewer($locked, $reviewer);
+            $review = data_get($locked->metadata, 'review_preview');
+            if (
+                !is_array($review)
+                || (int) ($review['reviewer_id'] ?? 0) !== (int) $reviewer->getKey()
+                || !hash_equals((string) $locked->snapshot_checksum, (string) ($review['candidate_checksum'] ?? ''))
+                || !hash_equals((string) $locked->source_checksum, (string) ($review['source_checksum'] ?? ''))
+            ) {
+                throw new LogicException('The independent reviewer must open the current impact preview before rejecting this proposal.');
+            }
+
+            $this->assertLiveBaseline($locked);
             $normalizedReason = trim($reason);
             if (mb_strlen($normalizedReason) < 8) {
                 throw new LogicException('A rejection reason must contain at least eight characters.');
