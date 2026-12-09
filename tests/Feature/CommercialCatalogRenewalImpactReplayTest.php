@@ -303,7 +303,7 @@ test('renewal impact replay does not reprice a billing account with an already i
         ],
     ]));
 
-    WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+    app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
         'tenant_id' => $tenant->getKey(),
         'billing_account_id' => $account->getKey(),
         'reference' => 'WFI-CATALOG-REPLAY-OPEN-001',
@@ -321,7 +321,7 @@ test('renewal impact replay does not reprice a billing account with an already i
         'total_minor' => 50000,
         'refunded_minor' => 0,
         'pricing_snapshot' => ['currency' => 'EGP', 'total_minor' => 50000],
-    ]);
+    ]));
 
     $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
         $versions['candidate'],
@@ -358,7 +358,7 @@ test('renewal impact replay excludes a billing cycle that already has a paid inv
         ],
     ]));
 
-    WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+    app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
         'tenant_id' => $tenant->getKey(),
         'billing_account_id' => $account->getKey(),
         'reference' => 'WFI-CATALOG-REPLAY-PAID-001',
@@ -377,7 +377,7 @@ test('renewal impact replay excludes a billing cycle that already has a paid inv
         'total_minor' => 50000,
         'refunded_minor' => 0,
         'pricing_snapshot' => ['currency' => 'EGP', 'total_minor' => 50000],
-    ]);
+    ]));
 
     $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
         $versions['candidate'],
