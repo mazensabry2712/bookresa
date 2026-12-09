@@ -147,7 +147,7 @@ final class CommercialCatalogVersionService
     {
         $version->loadMissing('sourceVersion');
         $businessTypeId = (int) $version->business_type_id;
-        $source = $version->sourceVersion?->snapshot ?? [];
+        $source = $version->sourceVersion->snapshot ?? [];
         $target = $version->snapshot;
         $sections = [
             'business_type',
