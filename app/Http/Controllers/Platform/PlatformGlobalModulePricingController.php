@@ -28,7 +28,7 @@ final class PlatformGlobalModulePricingController
                 ->orderBy('id')
                 ->get(),
             'versions' => GlobalModulePricingVersion::query()
-                ->with(['sourceVersion', 'createdBy', 'submittedBy', 'approvedBy'])
+                ->with(['sourceVersion', 'createdBy', 'submittedBy', 'approvedBy', 'publishedBy', 'publicationEvent'])
                 ->orderByDesc('version')
                 ->limit(30)
                 ->get(),
@@ -326,6 +326,76 @@ final class PlatformGlobalModulePricingController
         return back()->with('status', $this->message(
             'The global pricing proposal was approved for controlled publication. Live prices remain unchanged.',
             'تم اعتماد مقترح الأسعار العامة للنشر المنضبط لاحقًا. الأسعار الفعلية لم تتغير.',
+        ));
+    }
+
+    public function publishVersion(
+        Request $request,
+        GlobalModulePricingVersion $version,
+        GlobalModulePricingVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+        $actor = $this->actor($request);
+
+        try {
+            $published = $catalogs->publishApproved($version, $actor, (string) $validated['reason']);
+        } catch (LogicException $exception) {
+            throw ValidationException::withMessages(['global_pricing_publish' => $exception->getMessage()]);
+        }
+
+        $audit->log('platform.global_module_pricing.version_published', $published, [
+            'version_id' => (int) $published->getKey(),
+            'version_number' => (int) $published->version,
+            'approved_by_user_id' => (int) $published->approved_by_user_id,
+            'published_by_user_id' => (int) $actor->getKey(),
+            'approved_candidate_checksum' => data_get($published->metadata, 'publication.approved_candidate_checksum'),
+            'published_snapshot_checksum' => $published->snapshot_checksum,
+            'source_checksum' => $published->source_checksum,
+            'publication_event_id' => $published->publicationEvent?->getKey(),
+            'event_type' => data_get($published->metadata, 'publication.event_type'),
+            'reason' => $validated['reason'],
+        ]);
+
+        return back()->with('status', $this->message(
+            'The approved global pricing version was published atomically. Publication history was recorded.',
+            'تم نشر إصدار الأسعار العامة المعتمد داخل معاملة واحدة، وتم تسجيل سجل النشر.',
+        ));
+    }
+
+    public function rollbackVersion(
+        Request $request,
+        GlobalModulePricingVersion $version,
+        GlobalModulePricingVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+        $actor = $this->actor($request);
+
+        $draft = $this->runDraftAction(fn () => $catalogs->captureRollbackDraft(
+            $version,
+            $actor,
+            (string) $validated['reason'],
+        ));
+
+        $audit->log('platform.global_module_pricing.rollback_draft_captured', $draft, [
+            'version_id' => (int) $draft->getKey(),
+            'version_number' => (int) $draft->version,
+            'rollback_target_version_id' => (int) $version->getKey(),
+            'rollback_target_version_number' => (int) $version->version,
+            'source_checksum' => $draft->source_checksum,
+            'snapshot_checksum' => $draft->snapshot_checksum,
+            'reason' => $validated['reason'],
+            'publication_status' => 'draft_only',
+        ]);
+
+        return back()->with('status', $this->message(
+            'A rollback Draft was captured. Validate it, submit it for independent review, and publish it through the normal controlled process.',
+            'تم إنشاء مسودة Rollback جديدة. تحقق منها وأرسلها للمراجعة المستقلة ثم انشرها من خلال المسار المعتاد.',
         ));
     }
 
