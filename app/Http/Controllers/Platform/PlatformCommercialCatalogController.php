@@ -14,6 +14,7 @@ use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Module\Models\Module;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
