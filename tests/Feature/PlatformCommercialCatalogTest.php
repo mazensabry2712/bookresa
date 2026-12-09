@@ -577,6 +577,47 @@ test('platform admins can capture and validate detached catalog versions without
         ->assertSee('No Published version exists for this industry');
 });
 
+test('industry catalog candidates cannot modify platform-wide module pricing snapshots', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $service = app(CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $admin, 'Attempt to change a global module price from one industry');
+
+    $snapshot = $draft->snapshot;
+    $inventoryIndex = array_search(
+        'inventory',
+        array_map(static fn (array $entry): string => (string) data_get($entry, 'module.key'), $snapshot['modules']),
+        true,
+    );
+
+    expect($inventoryIndex)->toBeInt();
+
+    $snapshot['modules'][$inventoryIndex]['module']['pricing_mode'] = 'paid';
+    $snapshot['modules'][$inventoryIndex]['global_prices'][] = [
+        'id' => null,
+        'draft_key' => 'industry-scope-global-price-tamper',
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 15900,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->addDay()->toIso8601String(),
+        'ends_at' => null,
+        'metadata' => ['draft_only' => true],
+    ];
+
+    $draft->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeFalse()
+        ->and(collect($report['errors'])->pluck('code')->all())->toContain('global_module_catalog_scope_changed')
+        ->and(Module::query()->where('key', 'inventory')->value('pricing_mode'))->toBe('included_only')
+        ->and(DB::table('module_prices')->count())->toBe(0);
+});
+
 test('platform admin can replace a base price inside a draft snapshot without changing live pricing', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
