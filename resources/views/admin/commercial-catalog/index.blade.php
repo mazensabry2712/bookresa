@@ -379,39 +379,6 @@
                                                             @endforeach
                                                         </div>
                                                     @endif
-                                                    @php
-                                                        $draftPriceRuleRows = collect($catalogVersion->snapshot['price_rules'] ?? []);
-                                                    @endphp
-                                                    @if($draftPriceRuleRows->isNotEmpty())
-                                                        <div class="mt-3 space-y-2 rounded-lg border border-cyan-200 bg-white/70 p-3 dark:border-cyan-900 dark:bg-slate-950/50">
-                                                            <p class="text-[11px] font-semibold">{{ $isArabic ? 'قواعد الأسعار المحفوظة داخل هذه النسخة' : 'Pricing rules saved in this draft' }}</p>
-                                                            @foreach($draftPriceRuleRows as $draftPriceRule)
-                                                                @php
-                                                                    $draftRuleType = (string) ($draftPriceRule['rule_type'] ?? '');
-                                                                    $draftRuleModules = (array) ($draftPriceRule['module_keys'] ?? []);
-                                                                    $draftRuleScope = (string) ($draftPriceRule['application_scope'] ?? 'both');
-                                                                @endphp
-                                                                <div class="flex flex-col gap-2 rounded-lg bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900">
-                                                                    <div class="min-w-0">
-                                                                        <p class="truncate text-xs font-semibold">{{ $draftPriceRule['name'] ?? ($isArabic ? 'قاعدة بدون اسم' : 'Unnamed pricing rule') }}</p>
-                                                                        <p class="mt-0.5 text-[10px] text-slate-500">
-                                                                            {{ empty($draftRuleModules) ? ($isArabic ? 'المجال بالكامل' : 'Industry-wide') : implode(' + ', $draftRuleModules) }}
-                                                                            · {{ $draftPriceRule['currency'] ?? '—' }} / {{ $labels[$draftPriceRule['billing_period'] ?? ''] ?? ($draftPriceRule['billing_period'] ?? '—') }}
-                                                                            · {{ $labels[$draftRuleScope] ?? $draftRuleScope }}
-                                                                        </p>
-                                                                    </div>
-                                                                    <span class="shrink-0 rounded-md bg-white px-2.5 py-1.5 text-[10px] font-semibold tabular-nums dark:bg-slate-950">
-                                                                        @if($draftRuleType === 'percentage_discount')
-                                                                            {{ number_format(((int) ($draftPriceRule['percentage_basis_points'] ?? 0)) / 100, 2) }}%
-                                                                        @else
-                                                                            {{ $draftPriceRule['currency'] ?? '—' }} {{ number_format(((int) ($draftPriceRule['value_minor'] ?? 0)) / 100, 2) }}
-                                                                        @endif
-                                                                        · {{ str_replace('_', ' ', $draftRuleType) }}
-                                                                    </span>
-                                                                </div>
-                                                            @endforeach
-                                                        </div>
-                                                    @endif
                                                     <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.store', [$businessType, $catalogVersion]) }}" class="mt-3 space-y-3">
                                                         @csrf
                                                         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
