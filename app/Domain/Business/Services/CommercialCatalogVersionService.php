@@ -1503,6 +1503,27 @@ final class CommercialCatalogVersionService
             $addError('invalid_module_prices', 'module_prices', 'Industry module prices must be a list.');
             $modulePrices = [];
         }
+
+        $moduleDefinitions = [];
+        foreach (($snapshot['modules'] ?? []) as $moduleEntry) {
+            if (is_array($moduleEntry) && is_array($moduleEntry['module'] ?? null)) {
+                $moduleDefinitions[(int) ($moduleEntry['module']['id'] ?? 0)] = $moduleEntry['module'];
+            }
+        }
+
+        $availabilityByModuleId = [];
+        foreach ($moduleRules as $moduleRuleEntry) {
+            if (is_array($moduleRuleEntry)) {
+                $availabilityByModuleId[(int) data_get($moduleRuleEntry, 'module.id')] =
+                    (string) data_get($moduleRuleEntry, 'rule.availability', '');
+            }
+        }
+
+        $defaultModuleKeys = $snapshot['business_type']['default_modules'] ?? [];
+        $defaultModuleKeys = is_array($defaultModuleKeys) && array_is_list($defaultModuleKeys)
+            ? $defaultModuleKeys
+            : [];
+
         foreach ($modulePrices as $index => $entry) {
             if (!is_array($entry)) {
                 $addError('invalid_industry_module_price', "module_prices.{$index}", 'An industry module price entry must be an object.');
@@ -1510,9 +1531,31 @@ final class CommercialCatalogVersionService
                 continue;
             }
             $moduleId = (int) data_get($entry, 'module.id');
+            $moduleKey = (string) data_get($entry, 'module.key', '');
             $amount = (int) data_get($entry, 'price.amount_minor', -1);
-            if ($moduleId < 1 || $amount < 1) {
+            if ($moduleId < 1 || $moduleKey === '' || $amount < 1) {
                 $addError('invalid_industry_module_price', "module_prices.{$index}", 'An industry module price must reference a module and have a positive amount.');
+            }
+
+            $moduleDefinition = $moduleDefinitions[$moduleId] ?? null;
+            if (
+                !is_array($moduleDefinition)
+                || !(bool) ($moduleDefinition['is_active'] ?? false)
+                || (bool) ($moduleDefinition['is_core'] ?? false)
+                || in_array($moduleKey, $defaultModuleKeys, true)
+            ) {
+                $addError('invalid_industry_module_price_module', "module_prices.{$index}.module", 'Industry module prices require an active non-core module that is not an industry default.');
+            } else {
+                $availability = $availabilityByModuleId[$moduleId] ?? match ((string) ($moduleDefinition['pricing_mode'] ?? 'included_only')) {
+                    'paid' => 'optional_paid',
+                    'free' => 'optional_free',
+                    'admin_only' => 'admin_only',
+                    default => 'unavailable',
+                };
+
+                if ($availability !== BusinessTypeModuleAvailability::OptionalPaid->value) {
+                    $addError('industry_price_requires_optional_paid', "module_prices.{$index}.module", 'An industry module price requires an optional paid module in the same catalog snapshot.');
+                }
             }
         }
         $this->validatePriceRows(
