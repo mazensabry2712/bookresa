@@ -238,7 +238,8 @@ test('catalog validation treats industry module price windows independently per 
 
     $report = $service->validateDraft($draft);
 
-    expect($report['valid'])->toBeTrue()
+    expect($report['errors'])->toBe([])
+        ->and($report['valid'])->toBeTrue()
         ->and(collect($report['errors'])->pluck('code')->all())->not->toContain('overlapping_effective_prices')
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
