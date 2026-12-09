@@ -517,7 +517,6 @@ test('the quote simulator does not fall back to a zero base when industry pricin
         ->assertSessionHasErrors('business_type');
 });
 
-
 test('platform admins can capture and validate detached catalog versions without publishing', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
@@ -557,8 +556,6 @@ test('platform admins can capture and validate detached catalog versions without
         ->assertSee('Capture draft version')
         ->assertSee('No Published version exists for this industry');
 });
-
-
 
 test('platform admin can replace a base price inside a draft snapshot without changing live pricing', function (): void {
     $admin = commercialCatalogAdmin();
