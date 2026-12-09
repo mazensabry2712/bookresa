@@ -92,6 +92,17 @@ function commercialCatalogPricePayload(array $overrides = []): array
     ], $overrides);
 }
 
+function commercialCatalogRawPriceRuleSnapshot(BusinessTypePriceRule $priceRule): array
+{
+    $attributes = (array) DB::table('business_type_price_rules')
+        ->where('id', $priceRule->getKey())
+        ->first();
+
+    ksort($attributes);
+
+    return $attributes;
+}
+
 function commercialCatalogMakePaidOptional(BusinessType $businessType, Module $module): void
 {
     $module->forceFill([
@@ -1044,7 +1055,7 @@ test('platform admin can change module availability inside a draft without mutat
         ->where('business_type_id', $businessType->getKey())
         ->where('module_id', $inventory->getKey())
         ->firstOrFail();
-    $liveRuleBefore = $liveRule->getAttributes();
+    $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft module availability change');
@@ -1078,7 +1089,7 @@ test('platform admin can change module availability inside a draft without mutat
         ->and(data_get($draftRule, 'rule.trial_access_enabled'))->toBeFalse()
         ->and(data_get($draftRule, 'rule.metadata.draft_only'))->toBeTrue()
         ->and(data_get($draftRule, 'rule.metadata.change_reason'))->toBe('Include inventory as a free salon option in this candidate.')
-        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+        ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 });
 
 test('draft module availability can add a detached rule and protects essential modules', function (): void {
@@ -1288,7 +1299,7 @@ test('platform admin can replace a group-price rule in a draft without mutating 
         'created_by_user_id' => $admin->getKey(),
         'metadata' => ['origin' => 'fixture'],
     ]);
-    $liveRuleBefore = $liveRule->getAttributes();
+    $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Replace a group-price rule');
@@ -1327,7 +1338,7 @@ test('platform admin can replace a group-price rule in a draft without mutating 
         ->and(data_get($replacement, 'value_minor'))->toBeNull()
         ->and(data_get($replacement, 'metadata.draft_only'))->toBeTrue()
         ->and($updatedCandidate->validation_report)->toBeNull()
-        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+        ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 
     expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
@@ -1358,7 +1369,7 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
         'created_by_user_id' => $admin->getKey(),
         'metadata' => ['origin' => 'fixture'],
     ]);
-    $liveRuleBefore = $liveRule->getAttributes();
+    $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Deactivate a group-price rule');
@@ -1382,7 +1393,7 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
         ->and(data_get($draftRule, 'starts_at'))->not->toBeEmpty()
         ->and(data_get($draftRule, 'ends_at'))->toBeNull()
         ->and($updatedCandidate->validation_report)->toBeNull()
-        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+        ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 
     expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
@@ -1412,7 +1423,7 @@ test('draft validation requires active group-price rules to target optional-paid
         'created_by_user_id' => $admin->getKey(),
         'metadata' => [],
     ]);
-    $liveRuleBefore = $liveRule->getAttributes();
+    $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Free inventory with a paid-only group rule');
@@ -1430,7 +1441,7 @@ test('draft validation requires active group-price rules to target optional-paid
     expect($invalidReport['valid'])->toBeFalse()
         ->and(collect($invalidReport['errors'])->pluck('code')->all())->toContain('group_price_requires_optional_paid')
         ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft)
-        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+        ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 
     $catalogs->deactivateDraftPriceRule(
         $candidate,
@@ -1441,5 +1452,5 @@ test('draft validation requires active group-price rules to target optional-paid
 
     expect($validReport['valid'])->toBeTrue()
         ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
-        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+        ->and(commercialCatalogRawPriceRuleSnapshot($liveRule))->toBe($liveRuleBefore);
 });
