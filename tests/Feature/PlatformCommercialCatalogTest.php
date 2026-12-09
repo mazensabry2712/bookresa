@@ -80,6 +80,18 @@ function commercialCatalogType(): BusinessType
     return BusinessType::query()->where('slug', 'beauty-salon')->firstOrFail();
 }
 
+function commercialCatalogPublishedBaseline(
+    BusinessType $businessType,
+    User $actor,
+    string $reason = 'Initial published industry baseline for governance tests.',
+): CommercialCatalogVersion {
+    return app(CommercialCatalogVersionService::class)->bootstrapPublishedBaseline(
+        $businessType,
+        $actor,
+        $reason,
+    );
+}
+
 function commercialCatalogPricePayload(array $overrides = []): array
 {
     return array_merge([
@@ -546,6 +558,7 @@ test('platform admins can capture and validate detached catalog versions without
         ->assertRedirect()
         ->assertSessionHas('status');
 
+    $baseline = commercialCatalogPublishedBaseline($businessType, $admin, 'Record the first published test baseline before draft governance.');
     $this->actingAs($admin)
         ->post(route('admin.commercial-catalog.versions.store', $businessType), [
             'change_summary' => 'Initial catalog snapshot for governance review',
@@ -559,7 +572,7 @@ test('platform admins can capture and validate detached catalog versions without
         ->firstOrFail();
 
     expect($draft->created_by_user_id)->toBe($admin->getKey())
-        ->and($draft->source_version_id)->toBeNull();
+        ->and($draft->source_version_id)->toBe($baseline->getKey());
 
     $this->actingAs($admin)
         ->post(route('admin.commercial-catalog.versions.validate', [$businessType, $draft]))
@@ -574,12 +587,13 @@ test('platform admins can capture and validate detached catalog versions without
         ->assertOk()
         ->assertSee('Catalog versions &amp; renewal impact', false)
         ->assertSee('Capture draft version')
-        ->assertSee('No Published version exists for this industry');
+        ->assertSee('Current published source: version');
 });
 
 test('industry catalog candidates cannot modify platform-wide module pricing snapshots', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before cross-scope isolation test.');
     $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $admin, 'Attempt to change a global module price from one industry');
 
@@ -632,6 +646,7 @@ test('platform admin can replace a base price inside a draft snapshot without ch
         ->firstOrFail();
     $originalLiveAttributes = $livePrice->getAttributes();
     $catalogs = app(CommercialCatalogVersionService::class);
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before draft-only base price edit.');
     $draft = $catalogs->captureDraft($businessType, $admin, 'Draft-only pricing change');
     $sourcePriceKey = 'id:'.(int) $draft->snapshot['base_prices'][0]['id'];
     $effectiveAt = CarbonImmutable::now('UTC')->subMinute();
@@ -705,11 +720,7 @@ test('platform admins can run a read-only renewal preview from a validated catal
         ->assertSessionHas('status');
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $admin, 'Initial live industry pricing baseline for renewal replay.');
 
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Candidate renewal pricing');
     $snapshot = $candidate->snapshot;
@@ -768,11 +779,7 @@ test('commercial catalog maker cannot approve their own submission and an indepe
     $livePriceBefore = $livePrice->getAttributes();
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Independent review candidate');
     $snapshot = $candidate->snapshot;
@@ -856,11 +863,7 @@ test('an independent catalog reviewer can reject a pending version with an audit
         ->assertSessionHas('status');
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate requiring review');
     $snapshot = $candidate->snapshot;
@@ -920,11 +923,7 @@ test('a validated catalog version cannot be submitted without a matching live-al
         ->assertRedirect();
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate without impact evidence');
     $snapshot = $candidate->snapshot;
@@ -956,11 +955,7 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
         ->assertRedirect();
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate subject to independent review');
     $snapshot = $candidate->snapshot;
@@ -1032,11 +1027,7 @@ test('platform admin can add a group-price rule to a detached draft without muta
         ->assertSessionHas('status');
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published source baseline');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $admin, 'Initial published source baseline for group pricing.');
 
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft configuration discount');
     $livePriceCountBefore = BusinessTypePrice::query()
@@ -1103,6 +1094,7 @@ test('platform admin can change module availability inside a draft without mutat
     $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before draft module availability change.');
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft module availability change');
     $checksumBefore = $candidate->snapshot_checksum;
 
@@ -1157,6 +1149,7 @@ test('draft module availability can add a detached rule and protects essential m
         ->where('module_id', $inventory->getKey())
         ->exists())->toBeFalse();
 
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before optional module trial rule test.');
     $candidate = app(CommercialCatalogVersionService::class)
         ->captureDraft($businessType, $admin, 'Draft optional module rule');
 
@@ -1204,6 +1197,7 @@ test('draft optional-free module cannot be configured with paid-trial access', f
     $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
     commercialCatalogMakePaidOptional($businessType, $inventory);
 
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before invalid trial configuration test.');
     $candidate = app(CommercialCatalogVersionService::class)
         ->captureDraft($businessType, $admin, 'Reject invalid draft trial configuration');
     $checksumBefore = $candidate->snapshot_checksum;
@@ -1231,11 +1225,7 @@ test('platform admin can add and replace an industry module price inside a detac
     commercialCatalogMakePaidOptional($businessType, $inventory);
 
     $catalogs = app(CommercialCatalogVersionService::class);
-    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published industry pricing source');
-    $baseline->forceFill([
-        'status' => CommercialCatalogVersionStatus::Published,
-        'published_at' => CarbonImmutable::now('UTC'),
-    ])->save();
+    $baseline = commercialCatalogPublishedBaseline($businessType, $admin, 'Initial published source baseline for industry module pricing.');
 
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft inventory module price');
     $livePricesBefore = BusinessTypeModulePrice::query()
