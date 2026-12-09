@@ -45,6 +45,7 @@ final class GlobalModulePricingVersionService
             return GlobalModulePricingVersion::query()->create([
                 'version' => ((int) ($latest?->version ?? 0)) + 1,
                 'status' => GlobalModulePricingVersionStatus::Draft,
+                'source_snapshot' => $snapshot,
                 'snapshot' => $snapshot,
                 'snapshot_checksum' => $checksum,
                 'source_checksum' => $checksum,
@@ -411,6 +412,21 @@ final class GlobalModulePricingVersionService
             $addError('unsupported_schema', 'schema_version', 'Only global module pricing snapshot schema version 1 is supported.');
         }
 
+        $sourceSnapshot = $version->source_snapshot;
+        if (!is_array($sourceSnapshot)) {
+            $addError('missing_source_snapshot', 'source_snapshot', 'The immutable source snapshot is missing.');
+            $sourceSnapshot = [];
+        }
+
+        try {
+            $sourceSnapshotChecksum = $this->checksum($sourceSnapshot);
+            if (!hash_equals((string) $version->source_checksum, $sourceSnapshotChecksum)) {
+                $addError('source_snapshot_checksum_mismatch', 'source_checksum', 'The immutable source snapshot does not match its recorded checksum.');
+            }
+        } catch (JsonException) {
+            $addError('source_snapshot_not_serializable', 'source_snapshot', 'The immutable source snapshot cannot be serialized.');
+        }
+
         $liveChecksum = $this->checksum($this->snapshot());
         if (!hash_equals((string) $version->source_checksum, $liveChecksum)) {
             $addError('live_source_drift', 'source_checksum', 'The live global module catalog changed after this draft was captured. Capture a fresh draft before review.');
@@ -427,6 +443,29 @@ final class GlobalModulePricingVersionService
         $liveModules = Module::query()->get()->keyBy('id');
         $seenIds = [];
         $seenKeys = [];
+        $sourceModules = $sourceSnapshot['modules'] ?? [];
+        if (!is_array($sourceModules) || !array_is_list($sourceModules)) {
+            $addError('invalid_source_modules', 'source_snapshot.modules', 'The immutable source module list is malformed.');
+            $sourceModules = [];
+        }
+        $sourceModulesById = [];
+        foreach ($sourceModules as $sourceIndex => $sourceEntry) {
+            if (!is_array($sourceEntry) || !is_array($sourceEntry['module'] ?? null)) {
+                $addError('invalid_source_module', "source_snapshot.modules.{$sourceIndex}", 'Each immutable source module must contain a module object.');
+
+                continue;
+            }
+
+            $sourceId = (int) data_get($sourceEntry, 'module.id');
+            if ($sourceId < 1 || isset($sourceModulesById[$sourceId])) {
+                $addError('duplicate_source_module', "source_snapshot.modules.{$sourceIndex}.module.id", 'The immutable source module IDs must be unique and positive.');
+
+                continue;
+            }
+
+            $sourceModulesById[$sourceId] = $sourceEntry;
+        }
+
         $moduleCount = 0;
         $priceCount = 0;
         $activePriceCount = 0;
@@ -461,8 +500,98 @@ final class GlobalModulePricingVersionService
                 $addError('unknown_module_reference', "modules.{$moduleIndex}.module", 'The module reference no longer matches the live module catalog.');
             }
 
+            $sourceEntry = $sourceModulesById[$moduleId] ?? null;
+            if (!is_array($sourceEntry)) {
+                $addError('module_not_in_source', "modules.{$moduleIndex}.module", 'A module was added to the candidate but was not present in the captured source catalog.');
+            } else {
+                $sourceModule = (array) ($sourceEntry['module'] ?? []);
+                foreach (['id', 'key', 'is_core', 'is_active', 'business_type_restricted'] as $immutableField) {
+                    if (($module[$immutableField] ?? null) !== ($sourceModule[$immutableField] ?? null)) {
+                        $addError(
+                            'immutable_module_identity_changed',
+                            "modules.{$moduleIndex}.module.{$immutableField}",
+                            'Module identity, core status, activation and business-type scope cannot be changed through global pricing proposals.',
+                        );
+                    }
+                }
+
+                $sourcePrices = $sourceEntry['global_prices'] ?? [];
+                if (!is_array($sourcePrices) || !array_is_list($sourcePrices)) {
+                    $addError('invalid_source_global_prices', "source_snapshot.modules.{$moduleIndex}.global_prices", 'The immutable source price history is malformed.');
+                    $sourcePrices = [];
+                }
+
+                $candidatePrices = $entry['global_prices'] ?? [];
+                if (!is_array($candidatePrices) || !array_is_list($candidatePrices)) {
+                    $candidatePrices = [];
+                }
+
+                $candidatePriceIds = [];
+                foreach ($candidatePrices as $candidatePriceIndex => $candidatePrice) {
+                    if (!is_array($candidatePrice)) {
+                        continue;
+                    }
+
+                    $candidatePriceId = (int) ($candidatePrice['id'] ?? 0);
+                    if ($candidatePriceId > 0) {
+                        if (isset($candidatePriceIds[$candidatePriceId])) {
+                            $addError('duplicate_global_price_id', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.id", 'A global price ID can appear only once per module.');
+                        }
+                        $candidatePriceIds[$candidatePriceId] = $candidatePrice;
+                    } elseif (blank($candidatePrice['draft_key'] ?? null)) {
+                        $addError('missing_draft_global_price_key', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.draft_key", 'A newly added price requires a stable draft key.');
+                    }
+                }
+
+                foreach ($sourcePrices as $sourcePriceIndex => $sourcePrice) {
+                    if (!is_array($sourcePrice)) {
+                        continue;
+                    }
+
+                    $sourcePriceId = (int) ($sourcePrice['id'] ?? 0);
+                    if ($sourcePriceId < 1) {
+                        $addError('invalid_source_global_price_id', "source_snapshot.modules.{$moduleIndex}.global_prices.{$sourcePriceIndex}.id", 'Every captured live price requires its original ID.');
+
+                        continue;
+                    }
+
+                    $candidatePrice = $candidatePriceIds[$sourcePriceId] ?? null;
+                    if (!is_array($candidatePrice)) {
+                        $addError('source_global_price_removed', "modules.{$moduleIndex}.global_prices", 'Captured global price history cannot be deleted from a proposal.');
+
+                        continue;
+                    }
+
+                    foreach (['id', 'currency', 'billing_period', 'amount_minor', 'starts_at'] as $immutablePriceField) {
+                        if (($candidatePrice[$immutablePriceField] ?? null) !== ($sourcePrice[$immutablePriceField] ?? null)) {
+                            $addError(
+                                'immutable_global_price_changed',
+                                "modules.{$moduleIndex}.global_prices",
+                                'Existing global price identity, amount and start date are immutable; use effective-dated replacement.',
+                            );
+                            break;
+                        }
+                    }
+
+                    if (!(bool) ($sourcePrice['is_active'] ?? false) && (bool) ($candidatePrice['is_active'] ?? false)) {
+                        $addError('global_price_reactivated', "modules.{$moduleIndex}.global_prices", 'A historical global price cannot be reactivated; create a new effective-dated price row.');
+                    }
+
+                    if (($sourcePrice['ends_at'] ?? null) !== ($candidatePrice['ends_at'] ?? null)) {
+                        $sourceEnd = $this->dateValue($sourcePrice['ends_at'] ?? null);
+                        $candidateEnd = $this->dateValue($candidatePrice['ends_at'] ?? null);
+                        if (
+                            $candidateEnd === null
+                            || ($sourceEnd !== null && !$candidateEnd->lessThanOrEqualTo($sourceEnd))
+                        ) {
+                            $addError('global_price_window_extended', "modules.{$moduleIndex}.global_prices", 'An existing price end date may only be shortened to a valid earlier date.');
+                        }
+                    }
+                }
+            }
+
             $isCore = (bool) ($module['is_core'] ?? false);
-            $isActive = (bool) ($module['is_active'] ?? false);
+            $moduleIsActive = (bool) ($module['is_active'] ?? false);
 
             if ($isCore && $mode !== ModulePricingMode::IncludedOnly->value) {
                 $addError('core_module_pricing_mode', "modules.{$moduleIndex}.module.pricing_mode", 'Core modules must remain included-only.');
@@ -491,7 +620,7 @@ final class GlobalModulePricingVersionService
                 $amount = $price['amount_minor'] ?? null;
                 $startsAt = $this->dateValue($price['starts_at'] ?? null);
                 $endsAt = $this->dateValue($price['ends_at'] ?? null);
-                $isActive = (bool) ($price['is_active'] ?? false);
+                $priceIsActive = (bool) ($price['is_active'] ?? false);
                 $priceId = (int) ($price['id'] ?? 0);
                 $draftKey = trim((string) ($price['draft_key'] ?? ''));
 
@@ -523,7 +652,7 @@ final class GlobalModulePricingVersionService
                     $addError('invalid_global_price_window', "modules.{$moduleIndex}.global_prices.{$priceIndex}", 'A global price end date must be later than its start date.');
                 }
 
-                if ($isActive) {
+                if ($priceIsActive) {
                     $activePrices[] = [
                         'currency' => $currency,
                         'billing_period' => $period,
@@ -571,13 +700,23 @@ final class GlobalModulePricingVersionService
                 $addError('non_paid_module_has_active_price', "modules.{$moduleIndex}.global_prices", 'Active global add-on prices are allowed only while the module pricing mode is paid.');
             }
 
-            if (!$isActive && $mode === ModulePricingMode::Paid->value) {
+            if (!$moduleIsActive && $mode === ModulePricingMode::Paid->value) {
                 $addWarning('inactive_paid_module', "modules.{$moduleIndex}.module", 'The module is inactive, so its approved price would not be available for new selections.');
             }
         }
 
         if ($modules === []) {
             $addError('empty_global_module_catalog', 'modules', 'A global pricing candidate must include the complete module catalog.');
+        }
+
+        if (count($seenIds) !== count($liveModules)) {
+            $addError('incomplete_global_module_catalog', 'modules', 'Every live module must appear exactly once in the global pricing candidate.');
+        }
+
+        foreach ($liveModules as $liveModule) {
+            if (!isset($seenIds[(int) $liveModule->getKey()])) {
+                $addError('missing_global_module', 'modules', 'The global pricing candidate cannot omit a live module.');
+            }
         }
 
         $report = [
