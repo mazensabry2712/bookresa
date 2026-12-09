@@ -1298,7 +1298,7 @@ test('platform admin can replace a group-price rule in a draft without mutating 
         ->post(route('admin.commercial-catalog.versions.price-rules.replace', [$businessType, $candidate]), [
             'source_rule_key' => 'id:'.$liveRule->getKey(),
             'percentage' => '15.00',
-            'starts_at' => $replacementStartsAt->format('Y-m-d\\\\TH:i'),
+            'starts_at' => $replacementStartsAt->format('Y-m-d\\TH:i'),
             'reason' => 'Approved percentage refresh for the next billing window.',
         ])
         ->assertRedirect()
