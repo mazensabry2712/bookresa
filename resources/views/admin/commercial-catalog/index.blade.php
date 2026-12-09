@@ -355,7 +355,14 @@
                                                         <div class="mt-3 space-y-2">
                                                             <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{{ $isArabic ? 'قواعد الأسعار الموجودة في هذه النسخة' : 'Pricing rules in this draft' }}</p>
                                                             @foreach($draftPriceRules as $draftPriceRule)
-                                                                <div class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/70 sm:flex-row sm:items-center sm:justify-between">
+                                                                @php
+                                                                    $draftRuleSourceKey = filled($draftPriceRule['id'] ?? null)
+                                                                        ? 'id:'.(int) $draftPriceRule['id']
+                                                                        : (filled($draftPriceRule['draft_key'] ?? null) ? 'draft:'.(string) $draftPriceRule['draft_key'] : null);
+                                                                    $draftRuleIsActive = (bool) ($draftPriceRule['is_active'] ?? false);
+                                                                    $draftRuleIsPercentage = ($draftPriceRule['rule_type'] ?? '') === 'percentage_discount';
+                                                                @endphp
+                                                                <div class="space-y-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/70">
                                                                     <div class="min-w-0">
                                                                         <p class="truncate text-[11px] font-semibold">{{ $draftPriceRule['name'] ?? ($isArabic ? 'قاعدة بدون اسم' : 'Unnamed rule') }}</p>
                                                                         <p class="mt-0.5 text-[10px] text-slate-500">
@@ -367,15 +374,64 @@
                                                                     </div>
                                                                     <div class="flex shrink-0 items-center gap-2">
                                                                         <span class="text-[11px] font-bold tabular-nums">
-                                                                            @if(($draftPriceRule['rule_type'] ?? '') === 'percentage_discount')
+                                                                            @if($draftRuleIsPercentage)
                                                                                 {{ number_format(((int) ($draftPriceRule['percentage_basis_points'] ?? 0)) / 100, 2) }}%
                                                                             @else
                                                                                 {{ number_format(((int) ($draftPriceRule['value_minor'] ?? 0)) / 100, 2) }} {{ $draftPriceRule['currency'] ?? '' }}
                                                                             @endif
                                                                         </span>
-                                                                        <span class="rounded-full bg-cyan-50 px-2 py-1 text-[9px] font-semibold text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">{{ $isArabic ? 'Draft' : 'Draft only' }}</span>
+                                                                        <span class="rounded-full px-2 py-1 text-[9px] font-semibold {{ $draftRuleIsActive ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300' }}">
+                                                                            {{ $draftRuleIsActive ? ($isArabic ? 'نشطة' : 'Active') : ($isArabic ? 'متوقفة' : 'Inactive') }}
+                                                                        </span>
                                                                     </div>
                                                                 </div>
+                                                                @if($draftRuleSourceKey !== null && $draftRuleIsActive)
+                                                                    <details class="rounded-lg border border-dashed border-slate-200 px-3 py-2 dark:border-slate-700">
+                                                                        <summary class="cursor-pointer text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                                                                            {{ $isArabic ? 'تعديل السريان أو إيقاف القاعدة' : 'Revise or deactivate this rule' }}
+                                                                        </summary>
+                                                                        <div class="mt-3 grid gap-3 lg:grid-cols-2">
+                                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.replace', [$businessType, $catalogVersion]) }}" class="space-y-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
+                                                                                @csrf
+                                                                                <input type="hidden" name="source_rule_key" value="{{ $draftRuleSourceKey }}">
+                                                                                <p class="text-[10px] font-semibold">{{ $isArabic ? 'استبدال بسريان جديد' : 'Schedule a replacement' }}</p>
+                                                                                <label class="block text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $draftRuleIsPercentage ? ($isArabic ? 'نسبة الخصم الجديدة %' : 'New discount %') : ($isArabic ? 'القيمة الجديدة' : 'New amount') }}</span>
+                                                                                    @if($draftRuleIsPercentage)
+                                                                                        <input name="percentage" required inputmode="decimal" placeholder="15.00" value="{{ number_format(((int) ($draftPriceRule['percentage_basis_points'] ?? 0)) / 100, 2, '.', '') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                                    @else
+                                                                                        <input name="amount" required inputmode="decimal" placeholder="450.00" value="{{ number_format(((int) ($draftPriceRule['value_minor'] ?? 0)) / 100, 2, '.', '') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                                    @endif
+                                                                                </label>
+                                                                                <label class="block text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'يبدأ الاستبدال في' : 'Replacement effective from' }}</span>
+                                                                                    <input type="datetime-local" name="starts_at" required value="{{ now()->addMinute()->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                                </label>
+                                                                                <label class="block text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'سبب التغيير' : 'Reason' }}</span>
+                                                                                    <input name="reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                                </label>
+                                                                                <button class="w-full rounded-lg bg-cyan-800 px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-cyan-700 dark:bg-cyan-700 dark:hover:bg-cyan-600">
+                                                                                    {{ $isArabic ? 'إضافة الاستبدال إلى Draft' : 'Add replacement to draft' }}
+                                                                                </button>
+                                                                            </form>
+                                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.deactivate', [$businessType, $catalogVersion]) }}" class="flex flex-col gap-2 rounded-lg border border-rose-100 bg-rose-50/60 p-3 dark:border-rose-950 dark:bg-rose-950/20">
+                                                                                @csrf
+                                                                                <input type="hidden" name="source_rule_key" value="{{ $draftRuleSourceKey }}">
+                                                                                <p class="text-[10px] font-semibold text-rose-800 dark:text-rose-200">{{ $isArabic ? 'إيقاف القاعدة داخل المسودة' : 'Deactivate in this draft' }}</p>
+                                                                                <label class="block text-[10px] font-medium text-slate-700 dark:text-slate-300">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'سبب الإيقاف (مطلوب)' : 'Deactivation reason (required)' }}</span>
+                                                                                    <input name="reason" required minlength="5" maxlength="1000" class="w-full rounded-lg border border-rose-200 bg-white px-2.5 py-2 text-xs dark:border-rose-900 dark:bg-slate-950">
+                                                                                </label>
+                                                                                <div class="mt-auto">
+                                                                                    <button class="w-full rounded-lg border border-rose-300 px-3 py-2 text-[10px] font-semibold text-rose-800 transition hover:bg-rose-100 dark:border-rose-800 dark:text-rose-200 dark:hover:bg-rose-950/60">
+                                                                                        {{ $isArabic ? 'تعطيل القاعدة في Draft' : 'Deactivate rule in draft' }}
+                                                                                    </button>
+                                                                                </div>
+                                                                            </form>
+                                                                        </div>
+                                                                    </details>
+                                                                @endif
                                                             @endforeach
                                                         </div>
                                                     @endif
