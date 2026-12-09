@@ -7,6 +7,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 /**
@@ -114,5 +115,11 @@ class GlobalModulePricingVersion extends Model
     public function publishedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'published_by_user_id');
+    }
+
+    /** @return HasOne<GlobalModulePricingPublicationEvent, $this> */
+    public function publicationEvent(): HasOne
+    {
+        return $this->hasOne(GlobalModulePricingPublicationEvent::class, 'version_id');
     }
 }
