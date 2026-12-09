@@ -962,4 +962,3 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.exclusion_counts.account_not_billable'))->toBe(1)
         ->and(data_get($refreshed->metadata, 'renewal_impact_preview.evidence_checksum'))->not->toBeNull();
 });
-
