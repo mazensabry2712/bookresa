@@ -35,6 +35,29 @@ function globalPricingGovernanceModule(string $key = 'inventory'): Module
     return Module::query()->where('key', $key)->firstOrFail();
 }
 
+function globalPricingGovernanceCanonicalize(array $value): array
+{
+    foreach ($value as $key => $item) {
+        if (is_array($item)) {
+            $value[$key] = globalPricingGovernanceCanonicalize($item);
+        }
+    }
+
+    if (!array_is_list($value)) {
+        ksort($value);
+    }
+
+    return $value;
+}
+
+function globalPricingGovernanceChecksum(array $snapshot): string
+{
+    return hash('sha256', json_encode(
+        globalPricingGovernanceCanonicalize($snapshot),
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+    ));
+}
+
 function globalPricingGovernanceDate(int $daysFromNow = 1): CarbonImmutable
 {
     return CarbonImmutable::now('UTC')->addDays($daysFromNow)->startOfMinute();
@@ -327,6 +350,89 @@ test('legacy global module editor cannot directly change a module pricing mode',
         ->assertSessionHasErrors('pricing_mode');
 
     expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly);
+});
+
+
+test('global pricing candidates cannot alter captured module identity or delete source price history', function (): void {
+    $admin = globalPricingGovernanceAdmin();
+    $module = globalPricingGovernanceModule();
+
+    $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
+    ModulePrice::query()->create([
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 12900,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subHour(),
+        'ends_at' => null,
+    ]);
+
+    $service = app(GlobalModulePricingVersionService::class);
+    $draft = $service->captureDraft($admin, 'Validate immutable global baseline');
+
+    $snapshot = $draft->snapshot;
+    $moduleIndex = array_search(
+        'inventory',
+        array_map(static fn (array $entry): string => (string) data_get($entry, 'module.key'), $snapshot['modules']),
+        true,
+    );
+
+    expect($moduleIndex)->toBeInt();
+
+    $snapshot['modules'][$moduleIndex]['module']['is_active'] = false;
+    $snapshot['modules'][$moduleIndex]['global_prices'] = [];
+
+    $draft->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => globalPricingGovernanceChecksum($snapshot),
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+    $errorCodes = collect($report['errors'])->pluck('code');
+
+    expect($report['valid'])->toBeFalse()
+        ->and($errorCodes)->toContain('immutable_module_identity_changed')
+        ->and($errorCodes)->toContain('source_global_price_removed')
+        ->and($module->fresh()->is_active)->toBeTrue()
+        ->and(ModulePrice::query()->count())->toBe(1);
+});
+
+test('global pricing candidates reject forged live price IDs from another module or missing source rows', function (): void {
+    $admin = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+    $draft = $service->captureDraft($admin, 'Validate global price references');
+
+    $snapshot = $draft->snapshot;
+    $moduleIndex = array_search(
+        'inventory',
+        array_map(static fn (array $entry): string => (string) data_get($entry, 'module.key'), $snapshot['modules']),
+        true,
+    );
+
+    expect($moduleIndex)->toBeInt();
+
+    $snapshot['modules'][$moduleIndex]['module']['pricing_mode'] = 'paid';
+    $snapshot['modules'][$moduleIndex]['global_prices'][] = [
+        'id' => 987654321,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 15000,
+        'is_active' => true,
+        'starts_at' => globalPricingGovernanceDate()->toIso8601String(),
+        'ends_at' => null,
+        'metadata' => [],
+    ];
+
+    $draft->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => globalPricingGovernanceChecksum($snapshot),
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeFalse()
+        ->and(collect($report['errors'])->pluck('code')->all())->toContain('unknown_live_price_reference');
 });
 
 test('legacy global module screen links to governed pricing and no longer renders direct price mutation forms', function (): void {
