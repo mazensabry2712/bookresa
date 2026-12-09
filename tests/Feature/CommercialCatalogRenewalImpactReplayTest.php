@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 
 uses(RefreshDatabase::class);
@@ -229,7 +230,7 @@ test('renewal impact replay excludes suspended accounts with an explicit reason'
         ->and($result['exclusions']['counts_by_reason']['account_not_billable'])->toBe(1);
 });
 
-test('renewal impact replay rejects catalog snapshots whose checksum has been altered', function (): void {
+test('renewal impact replay rejects a database-level catalog snapshot checksum alteration', function (): void {
     $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
     $now = CarbonImmutable::now('UTC')->startOfSecond();
     $versions = commercialCatalogReplayVersions($businessType, $now);
@@ -237,9 +238,17 @@ test('renewal impact replay rejects catalog snapshots whose checksum has been al
     $candidate = $versions['candidate'];
     $tampered = $candidate->snapshot;
     $tampered['base_prices'][0]['amount_minor'] = 1;
-    $candidate->forceFill(['snapshot' => $tampered])->save();
 
-    expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($candidate, $now))
+    DB::table('commercial_catalog_versions')
+        ->where('id', $candidate->getKey())
+        ->update([
+            'snapshot' => json_encode(
+                $tampered,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            ),
+        ]);
+
+    expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($candidate->fresh(), $now))
         ->toThrow(LogicException::class, 'checksum');
 });
 
