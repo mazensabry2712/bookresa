@@ -62,6 +62,12 @@ class GlobalModulePricingVersion extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $version): void {
+            if ($version->status !== GlobalModulePricingVersionStatus::Draft) {
+                throw new LogicException('Global module pricing versions must be created as Draft and advance through the governed lifecycle.');
+            }
+        });
+
         static::updating(function (self $version): void {
             if ($version->isDirty('source_snapshot') || $version->isDirty('source_checksum')) {
                 throw new LogicException('The captured global module pricing source baseline is immutable.');
