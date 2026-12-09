@@ -376,12 +376,237 @@ final class CommercialCatalogVersionService
             throw new \LogicException('Only a validated commercial catalog version can produce a renewal impact preview.');
         }
 
-        return [
+        $replayReport = $replayService->replay($version, $evaluatedAt);
+        $preview = [
             'preview_schema_version' => 1,
             'exposure_inventory' => $this->impactPreview($version),
-            'renewal_replay' => $replayService->replay($version, $evaluatedAt),
+            'renewal_replay' => $replayReport,
             'generated_at' => now()->toIso8601String(),
         ];
+
+        $this->recordRenewalImpactEvidence($version, $replayReport);
+
+        return $preview;
+    }
+
+    /**
+     * Submit a validated, previewed catalog version for independent review.
+     */
+    public function submitForApproval(
+        CommercialCatalogVersion $version,
+        User $actor,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use ($version, $actor): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Validated) {
+                throw new \LogicException('Only a validated catalog version can be submitted for approval.');
+            }
+
+            $this->assertReadyForIndependentReview($lockedVersion);
+
+            $lockedVersion->forceFill([
+                'status' => CommercialCatalogVersionStatus::PendingApproval,
+                'submitted_by_user_id' => $actor->getKey(),
+                'submitted_at' => now()->toImmutable(),
+                'approved_by_user_id' => null,
+                'approved_at' => null,
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Approve a pending catalog version after an independent, fresh financial replay.
+     *
+     * Approval is not publication and does not mutate live pricing tables.
+     */
+    public function approveForReview(
+        CommercialCatalogVersion $version,
+        User $actor,
+        CommercialCatalogRenewalImpactReplayService $replayService,
+    ): CommercialCatalogVersion {
+        $candidate = CommercialCatalogVersion::query()
+            ->with('sourceVersion')
+            ->findOrFail($version->getKey());
+
+        if ($candidate->status !== CommercialCatalogVersionStatus::PendingApproval) {
+            throw new \LogicException('Only a pending catalog version can be approved.');
+        }
+
+        if ((int) $candidate->submitted_by_user_id === (int) $actor->getKey()) {
+            throw new \LogicException('The submitter cannot approve their own commercial catalog version.');
+        }
+
+        $this->assertReadyForIndependentReview($candidate);
+
+        // Re-run the entire read-only replay immediately before approval.
+        $freshReplay = $replayService->replay($candidate);
+
+        return DB::transaction(function () use ($candidate, $actor, $freshReplay): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($candidate->getKey());
+
+            if (
+                $lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval
+                || (int) $lockedVersion->snapshot_checksum !== (int) $candidate->snapshot_checksum
+                || (int) $lockedVersion->submitted_by_user_id !== (int) $candidate->submitted_by_user_id
+            ) {
+                throw new \LogicException('The catalog version changed while approval was being processed. Reload and review it again.');
+            }
+
+            $this->recordRenewalImpactEvidence($lockedVersion, $freshReplay);
+            $metadata = $lockedVersion->metadata ?? [];
+            $metadata['review_decision'] = [
+                'action' => 'approved',
+                'reviewer_id' => (int) $actor->getKey(),
+                'reviewed_at' => now()->toIso8601String(),
+                'publication_status' => 'not_published',
+            ];
+
+            $lockedVersion->forceFill([
+                'status' => CommercialCatalogVersionStatus::Approved,
+                'approved_by_user_id' => $actor->getKey(),
+                'approved_at' => now()->toImmutable(),
+                'metadata' => $metadata,
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Reject a pending version with an auditable reason.
+     */
+    public function rejectForReview(
+        CommercialCatalogVersion $version,
+        User $actor,
+        string $reason,
+    ): CommercialCatalogVersion {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw new \LogicException('A rejection reason is required.');
+        }
+
+        return DB::transaction(function () use ($version, $actor, $reason): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval) {
+                throw new \LogicException('Only a pending catalog version can be rejected.');
+            }
+
+            if ((int) $lockedVersion->submitted_by_user_id === (int) $actor->getKey()) {
+                throw new \LogicException('The submitter cannot review or reject their own commercial catalog version.');
+            }
+
+            $metadata = $lockedVersion->metadata ?? [];
+            $metadata['review_decision'] = [
+                'action' => 'rejected',
+                'reviewer_id' => (int) $actor->getKey(),
+                'reviewed_at' => now()->toIso8601String(),
+                'reason' => $reason,
+            ];
+
+            $lockedVersion->forceFill([
+                'status' => CommercialCatalogVersionStatus::Rejected,
+                'metadata' => $metadata,
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * @param array<string, mixed> $replayReport
+     */
+    private function recordRenewalImpactEvidence(
+        CommercialCatalogVersion $version,
+        array $replayReport,
+    ): void {
+        $evidence = [
+            'schema_version' => 1,
+            'candidate_checksum' => (string) $version->snapshot_checksum,
+            'source_version_id' => (int) $version->source_version_id,
+            'source_checksum' => (string) data_get($replayReport, 'source_catalog.checksum', ''),
+            'source_live_alignment_verified' => (bool) data_get($replayReport, 'source_live_alignment.verified', false),
+            'generated_at' => (string) ($replayReport['generated_at'] ?? now()->toIso8601String()),
+            'summary' => $replayReport['summary'] ?? [],
+            'currency_totals' => $replayReport['currency_totals'] ?? [],
+            'exclusion_counts' => data_get($replayReport, 'exclusions.counts_by_reason', []),
+        ];
+
+        $evidence['evidence_checksum'] = hash('sha256', json_encode(
+            $this->canonicalize($evidence),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+
+        $metadata = $version->metadata ?? [];
+        $metadata['renewal_impact_preview'] = $evidence;
+
+        $version->forceFill(['metadata' => $metadata])->save();
+    }
+
+    private function assertReadyForIndependentReview(CommercialCatalogVersion $version): void
+    {
+        $snapshot = $version->snapshot;
+        $canonicalJson = json_encode(
+            $this->canonicalize($snapshot),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+
+        if (! hash_equals((string) $version->snapshot_checksum, hash('sha256', $canonicalJson))) {
+            throw new \LogicException('The catalog snapshot checksum is invalid and cannot be approved.');
+        }
+
+        $validation = $version->validation_report;
+
+        if (
+            ! is_array($validation)
+            || ($validation['valid'] ?? false) !== true
+            || ! hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''))
+        ) {
+            throw new \LogicException('A current successful validation report is required before submission or approval.');
+        }
+
+        $sourceVersion = $version->sourceVersion()->first();
+
+        if (
+            ! $sourceVersion instanceof CommercialCatalogVersion
+            || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
+            || (int) $sourceVersion->business_type_id !== (int) $version->business_type_id
+        ) {
+            throw new \LogicException('A published source catalog for the same industry is required before approval.');
+        }
+
+        $evidence = data_get($version->metadata, 'renewal_impact_preview');
+
+        if (
+            ! is_array($evidence)
+            || (int) ($evidence['source_version_id'] ?? 0) !== (int) $sourceVersion->getKey()
+            || ! hash_equals((string) $version->snapshot_checksum, (string) ($evidence['candidate_checksum'] ?? ''))
+            || ! hash_equals((string) $sourceVersion->snapshot_checksum, (string) ($evidence['source_checksum'] ?? ''))
+            || ($evidence['source_live_alignment_verified'] ?? false) !== true
+        ) {
+            throw new \LogicException('A matching, live-aligned renewal impact preview is required before approval.');
+        }
+
+        $evidenceChecksum = (string) ($evidence['evidence_checksum'] ?? '');
+        unset($evidence['evidence_checksum']);
+        $actualEvidenceChecksum = hash('sha256', json_encode(
+            $this->canonicalize($evidence),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+
+        if ($evidenceChecksum === '' || ! hash_equals($evidenceChecksum, $actualEvidenceChecksum)) {
+            throw new \LogicException('The stored renewal impact evidence checksum is invalid.');
+        }
     }
 
     /**
