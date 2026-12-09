@@ -1,8 +1,9 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
+**Snapshot date:** 2026-12-09 (latest source/CI checkpoint; production evidence remains dated 2026-12-08)  
 **Source branch:** main  
-**Current application-code baseline:** ed3e6826eb428197ed4a522cced17a98b81f3f06. **Application CI:** run 48084802999 — 743 passed, 1 skipped, 4,411 assertions. **Documentation follow-up CI:** run 48085539595 passed. **Verified production release commit at latest read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06). Customer Portal auth routing and core production E2E are now verified. Other migration statuses and non-portal release gates must be verified individually.
+**Latest application-code baseline:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`. **Application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
+**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The 2026-12-09 pricing-governance source changes have not been confirmed deployed or migrated on production. Customer Portal core E2E remains verified for the controlled demo journey only.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
 
@@ -79,34 +80,34 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 
 ### Still required before a complete commercial release
 
-- [ ] Configure and approve real base prices, currencies and billing periods for every industry that may accept new paid workspaces; no production prices have been seeded or approved.
-- [x] Retire legacy public Plan cards in source: the pricing route no longer receives legacy Plan records, remains noindex until a real industry catalog is published, and is excluded from the sitemap; bilingual copy explains the approved industry model without inventing prices.
-- [x] Make trial initialization capture the effective industry base-price snapshot and create a billing account even when the workspace has no add-ons.
-- [x] Extend the consolidated invoice schema and payment reconciliation with a mandatory industry_base line independent of add-on selections.
-- [x] Issue base-only invoices after the trial/complimentary window; apply invoice due dates, grace-state access and overdue suspension/recovery behavior in source.
-- [x] Fulfill included industry modules from the base snapshot and integrate base subscription state with EnsureTenantSubscriptionUsable; only verified invoice settlement activates the paid billing period.
-- [x] Preserve base/add-on snapshots, group pricing adjustment and invoice totals; automated tests cover idempotency, payment amount/currency reconciliation and full-refund reversal. Tax/VAT and partial-refund policy remain open.
-- [ ] Wire the industry catalog and final server quote into the public signup/onboarding journey so customers can configure their business before creating a workspace; the current customer quote preview is read-only and is not onboarding checkout.
-- [ ] Decide mid-cycle add-on billing/proration, cancellation timing, price-change renewal policy, tax/VAT, dunning and customer-notice requirements before activation.
-- [ ] Decide how already-existing production trial subscriptions are migrated to the industry base model without retroactive or undisclosed charges.
-- [ ] Complete catalog Draft → Validation → Preview → Approval → Publish → Rollback versioning. The persistence foundation now exists (`commercial_catalog_versions`, immutable published snapshot guard and lifecycle status enum), but snapshot generation, validation/impact preview, maker/checker transitions, publish activation and rollback-as-new-version are not wired.
-- [ ] Add editable Smart Configuration Recipes, secure expiring Custom Offers, maker/checker approval thresholds, module dependency/conflict graph, industry-switch assessment/migration, capacity/usage metering and pricing intelligence.
-- [ ] Verify the full customer journey in Arabic/English, RTL/LTR, mobile/desktop and light/dark themes.
-- [ ] Complete production backup/restore, reviewed migration application, Kashier sandbox E2E and operational scheduler/queue gates in DOC/17 before live collection.
+- [ ] Configure and approve real mandatory base prices, currencies, billing periods and effective dates for every industry accepting paid workspaces. The 2026-12-08 production audit found no configured industry base prices or module add-on prices.
+- [ ] Implement a separate platform-wide version and independent approval boundary for global module prices; an industry candidate must not publish a platform-wide price change.
+- [ ] Implement controlled publication from an approved catalog snapshot to every supported live pricing table in one reviewed transaction, rechecking source/version/checksum baselines and recording an immutable publication event.
+- [ ] Implement safe rollback as a new catalog version, not by editing or deleting the published version; require projection and rollback regression coverage before enabling publish.
+- [ ] Connect the final industry catalog and server quote to public registration/onboarding and hosted checkout. The current quote preview is read-only and does not create an invoice, collect payment or complete workspace onboarding.
+- [ ] Decide mid-cycle add-on billing/proration, cancellation timing, renewal price-change notice, existing-trial migration, tax/VAT, invoice presentation/numbering, grace/dunning and partial-refund/chargeback policies.
+- [ ] Restrict or retire the legacy direct-write Catalog Studio controls before broad commercial use; Draft actions are isolated, but older live-write paths remain distinct.
+- [ ] Review representative billing records with Finance, approve the live price book, reconcile current-source migrations against production and complete the real Kashier sandbox matrix before collection.
+- [ ] Verify the complete customer journey in Arabic/English, RTL/LTR, mobile/desktop and light/dark themes.
+- [ ] Complete the backup/restore, scheduler/queue, production migration and operational release gates in DOC/17.
 
 ### Premium Catalog Studio and commercial growth roadmap — DOC/31
 
 - [x] First-release Catalog Studio screens for industry base pricing, per-industry module availability, module price overrides, group-price rules and read-only quote simulation.
 - [x] Server-backed customer workspace configuration price preview; it does not create a billing account, invoice or entitlement.
-- [ ] Immutable catalog drafts, validation reports, impact analysis, maker/checker approval, publish history and safe rollback.
-- [ ] Smart Configuration Recipes, editable by the customer and never treated as fixed subscription plans.
-- [ ] CRM-linked Custom Offers with secure one-time redemption, expiry, approval and sales attribution.
-- [ ] Module dependency/conflict compatibility graph.
-- [ ] Trusted capacity/usage meters and immutable usage ledgers before monetizing staff/branch/storage/WhatsApp/AI credits.
-- [ ] Safe industry switching with a preview, preserved data and controlled entitlement/pricing transition.
-- [ ] Pricing Intelligence with currency-aware billed/paid/refunded/overdue definitions and permission-gated aggregate reporting.
+- [x] Detached, versioned catalog snapshots with canonical checksums and source-version linkage.
+- [x] Snapshot validation for structure, ownership, effective windows, price rows, configuration hashes, scope, priority and overlap.
+- [x] Draft-only editing for mandatory industry base prices, module availability, industry-specific module prices, and group-price add/replace/deactivate actions.
+- [x] Read-only, snapshot-isolated renewal impact replay with currency-separated deltas, exclusion reason codes, source/candidate checksum checks and no-mutation tests.
+- [x] Independent Maker–Checker review with self-approval prevention, persisted decisions and stale-impact refresh protection.
+- [x] Full CI run 3508 passed on the latest pricing-governance source: 833 passed, 1 skipped, 5,110 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [ ] Controlled publication, immutable publish history, monitoring/release controls and rollback-as-new-version.
+- [ ] Separate platform-wide global module-price versioning and approval.
+- [ ] Public workspace builder, customer acceptance and hosted checkout for the final configuration.
+- [ ] Smart Configuration Recipes, CRM-linked Custom Offers, module dependencies/conflicts, trusted usage/capacity metering, safe industry switching and Pricing Intelligence.
 
-See DOC/30 for the core pricing model, DOC/31 for premium experience requirements, DOC/03 for schema, and DOC/17 for production/release evidence.
+See DOC/30 for the core pricing model, DOC/31 for premium experience requirements, DOC/32 for the consolidated delivery/status ledger, and DOC/17 for production/release evidence.
+
 ## Foundation and platform
 
 - [x] Laravel 13 / PHP 8.4 application baseline
