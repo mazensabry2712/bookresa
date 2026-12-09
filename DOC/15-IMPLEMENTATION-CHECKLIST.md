@@ -76,7 +76,7 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Allow paid add-on selection from either a global price or a matching industry override; store the selected price-source FK and immutable price.source snapshot, and retain that source in the consolidated invoice line.
 - [x] Prevent the legacy direct ModulePurchase/checkout path from bypassing industry module availability or charging a global price where an effective industry override applies.
 - [x] Add regression tests for base price resolution, complimentary rules, module availability and entitlement precedence, override/fallback resolution, exact group price/discount calculation, quote-preview no-side-effects, industry-priced add-on selection and invoice-line snapshot, and tenant isolation.
-- [x] Verify application CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: https://github.com/mazensabry2712/bookresa/actions/runs/48125972341 — 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax scan, changed-file Pint and Vite production build passed.
+- [x] Earlier implementation milestone CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: [run 48125972341](https://github.com/mazensabry2712/bookresa/actions/runs/48125972341) — 785 passed, 1 skipped, 4,601 assertions. The later/current pricing-governance verification is run 3508, recorded below and at the top of this checklist.
 
 ### Still required before a complete commercial release
 
