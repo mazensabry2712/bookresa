@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Billing\Models\Plan;
 use App\Domain\Tenant\Enums\TenantStatus;
 use App\Domain\Tenant\Models\Tenant;
 use Illuminate\Http\Response;
@@ -13,20 +12,16 @@ final class SeoController
     public function sitemap(): Response
     {
         $xml = Cache::remember(
-            'bookresa:sitemap:xml:v6',
+            'bookresa:sitemap:xml:v7',
             now()->addMinutes(10),
             function (): string {
                 $urls = collect();
                 $locales = array_values(config('bookresa.locales', ['en', 'ar']));
                 $defaultLocale = (string) config('bookresa.default_locale', 'en');
 
-                $routeNames = ['home', 'features'];
-
-                if (Plan::query()->selectable()->active()->exists()) {
-                    $routeNames[] = 'pricing';
-                }
-
-                $routeNames = [...$routeNames, 'solutions', 'about', 'contact', 'faq'];
+                // Pricing remains outside the sitemap until the industry-based
+                // public catalog is published and the page becomes indexable.
+                $routeNames = ['home', 'features', 'solutions', 'about', 'contact', 'faq'];
 
                 foreach ($routeNames as $routeName) {
                     $baseUrl = route($routeName);
