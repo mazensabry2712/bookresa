@@ -401,3 +401,13 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Build workspace and renewal impact analysis using authoritative pricing data.
 - [ ] Enforce maker-checker approval and controlled publish/rollback.
 - [ ] Obtain successful CI evidence for the latest commits.
+
+
+### Commercial catalog impact preview — 2026-12-09
+
+- [x] Compare draft snapshot sections with the source published snapshot.
+- [x] Inventory industry workspaces, subscriptions, billing accounts, feature selections and invoices.
+- [x] Explicitly protect historical price snapshots and issued invoices in the impact report.
+- [x] Add feature coverage for impact inventory and no-mutation guarantees.
+- [ ] Replay current workspace configurations and upcoming renewals through the authoritative pricing engine.
+- [ ] Produce exact before/after financial exposure before approval and publication.
