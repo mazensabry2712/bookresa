@@ -2,6 +2,9 @@
 
 namespace App\Domain\Business\Services;
 
+use App\Domain\Billing\Enums\PlanBillingPeriod;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\CommercialCatalogVersion;
@@ -17,6 +20,7 @@ use Throwable;
 
 final class CommercialCatalogVersionService
 {
+
     /**
      * Capture the current commercial catalog as a detached, checksummed draft.
      *
@@ -739,9 +743,9 @@ final class CommercialCatalogVersionService
             $addError('industry_mismatch', 'business_type.id', 'The snapshot industry does not match the version owner.');
         }
 
-        $validPeriods = array_column(\App\Domain\Billing\Enums\PlanBillingPeriod::cases(), 'value');
-        $validAvailability = array_column(\App\Domain\Business\Enums\BusinessTypeModuleAvailability::cases(), 'value');
-        $validRuleTypes = array_column(\App\Domain\Business\Enums\BusinessTypePriceRuleType::cases(), 'value');
+        $validPeriods = array_column(PlanBillingPeriod::cases(), 'value');
+        $validAvailability = array_column(BusinessTypeModuleAvailability::cases(), 'value');
+        $validRuleTypes = array_column(BusinessTypePriceRuleType::cases(), 'value');
 
         $basePrices = $snapshot['base_prices'] ?? [];
         if (!is_array($basePrices) || !array_is_list($basePrices)) {
@@ -897,9 +901,9 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * @param array<int, array<string, mixed>> $rows
-     * @param array<int, string> $validPeriods
-     * @param callable(string, string, string): void $addError
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, string>  $validPeriods
+     * @param  callable(string, string, string): void  $addError
      */
     private function validatePriceRows(
         array $rows,
@@ -985,7 +989,7 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * @param array<string|int, mixed> $value
+     * @param  array<string|int, mixed>  $value
      * @return array<string|int, mixed>
      */
     private function canonicalize(array $value): array
