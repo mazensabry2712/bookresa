@@ -8,8 +8,14 @@ use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
+use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Business\Models\CommercialCatalogPublicationEvent;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -72,6 +78,514 @@ final class CommercialCatalogVersionService
                 ],
             ]);
         }, attempts: 3);
+    }
+
+    /**
+     * Establish the first published source baseline for an industry without
+     * changing any live pricing rows. This is an attested snapshot, not a price release.
+     */
+    public function bootstrapPublishedBaseline(
+        BusinessType $businessType,
+        User $actor,
+        string $reason,
+    ): CommercialCatalogVersion {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 8) {
+            throw new LogicException('An initial industry baseline requires an auditable reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($businessType, $actor, $reason): CommercialCatalogVersion {
+            $lockedType = BusinessType::query()
+                ->whereKey($businessType->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $existingPublished = CommercialCatalogVersion::query()
+                ->where('business_type_id', $lockedType->getKey())
+                ->where('status', CommercialCatalogVersionStatus::Published->value)
+                ->orderByDesc('version')
+                ->first();
+
+            if ($existingPublished instanceof CommercialCatalogVersion) {
+                throw new LogicException('This industry already has a published commercial catalog baseline.');
+            }
+
+            $snapshot = $this->snapshot($lockedType);
+            $checksum = $this->snapshotChecksum($snapshot);
+            $latestVersion = CommercialCatalogVersion::query()
+                ->where('business_type_id', $lockedType->getKey())
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
+
+            $publishedAt = now()->toImmutable();
+            $nextVersion = ((int) ($latestVersion?->version ?? 0)) + 1;
+            $metadata = [
+                'capture_method' => 'initial_published_baseline',
+                'snapshot_schema_version' => 1,
+                'publication' => [
+                    'event_type' => 'baseline',
+                    'reason' => $reason,
+                    'publisher_id' => (int) $actor->getKey(),
+                    'published_at' => $publishedAt->toIso8601String(),
+                    'approved_candidate_checksum' => $checksum,
+                    'published_snapshot_checksum' => $checksum,
+                    'source_checksum' => $checksum,
+                    'previous_published_version_id' => null,
+                ],
+            ];
+
+            $version = CommercialCatalogVersion::query()->create([
+                'business_type_id' => $lockedType->getKey(),
+                'version' => $nextVersion,
+                'status' => CommercialCatalogVersionStatus::Published,
+                'snapshot' => $snapshot,
+                'source_snapshot' => $snapshot,
+                'snapshot_checksum' => $checksum,
+                'source_checksum' => $checksum,
+                'change_summary' => 'Initial published source baseline. '.$reason,
+                'source_version_id' => null,
+                'created_by_user_id' => $actor->getKey(),
+                'published_by_user_id' => $actor->getKey(),
+                'published_at' => $publishedAt,
+                'metadata' => $metadata,
+            ]);
+
+            CommercialCatalogPublicationEvent::query()->create([
+                'business_type_id' => (int) $lockedType->getKey(),
+                'version_id' => (int) $version->getKey(),
+                'previous_published_version_id' => null,
+                'actor_user_id' => (int) $actor->getKey(),
+                'event_type' => 'baseline',
+                'approved_candidate_checksum' => $checksum,
+                'published_snapshot_checksum' => $checksum,
+                'source_checksum' => $checksum,
+                'reason' => $reason,
+                'occurred_at' => $publishedAt,
+            ]);
+
+            return $version->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Atomically project an approved industry catalog into its four industry
+     * pricing tables. Global module pricing and existing billing snapshots are
+     * deliberately outside this publication boundary.
+     */
+    public function publishApproved(
+        CommercialCatalogVersion $version,
+        User $publisher,
+        string $reason,
+        CommercialCatalogRenewalImpactReplayService $replayService,
+    ): CommercialCatalogVersion {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 8) {
+            throw new LogicException('An industry catalog publication requires a reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($version, $publisher, $reason, $replayService): CommercialCatalogVersion {
+            $businessType = BusinessType::query()
+                ->whereKey($version->business_type_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Lock the platform catalog first because an industry snapshot also contains
+            // a read-only copy of global module identity and price rows.
+            $modules = Module::query()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $globalPrices = ModulePrice::query()
+                ->orderBy('module_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $basePrices = BusinessTypePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $moduleRules = BusinessTypeModuleRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $modulePrices = BusinessTypeModulePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $priceRules = BusinessTypePriceRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $locked = CommercialCatalogVersion::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($locked->status !== CommercialCatalogVersionStatus::Approved) {
+                throw new LogicException('Only an independently approved industry catalog version can be published.');
+            }
+
+            if (
+                (int) $locked->created_by_user_id === (int) $publisher->getKey()
+                || (int) $locked->submitted_by_user_id === (int) $publisher->getKey()
+            ) {
+                throw new LogicException('The industry catalog maker cannot publish their own proposal.');
+            }
+
+            $decision = data_get($locked->metadata, 'review_decision');
+            $reviewEvidence = data_get($locked->metadata, 'renewal_impact_preview');
+            if (
+                !is_array($decision)
+                || ($decision['action'] ?? null) !== 'approved'
+                || $locked->approved_by_user_id === null
+                || (int) ($decision['reviewer_id'] ?? 0) !== (int) $locked->approved_by_user_id
+                || (int) $locked->approved_by_user_id === (int) $locked->created_by_user_id
+                || (int) $locked->approved_by_user_id === (int) $locked->submitted_by_user_id
+                || !hash_equals((string) $locked->snapshot_checksum, (string) ($decision['candidate_checksum'] ?? ''))
+                || !hash_equals((string) $locked->source_checksum, (string) ($decision['source_checksum'] ?? ''))
+                || !is_array($reviewEvidence)
+                || !hash_equals((string) data_get($reviewEvidence, 'impact_fingerprint', ''), (string) ($decision['impact_fingerprint'] ?? ''))
+            ) {
+                throw new LogicException('The approved industry catalog decision or independent reviewer evidence is missing or stale.');
+            }
+
+            $this->assertReadyForIndependentReview($locked);
+
+            $latestPublished = CommercialCatalogVersion::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('status', CommercialCatalogVersionStatus::Published->value)
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
+
+            if (
+                !$latestPublished instanceof CommercialCatalogVersion
+                || (int) $locked->source_version_id !== (int) $latestPublished->getKey()
+                || !hash_equals((string) $locked->source_checksum, (string) $latestPublished->snapshot_checksum)
+            ) {
+                throw new LogicException('The published industry catalog baseline changed after review. Capture a fresh candidate and repeat independent approval.');
+            }
+
+            $liveBusinessType = BusinessType::query()->findOrFail($businessType->getKey());
+            $liveSnapshot = $this->snapshot($liveBusinessType);
+            if (!hash_equals((string) $locked->source_checksum, $this->snapshotChecksum($liveSnapshot))) {
+                throw new LogicException('The live industry pricing baseline changed after review. Capture a fresh candidate before publication.');
+            }
+
+            $candidateSnapshot = $locked->snapshot;
+            if (!is_array($candidateSnapshot)) {
+                throw new LogicException('The approved industry catalog snapshot is malformed.');
+            }
+
+            $candidateChecksum = $this->snapshotChecksum($candidateSnapshot);
+            if (!hash_equals((string) $locked->snapshot_checksum, $candidateChecksum)) {
+                throw new LogicException('The approved industry catalog checksum does not match the candidate snapshot.');
+            }
+
+            // Replay again at release time so a reviewer cannot publish a stale financial
+            // preview after workspaces, invoices or the effective pricing baseline changed.
+            $freshReplay = $replayService->replay($locked);
+            $freshEvidence = [
+                'candidate_checksum' => (string) $locked->snapshot_checksum,
+                'source_checksum' => (string) data_get($freshReplay, 'source_catalog.checksum', ''),
+                'source_live_alignment_verified' => (bool) data_get($freshReplay, 'source_live_alignment.verified', false),
+                'summary' => $freshReplay['summary'] ?? [],
+                'currency_totals' => $freshReplay['currency_totals'] ?? [],
+                'exclusion_counts' => data_get($freshReplay, 'exclusions.counts_by_reason', []),
+                'exclusion_samples' => data_get($freshReplay, 'exclusions.samples', []),
+                'exclusion_samples_truncated' => (bool) data_get($freshReplay, 'exclusions.samples_truncated', false),
+                'workspace_samples' => $freshReplay['workspace_samples'] ?? [],
+                'workspace_samples_truncated' => (bool) ($freshReplay['workspace_samples_truncated'] ?? false),
+                'pricing_policy' => $freshReplay['pricing_policy'] ?? [],
+            ];
+            $freshFingerprint = $this->renewalImpactFingerprint($freshEvidence);
+            if (!hash_equals((string) ($decision['impact_fingerprint'] ?? ''), $freshFingerprint)) {
+                throw new LogicException('The renewal impact changed after independent approval. Capture a refreshed preview and obtain a new approval before publishing.');
+            }
+
+            $versionId = (int) $locked->getKey();
+            $creatorId = (int) ($locked->created_by_user_id ?? $publisher->getKey());
+            $publishedMetadata = function (mixed $value) use ($versionId): array {
+                $metadata = is_array($value) ? $value : [];
+                unset($metadata['draft_only']);
+                $metadata['source_commercial_catalog_version_id'] = $versionId;
+                $metadata['published_commercial_catalog_version_id'] = $versionId;
+
+                return $metadata;
+            };
+
+            // Base subscription prices.
+            foreach (($candidateSnapshot['base_prices'] ?? []) as $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The approved industry base-price section contains a malformed row.');
+                }
+
+                $id = (int) ($row['id'] ?? 0);
+                $metadata = $publishedMetadata($row['metadata'] ?? []);
+                if ($id > 0) {
+                    $model = $basePrices->get($id);
+                    if (!$model instanceof BusinessTypePrice || (int) $model->business_type_id !== (int) $businessType->getKey()) {
+                        throw new LogicException('An industry base-price reference no longer belongs to this business type.');
+                    }
+
+                    $model->forceFill([
+                        'ends_at' => $this->nullableDate($row['ends_at'] ?? null),
+                        'metadata' => $metadata,
+                    ])->save();
+
+                    continue;
+                }
+
+                if (array_key_exists('id', $row) && $row['id'] !== null) {
+                    throw new LogicException('A new industry base-price row cannot assign a live database ID.');
+                }
+
+                $model = BusinessTypePrice::query()->create([
+                    'business_type_id' => $businessType->getKey(),
+                    'currency' => strtoupper((string) ($row['currency'] ?? '')),
+                    'billing_period' => (string) ($row['billing_period'] ?? ''),
+                    'amount_minor' => (int) ($row['amount_minor'] ?? 0),
+                    'is_complimentary' => (bool) ($row['is_complimentary'] ?? false),
+                    'reason' => $row['reason'] ?? null,
+                    'application_scope' => (string) ($row['application_scope'] ?? 'both'),
+                    'is_active' => (bool) ($row['is_active'] ?? true),
+                    'starts_at' => $this->nullableDate($row['starts_at'] ?? null),
+                    'ends_at' => $this->nullableDate($row['ends_at'] ?? null),
+                    'created_by_user_id' => $creatorId,
+                    'metadata' => $metadata,
+                ]);
+                $basePrices->put($model->getKey(), $model);
+            }
+
+            // Per-industry module availability.
+            foreach (($candidateSnapshot['module_rules'] ?? []) as $entry) {
+                if (!is_array($entry) || !is_array($entry['rule'] ?? null) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The approved industry module-rule section contains a malformed entry.');
+                }
+
+                $rule = $entry['rule'];
+                $moduleId = (int) ($entry['module']['id'] ?? 0);
+                $module = $modules->get($moduleId);
+                if (!$module instanceof Module || $module->key !== (string) ($entry['module']['key'] ?? '')) {
+                    throw new LogicException('An industry module-rule reference no longer matches the platform module catalog.');
+                }
+
+                $id = (int) ($rule['id'] ?? 0);
+                $metadata = $publishedMetadata($rule['metadata'] ?? []);
+                if ($id > 0) {
+                    $model = $moduleRules->get($id);
+                    if (!$model instanceof BusinessTypeModuleRule || (int) $model->module_id !== $moduleId) {
+                        throw new LogicException('An industry module-rule reference no longer belongs to the captured module.');
+                    }
+
+                    $model->forceFill([
+                        'availability' => (string) ($rule['availability'] ?? ''),
+                        'display_order' => (int) ($rule['display_order'] ?? 0),
+                        'trial_access_enabled' => (bool) ($rule['trial_access_enabled'] ?? false),
+                        'metadata' => $metadata,
+                    ])->save();
+
+                    continue;
+                }
+
+                if (array_key_exists('id', $rule) && $rule['id'] !== null) {
+                    throw new LogicException('A new industry module-rule row cannot assign a live database ID.');
+                }
+
+                $model = BusinessTypeModuleRule::query()->create([
+                    'business_type_id' => $businessType->getKey(),
+                    'module_id' => $moduleId,
+                    'availability' => (string) ($rule['availability'] ?? ''),
+                    'display_order' => (int) ($rule['display_order'] ?? 0),
+                    'trial_access_enabled' => (bool) ($rule['trial_access_enabled'] ?? false),
+                    'metadata' => $metadata,
+                ]);
+                $moduleRules->put($model->getKey(), $model);
+            }
+
+            // Industry-specific prices for optional paid modules.
+            foreach (($candidateSnapshot['module_prices'] ?? []) as $entry) {
+                if (!is_array($entry) || !is_array($entry['price'] ?? null) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The approved industry module-price section contains a malformed row.');
+                }
+
+                $price = $entry['price'];
+                $moduleId = (int) ($entry['module']['id'] ?? 0);
+                $module = $modules->get($moduleId);
+                if (!$module instanceof Module || $module->key !== (string) ($entry['module']['key'] ?? '')) {
+                    throw new LogicException('An industry module-price reference no longer matches the platform module catalog.');
+                }
+
+                $id = (int) ($price['id'] ?? 0);
+                $metadata = $publishedMetadata($price['metadata'] ?? []);
+                if ($id > 0) {
+                    $model = $modulePrices->get($id);
+                    if (!$model instanceof BusinessTypeModulePrice || (int) $model->module_id !== $moduleId) {
+                        throw new LogicException('An industry module-price reference no longer belongs to the selected module.');
+                    }
+
+                    $model->forceFill([
+                        'ends_at' => $this->nullableDate($price['ends_at'] ?? null),
+                        'metadata' => $metadata,
+                    ])->save();
+
+                    continue;
+                }
+
+                if (array_key_exists('id', $price) && $price['id'] !== null) {
+                    throw new LogicException('A new industry module-price row cannot assign a live database ID.');
+                }
+
+                $model = BusinessTypeModulePrice::query()->create([
+                    'business_type_id' => $businessType->getKey(),
+                    'module_id' => $moduleId,
+                    'currency' => strtoupper((string) ($price['currency'] ?? '')),
+                    'billing_period' => (string) ($price['billing_period'] ?? ''),
+                    'amount_minor' => (int) ($price['amount_minor'] ?? 0),
+                    'application_scope' => (string) ($price['application_scope'] ?? 'both'),
+                    'is_active' => (bool) ($price['is_active'] ?? true),
+                    'starts_at' => $this->nullableDate($price['starts_at'] ?? null),
+                    'ends_at' => $this->nullableDate($price['ends_at'] ?? null),
+                    'created_by_user_id' => $creatorId,
+                    'metadata' => $metadata,
+                ]);
+                $modulePrices->put($model->getKey(), $model);
+            }
+
+            // Configuration-level group pricing.
+            foreach (($candidateSnapshot['price_rules'] ?? []) as $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The approved industry group-price section contains a malformed row.');
+                }
+
+                $id = (int) ($row['id'] ?? 0);
+                $metadata = $publishedMetadata($row['metadata'] ?? []);
+                if ($id > 0) {
+                    $model = $priceRules->get($id);
+                    if (!$model instanceof BusinessTypePriceRule || (int) $model->business_type_id !== (int) $businessType->getKey()) {
+                        throw new LogicException('A group-price rule reference no longer belongs to this business type.');
+                    }
+
+                    $model->forceFill([
+                        'ends_at' => $this->nullableDate($row['ends_at'] ?? null),
+                        'is_active' => (bool) ($row['is_active'] ?? false),
+                        'metadata' => $metadata,
+                    ])->save();
+
+                    continue;
+                }
+
+                if (array_key_exists('id', $row) && $row['id'] !== null) {
+                    throw new LogicException('A new group-price row cannot assign a live database ID.');
+                }
+
+                $model = BusinessTypePriceRule::query()->create([
+                    'business_type_id' => $businessType->getKey(),
+                    'name' => (string) ($row['name'] ?? ''),
+                    'configuration_key' => (string) ($row['configuration_key'] ?? ''),
+                    'module_keys' => $row['module_keys'] ?? null,
+                    'rule_type' => (string) ($row['rule_type'] ?? ''),
+                    'value_minor' => $row['value_minor'] ?? null,
+                    'percentage_basis_points' => $row['percentage_basis_points'] ?? null,
+                    'currency' => strtoupper((string) ($row['currency'] ?? '')),
+                    'billing_period' => (string) ($row['billing_period'] ?? ''),
+                    'application_scope' => (string) ($row['application_scope'] ?? 'both'),
+                    'priority' => (int) ($row['priority'] ?? 100),
+                    'is_active' => (bool) ($row['is_active'] ?? true),
+                    'starts_at' => $this->nullableDate($row['starts_at'] ?? null),
+                    'ends_at' => $this->nullableDate($row['ends_at'] ?? null),
+                    'created_by_user_id' => $creatorId,
+                    'metadata' => $metadata,
+                ]);
+                $priceRules->put($model->getKey(), $model);
+            }
+
+            $publishedSnapshot = $this->snapshot(BusinessType::query()->findOrFail($businessType->getKey()));
+            $publishedChecksum = $this->snapshotChecksum($publishedSnapshot);
+            $previousVersionId = (int) $latestPublished->getKey();
+            $publishedAt = now()->toImmutable();
+
+            $metadata = $locked->metadata ?? [];
+            $metadata['publication'] = [
+                'event_type' => 'publish',
+                'reason' => $reason,
+                'publisher_id' => (int) $publisher->getKey(),
+                'published_at' => $publishedAt->toIso8601String(),
+                'approved_candidate_checksum' => $locked->snapshot_checksum,
+                'published_snapshot_checksum' => $publishedChecksum,
+                'source_checksum' => $locked->source_checksum,
+                'previous_published_version_id' => $previousVersionId,
+                'rollback_target_version_id' => data_get($metadata, 'rollback.target_version_id'),
+            ];
+
+            $approvedCandidateChecksum = (string) $locked->snapshot_checksum;
+            $locked->forceFill([
+                'status' => CommercialCatalogVersionStatus::Published,
+                'snapshot' => $publishedSnapshot,
+                'snapshot_checksum' => $publishedChecksum,
+                'published_by_user_id' => $publisher->getKey(),
+                'published_at' => $publishedAt,
+                'metadata' => $metadata,
+            ])->save();
+
+            $latestPublished->forceFill([
+                'status' => CommercialCatalogVersionStatus::Superseded,
+                'superseded_at' => $publishedAt,
+            ])->save();
+
+            CommercialCatalogPublicationEvent::query()->create([
+                'business_type_id' => (int) $businessType->getKey(),
+                'version_id' => (int) $locked->getKey(),
+                'previous_published_version_id' => $previousVersionId,
+                'actor_user_id' => (int) $publisher->getKey(),
+                'event_type' => 'publish',
+                'approved_candidate_checksum' => $approvedCandidateChecksum,
+                'published_snapshot_checksum' => $publishedChecksum,
+                'source_checksum' => (string) $locked->source_checksum,
+                'reason' => $reason,
+                'occurred_at' => $publishedAt,
+            ]);
+
+            return $locked->refresh()->load('publicationEvent');
+        }, attempts: 3);
+    }
+
+    /**
+     * Parse an optional snapshot date and normalize it to UTC.
+     */
+    private function nullableDate(mixed $value): ?CarbonImmutable
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse((string) $value)->utc();
+        } catch (Throwable) {
+            throw new LogicException('The approved catalog contains an invalid effective date.');
+        }
+    }
+
+    /**
+     * Compute a stable checksum for a catalog snapshot using canonical key order.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function snapshotChecksum(array $snapshot): string
+    {
+        return hash('sha256', json_encode(
+            $this->canonicalize($snapshot),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
     }
 
     /**
