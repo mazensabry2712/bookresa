@@ -219,6 +219,8 @@ return [
         'admin.commercial-catalog.versions.store' => 'modules.manage',
         'admin.commercial-catalog.versions.base-prices.store' => 'modules.manage',
         'admin.commercial-catalog.versions.price-rules.store' => 'modules.manage',
+        'admin.commercial-catalog.versions.price-rules.replace' => 'modules.manage',
+        'admin.commercial-catalog.versions.price-rules.deactivate' => 'modules.manage',
         'admin.commercial-catalog.versions.modules.rule' => 'modules.manage',
         'admin.commercial-catalog.versions.modules.prices.store' => 'modules.manage',
         'admin.commercial-catalog.versions.modules.prices.replace' => 'modules.manage',
