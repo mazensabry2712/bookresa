@@ -1446,8 +1446,6 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
-
-
 test('platform admin can capture an initial published industry baseline without mutating live prices', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
