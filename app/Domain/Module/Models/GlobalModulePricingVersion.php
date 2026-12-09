@@ -20,6 +20,7 @@ use LogicException;
  * @property string $snapshot_checksum
  * @property string $source_checksum
  * @property CarbonImmutable|null $approved_at
+ * @property CarbonImmutable|null $published_at
  */
 class GlobalModulePricingVersion extends Model
 {
@@ -38,6 +39,8 @@ class GlobalModulePricingVersion extends Model
         'approved_by_user_id',
         'submitted_at',
         'approved_at',
+        'published_by_user_id',
+        'published_at',
         'metadata',
     ];
 
@@ -51,6 +54,7 @@ class GlobalModulePricingVersion extends Model
             'validation_report' => 'array',
             'submitted_at' => 'immutable_datetime',
             'approved_at' => 'immutable_datetime',
+            'published_at' => 'immutable_datetime',
             'metadata' => 'array',
         ];
     }
@@ -62,11 +66,22 @@ class GlobalModulePricingVersion extends Model
                 throw new LogicException('The captured global module pricing source baseline is immutable.');
             }
 
+            if (!$version->isDirty('snapshot') && !$version->isDirty('snapshot_checksum')) {
+                return;
+            }
+
+            $isPublicationProjection = $version->getRawOriginal('status') === GlobalModulePricingVersionStatus::Approved->value
+                && $version->status === GlobalModulePricingVersionStatus::Published
+                && hash_equals(
+                    (string) $version->getRawOriginal('snapshot_checksum'),
+                    (string) data_get($version->metadata, 'publication.approved_candidate_checksum', ''),
+                );
+
             if (
                 $version->getRawOriginal('status') !== GlobalModulePricingVersionStatus::Draft->value
-                && ($version->isDirty('snapshot') || $version->isDirty('snapshot_checksum'))
+                && !$isPublicationProjection
             ) {
-                throw new LogicException('A reviewed global module pricing candidate is immutable.');
+                throw new LogicException('A reviewed global module pricing candidate is immutable outside its controlled publication projection.');
             }
         });
     }
@@ -93,5 +108,11 @@ class GlobalModulePricingVersion extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function publishedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'published_by_user_id');
     }
 }
