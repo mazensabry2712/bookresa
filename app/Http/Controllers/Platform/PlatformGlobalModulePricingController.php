@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
-use App\Domain\Module\Enums\GlobalModulePricingVersionStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\GlobalModulePricingVersion;
 use App\Domain\Module\Models\Module;
-use App\Domain\Module\Models\ModulePrice;
 use App\Domain\Module\Services\GlobalModulePricingVersionService;
 use App\Models\User;
 use App\Support\AuditLogger;
@@ -366,6 +364,12 @@ final class PlatformGlobalModulePricingController
         return $actor;
     }
 
+    /**
+     * @template T of GlobalModulePricingVersion
+     *
+     * @param callable(): T $action
+     * @return T
+     */
     private function runDraftAction(callable $action): GlobalModulePricingVersion
     {
         try {
