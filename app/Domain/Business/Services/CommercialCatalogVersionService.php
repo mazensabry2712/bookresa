@@ -1161,9 +1161,9 @@ final class CommercialCatalogVersionService
             }
 
             $snapshot = $lockedVersion->snapshot;
-            $priceRules = is_array($snapshot) ? ($snapshot['price_rules'] ?? null) : null;
+            $priceRules = $snapshot['price_rules'] ?? null;
 
-            if (!is_array($snapshot) || !is_array($priceRules) || !array_is_list($priceRules)) {
+            if (!is_array($priceRules) || !array_is_list($priceRules)) {
                 throw new LogicException('The draft group-price rule section is invalid.');
             }
 
@@ -1308,9 +1308,9 @@ final class CommercialCatalogVersionService
             }
 
             $snapshot = $lockedVersion->snapshot;
-            $priceRules = is_array($snapshot) ? ($snapshot['price_rules'] ?? null) : null;
+            $priceRules = $snapshot['price_rules'] ?? null;
 
-            if (!is_array($snapshot) || !is_array($priceRules) || !array_is_list($priceRules)) {
+            if (!is_array($priceRules) || !array_is_list($priceRules)) {
                 throw new LogicException('The draft group-price rule section is invalid.');
             }
 
