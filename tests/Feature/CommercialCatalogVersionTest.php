@@ -16,6 +16,15 @@ use LogicException;
 
 uses(RefreshDatabase::class);
 
+function expectCommercialCatalogVersionValidationToPass(array $report): void
+{
+    if (!($report['valid'] ?? false)) {
+        throw new LogicException('Commercial catalog validation failed: '.json_encode($report['errors'] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    expect($report['valid'])->toBeTrue();
+}
+
 function commercialCatalogVersionBaseline(BusinessType $businessType, User $actor): CommercialCatalogVersion
 {
     return app(CommercialCatalogVersionService::class)->bootstrapPublishedBaseline(
@@ -151,8 +160,8 @@ test('valid catalog drafts receive a persisted validation report and validated s
 
     $report = $service->validateDraft($draft);
 
-    expect($report['valid'])->toBeTrue()
-        ->and($report['errors'])->toBe([])
+    expectCommercialCatalogVersionValidationToPass($report);
+    expect($report['errors'])->toBe([])
         ->and($report['warnings'])->not->toBeEmpty()
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
         ->and($draft->fresh()->validation_report['valid'])->toBeTrue();
@@ -242,8 +251,8 @@ test('catalog validation treats industry module price windows independently per 
 
     $report = $service->validateDraft($draft);
 
+    expectCommercialCatalogVersionValidationToPass($report);
     expect($report['errors'])->toBe([])
-        ->and($report['valid'])->toBeTrue()
         ->and(collect($report['errors'])->pluck('code')->all())->not->toContain('overlapping_effective_prices')
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
