@@ -96,7 +96,7 @@ final class PlatformCommercialCatalogController
 
         $validated = $request->validate([
             'source_price_id' => ['required', 'integer', 'min:1'],
-            'amount' => ['required', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/'],
+            'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
             'starts_at' => ['required', 'date'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
@@ -119,7 +119,7 @@ final class PlatformCommercialCatalogController
                 $startsAt,
                 isset($validated['reason']) ? (string) $validated['reason'] : null,
             );
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             throw ValidationException::withMessages([
                 'draft_base_price' => $exception->getMessage(),
             ]);
