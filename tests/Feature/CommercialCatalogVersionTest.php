@@ -16,6 +16,15 @@ use LogicException;
 
 uses(RefreshDatabase::class);
 
+function commercialCatalogVersionBaseline(BusinessType $businessType, User $actor): CommercialCatalogVersion
+{
+    return app(CommercialCatalogVersionService::class)->bootstrapPublishedBaseline(
+        $businessType,
+        $actor,
+        'Initial published baseline for commercial catalog feature tests.',
+    );
+}
+
 function commercialCatalogVersionCanonicalize(array $value): array
 {
     foreach ($value as $key => $item) {
@@ -86,16 +95,8 @@ test('published commercial catalog snapshots cannot be mutated', function (): vo
         'is_active' => true,
     ]);
 
-    $snapshot = ['schema_version' => 1, 'base_prices' => []];
-
-    $version = CommercialCatalogVersion::query()->create([
-        'business_type_id' => $businessType->getKey(),
-        'version' => 1,
-        'status' => CommercialCatalogVersionStatus::Published,
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR)),
-        'published_at' => now(),
-    ]);
+    $version = commercialCatalogVersionBaseline($businessType, User::factory()->create());
+    $snapshot = $version->snapshot;
 
     expect(fn () => $version->forceFill([
         'snapshot' => ['schema_version' => 1, 'base_prices' => [['amount_minor' => 999999]]],
@@ -145,6 +146,7 @@ test('valid catalog drafts receive a persisted validation report and validated s
     ]);
     $actor = User::factory()->create();
     $service = app(CommercialCatalogVersionService::class);
+    commercialCatalogVersionBaseline($businessType, $actor);
     $draft = $service->captureDraft($businessType, $actor, 'Validation baseline');
 
     $report = $service->validateDraft($draft);
@@ -166,6 +168,7 @@ test('catalog validation rejects snapshots whose checksum no longer matches', fu
     ]);
     $actor = User::factory()->create();
     $service = app(CommercialCatalogVersionService::class);
+    commercialCatalogVersionBaseline($businessType, $actor);
     $draft = $service->captureDraft($businessType, $actor);
     $draft->forceFill([
         'snapshot' => ['schema_version' => 1, 'business_type' => ['id' => 999], 'base_prices' => []],
@@ -234,6 +237,7 @@ test('catalog validation treats industry module price windows independently per 
 
     $actor = User::factory()->create();
     $service = app(CommercialCatalogVersionService::class);
+    commercialCatalogVersionBaseline($businessType, $actor);
     $draft = $service->captureDraft($businessType, $actor, 'Two independent module prices');
 
     $report = $service->validateDraft($draft);
@@ -254,6 +258,7 @@ test('catalog validation rejects malformed snapshot collection shapes without cr
     ]);
     $actor = User::factory()->create();
     $service = app(CommercialCatalogVersionService::class);
+    commercialCatalogVersionBaseline($businessType, $actor);
     $draft = $service->captureDraft($businessType, $actor, 'Malformed collection validation');
 
     $snapshot = $draft->snapshot;
