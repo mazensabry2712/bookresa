@@ -97,6 +97,38 @@ test('global pricing governance is isolated from industry catalog routes and req
         ->assertForbidden();
 });
 
+test('global pricing lifecycle state transitions cannot bypass validation, review or publication', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $reviewer = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+    $draft = $service->captureDraft($maker, 'Lifecycle state transition protection');
+
+    expect(fn () => $draft->forceFill([
+        'status' => GlobalModulePricingVersionStatus::PendingApproval,
+    ])->save())->toThrow(LogicException::class, 'Invalid global pricing lifecycle transition');
+
+    expect($service->validateDraft($draft)['valid'])->toBeTrue();
+
+    $validated = $draft->fresh();
+
+    expect(fn () => $validated->forceFill([
+        'status' => GlobalModulePricingVersionStatus::Approved,
+    ])->save())->toThrow(LogicException::class, 'Invalid global pricing lifecycle transition');
+
+    $pending = $service->submitForApproval($validated, $maker);
+
+    expect(fn () => $pending->forceFill([
+        'status' => GlobalModulePricingVersionStatus::Published,
+    ])->save())->toThrow(LogicException::class, 'Invalid global pricing lifecycle transition');
+
+    $service->reviewPreview($pending, $reviewer);
+    $approved = $service->approveForReview($pending, $reviewer);
+
+    expect($approved->status)->toBe(GlobalModulePricingVersionStatus::Approved)
+        ->and(ModulePrice::query()->count())->toBe(0)
+        ->and(GlobalModulePricingPublicationEvent::query()->count())->toBe(0);
+});
+
 test('global pricing drafts capture a complete detached platform-wide snapshot', function (): void {
     $admin = globalPricingGovernanceAdmin();
     $service = app(GlobalModulePricingVersionService::class);
