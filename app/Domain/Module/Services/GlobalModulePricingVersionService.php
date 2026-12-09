@@ -632,7 +632,7 @@ final class GlobalModulePricingVersionService
 
             $pendingExists = GlobalModulePricingVersion::query()
                 ->where('status', GlobalModulePricingVersionStatus::PendingApproval->value)
-                ->whereKeyNot($locked->getKey())
+                ->where('id', '<>', $locked->getKey())
                 ->exists();
 
             if ($pendingExists) {
