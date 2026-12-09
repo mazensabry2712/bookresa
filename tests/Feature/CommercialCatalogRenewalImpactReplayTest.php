@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use LogicException;
 
 uses(RefreshDatabase::class);
 
@@ -60,7 +61,7 @@ function commercialCatalogReplayChecksum(array $snapshot): string
 }
 
 /**
- * @return array{source: CommercialCatalogVersion, candidate: CommercialCatalogVersion}
+ * @return array{source: \\App\\Domain\\Business\\Models\\CommercialCatalogVersion, candidate: \\App\\Domain\\Business\\Models\\CommercialCatalogVersion}
  */
 function commercialCatalogReplayVersions(\App\Domain\Business\Models\BusinessType $businessType, \Carbon\CarbonImmutable $startsAt): array
 {
@@ -278,7 +279,7 @@ test('renewal impact replay rejects catalog snapshots whose checksum has been al
     $candidate->forceFill(['snapshot' => $tampered])->save();
 
     expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($candidate, $now))
-        ->toThrow(\LogicException::class, 'checksum');
+        ->toThrow(LogicException::class, 'checksum');
 });
 
 test('renewal impact replay does not reprice a billing account with an already issued open invoice', function (): void {
