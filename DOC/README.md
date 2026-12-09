@@ -55,11 +55,10 @@ The documents serve different purposes:
 ## Latest operational checkpoint — 2026-12-09
 
 ### Source and CI
-- Latest application-code baseline: `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`.
-- GitHub Actions CI run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) passed: **833 passed, 1 skipped, 5,110 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
-- The four commits between this application-code baseline and the previously inspected `main` HEAD were documentation-only changes to DOC/15 and DOC/31. Current implementation status is summarized in DOC/15 and DOC/32.
-- Commercial Catalog Studio source now includes detached versioned snapshots, canonical checksums, snapshot validation, draft-only industry base/module/group price editing, read-only renewal impact replay and independent Maker–Checker approval.
-- Draft editing and approval do not publish or mutate live pricing tables. Controlled transactional publication, rollback-as-new-version, platform-wide global module-price governance and public hosted checkout remain incomplete.
+- Latest application-code baseline: `d1db057b32d5019ccab163ddf1dbac78cff381c4`.
+- GitHub Actions CI run [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) passed: **848 passed, 1 skipped, 5,205 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance with immutable source baselines, draft-only pricing edits, history/overlap validation and independent Maker–Checker review. Industry candidates cannot modify the embedded global module/pricing snapshot.
+- Draft editing and approval do not publish or mutate live pricing tables. Controlled transactional publication, immutable publication history, rollback-as-new-version, public hosted onboarding/checkout and Finance/legal price approval remain incomplete.
 
 ### Production — last independently checked 2026-12-08
 - Latest verified production checkout at the read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
