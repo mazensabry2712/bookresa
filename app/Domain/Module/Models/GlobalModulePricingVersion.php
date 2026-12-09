@@ -58,16 +58,15 @@ class GlobalModulePricingVersion extends Model
     protected static function booted(): void
     {
         static::updating(function (self $version): void {
+            if ($version->isDirty('source_snapshot') || $version->isDirty('source_checksum')) {
+                throw new LogicException('The captured global module pricing source baseline is immutable.');
+            }
+
             if (
                 $version->getRawOriginal('status') !== GlobalModulePricingVersionStatus::Draft->value
-                && (
-                    $version->isDirty('source_snapshot')
-                    || $version->isDirty('snapshot')
-                    || $version->isDirty('snapshot_checksum')
-                    || $version->isDirty('source_checksum')
-                )
+                && ($version->isDirty('snapshot') || $version->isDirty('snapshot_checksum'))
             ) {
-                throw new LogicException('A reviewed global module pricing snapshot is immutable.');
+                throw new LogicException('A reviewed global module pricing candidate is immutable.');
             }
         });
     }
