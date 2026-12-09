@@ -37,9 +37,10 @@ Implemented and CI-verified:
 - Read-only candidate renewal impact replay, currency-separated exposure, exclusion reasons, source/candidate checksum checks and no-mutation guarantees.
 - Independent Maker–Checker approval, self-approval prevention and stale-impact refresh protection.
 - Separate platform-wide global module-pricing versions, immutable source baselines, draft-only edits, complete-catalog/source-history validation, and independent Maker–Checker review with impact-preview fingerprint protection. Industry candidates cannot change their embedded global module/pricing snapshot.
+- Controlled industry catalog publication after independent approval: rechecks source and financial impact under locks, projects the four industry pricing sections in one DB transaction, writes an append-only publication event and supersedes the previous Published version.
 
 Still not implemented / not approved for live release:
-- Controlled transactional publication/rollback for industry-scoped `CommercialCatalogVersion` candidates and their industry base/module/group pricing tables.
+- Industry-catalog rollback-as-new-version, publication monitoring/reconciliation and production migration verification.
 - Public onboarding/customer acceptance and hosted checkout for the final selected industry configuration.
 - Approved production price book, Finance/legal decisions, production migration re-audit and real Kashier E2E.
 
@@ -367,7 +368,7 @@ Do not sell a proposed capability as available. For clinics, appointment managem
 
 ### Premium Catalog Studio and commercial growth layer — remaining work
 
-DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. The first Catalog Studio governance slice is now implemented and CI-verified: detached snapshots, validation, draft-only industry pricing edits, read-only renewal impact replay and independent Maker–Checker approval. It is not a live publisher and does not activate commercial prices. Complete the release gates in DOC/17 before opening paid customer journeys.
+DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. Industry Catalog Studio now includes detached snapshots, provenance validation, draft-only pricing edits, read-only renewal impact replay, independent Maker–Checker approval and controlled atomic publication across all four industry pricing sections. Publication is CI-verified but not deployed or production-verified. Industry rollback-as-new-version and the release gates in DOC/17 remain open before paid customer journeys.
 
 Recommended next sequence:
 
