@@ -1436,6 +1436,7 @@ final class GlobalModulePricingVersionService
                 'reviewed_at' => now()->toIso8601String(),
                 'candidate_checksum' => $locked->snapshot_checksum,
                 'source_checksum' => $locked->source_checksum,
+                'impact_fingerprint' => $review['impact_fingerprint'],
                 'publication_status' => 'not_published',
             ];
 
