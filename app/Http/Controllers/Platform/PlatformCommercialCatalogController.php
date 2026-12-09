@@ -38,7 +38,7 @@ final class PlatformCommercialCatalogController
                     'modulePrices.module' => fn ($query) => $query->orderBy('modules.id'),
                     'priceRules' => fn ($query) => $query->orderBy('priority')->orderByDesc('starts_at'),
                     'commercialCatalogVersions' => fn ($query) => $query
-                        ->with(['sourceVersion', 'createdBy'])
+                        ->with(['sourceVersion', 'createdBy', 'submittedBy', 'approvedBy'])
                         ->orderByDesc('version'),
                 ])
                 ->orderBy('id')
@@ -208,6 +208,113 @@ final class PlatformCommercialCatalogController
             'version_id' => (int) $version->getKey(),
             'preview' => $preview,
         ]);
+    }
+
+    public function submitVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $submitted = $catalogs->submitForApproval($version, $actor);
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_submission' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.version_submitted', $submitted, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $submitted->getKey(),
+            'version_number' => (int) $submitted->version,
+            'submitted_by_user_id' => (int) $actor->getKey(),
+            'snapshot_checksum' => $submitted->snapshot_checksum,
+            'renewal_preview_checksum' => data_get($submitted->metadata, 'renewal_impact_preview.evidence_checksum'),
+        ]);
+
+        return back()->with('status', 'Catalog version submitted for independent approval.');
+    }
+
+    public function approveVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        CommercialCatalogRenewalImpactReplayService $replay,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $approved = $catalogs->approveForReview($version, $actor, $replay);
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_approval' => $exception->getMessage(),
+            ]);
+        }
+
+        $evidence = data_get($approved->metadata, 'renewal_impact_preview', []);
+
+        $audit->log('platform.commercial_catalog.version_approved', $approved, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $approved->getKey(),
+            'version_number' => (int) $approved->version,
+            'submitted_by_user_id' => (int) $approved->submitted_by_user_id,
+            'approved_by_user_id' => (int) $actor->getKey(),
+            'snapshot_checksum' => $approved->snapshot_checksum,
+            'renewal_preview_checksum' => $evidence['evidence_checksum'] ?? null,
+            'currency_totals' => $evidence['currency_totals'] ?? [],
+            'publication_status' => 'not_published',
+        ]);
+
+        return back()->with('status', 'Catalog version approved. Publication remains a separate controlled step.');
+    }
+
+    public function rejectVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $rejected = $catalogs->rejectForReview($version, $actor, (string) $validated['reason']);
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_rejection' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.version_rejected', $rejected, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $rejected->getKey(),
+            'version_number' => (int) $rejected->version,
+            'submitted_by_user_id' => (int) $rejected->submitted_by_user_id,
+            'rejected_by_user_id' => (int) $actor->getKey(),
+            'reason' => $validated['reason'],
+            'snapshot_checksum' => $rejected->snapshot_checksum,
+        ]);
+
+        return back()->with('status', 'Catalog version rejected with an auditable reason.');
     }
 
     public function previewQuote(
