@@ -119,7 +119,7 @@ final class CommercialCatalogVersionService
                 ->first();
 
             $publishedAt = now()->toImmutable();
-            $nextVersion = ((int) ($latestVersion?->version ?? 0)) + 1;
+            $nextVersion = ((int) ($latestVersion->version ?? 0)) + 1;
             $metadata = [
                 'capture_method' => 'initial_published_baseline',
                 'snapshot_schema_version' => 1,
@@ -573,19 +573,6 @@ final class CommercialCatalogVersionService
         } catch (Throwable) {
             throw new LogicException('The approved catalog contains an invalid effective date.');
         }
-    }
-
-    /**
-     * Compute a stable checksum for a catalog snapshot using canonical key order.
-     *
-     * @param  array<string, mixed>  $snapshot
-     */
-    private function snapshotChecksum(array $snapshot): string
-    {
-        return hash('sha256', json_encode(
-            $this->canonicalize($snapshot),
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-        ));
     }
 
     /**
