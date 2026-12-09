@@ -128,6 +128,7 @@
                                 : null;
                             $renewalPreview = $renewalForVersion ? ($renewalState['preview'] ?? null) : null;
                             $publishedBaseline = $catalogVersions->first(fn ($version) => $version->status->value === 'published');
+                            $latestPublishedBaseline = $publishedBaseline;
                         @endphp
 
                         <section class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
@@ -144,13 +145,25 @@
                                             : 'Capture a detached catalog version, validate it, then calculate its next-cycle renewal impact without issuing invoices or changing subscriptions.' }}
                                     </p>
                                 </div>
-                                <form method="POST" action="{{ route('admin.commercial-catalog.versions.store', $businessType) }}" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72">
-                                    @csrf
-                                    <input name="change_summary" maxlength="500" placeholder="{{ $isArabic ? 'ملخص التغيير (اختياري)' : 'Change summary (optional)' }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-950">
-                                    <button class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-indigo-500 dark:hover:bg-indigo-400">
-                                        {{ $isArabic ? 'التقاط نسخة Draft' : 'Capture draft version' }}
-                                    </button>
-                                </form>
+                                @if($latestPublishedBaseline)
+                                    <form method="POST" action="{{ route('admin.commercial-catalog.versions.store', $businessType) }}" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72">
+                                        @csrf
+                                        <input name="change_summary" maxlength="500" placeholder="{{ $isArabic ? 'ملخص التغيير (اختياري)' : 'Change summary (optional)' }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                        <button class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                            {{ $isArabic ? 'التقاط نسخة Draft' : 'Capture draft version' }}
+                                        </button>
+                                        <p class="text-[10px] text-slate-500">{{ $isArabic ? 'المصدر المنشور الحالي: الإصدار' : 'Current published source: version' }} v{{ $latestPublishedBaseline->version }}</p>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('admin.commercial-catalog.baseline', $businessType) }}" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72">
+                                        @csrf
+                                        <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب تسجيل خط الأساس الأولي (مطلوب)' : 'Reason for initial live baseline (required)' }}" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-xs dark:border-amber-800 dark:bg-slate-950">
+                                        <button class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950/70">
+                                            {{ $isArabic ? 'تسجيل Live Baseline أولي' : 'Record initial live baseline' }}
+                                        </button>
+                                        <p class="text-[10px] leading-5 text-slate-500">{{ $isArabic ? 'يسجل الحالة الحالية فقط؛ لا ينشئ أسعارًا ولا يغيّر أي جدول فوترة.' : 'Attests the current live state only; it creates no prices and writes no billing rows.' }}</p>
+                                    </form>
+                                @endif
                             </div>
 
                             <div class="grid gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.7fr)]">
@@ -202,6 +215,12 @@
                                                     @endif
                                                     @if($catalogVersion->approvedBy)
                                                         <p class="mt-1 text-[10px] text-slate-400">{{ $isArabic ? 'اعتمدها' : 'Approved by' }}: {{ $catalogVersion->approvedBy->name }}</p>
+                                                    @endif
+                                                    @if($catalogVersion->publishedBy)
+                                                        <p class="mt-1 text-[10px] text-emerald-700 dark:text-emerald-300">{{ $isArabic ? 'نشرها' : 'Published by' }}: {{ $catalogVersion->publishedBy->name }} · {{ $catalogVersion->published_at?->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</p>
+                                                        @if($catalogVersion->publicationEvent?->reason)
+                                                            <p class="mt-1 text-[10px] text-slate-400">{{ $isArabic ? 'سبب النشر' : 'Publication reason' }}: {{ $catalogVersion->publicationEvent->reason }}</p>
+                                                        @endif
                                                     @endif
                                                     @if($versionStatus === 'pending_approval')
                                                         @php
@@ -287,8 +306,28 @@
                                                             </details>
                                                         @endif
                                                     @elseif($versionStatus === 'approved')
-                                                        <span class="rounded-lg bg-indigo-50 px-3 py-2 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
-                                                            {{ $isArabic ? 'معتمدة — لم تُنشر بعد' : 'Approved · not published' }}
+                                                        @if((int) $catalogVersion->created_by_user_id === (int) auth()->id() || (int) $catalogVersion->submitted_by_user_id === (int) auth()->id())
+                                                            <span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                                                {{ $isArabic ? 'بانتظار ناشر مستقل' : 'Awaiting independent publisher' }}
+                                                            </span>
+                                                        @else
+                                                            <details class="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/20">
+                                                                <summary class="cursor-pointer text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{{ $isArabic ? 'نشر الإصدار المعتمد' : 'Publish approved version' }}</summary>
+                                                                <form method="POST" action="{{ route('admin.commercial-catalog.versions.publish', [$businessType, $catalogVersion]) }}" class="mt-2 flex min-w-56 flex-col gap-2">
+                                                                    @csrf
+                                                                    <p class="text-[10px] leading-5 text-slate-500">{{ $isArabic ? 'سيتم فحص المصدر والأثر مرة أخيرة، ثم تحديث جداول الصناعة في Transaction واحدة.' : 'The source and financial impact are checked again before all industry tables are projected in one transaction.' }}</p>
+                                                                    <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب النشر (مطلوب)' : 'Publication reason (required)' }}" class="rounded-lg border border-emerald-200 bg-white px-2.5 py-2 text-[11px] dark:border-emerald-900 dark:bg-slate-950">
+                                                                    <button class="rounded-lg bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-emerald-600">{{ $isArabic ? 'تأكيد النشر الذري' : 'Confirm atomic publish' }}</button>
+                                                                </form>
+                                                            </details>
+                                                        @endif
+                                                    @elseif($versionStatus === 'published')
+                                                        <span class="rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                                                            {{ $isArabic ? 'الإصدار المنشور الحالي' : 'Published live version' }}
+                                                        </span>
+                                                    @elseif($versionStatus === 'superseded')
+                                                        <span class="rounded-lg bg-slate-100 px-3 py-2 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                            {{ $isArabic ? 'إصدار تاريخي — مستبدل' : 'Historical · superseded' }}
                                                         </span>
                                                     @endif
                                                 </div>
