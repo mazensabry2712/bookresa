@@ -268,15 +268,23 @@ final class CommercialCatalogVersionService
         $validRuleTypes = array_column(\App\Domain\Business\Enums\BusinessTypePriceRuleType::cases(), 'value');
 
         $basePrices = $snapshot['base_prices'] ?? [];
-        if (! is_array($basePrices)) {
+        if (! is_array($basePrices) || ! array_is_list($basePrices)) {
             $addError('invalid_base_prices', 'base_prices', 'Base prices must be a list.');
             $basePrices = [];
         }
         $this->validatePriceRows($basePrices, 'base_prices', false, $validPeriods, $addError);
 
         $moduleRules = $snapshot['module_rules'] ?? [];
+        if (! is_array($moduleRules) || ! array_is_list($moduleRules)) {
+            $addError('invalid_module_rules', 'module_rules', 'Module rules must be a list.');
+            $moduleRules = [];
+        }
         $seenRuleModules = [];
-        foreach (is_array($moduleRules) ? $moduleRules : [] as $index => $entry) {
+        foreach ($moduleRules as $index => $entry) {
+            if (! is_array($entry)) {
+                $addError('invalid_module_rule', "module_rules.{$index}", 'A module rule entry must be an object.');
+                continue;
+            }
             $moduleId = (int) data_get($entry, 'module.id');
             $availability = (string) data_get($entry, 'rule.availability', '');
             if ($moduleId < 1 || $availability === '' || ! in_array($availability, $validAvailability, true)) {
@@ -289,7 +297,15 @@ final class CommercialCatalogVersionService
         }
 
         $modulePrices = $snapshot['module_prices'] ?? [];
-        foreach (is_array($modulePrices) ? $modulePrices : [] as $index => $entry) {
+        if (! is_array($modulePrices) || ! array_is_list($modulePrices)) {
+            $addError('invalid_module_prices', 'module_prices', 'Industry module prices must be a list.');
+            $modulePrices = [];
+        }
+        foreach ($modulePrices as $index => $entry) {
+            if (! is_array($entry)) {
+                $addError('invalid_industry_module_price', "module_prices.{$index}", 'An industry module price entry must be an object.');
+                continue;
+            }
             $moduleId = (int) data_get($entry, 'module.id');
             $amount = (int) data_get($entry, 'price.amount_minor', -1);
             if ($moduleId < 1 || $amount < 1) {
@@ -299,7 +315,7 @@ final class CommercialCatalogVersionService
         $this->validatePriceRows(
             array_map(
                 static fn ($entry): array => [
-                    ...(array) ($entry['price'] ?? []),
+                    ...(array) (((array) $entry)['price'] ?? []),
                     'module_id' => (int) data_get($entry, 'module.id'),
                 ],
                 is_array($modulePrices) ? $modulePrices : [],
@@ -311,7 +327,15 @@ final class CommercialCatalogVersionService
         );
 
         $priceRules = $snapshot['price_rules'] ?? [];
-        foreach (is_array($priceRules) ? $priceRules : [] as $index => $rule) {
+        if (! is_array($priceRules) || ! array_is_list($priceRules)) {
+            $addError('invalid_price_rules', 'price_rules', 'Group-price rules must be a list.');
+            $priceRules = [];
+        }
+        foreach ($priceRules as $index => $rule) {
+            if (! is_array($rule)) {
+                $addError('invalid_group_price_rule', "price_rules.{$index}", 'A group-price rule entry must be an object.');
+                continue;
+            }
             $type = (string) ($rule['rule_type'] ?? '');
             $value = $rule['value_minor'] ?? null;
             $percentage = $rule['percentage_basis_points'] ?? null;
@@ -335,14 +359,26 @@ final class CommercialCatalogVersionService
         }
 
         $modules = $snapshot['modules'] ?? [];
-        foreach (is_array($modules) ? $modules : [] as $index => $entry) {
+        if (! is_array($modules) || ! array_is_list($modules)) {
+            $addError('invalid_modules', 'modules', 'Global module snapshots must be a list.');
+            $modules = [];
+        }
+        foreach ($modules as $index => $entry) {
+            if (! is_array($entry)) {
+                $addError('invalid_module_snapshot', "modules.{$index}", 'A global module snapshot entry must be an object.');
+                continue;
+            }
             $module = (array) ($entry['module'] ?? []);
             if ((int) ($module['id'] ?? 0) < 1 || blank($module['key'] ?? null)) {
                 $addError('invalid_module_snapshot', "modules.{$index}.module", 'Every global module snapshot must include a valid ID and key.');
             }
-            $globalPrices = (array) ($entry['global_prices'] ?? []);
+            $globalPrices = $entry['global_prices'] ?? [];
+            if (! is_array($globalPrices) || ! array_is_list($globalPrices)) {
+                $addError('invalid_global_module_prices', "modules.{$index}.global_prices", 'Global module prices must be a list.');
+                $globalPrices = [];
+            }
             foreach ($globalPrices as $priceIndex => $price) {
-                if ((int) ($price['amount_minor'] ?? -1) < 1) {
+                if (! is_array($price) || (int) ($price['amount_minor'] ?? -1) < 1) {
                     $addError('invalid_global_module_price', "modules.{$index}.global_prices.{$priceIndex}", 'A global paid module price must be positive.');
                 }
             }
@@ -365,10 +401,10 @@ final class CommercialCatalogVersionService
             'warnings' => $warnings,
             'metrics' => [
                 'base_prices' => count($basePrices),
-                'module_rules' => is_array($moduleRules) ? count($moduleRules) : 0,
-                'industry_module_prices' => is_array($modulePrices) ? count($modulePrices) : 0,
-                'group_price_rules' => is_array($priceRules) ? count($priceRules) : 0,
-                'modules' => is_array($modules) ? count($modules) : 0,
+                'module_rules' => count($moduleRules),
+                'industry_module_prices' => count($modulePrices),
+                'group_price_rules' => count($priceRules),
+                'modules' => count($modules),
             ],
             'validated_at' => now()->toIso8601String(),
             'checksum' => $version->snapshot_checksum,
@@ -399,6 +435,11 @@ final class CommercialCatalogVersionService
         $windows = [];
 
         foreach ($rows as $index => $row) {
+            if (! is_array($row)) {
+                $addError('invalid_price_row', "{$path}.{$index}", 'A price entry must be an object.');
+                continue;
+            }
+
             $currency = strtoupper((string) ($row['currency'] ?? ''));
             $period = (string) ($row['billing_period'] ?? '');
             $amount = (int) ($row['amount_minor'] ?? -1);
