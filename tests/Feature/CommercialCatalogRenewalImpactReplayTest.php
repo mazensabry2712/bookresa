@@ -39,7 +39,7 @@ afterEach(function (): void {
 });
 
 /**
- * @return array{source: CommercialCatalogVersion, candidate: CommercialCatalogVersion}
+ * @return array{source: CommercialCatalogVersion, candidate: \App\Domain\Business\Models\CommercialCatalogVersion}
  */
 function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmutable $startsAt): array
 {
