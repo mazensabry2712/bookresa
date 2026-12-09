@@ -12,6 +12,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use JsonException;
+use LogicException;
+use Throwable;
 
 final class CommercialCatalogVersionService
 {
@@ -153,7 +155,7 @@ final class CommercialCatalogVersionService
         $version->refresh();
 
         if ($version->status !== CommercialCatalogVersionStatus::Draft) {
-            throw new \LogicException('Only a draft catalog version can be edited. Capture a new draft after validation.');
+            throw new LogicException('Only a draft catalog version can be edited. Capture a new draft after validation.');
         }
 
         $sourcePriceId = null;
@@ -164,17 +166,17 @@ final class CommercialCatalogVersionService
         } elseif (str_starts_with($sourcePriceKey, 'draft:') && filled(substr($sourcePriceKey, 6))) {
             $sourceDraftKey = substr($sourcePriceKey, 6);
         } else {
-            throw new \LogicException('The selected draft base-price reference is invalid.');
+            throw new LogicException('The selected draft base-price reference is invalid.');
         }
 
         if ($amountMinor < 1) {
-            throw new \LogicException('A draft base-price replacement requires a positive amount.');
+            throw new LogicException('A draft base-price replacement requires a positive amount.');
         }
 
         $snapshot = $version->snapshot;
 
-        if (! is_array($snapshot) || ! is_array($snapshot['base_prices'] ?? null) || ! array_is_list($snapshot['base_prices'])) {
-            throw new \LogicException('The draft snapshot base-price section is invalid.');
+        if (!is_array($snapshot) || !is_array($snapshot['base_prices'] ?? null) || !array_is_list($snapshot['base_prices'])) {
+            throw new LogicException('The draft snapshot base-price section is invalid.');
         }
 
         $sourceIndex = null;
@@ -188,7 +190,7 @@ final class CommercialCatalogVersionService
 
             if ($matchesSource) {
                 if ($sourceIndex !== null) {
-                    throw new \LogicException('The selected source price ID is duplicated inside this draft snapshot.');
+                    throw new LogicException('The selected source price ID is duplicated inside this draft snapshot.');
                 }
 
                 $sourceIndex = $index;
@@ -196,12 +198,12 @@ final class CommercialCatalogVersionService
             }
         }
 
-        if (! is_array($sourcePrice) || $sourceIndex === null) {
-            throw new \LogicException('The selected source base price does not belong to this draft snapshot.');
+        if (!is_array($sourcePrice) || $sourceIndex === null) {
+            throw new LogicException('The selected source base price does not belong to this draft snapshot.');
         }
 
-        if (! (bool) ($sourcePrice['is_active'] ?? false)) {
-            throw new \LogicException('Only an active base-price row can be replaced in a draft.');
+        if (!(bool) ($sourcePrice['is_active'] ?? false)) {
+            throw new LogicException('Only an active base-price row can be replaced in a draft.');
         }
 
         try {
@@ -210,16 +212,16 @@ final class CommercialCatalogVersionService
             $sourceEndsAt = blank($sourcePrice['ends_at'] ?? null)
                 ? null
                 : CarbonImmutable::parse((string) $sourcePrice['ends_at'])->utc();
-        } catch (\Throwable) {
-            throw new \LogicException('The selected source base-price row has an invalid effective date.');
+        } catch (Throwable) {
+            throw new LogicException('The selected source base-price row has an invalid effective date.');
         }
 
-        if (! $replacementStartsAt->greaterThan($sourceStartsAt)) {
-            throw new \LogicException('The replacement must start after the selected source price start date.');
+        if (!$replacementStartsAt->greaterThan($sourceStartsAt)) {
+            throw new LogicException('The replacement must start after the selected source price start date.');
         }
 
-        if ($sourceEndsAt !== null && ! $replacementStartsAt->lessThan($sourceEndsAt)) {
-            throw new \LogicException('The selected source price is no longer effective at the replacement start date.');
+        if ($sourceEndsAt !== null && !$replacementStartsAt->lessThan($sourceEndsAt)) {
+            throw new LogicException('The selected source price is no longer effective at the replacement start date.');
         }
 
         $replacementStartsAtIso = $replacementStartsAt->toIso8601String();
@@ -373,7 +375,7 @@ final class CommercialCatalogVersionService
         $version->refresh();
 
         if ($version->status !== CommercialCatalogVersionStatus::Validated) {
-            throw new \LogicException('Only a validated commercial catalog version can produce a renewal impact preview.');
+            throw new LogicException('Only a validated commercial catalog version can produce a renewal impact preview.');
         }
 
         $replayReport = $replayService->replay($version, $evaluatedAt);
@@ -402,7 +404,7 @@ final class CommercialCatalogVersionService
                 ->findOrFail($version->getKey());
 
             if ($lockedVersion->status !== CommercialCatalogVersionStatus::Validated) {
-                throw new \LogicException('Only a validated catalog version can be submitted for approval.');
+                throw new LogicException('Only a validated catalog version can be submitted for approval.');
             }
 
             $this->assertReadyForIndependentReview($lockedVersion);
@@ -434,11 +436,11 @@ final class CommercialCatalogVersionService
             ->findOrFail($version->getKey());
 
         if ($candidate->status !== CommercialCatalogVersionStatus::PendingApproval) {
-            throw new \LogicException('Only a pending catalog version can be approved.');
+            throw new LogicException('Only a pending catalog version can be approved.');
         }
 
         if ((int) $candidate->submitted_by_user_id === (int) $actor->getKey()) {
-            throw new \LogicException('The submitter cannot approve their own commercial catalog version.');
+            throw new LogicException('The submitter cannot approve their own commercial catalog version.');
         }
 
         $this->assertReadyForIndependentReview($candidate);
@@ -461,7 +463,7 @@ final class CommercialCatalogVersionService
         $freshImpactFingerprint = $this->renewalImpactFingerprint($freshEvidence);
         $reviewedImpactFingerprint = (string) data_get($candidate->metadata, 'renewal_impact_preview.impact_fingerprint', '');
 
-        if ($reviewedImpactFingerprint === '' || ! hash_equals($reviewedImpactFingerprint, $freshImpactFingerprint)) {
+        if ($reviewedImpactFingerprint === '' || !hash_equals($reviewedImpactFingerprint, $freshImpactFingerprint)) {
             DB::transaction(function () use ($candidate, $actor, $freshReplay): void {
                 $lockedVersion = CommercialCatalogVersion::query()
                     ->lockForUpdate()
@@ -469,10 +471,10 @@ final class CommercialCatalogVersionService
 
                 if (
                     $lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval
-                    || ! hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
+                    || !hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
                     || (int) $lockedVersion->submitted_by_user_id !== (int) $candidate->submitted_by_user_id
                 ) {
-                    throw new \LogicException('The catalog version changed while the reviewer was refreshing its financial impact. Reload and review it again.');
+                    throw new LogicException('The catalog version changed while the reviewer was refreshing its financial impact. Reload and review it again.');
                 }
 
                 $this->recordRenewalImpactEvidence($lockedVersion, $freshReplay);
@@ -482,7 +484,7 @@ final class CommercialCatalogVersionService
                 $lockedVersion->forceFill(['metadata' => $metadata])->save();
             }, attempts: 3);
 
-            throw new \LogicException('The renewal impact changed since the reviewer last opened it. The updated financial preview is now saved; review the refreshed figures before approving.');
+            throw new LogicException('The renewal impact changed since the reviewer last opened it. The updated financial preview is now saved; review the refreshed figures before approving.');
         }
 
         return DB::transaction(function () use ($candidate, $actor, $freshReplay): CommercialCatalogVersion {
@@ -492,14 +494,15 @@ final class CommercialCatalogVersionService
 
             if (
                 $lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval
-                || ! hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
+                || !hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
                 || (int) $lockedVersion->submitted_by_user_id !== (int) $candidate->submitted_by_user_id
             ) {
-                throw new \LogicException('The catalog version changed while approval was being processed. Reload and review it again.');
+                throw new LogicException('The catalog version changed while approval was being processed. Reload and review it again.');
             }
 
             $this->recordRenewalImpactEvidence($lockedVersion, $freshReplay);
             $metadata = $lockedVersion->metadata ?? [];
+
             unset($metadata['review_refresh_required_at'], $metadata['review_refresh_required_by']);
             $metadata['review_decision'] = [
                 'action' => 'approved',
@@ -530,7 +533,7 @@ final class CommercialCatalogVersionService
         $reason = trim($reason);
 
         if ($reason === '') {
-            throw new \LogicException('A rejection reason is required.');
+            throw new LogicException('A rejection reason is required.');
         }
 
         return DB::transaction(function () use ($version, $actor, $reason): CommercialCatalogVersion {
@@ -539,11 +542,11 @@ final class CommercialCatalogVersionService
                 ->findOrFail($version->getKey());
 
             if ($lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval) {
-                throw new \LogicException('Only a pending catalog version can be rejected.');
+                throw new LogicException('Only a pending catalog version can be rejected.');
             }
 
             if ((int) $lockedVersion->submitted_by_user_id === (int) $actor->getKey()) {
-                throw new \LogicException('The submitter cannot review or reject their own commercial catalog version.');
+                throw new LogicException('The submitter cannot review or reject their own commercial catalog version.');
             }
 
             $metadata = $lockedVersion->metadata ?? [];
@@ -564,7 +567,7 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * @param array<string, mixed> $replayReport
+     * @param  array<string, mixed>  $replayReport
      */
     private function recordRenewalImpactEvidence(
         CommercialCatalogVersion $version,
@@ -638,56 +641,57 @@ final class CommercialCatalogVersionService
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
         );
 
-        if (! hash_equals((string) $version->snapshot_checksum, hash('sha256', $canonicalJson))) {
-            throw new \LogicException('The catalog snapshot checksum is invalid and cannot be approved.');
+        if (!hash_equals((string) $version->snapshot_checksum, hash('sha256', $canonicalJson))) {
+            throw new LogicException('The catalog snapshot checksum is invalid and cannot be approved.');
         }
 
         $validation = $version->validation_report;
 
         if (
-            ! is_array($validation)
+            !is_array($validation)
             || ($validation['valid'] ?? false) !== true
-            || ! hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''))
+            || !hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''))
         ) {
-            throw new \LogicException('A current successful validation report is required before submission or approval.');
+            throw new LogicException('A current successful validation report is required before submission or approval.');
         }
 
         $sourceVersion = $version->sourceVersion()->first();
 
         if (
-            ! $sourceVersion instanceof CommercialCatalogVersion
+            !$sourceVersion instanceof CommercialCatalogVersion
             || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
             || (int) $sourceVersion->business_type_id !== (int) $version->business_type_id
         ) {
-            throw new \LogicException('A published source catalog for the same industry is required before approval.');
+            throw new LogicException('A published source catalog for the same industry is required before approval.');
         }
 
         $evidence = data_get($version->metadata, 'renewal_impact_preview');
 
         if (
-            ! is_array($evidence)
+            !is_array($evidence)
             || (int) ($evidence['source_version_id'] ?? 0) !== (int) $sourceVersion->getKey()
-            || ! hash_equals((string) $version->snapshot_checksum, (string) ($evidence['candidate_checksum'] ?? ''))
-            || ! hash_equals((string) $sourceVersion->snapshot_checksum, (string) ($evidence['source_checksum'] ?? ''))
+            || !hash_equals((string) $version->snapshot_checksum, (string) ($evidence['candidate_checksum'] ?? ''))
+            || !hash_equals((string) $sourceVersion->snapshot_checksum, (string) ($evidence['source_checksum'] ?? ''))
             || ($evidence['source_live_alignment_verified'] ?? false) !== true
         ) {
-            throw new \LogicException('A matching, live-aligned renewal impact preview is required before approval.');
+            throw new LogicException('A matching, live-aligned renewal impact preview is required before approval.');
         }
 
         $storedImpactFingerprint = (string) ($evidence['impact_fingerprint'] ?? '');
-        if ($storedImpactFingerprint === '' || ! hash_equals($storedImpactFingerprint, $this->renewalImpactFingerprint($evidence))) {
-            throw new \LogicException('The reviewed financial impact fingerprint is invalid.');
+        if ($storedImpactFingerprint === '' || !hash_equals($storedImpactFingerprint, $this->renewalImpactFingerprint($evidence))) {
+            throw new LogicException('The reviewed financial impact fingerprint is invalid.');
         }
 
         $evidenceChecksum = (string) ($evidence['evidence_checksum'] ?? '');
+
         unset($evidence['evidence_checksum']);
         $actualEvidenceChecksum = hash('sha256', json_encode(
             $this->canonicalize($evidence),
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
         ));
 
-        if ($evidenceChecksum === '' || ! hash_equals($evidenceChecksum, $actualEvidenceChecksum)) {
-            throw new \LogicException('The stored renewal impact evidence checksum is invalid.');
+        if ($evidenceChecksum === '' || !hash_equals($evidenceChecksum, $actualEvidenceChecksum)) {
+            throw new LogicException('The stored renewal impact evidence checksum is invalid.');
         }
     }
 
@@ -701,7 +705,7 @@ final class CommercialCatalogVersionService
         $version->refresh();
 
         if ($version->status !== CommercialCatalogVersionStatus::Draft) {
-            throw new \LogicException('Only a draft commercial catalog version can be validated.');
+            throw new LogicException('Only a draft commercial catalog version can be validated.');
         }
 
         $snapshot = $version->snapshot;
@@ -720,7 +724,7 @@ final class CommercialCatalogVersionService
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             );
             $actualChecksum = hash('sha256', $canonicalJson);
-            if (! hash_equals($version->snapshot_checksum, $actualChecksum)) {
+            if (!hash_equals($version->snapshot_checksum, $actualChecksum)) {
                 $addError('checksum_mismatch', 'snapshot_checksum', 'The stored snapshot checksum does not match its contents.');
             }
         } catch (JsonException) {
@@ -740,26 +744,26 @@ final class CommercialCatalogVersionService
         $validRuleTypes = array_column(\App\Domain\Business\Enums\BusinessTypePriceRuleType::cases(), 'value');
 
         $basePrices = $snapshot['base_prices'] ?? [];
-        if (! is_array($basePrices) || ! array_is_list($basePrices)) {
+        if (!is_array($basePrices) || !array_is_list($basePrices)) {
             $addError('invalid_base_prices', 'base_prices', 'Base prices must be a list.');
             $basePrices = [];
         }
         $this->validatePriceRows($basePrices, 'base_prices', false, $validPeriods, $addError);
 
         $moduleRules = $snapshot['module_rules'] ?? [];
-        if (! is_array($moduleRules) || ! array_is_list($moduleRules)) {
+        if (!is_array($moduleRules) || !array_is_list($moduleRules)) {
             $addError('invalid_module_rules', 'module_rules', 'Module rules must be a list.');
             $moduleRules = [];
         }
         $seenRuleModules = [];
         foreach ($moduleRules as $index => $entry) {
-            if (! is_array($entry)) {
+            if (!is_array($entry)) {
                 $addError('invalid_module_rule', "module_rules.{$index}", 'A module rule entry must be an object.');
                 continue;
             }
             $moduleId = (int) data_get($entry, 'module.id');
             $availability = (string) data_get($entry, 'rule.availability', '');
-            if ($moduleId < 1 || $availability === '' || ! in_array($availability, $validAvailability, true)) {
+            if ($moduleId < 1 || $availability === '' || !in_array($availability, $validAvailability, true)) {
                 $addError('invalid_module_rule', "module_rules.{$index}", 'A module rule must reference a module and a supported availability.');
             }
             if ($moduleId > 0 && isset($seenRuleModules[$moduleId])) {
@@ -769,12 +773,12 @@ final class CommercialCatalogVersionService
         }
 
         $modulePrices = $snapshot['module_prices'] ?? [];
-        if (! is_array($modulePrices) || ! array_is_list($modulePrices)) {
+        if (!is_array($modulePrices) || !array_is_list($modulePrices)) {
             $addError('invalid_module_prices', 'module_prices', 'Industry module prices must be a list.');
             $modulePrices = [];
         }
         foreach ($modulePrices as $index => $entry) {
-            if (! is_array($entry)) {
+            if (!is_array($entry)) {
                 $addError('invalid_industry_module_price', "module_prices.{$index}", 'An industry module price entry must be an object.');
                 continue;
             }
@@ -799,12 +803,12 @@ final class CommercialCatalogVersionService
         );
 
         $priceRules = $snapshot['price_rules'] ?? [];
-        if (! is_array($priceRules) || ! array_is_list($priceRules)) {
+        if (!is_array($priceRules) || !array_is_list($priceRules)) {
             $addError('invalid_price_rules', 'price_rules', 'Group-price rules must be a list.');
             $priceRules = [];
         }
         foreach ($priceRules as $index => $rule) {
-            if (! is_array($rule)) {
+            if (!is_array($rule)) {
                 $addError('invalid_group_price_rule', "price_rules.{$index}", 'A group-price rule entry must be an object.');
                 continue;
             }
@@ -816,13 +820,13 @@ final class CommercialCatalogVersionService
                 'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage <= 10000 && $value === null,
                 default => false,
             };
-            if (! $valid || ! in_array($type, $validRuleTypes, true)) {
+            if (!$valid || !in_array($type, $validRuleTypes, true)) {
                 $addError('invalid_group_price_rule', "price_rules.{$index}", 'The group-price rule has an unsupported type or invalid value.');
             }
-            if (! in_array((string) ($rule['billing_period'] ?? ''), $validPeriods, true)) {
+            if (!in_array((string) ($rule['billing_period'] ?? ''), $validPeriods, true)) {
                 $addError('invalid_group_price_period', "price_rules.{$index}.billing_period", 'The group-price rule uses an unsupported billing period.');
             }
-            if (! preg_match('/^[A-Z]{3}$/', (string) ($rule['currency'] ?? ''))) {
+            if (!preg_match('/^[A-Z]{3}$/', (string) ($rule['currency'] ?? ''))) {
                 $addError('invalid_group_price_currency', "price_rules.{$index}.currency", 'The group-price rule must use a three-letter currency code.');
             }
             if (blank($rule['configuration_key'] ?? null)) {
@@ -831,12 +835,12 @@ final class CommercialCatalogVersionService
         }
 
         $modules = $snapshot['modules'] ?? [];
-        if (! is_array($modules) || ! array_is_list($modules)) {
+        if (!is_array($modules) || !array_is_list($modules)) {
             $addError('invalid_modules', 'modules', 'Global module snapshots must be a list.');
             $modules = [];
         }
         foreach ($modules as $index => $entry) {
-            if (! is_array($entry)) {
+            if (!is_array($entry)) {
                 $addError('invalid_module_snapshot', "modules.{$index}", 'A global module snapshot entry must be an object.');
                 continue;
             }
@@ -845,12 +849,12 @@ final class CommercialCatalogVersionService
                 $addError('invalid_module_snapshot', "modules.{$index}.module", 'Every global module snapshot must include a valid ID and key.');
             }
             $globalPrices = $entry['global_prices'] ?? [];
-            if (! is_array($globalPrices) || ! array_is_list($globalPrices)) {
+            if (!is_array($globalPrices) || !array_is_list($globalPrices)) {
                 $addError('invalid_global_module_prices', "modules.{$index}.global_prices", 'Global module prices must be a list.');
                 $globalPrices = [];
             }
             foreach ($globalPrices as $priceIndex => $price) {
-                if (! is_array($price) || (int) ($price['amount_minor'] ?? -1) < 1) {
+                if (!is_array($price) || (int) ($price['amount_minor'] ?? -1) < 1) {
                     $addError('invalid_global_module_price', "modules.{$index}.global_prices.{$priceIndex}", 'A global paid module price must be positive.');
                 }
             }
@@ -907,7 +911,7 @@ final class CommercialCatalogVersionService
         $windows = [];
 
         foreach ($rows as $index => $row) {
-            if (! is_array($row)) {
+            if (!is_array($row)) {
                 $addError('invalid_price_row', "{$path}.{$index}", 'A price entry must be an object.');
                 continue;
             }
@@ -917,25 +921,25 @@ final class CommercialCatalogVersionService
             $amount = (int) ($row['amount_minor'] ?? -1);
             $scope = (string) ($row['application_scope'] ?? 'both');
 
-            if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+            if (!preg_match('/^[A-Z]{3}$/', $currency)) {
                 $addError('invalid_currency', "{$path}.{$index}.currency", 'A valid three-letter currency code is required.');
             }
-            if (! in_array($period, $validPeriods, true)) {
+            if (!in_array($period, $validPeriods, true)) {
                 $addError('invalid_billing_period', "{$path}.{$index}.billing_period", 'The price uses an unsupported billing period.');
             }
             if ($amount < 0 || ($modulePrice && $amount < 1)) {
                 $addError('invalid_amount', "{$path}.{$index}.amount_minor", 'The price amount is outside the allowed range.');
             }
-            if (! in_array($scope, ['both', 'new_workspaces', 'renewals'], true)) {
+            if (!in_array($scope, ['both', 'new_workspaces', 'renewals'], true)) {
                 $addError('invalid_application_scope', "{$path}.{$index}.application_scope", 'The application scope is not supported.');
             }
-            if (! $modulePrice && $amount === 0 && (
-                ! (bool) ($row['is_complimentary'] ?? false) || blank($row['reason'] ?? null)
+            if (!$modulePrice && $amount === 0 && (
+                !(bool) ($row['is_complimentary'] ?? false) || blank($row['reason'] ?? null)
             )) {
                 $addError('unapproved_complimentary_base', "{$path}.{$index}", 'A zero base price must be explicitly complimentary and include a reason.');
             }
 
-            if (! (bool) ($row['is_active'] ?? false)) {
+            if (!(bool) ($row['is_active'] ?? false)) {
                 continue;
             }
 
@@ -955,8 +959,8 @@ final class CommercialCatalogVersionService
             }
 
             try {
-                $startAt = \Carbon\CarbonImmutable::parse($start);
-                $endAt = $end !== null ? \Carbon\CarbonImmutable::parse((string) $end) : null;
+                $startAt = CarbonImmutable::parse($start);
+                $endAt = $end !== null ? CarbonImmutable::parse((string) $end) : null;
                 if ($endAt !== null && $endAt->lessThanOrEqualTo($startAt)) {
                     $addError('invalid_effective_window', "{$path}.{$index}.ends_at", 'The effective end must be later than the start.');
                     continue;
@@ -974,7 +978,7 @@ final class CommercialCatalogVersionService
                     }
                 }
                 $windows[$key][] = ['scope' => $scope, 'start' => $startAt, 'end' => $endAt];
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 $addError('invalid_effective_date', "{$path}.{$index}.starts_at", 'The effective date window contains an invalid date.');
             }
         }
@@ -992,7 +996,7 @@ final class CommercialCatalogVersionService
             }
         }
 
-        if (! array_is_list($value)) {
+        if (!array_is_list($value)) {
             ksort($value);
         }
 
