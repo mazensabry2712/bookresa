@@ -1166,3 +1166,98 @@ test('draft optional-free module cannot be configured with paid-trial access', f
     expect($candidate->fresh()->snapshot_checksum)->toBe($checksumBefore)
         ->and(data_get($unchangedDraftRule, 'rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalPaid->value);
 });
+
+test('platform admin can add and replace an industry module price inside a detached draft', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published industry pricing source');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft inventory module price');
+    $livePricesBefore = BusinessTypeModulePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->get()
+        ->map(fn (BusinessTypeModulePrice $price) => $price->getAttributes())
+        ->all();
+
+    $startsAt = CarbonImmutable::now('UTC')->addDay()->startOfMinute();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.prices.store', [$businessType, $candidate, $inventory]), [
+            'amount' => '75.50',
+            'currency' => 'EGP',
+            'billing_period' => PlanBillingPeriod::Monthly->value,
+            'application_scope' => 'both',
+            'starts_at' => $startsAt->format('Y-m-d\\TH:i'),
+            'ends_at' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $firstDraftPrice = $candidate->fresh()->snapshot['module_prices'][0] ?? [];
+    $firstPrice = (array) ($firstDraftPrice['price'] ?? []);
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Add price to draft only')
+        ->assertSee('Industry prices in this draft');
+
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($candidate->fresh()->validation_report)->toBeNull()
+        ->and(data_get($firstDraftPrice, 'module.key'))->toBe('inventory')
+        ->and($firstPrice['id'])->toBeNull()
+        ->and($firstPrice['draft_key'])->not->toBeEmpty()
+        ->and($firstPrice['amount_minor'])->toBe(7550)
+        ->and($firstPrice['application_scope'])->toBe('both')
+        ->and(data_get($firstPrice, 'metadata.draft_only'))->toBeTrue()
+        ->and(BusinessTypeModulePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $inventory->getKey())
+            ->count())->toBe(0);
+
+    $replacementStartsAt = $startsAt->addHour();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.prices.replace', [$businessType, $candidate, $inventory]), [
+            'source_price_key' => 'draft:'.$firstPrice['draft_key'],
+            'amount' => '85.00',
+            'starts_at' => $replacementStartsAt->format('Y-m-d\\TH:i'),
+            'reason' => 'Draft-only module repricing proposal.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedDraft = $candidate->fresh();
+    $draftPrices = collect($updatedDraft->snapshot['module_prices']);
+    $closedPrice = $draftPrices->first(
+        fn ($entry) => data_get($entry, 'price.draft_key') === $firstPrice['draft_key'],
+    );
+    $replacement = $draftPrices->first(
+        fn ($entry) => data_get($entry, 'price.amount_minor') === 8500,
+    );
+
+    expect($updatedDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($updatedDraft->validation_report)->toBeNull()
+        ->and($draftPrices)->toHaveCount(2)
+        ->and(data_get($closedPrice, 'price.ends_at'))->toBe(data_get($replacement, 'price.starts_at'))
+        ->and(data_get($replacement, 'price.id'))->toBeNull()
+        ->and(data_get($replacement, 'price.metadata.draft_only'))->toBeTrue()
+        ->and(BusinessTypeModulePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $inventory->getKey())
+            ->get()
+            ->map(fn (BusinessTypeModulePrice $price) => $price->getAttributes())
+            ->all())->toBe($livePricesBefore);
+
+    expect($catalogs->validateDraft($updatedDraft)['valid'])->toBeTrue()
+        ->and($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
