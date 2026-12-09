@@ -3,7 +3,7 @@
 **Decision status:** Approved product direction captured from founder requirements  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical product and technical design for industry-based subscription pricing  
-**Implementation status:** Initial catalog, pricing-engine, industry-eligibility and customer quote-preview slice is implemented on GitHub main and CI-verified. The mandatory base-invoice lifecycle and full commercial release are not implemented or production-ready; see the implementation checkpoint below.  
+**Implementation status:** The catalog, pricing engine, industry eligibility, customer quote preview and mandatory industry-base invoice lifecycle are implemented in GitHub main with focused automated regression coverage. This is source-code status only; production prices, migration deployment, live Kashier E2E and commercial release readiness remain separate gates.  
 **Related references:** DOC/00, DOC/01, DOC/07, DOC/15, DOC/17, DOC/23, DOC/24 and DOC/31
 
 This document defines the intended BookResa commercial model. It supersedes earlier descriptions that treated individual paid-feature selection without a mandatory industry base subscription as the final customer-facing pricing model. Existing entitlement and feature-billing code remains a reusable technical foundation, but the target customer billing journey must follow this document.
@@ -273,7 +273,7 @@ One server-side pricing service must be the single source of truth for:
 - Group final-price and discount resolution.
 - Final amount, savings and a complete pricing snapshot.
 
-The WorkspaceConfigurationPricingService is the source of truth for the initial server-side quote calculation and is used by the Super Admin quote simulator and customer workspace-configuration preview. It validates industry/base price, optional module eligibility, effective global/industry prices and one non-stacking group rule. The paid add-on selection service independently revalidates the selected price record inside a transaction and captures its source in an immutable snapshot. The pricing engine is not yet wired into the public onboarding checkout or a unified base-subscription invoice, so do not claim identical final-price charging across all financial surfaces until that integration is complete.
+The WorkspaceConfigurationPricingService is the source of truth for quote calculation and is used by the Super Admin quote simulator, customer workspace-configuration preview and the industry-base invoice generation path. It validates the industry/base price, optional module eligibility, effective global/industry prices and one non-stacking group rule. The paid add-on selection service independently revalidates the selected price record inside a transaction and captures its source in an immutable snapshot. GenerateWorkspaceFeatureInvoice resolves the applicable renewal base price, composes the mandatory base line with eligible add-ons, applies the resolved group-price adjustment and persists immutable invoice snapshots. This source flow is covered by tests; public signup/onboarding is not yet wired to a self-serve catalog checkout, and production/provider validation remains outstanding.
 
 ### 6.2 Entitlement rules
 
@@ -284,36 +284,41 @@ The WorkspaceConfigurationPricingService is the source of truth for the initial 
 - A globally disabled module cannot be newly selected or granted through ordinary catalog flows. Emergency handling for customers already using it must preserve records and follow a controlled migration.
 - Industry-specific availability and entitlement checks must be enforced server-side on every protected operation, not only by hiding menu items.
 
-## 6.3 Implementation checkpoint — 2026-12-08
+## 6.3 Implementation checkpoint — 2026-12-09
 
-The following initial engineering slice is implemented on GitHub main and has passing CI:
+The following engineering capabilities are implemented on GitHub main and covered by focused source tests:
 
-- Versioned per-industry base prices, including effective dates, currency/period, scope and explicit complimentary reason.
+- Versioned per-industry base prices, including effective dates, currency/period, application scope and explicit complimentary reasons.
 - Per-industry module availability rules and runtime entitlement precedence for Included, Optional Paid, Optional Free, Admin Only and Unavailable; core modules remain Included.
 - Effective per-industry module price overrides with global fallback for unmatched currency/period combinations.
 - Group pricing rules for exact module configurations or industry defaults, with fixed final price, fixed discount or percentage discount and deterministic non-stacking resolution.
-- Super Admin Commercial Catalog Studio screens to create/deactivate base prices, configure industry module rules and overrides, create group pricing rules, and simulate quotes.
-- Read-only customer configuration preview with server-calculated base, selected add-ons, regular total, final amount, discount, savings and module line prices.
-- Paid add-on selection and consolidated add-on invoice snapshots retain whether the chosen price came from the global catalog or an industry override.
-- Explicit regression tests cover quote calculation, entitlement/availability precedence, override selection, no-side-effect previews and invoice snapshot source.
+- Super Admin Commercial Catalog Studio screens to manage base prices, industry module rules, price overrides and group rules, plus read-only quote simulation.
+- Read-only customer workspace configuration preview with server-calculated base, selected add-ons, regular total, final amount, discount, savings and module line prices.
+- Paid add-on selection revalidates effective pricing and retains global-versus-industry price source in immutable selection and invoice-line snapshots.
+- Trial initialization captures the applicable industry base-price snapshot, included-module set and trial boundary when an effective industry price exists; the workspace billing account is created even with no selected add-ons.
+- GenerateWorkspaceFeatureInvoice issues a mandatory industry_base line after the applicable trial/complimentary period, including a base-only invoice with no add-ons. It resolves renewal pricing independently from new-workspace-only or time-limited complimentary offers.
+- A combined invoice contains the industry base, selected paid add-ons and resolved group-price adjustment; invoice issuance uses consistent currency/period checks, immutable snapshots and idempotency keys.
+- Verified settlement reconciles the complete invoice amount/currency before fulfilling paid add-ons and base-included modules. Duplicate settlement is idempotent; full refunds reverse the entitlements issued by that invoice.
+- Invoice grace/overdue handling updates base subscription status and the workspace subscription gate; included-module access is suspended/recovered through the base entitlement lifecycle.
+- Regression tests cover base-only invoices, complimentary renewal boundaries, group final-price calculation, idempotent issuance/settlement, amount/currency mismatch, included-module fulfillment, overdue suspension, refunds and tenant isolation.
 
-This checkpoint does **not** mark the full commercial journey complete:
+This is not a production-ready commercial release:
 
-- No industry base invoice is issued after the 14-day trial when there are no add-ons.
-- Base subscription payment settlement, included-module access fulfillment, overdue/grace handling and integration with the workspace subscription gate are not implemented.
-- Public onboarding and checkout do not yet charge the resolved industry/group final price.
-- Actual production industry prices are not configured; the 2026-12-08 production audit still found no module prices or feature-billing records.
-- The new migrations have not been verified as applied in production.
+- Production base prices, currencies and billing periods are not configured or approved; the 2026-12-08 read-only audit found no module prices or live feature-billing records.
+- The source migration extending feature-billing tables for base subscription snapshots/lines and invoice adjustments has not been verified as applied in production.
+- Public signup/onboarding is not yet a self-serve industry configurator or checkout. The public Pricing route is intentionally non-promotional, remains noindex and stays out of the sitemap until a real catalog is published.
+- Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E, actual Hostinger scheduler execution and restore drill remain unverified.
+- Tax/VAT presentation, partial refunds/chargebacks, mid-cycle proration, cancellation timing, price-change notice and existing-trial migration require explicit product/finance/legal decisions.
+- Immutable catalog Draft → Validation → Preview → Approval → Publish → Rollback is not yet implemented; current catalog rows are audited/effective-dated but are not a complete published catalog version system.
 
-The latest full application CI on the implementation slice is GitHub Actions run 48125972341: 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax, changed-file Pint and Vite production build passed. See DOC/15 and DOC/17 for code/production status separation.
-
+Do not treat source implementation, tests or table existence as approval to collect live money.
 ## 7. Legacy plan and public pricing transition
 
 The legacy Plan/Subscription domain may remain for the existing 14-day trial, historical records and already-started payment reconciliation while the commercial model is migrated.
 
 It must not remain the source of public commercial packages after the industry-based catalog is released.
 
-The public pricing route must be redesigned to show the industry-based catalog and the effective base/add-on/group price, or be deliberately kept non-promotional until the new catalog is ready. It must not expose arbitrary legacy Plan records as if they were current commercial offers.
+The public pricing route is currently kept non-promotional until the industry catalog is published. Source changes on 2026-12-09 remove legacy Plan records from its controller, keep the page noindex, exclude it from the sitemap and provide clear Arabic/English copy describing the industry-based model without displaying unapproved prices. This source change is not production deployment confirmation.
 
 ### Production audit findings — 2026-12-08
 
@@ -327,6 +332,7 @@ The following read-only production checks were completed while documenting this 
 - The module registry therefore does not yet contain configured commercial add-on prices or live feature-billing activity.
 - Four legacy Plan records exist. Plan 1 is the 14-day system trial and has the two observed trial subscriptions. Plans 2, 3 and 4 have no linked subscriptions in the audited production data.
 - The exact public pricing query returned legacy plans 2, 3 and 4 because they were active and did not carry the system-trial key. They appeared as arbitrary plan cards on the public pricing page.
+- This was the 2026-12-08 production/source audit finding. It is corrected in current GitHub main source as described above; production exposure remains subject to deployment and post-release verification.
 - The activity log records administrative creation/update events for plans 2, 3 and 4. Their current display names/descriptions are placeholder-like and are not approved commercial offers.
 
 Do not delete historical Plan, Subscription, ModulePurchase, invoice, payment, entitlement or audit data as part of this redesign. Do not manually change production plan/module prices as a shortcut. Retire the legacy public plan-card path through a tested application release and preserve the 14-day trial behavior.
