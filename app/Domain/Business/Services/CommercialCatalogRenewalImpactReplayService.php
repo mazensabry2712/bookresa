@@ -317,7 +317,7 @@ final class CommercialCatalogRenewalImpactReplayService
 
         if (
             $baseSnapshot !== null
-            && (int) data_get($baseSnapshot, 'business_type.id') !== (int) $account->tenant?->business_type_id
+            && (int) data_get($baseSnapshot, 'business_type.id') !== (int) data_get($candidateSnapshot, 'business_type.id')
         ) {
             return $this->excluded('base_snapshot_industry_mismatch', 'The stored base subscription snapshot belongs to a different industry.');
         }
