@@ -331,7 +331,7 @@ final class CommercialCatalogVersionService
                 continue;
             }
 
-            $key = implode('|', [$currency, $period, $scope]);
+            $key = implode('|', [$currency, $period]);
             $start = (string) ($row['starts_at'] ?? '');
             $end = $row['ends_at'] ?? null;
             if ($start === '') {
@@ -347,13 +347,18 @@ final class CommercialCatalogVersionService
                     continue;
                 }
                 foreach ($windows[$key] ?? [] as $existing) {
-                    if (($endAt === null || $existing['start']->lessThan($endAt))
-                        && ($existing['end'] === null || $startAt->lessThan($existing['end']))) {
-                        $addError('overlapping_effective_prices', "{$path}.{$index}", 'Active price windows overlap for the same currency, billing period and scope.');
+                    $scopesOverlap = $scope === 'both'
+                        || $existing['scope'] === 'both'
+                        || $scope === $existing['scope'];
+                    $datesOverlap = ($endAt === null || $existing['start']->lessThan($endAt))
+                        && ($existing['end'] === null || $startAt->lessThan($existing['end']));
+
+                    if ($scopesOverlap && $datesOverlap) {
+                        $addError('overlapping_effective_prices', "{$path}.{$index}", 'Active price windows overlap for the same currency, billing period and intersecting application scope.');
                         break;
                     }
                 }
-                $windows[$key][] = ['start' => $startAt, 'end' => $endAt];
+                $windows[$key][] = ['scope' => $scope, 'start' => $startAt, 'end' => $endAt];
             } catch (\\Throwable) {
                 $addError('invalid_effective_date', "{$path}.{$index}.starts_at", 'The effective date window contains an invalid date.');
             }
