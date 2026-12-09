@@ -5,8 +5,10 @@ namespace App\Domain\Module\Services;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Module\Enums\GlobalModulePricingVersionStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\GlobalModulePricingPublicationEvent;
 use App\Domain\Module\Models\GlobalModulePricingVersion;
 use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -35,22 +37,33 @@ final class GlobalModulePricingVersionService
                 throw new LogicException('The global module catalog is empty.');
             }
 
+            ModulePrice::query()
+                ->orderBy('module_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
             $snapshot = $this->snapshot();
             $checksum = $this->checksum($snapshot);
-            $latest = GlobalModulePricingVersion::query()
+            $latestVersion = GlobalModulePricingVersion::query()
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
+            $latestPublishedVersion = GlobalModulePricingVersion::query()
+                ->where('status', GlobalModulePricingVersionStatus::Published->value)
                 ->lockForUpdate()
                 ->orderByDesc('version')
                 ->first();
 
             return GlobalModulePricingVersion::query()->create([
-                'version' => ((int) ($latest->version ?? 0)) + 1,
+                'version' => ((int) ($latestVersion->version ?? 0)) + 1,
                 'status' => GlobalModulePricingVersionStatus::Draft,
                 'source_snapshot' => $snapshot,
                 'snapshot' => $snapshot,
                 'snapshot_checksum' => $checksum,
                 'source_checksum' => $checksum,
                 'change_summary' => $changeSummary !== null ? trim($changeSummary) : null,
-                'source_version_id' => $latest?->getKey(),
+                'source_version_id' => $latestPublishedVersion?->getKey(),
                 'created_by_user_id' => $actor->getKey(),
                 'metadata' => [
                     'capture_method' => 'global_module_pricing_governance',
@@ -251,6 +264,11 @@ final class GlobalModulePricingVersionService
                 throw new LogicException('Only an active global price row can be replaced in a draft.');
             }
 
+            $normalizedReason = $this->normalizedReason($reason);
+            if ($normalizedReason === null || mb_strlen($normalizedReason) < 8) {
+                throw new LogicException('A global price replacement requires a reason of at least eight characters.');
+            }
+
             $this->assertPriceEligible(
                 $module,
                 $amountMinor,
@@ -280,6 +298,7 @@ final class GlobalModulePricingVersionService
                 [
                     'draft_only' => true,
                     'replacement_effective_at' => $start->toIso8601String(),
+                    'change_reason' => $normalizedReason,
                 ],
             );
 
@@ -312,7 +331,7 @@ final class GlobalModulePricingVersionService
                 'metadata' => [
                     'draft_only' => true,
                     'replaces_source_price_key' => $sourcePriceKey,
-                    'change_reason' => $this->normalizedReason($reason),
+                    'change_reason' => $normalizedReason,
                 ],
             ];
 
@@ -334,7 +353,12 @@ final class GlobalModulePricingVersionService
         string $sourcePriceKey,
         string $reason,
     ): GlobalModulePricingVersion {
-        return DB::transaction(function () use ($version, $moduleKey, $sourcePriceKey, $reason): GlobalModulePricingVersion {
+        $normalizedReason = trim($reason);
+        if (mb_strlen($normalizedReason) < 8) {
+            throw new LogicException('A global price deactivation requires a reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($version, $moduleKey, $sourcePriceKey, $normalizedReason): GlobalModulePricingVersion {
             $locked = $this->lockDraft($version);
             $snapshot = $locked->snapshot;
             $moduleIndex = $this->moduleIndex($snapshot, $moduleKey);
@@ -354,7 +378,7 @@ final class GlobalModulePricingVersionService
                 is_array($prices[$priceIndex]['metadata'] ?? null) ? $prices[$priceIndex]['metadata'] : [],
                 [
                     'draft_only' => true,
-                    'deactivation_reason' => trim($reason),
+                    'deactivation_reason' => $normalizedReason,
                 ],
             );
             $snapshot['modules'][$moduleIndex]['global_prices'] = $prices;
@@ -596,6 +620,14 @@ final class GlobalModulePricingVersionService
                         $addError('global_price_reactivated', "modules.{$moduleIndex}.global_prices", 'A historical global price cannot be reactivated; create a new effective-dated price row.');
                     }
 
+                    if (
+                        (bool) ($sourcePrice['is_active'] ?? false)
+                        && !(bool) ($candidatePrice['is_active'] ?? false)
+                        && mb_strlen(trim((string) data_get($candidatePrice, 'metadata.deactivation_reason', ''))) < 8
+                    ) {
+                        $addError('missing_global_price_deactivation_reason', "modules.{$moduleIndex}.global_prices", 'Deactivating a captured global price requires a documented reason of at least eight characters.');
+                    }
+
                     if (($sourcePrice['ends_at'] ?? null) !== ($candidatePrice['ends_at'] ?? null)) {
                         $sourceEnd = $this->dateValue($sourcePrice['ends_at'] ?? null);
                         $candidateEnd = $this->dateValue($candidatePrice['ends_at'] ?? null);
@@ -604,6 +636,11 @@ final class GlobalModulePricingVersionService
                             || ($sourceEnd !== null && !$candidateEnd->lessThanOrEqualTo($sourceEnd))
                         ) {
                             $addError('global_price_window_extended', "modules.{$moduleIndex}.global_prices", 'An existing price end date may only be shortened to a valid earlier date.');
+                        } elseif (
+                            mb_strlen(trim((string) data_get($candidatePrice, 'metadata.change_reason', ''))) < 8
+                            || $this->dateValue(data_get($candidatePrice, 'metadata.replacement_effective_at')) === null
+                        ) {
+                            $addError('missing_global_price_replacement_reason', "modules.{$moduleIndex}.global_prices", 'Shortening a global price window requires an effective-dated replacement and a documented reason.');
                         }
                     }
                 }
