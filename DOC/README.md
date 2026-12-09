@@ -55,9 +55,9 @@ The documents serve different purposes:
 ## Latest operational checkpoint — 2026-12-09
 
 ### Source and CI
-- Latest application-code baseline: `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`.
-- GitHub Actions CI run [3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) passed: **854 passed, 1 skipped, 5,267 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
-- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance. Global module pricing now has transactional publication, append-only publication events, model-enforced lifecycle transitions and rollback-as-new-version. Industry-scoped catalog publication/rollback remains incomplete.
+- Latest application-code baseline: `cc7c4bc609ac5553d565001cb3f640cfe871917d`.
+- GitHub Actions CI run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) passed: **858 passed, 1 skipped, 5,340 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance. Global module pricing has transactional publication, append-only publication events, model-enforced lifecycle transitions and rollback-as-new-version. Industry catalogs now also have atomic four-section publication, append-only events and previous-version superseding; industry rollback-as-new-version remains open.
 - No new commercial migrations in this scope are confirmed applied to production. Global price activation is source/CI-verified only; public hosted onboarding/checkout, Finance/legal price approval and Kashier E2E remain open.
 
 ### Production — last independently checked 2026-12-08
