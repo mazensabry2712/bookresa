@@ -3,11 +3,14 @@
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Business\Models\CommercialCatalogVersion;
+use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
@@ -31,6 +34,29 @@ beforeEach(function (): void {
 afterEach(function (): void {
     app(CurrentTenant::class)->clear();
 });
+
+function platformCommercialCatalogCanonicalize(array $value): array
+{
+    foreach ($value as $key => $item) {
+        if (is_array($item)) {
+            $value[$key] = platformCommercialCatalogCanonicalize($item);
+        }
+    }
+
+    if (!array_is_list($value)) {
+        ksort($value);
+    }
+
+    return $value;
+}
+
+function platformCommercialCatalogChecksum(array $snapshot): string
+{
+    return hash('sha256', json_encode(
+        platformCommercialCatalogCanonicalize($snapshot),
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+    ));
+}
 
 function commercialCatalogAdmin(): User
 {
@@ -489,4 +515,103 @@ test('the quote simulator does not fall back to a zero base when industry pricin
         ])
         ->assertRedirect(route('admin.commercial-catalog.index'))
         ->assertSessionHasErrors('business_type');
+});
+
+
+test('platform admins can capture and validate detached catalog versions without publishing', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.store', $businessType), [
+            'change_summary' => 'Initial catalog snapshot for governance review',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $draft = CommercialCatalogVersion::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('status', CommercialCatalogVersionStatus::Draft->value)
+        ->firstOrFail();
+
+    expect($draft->created_by_user_id)->toBe($admin->getKey())
+        ->and($draft->source_version_id)->toBeNull();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.validate', [$businessType, $draft]))
+        ->assertRedirect()
+        ->assertSessionHas('commercial_catalog_validation.report.valid', true);
+
+    expect($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+        ->and($draft->fresh()->snapshot_checksum)->toBe($draft->snapshot_checksum);
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Catalog versions &amp; renewal impact', false)
+        ->assertSee('Capture draft version')
+        ->assertSee('No Published version exists for this industry');
+});
+
+test('platform admins can run a read-only renewal preview from a validated catalog version', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $pricePayload = commercialCatalogPricePayload();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), $pricePayload)
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $admin, 'Published baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Candidate renewal pricing');
+    $snapshot = $candidate->snapshot;
+    $snapshot['base_prices'][0]['amount_minor'] = 65000;
+    $candidate->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    $report = $catalogs->validateDraft($candidate);
+
+    expect($report['valid'])->toBeTrue()
+        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+        ->and($candidate->fresh()->source_version_id)->toBe($baseline->getKey());
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
+        ->assertRedirect()
+        ->assertSessionHas('commercial_catalog_renewal_preview.preview.renewal_replay.source_live_alignment.verified', true)
+        ->assertSessionHas('commercial_catalog_renewal_preview.preview.renewal_replay.summary.accounts_scanned', 0);
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Renewal impact replay')
+        ->assertSee('Published baseline alignment with live base prices and group rules was verified')
+        ->assertSee('Read-only');
+});
+
+test('non platform users cannot capture commercial catalog versions', function (): void {
+    $user = User::factory()->create();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($user)
+        ->post(route('admin.commercial-catalog.versions.store', $businessType), [
+            'change_summary' => 'Unauthorized attempt',
+        ])
+        ->assertForbidden();
+
+    expect(CommercialCatalogVersion::query()->count())->toBe(0);
 });
