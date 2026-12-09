@@ -293,15 +293,12 @@ final class CommercialCatalogRenewalImpactReplayService
             return $this->excluded('missing_account_renewal_date', 'The billing account has no next invoice date.');
         }
 
-        $renewalAt = CarbonImmutable::instance($account->next_invoice_at)->utc();
-
-        if ($renewalAt->lessThan($evaluatedAt)) {
-            $renewalAt = $evaluatedAt;
-        }
+        $periodStartAt = CarbonImmutable::instance($account->next_invoice_at)->utc();
+        $pricingAt = $periodStartAt->lessThan($evaluatedAt) ? $evaluatedAt : $periodStartAt;
 
         if (
             $account->status === WorkspaceFeatureBillingAccountStatus::Trialing
-            && $account->trial_ends_at?->greaterThan($renewalAt)
+            && $account->trial_ends_at?->greaterThan($pricingAt)
         ) {
             return $this->excluded('trial_not_ending_by_renewal', 'The workspace trial is still active after the projected invoice date.');
         }
@@ -332,7 +329,7 @@ final class CommercialCatalogRenewalImpactReplayService
             ])
             ->where('cancel_at_period_end', false)
             ->whereNotNull('next_invoice_at')
-            ->where('next_invoice_at', '<=', $renewalAt)
+            ->where('next_invoice_at', '<=', $pricingAt)
             ->with('module')
             ->orderBy('id')
             ->get();
@@ -351,6 +348,17 @@ final class CommercialCatalogRenewalImpactReplayService
 
         if (!$period instanceof PlanBillingPeriod) {
             return $this->excluded('invalid_billing_period', 'The billing account does not have one supported renewal period.');
+        }
+
+        $periodEndAt = $periodStartAt->addMonths($period->months());
+        $existingCycleInvoice = WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())
+            ->where('period_start', $periodStartAt)
+            ->where('period_end', $periodEndAt)
+            ->exists();
+
+        if ($existingCycleInvoice) {
+            return $this->excluded('invoice_cycle_already_recorded', 'An invoice already exists for this exact billing cycle and is protected by its stored price snapshot.');
         }
 
         $selectedSnapshots = [];
@@ -398,13 +406,13 @@ final class CommercialCatalogRenewalImpactReplayService
                 $sourceSnapshot,
                 $currency,
                 $period,
-                $renewalAt,
+                $pricingAt,
             );
             $candidatePrice = $this->resolveBasePriceSnapshot(
                 $candidateSnapshot,
                 $currency,
                 $period,
-                $renewalAt,
+                $pricingAt,
             );
 
             if ($sourcePrice === null || $candidatePrice === null) {
@@ -426,7 +434,7 @@ final class CommercialCatalogRenewalImpactReplayService
                 $selectedSnapshots,
                 $currency,
                 $period,
-                $renewalAt,
+                $pricingAt,
                 true,
                 $this->priceRules($sourceSnapshot),
             );
@@ -436,7 +444,7 @@ final class CommercialCatalogRenewalImpactReplayService
                 $selectedSnapshots,
                 $currency,
                 $period,
-                $renewalAt,
+                $pricingAt,
                 true,
                 $this->priceRules($candidateSnapshot),
             );
@@ -457,7 +465,8 @@ final class CommercialCatalogRenewalImpactReplayService
             'excluded' => false,
             'currency' => $currency,
             'billing_period' => $period->value,
-            'renewal_at' => $renewalAt->toIso8601String(),
+            'renewal_at' => $periodStartAt->toIso8601String(),
+            'pricing_effective_at' => $pricingAt->toIso8601String(),
             'before_total_minor' => $beforeTotal,
             'after_total_minor' => $afterTotal,
             'locked_addon_total_minor' => $lockedAddonTotal,
