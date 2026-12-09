@@ -520,7 +520,7 @@ final class CommercialCatalogRenewalImpactReplayService
                 $endsAt = blank($row['ends_at'] ?? null)
                     ? null
                     : CarbonImmutable::parse((string) $row['ends_at'])->utc();
-            } catch (Throwable) {
+            } catch (\Throwable) {
                 throw new LogicException('An active base-price snapshot contains an invalid effective date.');
             }
 
