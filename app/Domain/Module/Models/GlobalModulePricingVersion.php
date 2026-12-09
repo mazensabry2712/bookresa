@@ -77,6 +77,28 @@ class GlobalModulePricingVersion extends Model
                 (string) $version->getRawOriginal('status'),
             );
 
+            if ($version->isDirty('status')) {
+                $allowedTransitions = match ($originalStatus) {
+                    GlobalModulePricingVersionStatus::Draft => [GlobalModulePricingVersionStatus::Validated],
+                    GlobalModulePricingVersionStatus::Validated => [GlobalModulePricingVersionStatus::PendingApproval],
+                    GlobalModulePricingVersionStatus::PendingApproval => [
+                        GlobalModulePricingVersionStatus::Approved,
+                        GlobalModulePricingVersionStatus::Rejected,
+                    ],
+                    GlobalModulePricingVersionStatus::Approved => [GlobalModulePricingVersionStatus::Published],
+                    GlobalModulePricingVersionStatus::Published => [GlobalModulePricingVersionStatus::Superseded],
+                    default => [],
+                };
+
+                if (!in_array($version->status, $allowedTransitions, true)) {
+                    throw new LogicException(sprintf(
+                        'Invalid global pricing lifecycle transition from %s to %s.',
+                        $originalStatus->value,
+                        $version->status->value,
+                    ));
+                }
+            }
+
             if (in_array($originalStatus, [
                 GlobalModulePricingVersionStatus::Published,
                 GlobalModulePricingVersionStatus::Superseded,
