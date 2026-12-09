@@ -643,6 +643,16 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->whereNumber('version')
             ->middleware('throttle:10,1')
             ->name('commercial-catalog.versions.base-prices.store');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/modules/{module}/prices', [PlatformCommercialCatalogController::class, 'storeDraftModulePrice'])
+            ->whereNumber('version')
+            ->whereNumber('module')
+            ->middleware('throttle:10,1')
+            ->name('commercial-catalog.versions.modules.prices.store');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/modules/{module}/prices/replace', [PlatformCommercialCatalogController::class, 'replaceDraftModulePrice'])
+            ->whereNumber('version')
+            ->whereNumber('module')
+            ->middleware('throttle:10,1')
+            ->name('commercial-catalog.versions.modules.prices.replace');
         Route::post('/commercial-catalog/{businessType}/versions/{version}/modules/{module}/rule', [PlatformCommercialCatalogController::class, 'storeDraftModuleRule'])
             ->whereNumber('version')
             ->whereNumber('module')
