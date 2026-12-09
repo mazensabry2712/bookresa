@@ -441,3 +441,20 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Obtain successful full CI for the final replay implementation and review all findings.
 - [ ] Review a representative sample of real billing-account lifecycle states before using the output for commercial approval.
 - [ ] Implement Maker–Checker and controlled publication only after replay is accepted.
+
+### Commercial catalog governance — 2026-12-09
+
+- [x] Capture detached versioned snapshots with canonical SHA-256 checksums and source-version linkage.
+- [x] Validate snapshot schema, ownership, price rows, effective windows and malformed collection structures.
+- [x] Edit mandatory base-price rows inside Draft snapshots only; invalidate prior validation after changes.
+- [x] Produce read-only next-cycle renewal impact, including currency-separated deltas, exclusion reasons and bounded samples.
+- [x] Verify the source published base/group-price baseline still matches the live pricing tables before treating the replay as a financial comparison.
+- [x] Persist checksummed impact evidence and a deterministic impact fingerprint.
+- [x] Require a distinct independent reviewer; prevent self-approval; record approve/reject decisions and reviewer identity.
+- [x] Refresh and block approval when replay exposure changes after the reviewer last opened the candidate.
+- [x] Show version status, source checksum, maker/checker identities and renewal impact in the Platform Catalog Studio.
+- [ ] Finish CI for the latest group-price effective-window validation hardening (run 3458 pending).
+- [ ] Move module availability, industry module prices and group-price rule editing into Draft snapshots.
+- [ ] Implement tested controlled publication and rollback for the complete supported catalog.
+- [ ] Define a separate approval boundary for platform-wide global module prices.
+- [ ] Complete finance/production billing-data review, migration verification and Kashier E2E before any live activation.
