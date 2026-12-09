@@ -643,6 +643,180 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Replace one module-availability row inside a detached draft snapshot only.
+     *
+     * Essential modules remain included, and no live entitlement or pricing
+     * records are changed by this operation.
+     */
+    public function replaceDraftModuleRule(
+        CommercialCatalogVersion $version,
+        int $moduleId,
+        BusinessTypeModuleAvailability $availability,
+        int $displayOrder,
+        bool $trialAccessEnabled,
+        ?string $reason = null,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $moduleId,
+            $availability,
+            $displayOrder,
+            $trialAccessEnabled,
+            $reason,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can be edited. Capture a new draft after validation.');
+            }
+
+            if ($moduleId < 1 || $displayOrder < 0 || $displayOrder > 65535) {
+                throw new LogicException('The draft module reference or display order is invalid.');
+            }
+
+            if ($trialAccessEnabled && $availability !== BusinessTypeModuleAvailability::OptionalPaid) {
+                throw new LogicException('Trial access can only be enabled for an optional paid module.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $modules = is_array($snapshot) ? ($snapshot['modules'] ?? null) : null;
+            $moduleRules = is_array($snapshot) ? ($snapshot['module_rules'] ?? null) : null;
+
+            if (
+                !is_array($snapshot)
+                || !is_array($modules)
+                || !array_is_list($modules)
+                || !is_array($moduleRules)
+                || !array_is_list($moduleRules)
+            ) {
+                throw new LogicException('The draft catalog module sections are invalid.');
+            }
+
+            $businessTypeSnapshot = (array) ($snapshot['business_type'] ?? []);
+            $defaultModules = $businessTypeSnapshot['default_modules'] ?? [];
+
+            if (!is_array($defaultModules) || !array_is_list($defaultModules)) {
+                throw new LogicException('The draft industry default-module list is invalid.');
+            }
+
+            $moduleSnapshot = null;
+
+            foreach ($modules as $moduleEntry) {
+                if (!is_array($moduleEntry)) {
+                    throw new LogicException('The draft global module snapshot contains an invalid row.');
+                }
+
+                if ((int) data_get($moduleEntry, 'module.id') !== $moduleId) {
+                    continue;
+                }
+
+                if ($moduleSnapshot !== null) {
+                    throw new LogicException('The selected module appears more than once in the draft snapshot.');
+                }
+
+                $moduleSnapshot = (array) ($moduleEntry['module'] ?? []);
+            }
+
+            if (
+                $moduleSnapshot === null
+                || !(bool) ($moduleSnapshot['is_active'] ?? false)
+                || blank($moduleSnapshot['key'] ?? null)
+            ) {
+                throw new LogicException('The selected active module does not belong to this draft snapshot.');
+            }
+
+            $moduleKey = trim((string) $moduleSnapshot['key']);
+            $isEssential = (bool) ($moduleSnapshot['is_core'] ?? false)
+                || in_array($moduleKey, $defaultModules, true);
+
+            if ($isEssential && $availability !== BusinessTypeModuleAvailability::Included) {
+                throw new LogicException('Core and industry-essential modules must remain included in the draft catalog.');
+            }
+
+            if ($isEssential && $trialAccessEnabled) {
+                throw new LogicException('Essential modules do not use optional paid trial access.');
+            }
+
+            $ruleIndex = null;
+            $ruleEntry = null;
+
+            foreach ($moduleRules as $index => $entry) {
+                if (!is_array($entry)) {
+                    throw new LogicException('The draft module-rule snapshot contains an invalid row.');
+                }
+
+                if ((int) data_get($entry, 'module.id') !== $moduleId) {
+                    continue;
+                }
+
+                if ($ruleIndex !== null) {
+                    throw new LogicException('The selected module has duplicate availability rules in this draft.');
+                }
+
+                $ruleIndex = $index;
+                $ruleEntry = $entry;
+            }
+
+            $ruleEntry ??= [
+                'rule' => ['id' => null],
+                'module' => ['id' => $moduleId, 'key' => $moduleKey],
+                'draft_key' => hash('sha256', implode('|', [
+                    (string) $lockedVersion->getKey(),
+                    'module-rule',
+                    (string) $moduleId,
+                ])),
+            ];
+
+            $rule = $ruleEntry['rule'] ?? [];
+            if (!is_array($rule)) {
+                throw new LogicException('The selected module availability rule is invalid.');
+            }
+
+            $metadata = is_array($rule['metadata'] ?? null) ? $rule['metadata'] : [];
+            $ruleEntry['module'] = ['id' => $moduleId, 'key' => $moduleKey];
+            $ruleEntry['rule'] = array_merge($rule, [
+                'id' => $rule['id'] ?? null,
+                'availability' => $availability->value,
+                'display_order' => $displayOrder,
+                'trial_access_enabled' => $trialAccessEnabled,
+                'metadata' => array_merge($metadata, [
+                    'draft_only' => true,
+                    'change_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+                ]),
+            ]);
+
+            if ($ruleIndex === null) {
+                $snapshot['module_rules'][] = $ruleEntry;
+            } else {
+                $snapshot['module_rules'][$ruleIndex] = $ruleEntry;
+            }
+
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $summary = trim((string) $lockedVersion->change_summary);
+            $changeLabel = sprintf(
+                'Draft module %s availability changed to %s.',
+                $moduleKey,
+                $availability->value,
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Add a group-price rule to a detached draft without mutating live pricing tables.
      *
      * @param  array<int, string>  $moduleKeys
