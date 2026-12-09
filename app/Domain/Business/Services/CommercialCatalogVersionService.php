@@ -137,6 +137,120 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Replace one base-price row inside an unvalidated draft snapshot only.
+     *
+     * The previous row is closed at the replacement start and a detached row is
+     * appended. No live commercial pricing table is written.
+     */
+    public function replaceDraftBasePrice(
+        CommercialCatalogVersion $version,
+        int $sourcePriceId,
+        int $amountMinor,
+        CarbonInterface $startsAt,
+        ?string $reason = null,
+    ): CommercialCatalogVersion {
+        $version->refresh();
+
+        if ($version->status !== CommercialCatalogVersionStatus::Draft) {
+            throw new \LogicException('Only a draft catalog version can be edited. Capture a new draft after validation.');
+        }
+
+        if ($sourcePriceId < 1 || $amountMinor < 1) {
+            throw new \LogicException('A draft base-price replacement requires a valid source row and a positive amount.');
+        }
+
+        $snapshot = $version->snapshot;
+
+        if (! is_array($snapshot) || ! is_array($snapshot['base_prices'] ?? null) || ! array_is_list($snapshot['base_prices'])) {
+            throw new \LogicException('The draft snapshot base-price section is invalid.');
+        }
+
+        $sourceIndex = null;
+        $sourcePrice = null;
+
+        foreach ($snapshot['base_prices'] as $index => $price) {
+            if (is_array($price) && (int) ($price['id'] ?? 0) === $sourcePriceId) {
+                if ($sourceIndex !== null) {
+                    throw new \LogicException('The selected source price ID is duplicated inside this draft snapshot.');
+                }
+
+                $sourceIndex = $index;
+                $sourcePrice = $price;
+            }
+        }
+
+        if (! is_array($sourcePrice) || $sourceIndex === null) {
+            throw new \LogicException('The selected source base price does not belong to this draft snapshot.');
+        }
+
+        if (! (bool) ($sourcePrice['is_active'] ?? false)) {
+            throw new \LogicException('Only an active base-price row can be replaced in a draft.');
+        }
+
+        try {
+            $sourceStartsAt = CarbonImmutable::parse((string) ($sourcePrice['starts_at'] ?? ''))->utc();
+            $replacementStartsAt = CarbonImmutable::instance($startsAt)->utc();
+            $sourceEndsAt = blank($sourcePrice['ends_at'] ?? null)
+                ? null
+                : CarbonImmutable::parse((string) $sourcePrice['ends_at'])->utc();
+        } catch (\Throwable) {
+            throw new \LogicException('The selected source base-price row has an invalid effective date.');
+        }
+
+        if (! $replacementStartsAt->greaterThan($sourceStartsAt)) {
+            throw new \LogicException('The replacement must start after the selected source price start date.');
+        }
+
+        if ($sourceEndsAt !== null && ! $replacementStartsAt->lessThan($sourceEndsAt)) {
+            throw new \LogicException('The selected source price is no longer effective at the replacement start date.');
+        }
+
+        $replacementStartsAtIso = $replacementStartsAt->toIso8601String();
+        $snapshot['base_prices'][$sourceIndex]['ends_at'] = $replacementStartsAtIso;
+
+        $replacement = $sourcePrice;
+        $replacement['id'] = null;
+        $replacement['amount_minor'] = $amountMinor;
+        $replacement['is_complimentary'] = false;
+        $replacement['reason'] = null;
+        $replacement['starts_at'] = $replacementStartsAtIso;
+        $replacement['ends_at'] = $sourceEndsAt?->toIso8601String();
+        $replacement['metadata'] = array_merge(
+            is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [],
+            [
+                'draft_only' => true,
+                'replaces_source_price_id' => $sourcePriceId,
+                'change_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            ],
+        );
+
+        $snapshot['base_prices'][] = $replacement;
+
+        $canonicalJson = json_encode(
+            $this->canonicalize($snapshot),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+
+        $summary = trim((string) $version->change_summary);
+        $changeLabel = sprintf(
+            'Draft base price %d replaced with %s %s minor units effective %s.',
+            $sourcePriceId,
+            (string) ($sourcePrice['currency'] ?? ''),
+            number_format($amountMinor),
+            $replacementStartsAtIso,
+        );
+
+        $version->forceFill([
+            'snapshot' => $snapshot,
+            'snapshot_checksum' => hash('sha256', $canonicalJson),
+            'validation_report' => null,
+            'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+        ])->save();
+
+        return $version->refresh();
+    }
+
+    /**
      * Produce a read-only exposure inventory for a validated or draft snapshot.
      *
      * Counts are operational exposure indicators, not a claim that existing
