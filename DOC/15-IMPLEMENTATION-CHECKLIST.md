@@ -384,9 +384,9 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Capture the full current commercial catalog into detached sequential drafts.
 - [x] Preserve the latest published version as the draft source reference.
 - [x] Add snapshot capture feature coverage.
-- [ ] Validate snapshot integrity and pricing consistency against the pricing engine.
-- [ ] Calculate workspace/customer impact before submission.
-- [ ] Enforce separate creator/submitter/approver roles and explicit state transitions.
+- [x] Validate snapshot integrity and pricing consistency against the authoritative pricing engine.
+- [x] Calculate read-only workspace exposure and one-cycle renewal financial impact before submission.
+- [x] Enforce separate maker/checker roles, self-approval prevention, and audited state transitions.
 - [ ] Publish/rollback through a controlled activation mechanism and admin UI.
 - [ ] Obtain successful CI evidence for the latest commits and complete production release gates.
 
@@ -398,8 +398,8 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Validate module rules, module price references, group pricing rule values and global module price structure.
 - [x] Persist structured validation reports and transition clean drafts to validated.
 - [x] Cover valid and tampered snapshot outcomes with feature tests.
-- [ ] Build workspace and renewal impact analysis using authoritative pricing data.
-- [ ] Enforce maker-checker approval and controlled publish/rollback.
+- [x] Build workspace and renewal impact analysis using authoritative pricing data.
+- [x] Enforce maker-checker approval and audited approval/rejection. Controlled publish/rollback remains separate.
 - [ ] Obtain successful CI evidence for the latest commits.
 
 
@@ -472,3 +472,13 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Govern platform-wide global module prices in a separate approval scope.
 - [ ] Publish approved snapshots to live pricing tables through a transactional, reversible and fully tested activation workflow.
 - [ ] Complete finance review, production data review, migration checks and Kashier E2E before any live activation.
+
+### Final verification — 2026-12-09
+
+- [x] Full CI run 3508: 833 passed, 1 skipped, 5,110 assertions.
+- [x] Draft-only editing for industry base prices, module availability, industry-specific module prices, and group-price rules.
+- [x] Group-price effective-dated replacement and reasoned deactivation preserve source rows inside the draft snapshot.
+- [x] Maker/checker approval remains separate from publication; approval does not activate live prices.
+- [ ] Platform-wide global module price versioning and approval.
+- [ ] Controlled, transactional publication and rollback across all supported pricing domains.
+- [ ] Finance review of representative production billing records, production migration review, and Kashier end-to-end validation.
