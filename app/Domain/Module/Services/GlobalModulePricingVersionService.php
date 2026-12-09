@@ -543,6 +543,22 @@ final class GlobalModulePricingVersionService
                     }
                 }
 
+                $sourcePriceIds = [];
+                foreach ($sourcePrices as $sourcePrice) {
+                    if (is_array($sourcePrice)) {
+                        $sourcePriceId = (int) ($sourcePrice['id'] ?? 0);
+                        if ($sourcePriceId > 0) {
+                            $sourcePriceIds[$sourcePriceId] = true;
+                        }
+                    }
+                }
+
+                foreach ($candidatePriceIds as $candidatePriceId => $candidatePrice) {
+                    if (!isset($sourcePriceIds[$candidatePriceId])) {
+                        $addError('unknown_live_price_reference', "modules.{$moduleIndex}.global_prices", 'An existing-price ID in a candidate must belong to this module in the captured source snapshot.');
+                    }
+                }
+
                 foreach ($sourcePrices as $sourcePriceIndex => $sourcePrice) {
                     if (!is_array($sourcePrice)) {
                         continue;
