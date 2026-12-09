@@ -136,6 +136,231 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Validate a detached draft before it can enter the approval workflow.
+     *
+     * @return array{valid: bool, errors: array<int, array{code: string, path: string, message: string}>, warnings: array<int, array{code: string, path: string, message: string}>, metrics: array<string, int>}
+     */
+    public function validateDraft(CommercialCatalogVersion $version): array
+    {
+        $version->refresh();
+
+        if ($version->status !== CommercialCatalogVersionStatus::Draft) {
+            throw new \\LogicException('Only a draft commercial catalog version can be validated.');
+        }
+
+        $snapshot = $version->snapshot;
+        $errors = [];
+        $warnings = [];
+        $addError = static function (string $code, string $path, string $message) use (&$errors): void {
+            $errors[] = compact('code', 'path', 'message');
+        };
+        $addWarning = static function (string $code, string $path, string $message) use (&$warnings): void {
+            $warnings[] = compact('code', 'path', 'message');
+        };
+
+        try {
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+            $actualChecksum = hash('sha256', $canonicalJson);
+            if (! hash_equals($version->snapshot_checksum, $actualChecksum)) {
+                $addError('checksum_mismatch', 'snapshot_checksum', 'The stored snapshot checksum does not match its contents.');
+            }
+        } catch (JsonException) {
+            $addError('snapshot_not_serializable', 'snapshot', 'The snapshot cannot be serialized as canonical JSON.');
+        }
+
+        if (($snapshot['schema_version'] ?? null) !== 1) {
+            $addError('unsupported_schema', 'schema_version', 'Only commercial catalog snapshot schema version 1 is supported.');
+        }
+
+        if ((int) data_get($snapshot, 'business_type.id') !== (int) $version->business_type_id) {
+            $addError('industry_mismatch', 'business_type.id', 'The snapshot industry does not match the version owner.');
+        }
+
+        $validPeriods = array_column(\\App\\Domain\\Billing\\Enums\\PlanBillingPeriod::cases(), 'value');
+        $validAvailability = array_column(\\App\\Domain\\Business\\Enums\\BusinessTypeModuleAvailability::cases(), 'value');
+        $validRuleTypes = array_column(\\App\\Domain\\Business\\Enums\\BusinessTypePriceRuleType::cases(), 'value');
+
+        $basePrices = $snapshot['base_prices'] ?? [];
+        if (! is_array($basePrices)) {
+            $addError('invalid_base_prices', 'base_prices', 'Base prices must be a list.');
+            $basePrices = [];
+        }
+        $this->validatePriceRows($basePrices, 'base_prices', false, $validPeriods, $addError);
+
+        $moduleRules = $snapshot['module_rules'] ?? [];
+        $seenRuleModules = [];
+        foreach (is_array($moduleRules) ? $moduleRules : [] as $index => $entry) {
+            $moduleId = (int) data_get($entry, 'module.id');
+            $availability = (string) data_get($entry, 'rule.availability', '');
+            if ($moduleId < 1 || $availability === '' || ! in_array($availability, $validAvailability, true)) {
+                $addError('invalid_module_rule', "module_rules.{$index}", 'A module rule must reference a module and a supported availability.');
+            }
+            if ($moduleId > 0 && isset($seenRuleModules[$moduleId])) {
+                $addError('duplicate_module_rule', "module_rules.{$index}", 'A module can have only one industry availability rule.');
+            }
+            $seenRuleModules[$moduleId] = true;
+        }
+
+        $modulePrices = $snapshot['module_prices'] ?? [];
+        foreach (is_array($modulePrices) ? $modulePrices : [] as $index => $entry) {
+            $moduleId = (int) data_get($entry, 'module.id');
+            $amount = (int) data_get($entry, 'price.amount_minor', -1);
+            if ($moduleId < 1 || $amount < 1) {
+                $addError('invalid_industry_module_price', "module_prices.{$index}", 'An industry module price must reference a module and have a positive amount.');
+            }
+        }
+        $this->validatePriceRows(
+            array_map(static fn ($entry): array => (array) ($entry['price'] ?? []), is_array($modulePrices) ? $modulePrices : []),
+            'module_prices',
+            true,
+            $validPeriods,
+            $addError,
+        );
+
+        $priceRules = $snapshot['price_rules'] ?? [];
+        foreach (is_array($priceRules) ? $priceRules : [] as $index => $rule) {
+            $type = (string) ($rule['rule_type'] ?? '');
+            $value = $rule['value_minor'] ?? null;
+            $percentage = $rule['percentage_basis_points'] ?? null;
+            $valid = match ($type) {
+                'fixed_final_price', 'fixed_discount' => $value !== null && (int) $value >= 0 && $percentage === null,
+                'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage <= 10000 && $value === null,
+                default => false,
+            };
+            if (! $valid || ! in_array($type, $validRuleTypes, true)) {
+                $addError('invalid_group_price_rule', "price_rules.{$index}", 'The group-price rule has an unsupported type or invalid value.');
+            }
+            if (! in_array((string) ($rule['billing_period'] ?? ''), $validPeriods, true)) {
+                $addError('invalid_group_price_period', "price_rules.{$index}.billing_period", 'The group-price rule uses an unsupported billing period.');
+            }
+            if (! preg_match('/^[A-Z]{3}$/', (string) ($rule['currency'] ?? ''))) {
+                $addError('invalid_group_price_currency', "price_rules.{$index}.currency", 'The group-price rule must use a three-letter currency code.');
+            }
+            if (blank($rule['configuration_key'] ?? null)) {
+                $addError('missing_configuration_key', "price_rules.{$index}.configuration_key", 'The group-price rule must target a configuration key or the industry wildcard.');
+            }
+        }
+
+        $modules = $snapshot['modules'] ?? [];
+        foreach (is_array($modules) ? $modules : [] as $index => $entry) {
+            $module = (array) ($entry['module'] ?? []);
+            if ((int) ($module['id'] ?? 0) < 1 || blank($module['key'] ?? null)) {
+                $addError('invalid_module_snapshot', "modules.{$index}.module", 'Every global module snapshot must include a valid ID and key.');
+            }
+            foreach ((array) ($entry['global_prices'] ?? []) as $priceIndex => $price) {
+                if ((int) ($price['amount_minor'] ?? -1) < 1) {
+                    $addError('invalid_global_module_price', "modules.{$index}.global_prices.{$priceIndex}", 'A global paid module price must be positive.');
+                }
+                if (! in_array((string) ($price['billing_period'] ?? ''), $validPeriods, true)) {
+                    $addError('invalid_global_module_period', "modules.{$index}.global_prices.{$priceIndex}.billing_period", 'The global module price uses an unsupported billing period.');
+                }
+            }
+        }
+
+        if ($basePrices === []) {
+            $addWarning('no_base_price_configured', 'base_prices', 'No mandatory base price is captured; quotes for this industry may remain unavailable.');
+        }
+
+        $report = [
+            'valid' => $errors === [],
+            'errors' => $errors,
+            'warnings' => $warnings,
+            'metrics' => [
+                'base_prices' => count($basePrices),
+                'module_rules' => is_array($moduleRules) ? count($moduleRules) : 0,
+                'industry_module_prices' => is_array($modulePrices) ? count($modulePrices) : 0,
+                'group_price_rules' => is_array($priceRules) ? count($priceRules) : 0,
+                'modules' => is_array($modules) ? count($modules) : 0,
+            ],
+            'validated_at' => now()->toIso8601String(),
+            'checksum' => $version->snapshot_checksum,
+        ];
+
+        $version->forceFill([
+            'validation_report' => $report,
+            'status' => $report['valid']
+                ? CommercialCatalogVersionStatus::Validated
+                : CommercialCatalogVersionStatus::Draft,
+        ])->save();
+
+        return $report;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<int, string> $validPeriods
+     * @param callable(string, string, string): void $addError
+     */
+    private function validatePriceRows(
+        array $rows,
+        string $path,
+        bool $modulePrice,
+        array $validPeriods,
+        callable $addError,
+    ): void {
+        $windows = [];
+
+        foreach ($rows as $index => $row) {
+            $currency = strtoupper((string) ($row['currency'] ?? ''));
+            $period = (string) ($row['billing_period'] ?? '');
+            $amount = (int) ($row['amount_minor'] ?? -1);
+            $scope = (string) ($row['application_scope'] ?? 'both');
+
+            if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+                $addError('invalid_currency', "{$path}.{$index}.currency", 'A valid three-letter currency code is required.');
+            }
+            if (! in_array($period, $validPeriods, true)) {
+                $addError('invalid_billing_period', "{$path}.{$index}.billing_period", 'The price uses an unsupported billing period.');
+            }
+            if ($amount < 0 || ($modulePrice && $amount < 1)) {
+                $addError('invalid_amount', "{$path}.{$index}.amount_minor", 'The price amount is outside the allowed range.');
+            }
+            if (! in_array($scope, ['both', 'new_workspaces', 'renewals'], true)) {
+                $addError('invalid_application_scope', "{$path}.{$index}.application_scope", 'The application scope is not supported.');
+            }
+            if (! $modulePrice && $amount === 0 && (
+                ! (bool) ($row['is_complimentary'] ?? false) || blank($row['reason'] ?? null)
+            )) {
+                $addError('unapproved_complimentary_base', "{$path}.{$index}", 'A zero base price must be explicitly complimentary and include a reason.');
+            }
+
+            if (! (bool) ($row['is_active'] ?? false)) {
+                continue;
+            }
+
+            $key = implode('|', [$currency, $period, $scope]);
+            $start = (string) ($row['starts_at'] ?? '');
+            $end = $row['ends_at'] ?? null;
+            if ($start === '') {
+                $addError('missing_effective_start', "{$path}.{$index}.starts_at", 'An active price must have an effective start date.');
+                continue;
+            }
+
+            try {
+                $startAt = \\Carbon\\CarbonImmutable::parse($start);
+                $endAt = $end !== null ? \\Carbon\\CarbonImmutable::parse((string) $end) : null;
+                if ($endAt !== null && $endAt->lessThanOrEqualTo($startAt)) {
+                    $addError('invalid_effective_window', "{$path}.{$index}.ends_at", 'The effective end must be later than the start.');
+                    continue;
+                }
+                foreach ($windows[$key] ?? [] as $existing) {
+                    if (($endAt === null || $existing['start']->lessThan($endAt))
+                        && ($existing['end'] === null || $startAt->lessThan($existing['end']))) {
+                        $addError('overlapping_effective_prices', "{$path}.{$index}", 'Active price windows overlap for the same currency, billing period and scope.');
+                        break;
+                    }
+                }
+                $windows[$key][] = ['start' => $startAt, 'end' => $endAt];
+            } catch (\\Throwable) {
+                $addError('invalid_effective_date', "{$path}.{$index}.starts_at", 'The effective date window contains an invalid date.');
+            }
+        }
+    }
+
+    /**
      * @param array<string|int, mixed> $value
      * @return array<string|int, mixed>
      */
