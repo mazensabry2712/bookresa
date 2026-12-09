@@ -333,3 +333,59 @@ test('renewal impact replay does not reprice a billing account with an already i
         ->and($result['summary']['excluded_accounts'])->toBe(1)
         ->and($result['exclusions']['counts_by_reason']['open_invoice_already_issued'])->toBe(1);
 });
+
+test('renewal impact replay excludes a billing cycle that already has a paid invoice', function (): void {
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = commercialCatalogReplayTenant($businessType, 'Catalog Renewal Replay Paid Invoice');
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $periodStart = $now->subDays(2);
+    $periodEnd = $periodStart->addMonth();
+    $versions = commercialCatalogReplayVersions($businessType, $periodStart);
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'current_period_start' => $periodStart->subMonth(),
+        'current_period_end' => $periodStart,
+        'next_invoice_at' => $periodStart,
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Active,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => [
+            'business_type' => ['id' => (int) $businessType->getKey()],
+            'billing_period' => 'monthly',
+            'base_price' => ['amount_minor' => 50000],
+        ],
+    ]));
+
+    WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'reference' => 'WFI-CATALOG-REPLAY-PAID-001',
+        'invoice_number' => 'BR-REPLAY-PAID-001',
+        'idempotency_key' => 'catalog-replay-paid-invoice-001',
+        'status' => WorkspaceFeatureInvoiceStatus::Paid,
+        'currency' => 'EGP',
+        'period_start' => $periodStart,
+        'period_end' => $periodEnd,
+        'issued_at' => $periodStart,
+        'due_at' => $periodStart->addDays(7),
+        'paid_at' => $periodStart->addDay(),
+        'subtotal_minor' => 50000,
+        'discount_minor' => 0,
+        'tax_minor' => 0,
+        'total_minor' => 50000,
+        'refunded_minor' => 0,
+        'pricing_snapshot' => ['currency' => 'EGP', 'total_minor' => 50000],
+    ]);
+
+    $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
+        $versions['candidate'],
+        $now,
+    );
+
+    expect($result['summary']['accounts_scanned'])->toBe(1)
+        ->and($result['summary']['evaluated_accounts'])->toBe(0)
+        ->and($result['summary']['excluded_accounts'])->toBe(1)
+        ->and($result['exclusions']['counts_by_reason']['invoice_cycle_already_recorded'])->toBe(1);
+});
