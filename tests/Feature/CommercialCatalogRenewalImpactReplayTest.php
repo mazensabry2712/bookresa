@@ -91,12 +91,18 @@ function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmut
         'Renewal impact replay candidate.',
     );
 
-    $candidateSnapshot = $candidate->snapshot;
-    $candidateSnapshot['base_prices'][0]['amount_minor'] = 65000;
-    $candidate->forceFill([
-        'snapshot' => $candidateSnapshot,
-        'snapshot_checksum' => commercialCatalogReplayChecksum($candidateSnapshot),
-    ])->save();
+    $sourcePriceId = (int) data_get($source->snapshot, 'base_prices.0.id', 0);
+    if ($sourcePriceId < 1) {
+        throw new LogicException('The renewal replay fixture requires a persisted source base-price row.');
+    }
+
+    $candidate = $service->replaceDraftBasePrice(
+        $candidate,
+        'id:'.$sourcePriceId,
+        65000,
+        $startsAt->addDay(),
+        'Increase the base price for renewal replay comparison.',
+    );
 
     $report = $service->validateDraft($candidate);
     if (!($report['valid'] ?? false)) {
