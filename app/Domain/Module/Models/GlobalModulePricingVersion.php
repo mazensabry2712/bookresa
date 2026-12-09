@@ -97,6 +97,83 @@ class GlobalModulePricingVersion extends Model
                         $version->status->value,
                     ));
                 }
+
+                $validation = $version->validation_report;
+                $validationMatchesCandidate = is_array($validation)
+                    && ($validation['valid'] ?? false) === true
+                    && hash_equals((string) $version->snapshot_checksum, (string) ($validation['candidate_checksum'] ?? ''))
+                    && hash_equals((string) $version->source_checksum, (string) ($validation['source_checksum'] ?? ''));
+
+                if (
+                    $originalStatus === GlobalModulePricingVersionStatus::Draft
+                    && $version->status === GlobalModulePricingVersionStatus::Validated
+                    && !$validationMatchesCandidate
+                ) {
+                    throw new LogicException('A global pricing version cannot become Validated without a matching successful validation report.');
+                }
+
+                if (
+                    $originalStatus === GlobalModulePricingVersionStatus::Validated
+                    && (
+                        !$validationMatchesCandidate
+                        || $version->submitted_by_user_id === null
+                        || $version->submitted_at === null
+                        || !hash_equals(
+                            (string) $version->snapshot_checksum,
+                            (string) data_get($version->metadata, 'submitted_checksum', ''),
+                        )
+                    )
+                ) {
+                    throw new LogicException('A global pricing version cannot enter Pending Approval without current validation and submission evidence.');
+                }
+
+                if ($originalStatus === GlobalModulePricingVersionStatus::PendingApproval) {
+                    $review = data_get($version->metadata, 'review_preview');
+                    $decision = data_get($version->metadata, 'review_decision');
+                    $reviewerId = (int) data_get($review, 'reviewer_id', 0);
+                    $reviewEvidenceMatches = is_array($review)
+                        && $reviewerId > 0
+                        && $reviewerId !== (int) $version->created_by_user_id
+                        && $reviewerId !== (int) $version->submitted_by_user_id
+                        && hash_equals((string) $version->snapshot_checksum, (string) ($review['candidate_checksum'] ?? ''))
+                        && hash_equals((string) $version->source_checksum, (string) ($review['source_checksum'] ?? ''))
+                        && filled($review['impact_fingerprint'] ?? null);
+
+                    if (
+                        !$validationMatchesCandidate
+                        || !$reviewEvidenceMatches
+                        || !is_array($decision)
+                        || (int) ($decision['reviewer_id'] ?? 0) !== $reviewerId
+                        || !hash_equals((string) $version->snapshot_checksum, (string) ($decision['candidate_checksum'] ?? ''))
+                        || !hash_equals((string) ($review['impact_fingerprint'] ?? ''), (string) ($decision['impact_fingerprint'] ?? ''))
+                    ) {
+                        throw new LogicException('A global pricing decision requires current validation and a matching independent review preview.');
+                    }
+
+                    if (
+                        $version->status === GlobalModulePricingVersionStatus::Approved
+                        && (
+                            ($decision['action'] ?? null) !== 'approved'
+                            || $version->approved_by_user_id === null
+                            || (int) $version->approved_by_user_id !== $reviewerId
+                            || $version->approved_at === null
+                        )
+                    ) {
+                        throw new LogicException('A global pricing version cannot be Approved without the independent reviewer decision.');
+                    }
+
+                    if (
+                        $version->status === GlobalModulePricingVersionStatus::Rejected
+                        && (
+                            ($decision['action'] ?? null) !== 'rejected'
+                            || $version->approved_by_user_id !== null
+                            || $version->approved_at !== null
+                            || mb_strlen(trim((string) ($decision['reason'] ?? ''))) < 8
+                        )
+                    ) {
+                        throw new LogicException('A global pricing version cannot be Rejected without a reasoned independent reviewer decision.');
+                    }
+                }
             }
 
             if (in_array($originalStatus, [
@@ -120,10 +197,24 @@ class GlobalModulePricingVersion extends Model
 
             $isPublicationProjection = $originalStatus === GlobalModulePricingVersionStatus::Approved
                 && $version->status === GlobalModulePricingVersionStatus::Published
+                && $version->published_by_user_id !== null
+                && $version->published_at !== null
+                && (int) $version->published_by_user_id !== (int) $version->created_by_user_id
+                && (int) $version->published_by_user_id !== (int) $version->submitted_by_user_id
+                && mb_strlen(trim((string) data_get($version->metadata, 'publication.reason', ''))) >= 8
                 && hash_equals(
                     (string) $version->getRawOriginal('snapshot_checksum'),
                     (string) data_get($version->metadata, 'publication.approved_candidate_checksum', ''),
-                );
+                )
+                && hash_equals(
+                    (string) $version->snapshot_checksum,
+                    (string) data_get($version->metadata, 'publication.published_snapshot_checksum', ''),
+                )
+                && hash_equals(
+                    (string) $version->source_checksum,
+                    (string) data_get($version->metadata, 'publication.source_checksum', ''),
+                )
+                && (int) $version->published_by_user_id === (int) data_get($version->metadata, 'publication.publisher_id', 0);
 
             if ($originalStatus === GlobalModulePricingVersionStatus::Approved && !$isPublicationProjection) {
                 throw new LogicException('An approved global pricing candidate can only change through its controlled publication projection.');
@@ -136,6 +227,10 @@ class GlobalModulePricingVersion extends Model
             ) {
                 throw new LogicException('A reviewed global module pricing candidate is immutable outside its controlled publication projection.');
             }
+        });
+
+        static::deleting(function (): never {
+            throw new LogicException('Global module pricing versions are retained permanently for audit and rollback history.');
         });
     }
 
