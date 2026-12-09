@@ -218,6 +218,7 @@ return [
         'admin.commercial-catalog.index' => 'modules.manage',
         'admin.commercial-catalog.versions.store' => 'modules.manage',
         'admin.commercial-catalog.versions.base-prices.store' => 'modules.manage',
+        'admin.commercial-catalog.versions.price-rules.store' => 'modules.manage',
         'admin.commercial-catalog.versions.validate' => 'modules.manage',
         'admin.commercial-catalog.versions.submit' => 'modules.manage',
         'admin.commercial-catalog.versions.approve' => 'modules.manage',
