@@ -38,29 +38,6 @@ afterEach(function (): void {
     app(CurrentTenant::class)->clear();
 });
 
-function commercialCatalogReplayCanonicalize(array $value): array
-{
-    foreach ($value as $key => $item) {
-        if (is_array($item)) {
-            $value[$key] = commercialCatalogReplayCanonicalize($item);
-        }
-    }
-
-    if (!array_is_list($value)) {
-        ksort($value);
-    }
-
-    return $value;
-}
-
-function commercialCatalogReplayChecksum(array $snapshot): string
-{
-    return hash('sha256', json_encode(
-        commercialCatalogReplayCanonicalize($snapshot),
-        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-    ));
-}
-
 /**
  * @return array{source: CommercialCatalogVersion, candidate: CommercialCatalogVersion}
  */
