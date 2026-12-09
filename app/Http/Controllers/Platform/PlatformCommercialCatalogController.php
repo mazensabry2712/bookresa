@@ -6,7 +6,6 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
-use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypeModuleRule;
@@ -25,7 +24,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use App\Models\User;
 
 final class PlatformCommercialCatalogController
 {
@@ -94,7 +92,13 @@ final class PlatformCommercialCatalogController
     ): RedirectResponse {
         abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
 
-        $report = $catalogs->validateDraft($version);
+        try {
+            $report = $catalogs->validateDraft($version);
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_validation' => $exception->getMessage(),
+            ]);
+        }
 
         $audit->log('platform.commercial_catalog.version_validated', $version, [
             'business_type_id' => (int) $businessType->getKey(),
