@@ -139,6 +139,99 @@ final class PlatformCommercialCatalogController
         return back()->with('status', 'Base price updated in the draft snapshot only. Validate the draft again before previewing renewal impact.');
     }
 
+    public function storeDraftPriceRule(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'module_keys' => ['nullable', 'array', 'max:50'],
+            'module_keys.*' => ['required', 'string', 'max:64', 'distinct'],
+            'rule_type' => ['required', Rule::in($this->priceRuleTypeValues())],
+            'amount' => ['nullable', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/', 'required_unless:rule_type,percentage_discount'],
+            'percentage' => ['nullable', 'regex:/^\\d{1,3}(?:\\.\\d{1,2})?$/', 'required_if:rule_type,percentage_discount'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'application_scope' => ['required', Rule::in(['both', 'new_workspaces', 'renewals'])],
+            'priority' => ['required', 'integer', 'min:0', 'max:65535'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'starts_at' => ['required', 'date'],
+        ]);
+
+        $moduleKeys = collect($validated['module_keys'] ?? [])
+            ->map(static fn ($key): string => trim((string) $key))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $ruleType = BusinessTypePriceRuleType::from((string) $validated['rule_type']);
+        $valueMinor = $ruleType === BusinessTypePriceRuleType::PercentageDiscount
+            ? null
+            : $this->moneyToMinor((string) $validated['amount']);
+        $percentageBasisPoints = $ruleType === BusinessTypePriceRuleType::PercentageDiscount
+            ? $this->percentageToBasisPoints((string) $validated['percentage'])
+            : null;
+
+        if ($percentageBasisPoints !== null && $percentageBasisPoints > 10000) {
+            throw ValidationException::withMessages([
+                'percentage' => 'The percentage discount cannot exceed 100%.',
+            ]);
+        }
+
+        $startsAt = CarbonImmutable::parse((string) $validated['starts_at'])->utc();
+
+        try {
+            $updatedVersion = $catalogs->addDraftPriceRule(
+                $version,
+                trim((string) $validated['name']),
+                $moduleKeys,
+                $ruleType,
+                $valueMinor,
+                $percentageBasisPoints,
+                strtoupper((string) $validated['currency']),
+                (string) $validated['billing_period'],
+                (string) $validated['application_scope'],
+                (int) $validated['priority'],
+                $startsAt,
+                isset($validated['reason']) ? (string) $validated['reason'] : null,
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_price_rule' => $exception->getMessage(),
+            ]);
+        }
+
+        $configurationKey = $moduleKeys === []
+            ? '*'
+            : WorkspaceConfigurationPricingService::configurationKey($moduleKeys);
+
+        $audit->log('platform.commercial_catalog.draft_price_rule_added', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'configuration_key' => $configurationKey,
+            'module_keys' => $moduleKeys,
+            'rule_type' => $ruleType->value,
+            'value_minor' => $valueMinor,
+            'percentage_basis_points' => $percentageBasisPoints,
+            'currency' => strtoupper((string) $validated['currency']),
+            'billing_period' => (string) $validated['billing_period'],
+            'application_scope' => (string) $validated['application_scope'],
+            'priority' => (int) $validated['priority'],
+            'starts_at' => $startsAt->toIso8601String(),
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Group-price rule added to the draft snapshot only. Validate the draft again before previewing renewal impact.');
+    }
+
     public function validateVersion(
         BusinessType $businessType,
         CommercialCatalogVersion $version,
