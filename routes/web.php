@@ -634,6 +634,17 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::get('/health', [PlatformHealthController::class, 'index'])->name('health.index');
         Route::get('/modules', [PlatformGlobalModuleController::class, 'index'])->name('modules.index');
         Route::get('/commercial-catalog', [PlatformCommercialCatalogController::class, 'index'])->name('commercial-catalog.index');
+        Route::post('/commercial-catalog/{businessType}/versions', [PlatformCommercialCatalogController::class, 'captureVersion'])
+            ->middleware('throttle:10,1')
+            ->name('commercial-catalog.versions.store');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/validate', [PlatformCommercialCatalogController::class, 'validateVersion'])
+            ->whereNumber('version')
+            ->middleware('throttle:15,1')
+            ->name('commercial-catalog.versions.validate');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/renewal-preview', [PlatformCommercialCatalogController::class, 'previewRenewalImpact'])
+            ->whereNumber('version')
+            ->middleware('throttle:5,1')
+            ->name('commercial-catalog.versions.renewal-preview');
         Route::post('/commercial-catalog/{businessType}/preview', [PlatformCommercialCatalogController::class, 'previewQuote'])->name('commercial-catalog.preview');
         Route::post('/commercial-catalog/{businessType}/base-prices', [PlatformCommercialCatalogController::class, 'storeBasePrice'])->name('commercial-catalog.base-prices.store');
         Route::delete('/commercial-catalog/{businessType}/base-prices/{price}', [PlatformCommercialCatalogController::class, 'deactivateBasePrice'])->name('commercial-catalog.base-prices.destroy');
