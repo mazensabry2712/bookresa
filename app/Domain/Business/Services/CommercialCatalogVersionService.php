@@ -2661,7 +2661,63 @@ final class CommercialCatalogVersionService
             }
 
             $metadata = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
-            if (array_diff(array_keys($metadata), array_merge($allowedMetadataAdditions, ['draft_only'])) !== []) {
+            $sourceReference = trim((string) (
+                $metadata['replaces_source_price_key']
+                ?? $metadata['replacement_of']
+                ?? ''
+            ));
+            $replacementSource = null;
+
+            if ($sourceReference !== '') {
+                if (str_starts_with($sourceReference, 'id:') && ctype_digit(substr($sourceReference, 3))) {
+                    $replacementSource = $sourceById[(int) substr($sourceReference, 3)] ?? null;
+                } elseif (str_starts_with($sourceReference, 'draft:') && filled(substr($sourceReference, 6))) {
+                    $sourceDraftKey = substr($sourceReference, 6);
+                    foreach ($candidateRows as $sourceIndex => $sourceCandidate) {
+                        if (
+                            $sourceIndex !== $index
+                            && is_array($sourceCandidate)
+                            && (string) ($sourceCandidate['draft_key'] ?? '') === $sourceDraftKey
+                        ) {
+                            $replacementSource = $sourceCandidate;
+                            break;
+                        }
+                    }
+                } else {
+                    $addError('invalid_candidate_replacement_reference', "{$path}.{$index}.metadata", 'A replacement row must reference an exact source database ID or prior draft key.');
+                }
+
+                if (!is_array($replacementSource)) {
+                    $addError('missing_candidate_replacement_source', "{$path}.{$index}.metadata", 'A replacement row must retain a verifiable source row in the captured baseline or earlier in this Draft.');
+                } else {
+                    $sourceMetadata = is_array($replacementSource['metadata'] ?? null) ? $replacementSource['metadata'] : [];
+                    $preservedMetadata = array_intersect_key($metadata, $sourceMetadata);
+                    $addedMetadataKeys = array_diff(array_keys($metadata), array_keys($sourceMetadata));
+
+                    if (
+                        $this->snapshotChecksum($sourceMetadata) !== $this->snapshotChecksum($preservedMetadata)
+                        || array_diff($addedMetadataKeys, array_merge($allowedMetadataAdditions, ['draft_only'])) !== []
+                    ) {
+                        $addError('unapproved_candidate_metadata', "{$path}.{$index}.metadata", 'A replacement row must preserve source metadata exactly and may append only documented governance fields.');
+                    }
+
+                    $replacementMutableFields = match ($path) {
+                        'base_prices' => ['amount_minor', 'is_complimentary', 'reason', 'starts_at', 'ends_at'],
+                        'module_prices' => ['amount_minor', 'starts_at', 'ends_at'],
+                        'price_rules' => ['value_minor', 'percentage_basis_points', 'starts_at', 'ends_at', 'is_active'],
+                        default => [],
+                    };
+                    $immutableSource = $replacementSource;
+                    $immutableReplacement = $row;
+                    foreach (array_merge($replacementMutableFields, ['id', 'draft_key', 'metadata']) as $mutableField) {
+                        unset($immutableSource[$mutableField], $immutableReplacement[$mutableField]);
+                    }
+
+                    if ($this->snapshotChecksum($immutableSource) !== $this->snapshotChecksum($immutableReplacement)) {
+                        $addError('immutable_replacement_dimensions_changed', "{$path}.{$index}", 'A replacement row must retain the source currency, billing period, module, industry and other immutable dimensions.');
+                    }
+                }
+            } elseif (array_diff(array_keys($metadata), array_merge($allowedMetadataAdditions, ['draft_only'])) !== []) {
                 $addError('unapproved_candidate_metadata', "{$path}.{$index}.metadata", 'A new candidate row contains metadata outside the governed audit fields.');
             }
         }
