@@ -790,3 +790,21 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Added regression coverage proving that candidate snapshot rules override live rules and that an empty candidate rule list does not fall back to live pricing.
 - CI run 3374 completed with PHPStan, PHP syntax, Pint, npm audit and Vite build successful; tests reported 808 passed, 1 skipped and 1 failed because of the published-snapshot guard. The correction and new regression test require a fresh CI run.
 - This is the pricing-engine isolation prerequisite only. Per-workspace renewal replay, monetary aggregation, Maker–Checker and publication remain incomplete.
+
+## 2026-12-09 — Renewal Impact Replay implementation checkpoint
+
+- Added a read-only renewal replay service that compares the published source catalog with a validated candidate catalog for each workspace billing account in the industry's next consolidated renewal cycle.
+- Base subscription amounts are resolved from each detached catalog's effective renewal base-price rows. Group-price rules are matched exclusively from the corresponding catalog snapshot; neither side queries live group-price tables.
+- Existing add-on selections retain their immutable price_snapshot amount, module label and currency/period. A change to a global or industry module price does not silently rewrite an already selected add-on.
+- Suspended/closed or otherwise unsupported accounts, trials that remain active beyond the projected renewal date, missing renewal dates, invalid snapshots, inconsistent selections, ambiguous/missing base prices, and accounts with an already-issued open invoice are explicitly excluded with reason codes.
+- The replay produces per-currency one-cycle before/after/delta totals, increase/decrease/unchanged counts and bounded workspace/exclusion samples. Amounts are in minor units and are not annualized revenue, recognized revenue or cash collection.
+- No billing account, selection, entitlement, price snapshot or invoice is changed; no invoice is created. Snapshot checksums are verified before replay.
+- Regression coverage includes a 50,000 → 65,000 base-price change with a locked 25,000 add-on (75,000 → 90,000 total), live-rule isolation, suspended-account exclusion, open-invoice exclusion and tampered-checksum rejection.
+- Full CI for the final replay implementation is pending. Do not treat this source as release-approved or deploy it before the current CI result and operational review are complete.
+
+### Remaining before approval workflow
+
+- Complete full CI and resolve all static-analysis, formatting and feature-test findings.
+- Add bounded pagination/export for full workspace-level replay details if the admin review requires more than the 100-row in-response sample.
+- Review effective-date and lifecycle edge cases against real production billing records before treating replay output as a finance forecast.
+- Only after replay evidence is accepted should Maker–Checker approval, audit transitions and controlled publication be implemented.
