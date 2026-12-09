@@ -10,7 +10,7 @@
             <div class="max-w-3xl">
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-brand-indigo">{{ __('Platform catalog') }}</p>
                 <h2 class="mt-2 text-2xl font-bold tracking-tight">{{ __('Global Modules') }}</h2>
-                <p class="mt-2 text-sm leading-6 text-slate-500">{{ __('Configure module availability, commercial mode, supported business types and price history from one platform catalog.') }}</p>
+                <p class="mt-2 text-sm leading-6 text-slate-500">{{ __('Manage module identity and availability here. Global pricing modes and price rows use a separate versioned approval workflow.') }}</p>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:min-w-64">
                 <div class="rounded-2xl border border-slate-200 p-3 dark:border-slate-800">
@@ -27,7 +27,7 @@
 
     <div class="rounded-2xl border border-amber-300/70 bg-amber-50/70 px-4 py-3 text-sm leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">
         <p class="font-semibold">{{ __('Commercial activation safeguard') }}</p>
-        <p class="mt-1">{{ __('Paid mode remains locked until module checkout and verified payment activation are implemented. Existing workspace and subscription access is protected when catalog settings change.') }}</p>
+        <p class="mt-1">{{ __('Module names, descriptions and availability remain managed here. Commercial pricing changes are captured in detached global proposals, validated against the live baseline and independently reviewed. Approval does not publish or activate prices.') }}</p>
     </div>
 
     <section class="space-y-5">
@@ -82,23 +82,13 @@
                                 <textarea name="description_ar" rows="3" maxlength="1000" dir="rtl" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-950">{{ old('description_ar', data_get($module->description, 'ar')) }}</textarea>
                             </label>
 
-                            <label class="block text-sm md:col-span-2">
-                                <span class="mb-1.5 block font-medium">{{ __('Pricing mode') }}</span>
-                                @if($module->is_core)
-                                    <input type="hidden" name="pricing_mode" value="included_only">
-                                @endif
-                                <select name="pricing_mode" @disabled($module->is_core) class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:disabled:bg-slate-900">
-                                    <option value="included_only" @selected($mode === 'included_only')>{{ __('Included only') }}</option>
-                                    <option value="free" @selected($mode === 'free')>{{ __('Free catalog') }}</option>
-                                    <option value="admin_only" @selected($mode === 'admin_only')>{{ __('Admin only') }}</option>
-                                    <option value="paid" disabled>{{ __('Paid — available after checkout release') }}</option>
-                                </select>
-                                @if($module->is_core)
-                                    <span class="mt-1 block text-xs text-slate-500">{{ __('Core modules stay included and available to every business type.') }}</span>
-                                @else
-                                    <span class="mt-1 block text-xs text-slate-500">{{ __('Changing a live module pricing mode is blocked while workspaces use it. Paid mode is intentionally unavailable in this release.') }}</span>
-                                @endif
-                            </label>
+                            <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/20 md:col-span-2">
+                                <input type="hidden" name="pricing_mode" value="{{ $mode }}">
+                                <p class="text-sm font-semibold">{{ __('Commercial pricing mode') }}</p>
+                                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ match($mode) { 'free' => __('Free catalog'), 'paid' => __('Paid add-on'), 'admin_only' => __('Admin only'), default => __('Included only') } }}</p>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">{{ $module->is_core ? __('Core modules stay included and available to every business type.') : __('Pricing mode changes require a new global pricing draft and an independent reviewer. This form cannot change commercial pricing.') }}</p>
+                                <a href="{{ route('admin.global-module-pricing.index') }}" class="mt-3 inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open Global Pricing Governance') }} <span aria-hidden="true">→</span></a>
+                            </div>
 
                             <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800 md:col-span-2">
                                 <input type="hidden" name="business_type_restricted" value="0">
@@ -140,76 +130,37 @@
                     <aside class="min-w-0 rounded-2xl bg-slate-50 p-4 dark:bg-slate-900/70 sm:p-5">
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <h4 class="font-semibold">{{ __('Price history') }}</h4>
-                                <p class="mt-1 text-xs leading-5 text-slate-500">{{ __('Prices are versioned. Deactivate an old price before adding an overlapping replacement.') }}</p>
+                                <h4 class="font-semibold">{{ __('Global price history') }}</h4>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">{{ __('Historical live records are read-only here. New prices and deactivation proposals must pass independent review.') }}</p>
                             </div>
                             <span class="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $module->prices->count() }}</span>
                         </div>
 
                         @if($module->is_core)
                             <p class="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950">{{ __('Core modules do not have separate add-on prices.') }}</p>
-                        @else
-                            @if($module->prices->isNotEmpty())
-                                <div class="mt-4 space-y-2">
-                                    @foreach($module->prices as $price)
-                                        <div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-                                            <div class="flex items-start justify-between gap-3">
-                                                <div>
-                                                    <p class="font-semibold tabular-nums">{{ $price->currency }} {{ number_format($price->amount_minor / 100, 2) }}</p>
-                                                    <p class="mt-0.5 text-xs text-slate-500">{{ __(ucfirst(str_replace('_', ' ', $price->billing_period))) }}</p>
-                                                </div>
-                                                <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $price->isEffectiveAt() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : ($price->is_active ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-slate-100 text-slate-500 dark:bg-slate-800') }}">{{ $price->isEffectiveAt() ? __('Effective') : ($price->is_active ? __('Scheduled') : __('Inactive')) }}</span>
+                        @elseif($module->prices->isNotEmpty())
+                            <div class="mt-4 space-y-2">
+                                @foreach($module->prices as $price)
+                                    <div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <p class="font-semibold tabular-nums">{{ $price->currency }} {{ number_format($price->amount_minor / 100, 2) }}</p>
+                                                <p class="mt-0.5 text-xs text-slate-500">{{ __(ucfirst(str_replace('_', ' ', $price->billing_period))) }}</p>
                                             </div>
-                                            <p class="mt-2 text-xs text-slate-500">{{ __('Starts') }}: {{ $price->starts_at?->format('Y-m-d H:i') ?? '—' }}</p>
-                                            <p class="text-xs text-slate-500">{{ __('Ends') }}: {{ $price->ends_at?->format('Y-m-d H:i') ?? __('No end date') }}</p>
-                                            @if($price->is_active)
-                                                <form method="POST" action="{{ route('admin.modules.prices.destroy', [$module, $price]) }}" class="mt-3">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button class="text-xs font-semibold text-rose-600 hover:underline">{{ __('Deactivate price') }}</button>
-                                                </form>
-                                            @endif
+                                            <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $price->isEffectiveAt() ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : ($price->is_active ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' : 'bg-slate-100 text-slate-500 dark:bg-slate-800') }}">{{ $price->isEffectiveAt() ? __('Effective') : ($price->is_active ? __('Scheduled') : __('Inactive')) }}</span>
                                         </div>
-                                    @endforeach
-                                </div>
-                            @else
-                                <p class="mt-4 rounded-xl border border-dashed border-slate-300 bg-white/70 p-3 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-950/40">{{ __('No prices configured yet.') }}</p>
-                            @endif
-
-                            <form method="POST" action="{{ route('admin.modules.prices.store', $module) }}" class="mt-5 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                                @csrf
-                                <h5 class="text-sm font-semibold">{{ __('Add a price version') }}</h5>
-                                <div class="grid grid-cols-2 gap-3">
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ __('Amount') }}</span>
-                                        <input name="amount" inputmode="decimal" required placeholder="149.00" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ __('Currency') }}</span>
-                                        <input name="currency" required maxlength="3" minlength="3" value="EGP" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                </div>
-                                <label class="block text-xs font-medium">
-                                    <span class="mb-1.5 block">{{ __('Billing period') }}</span>
-                                    <select name="billing_period" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                        @foreach($billingPeriods as $period)
-                                            <option value="{{ $period->value }}">{{ __('app.module_ui.billing_periods.'.$period->value) }}</option>
-                                        @endforeach
-                                    </select>
-                                </label>
-                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ __('Starts at') }}</span>
-                                        <input type="datetime-local" name="starts_at" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ __('Ends at (optional)') }}</span>
-                                        <input type="datetime-local" name="ends_at" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                </div>
-                                <button class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900">{{ __('Add price version') }}</button>
-                            </form>
+                                        <p class="mt-2 text-xs text-slate-500">{{ __('Starts') }}: {{ $price->starts_at?->format('Y-m-d H:i') ?? '—' }}</p>
+                                        <p class="text-xs text-slate-500">{{ __('Ends') }}: {{ $price->ends_at?->format('Y-m-d H:i') ?? __('No end date') }}</p>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="mt-4 rounded-xl border border-dashed border-slate-300 bg-white/70 p-3 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-950/40">{{ __('No global prices configured yet.') }}</p>
                         @endif
+
+                        <a href="{{ route('admin.global-module-pricing.index') }}" class="mt-5 flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90">
+                            {{ __('Manage through governed pricing drafts') }}
+                        </a>
                     </aside>
                 </div>
             </article>
