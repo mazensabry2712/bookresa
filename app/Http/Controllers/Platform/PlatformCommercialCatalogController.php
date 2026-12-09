@@ -6,11 +6,15 @@ use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
+use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessTypePrice;
+use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
+use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Module\Models\Module;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
@@ -21,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use App\Models\User;
 
 final class PlatformCommercialCatalogController
 {
@@ -33,6 +38,9 @@ final class PlatformCommercialCatalogController
                     'moduleRules.module' => fn ($query) => $query->orderBy('modules.id'),
                     'modulePrices.module' => fn ($query) => $query->orderBy('modules.id'),
                     'priceRules' => fn ($query) => $query->orderBy('priority')->orderByDesc('starts_at'),
+                    'commercialCatalogVersions' => fn ($query) => $query
+                        ->with(['sourceVersion', 'createdBy', 'validatedBy'])
+                        ->orderByDesc('version'),
                 ])
                 ->orderBy('id')
                 ->get(),
@@ -44,6 +52,102 @@ final class PlatformCommercialCatalogController
             'availabilityOptions' => BusinessTypeModuleAvailability::cases(),
             'priceRuleTypes' => BusinessTypePriceRuleType::cases(),
             'billingPeriods' => PlanBillingPeriod::cases(),
+        ]);
+    }
+
+    public function captureVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'change_summary' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $actor = $request->user();
+
+        abort_unless($actor instanceof User, 403);
+
+        $version = $catalogs->captureDraft(
+            $businessType,
+            $actor,
+            isset($validated['change_summary']) ? (string) $validated['change_summary'] : null,
+        );
+
+        $audit->log('platform.commercial_catalog.version_captured', $version, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $version->getKey(),
+            'version_number' => (int) $version->version,
+            'source_version_id' => $version->source_version_id,
+            'snapshot_checksum' => $version->snapshot_checksum,
+        ]);
+
+        return back()->with('status', 'Commercial catalog draft captured successfully.');
+    }
+
+    public function validateVersion(
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $report = $catalogs->validateDraft($version);
+
+        $audit->log('platform.commercial_catalog.version_validated', $version, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $version->getKey(),
+            'version_number' => (int) $version->version,
+            'valid' => (bool) $report['valid'],
+            'error_count' => count($report['errors']),
+            'warning_count' => count($report['warnings']),
+            'snapshot_checksum' => $version->snapshot_checksum,
+        ]);
+
+        return back()->with('commercial_catalog_validation', [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $version->getKey(),
+            'report' => $report,
+        ]);
+    }
+
+    public function previewRenewalImpact(
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        CommercialCatalogRenewalImpactReplayService $replay,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        try {
+            $preview = $catalogs->renewalImpactPreview($version, $replay);
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'renewal_preview' => $exception->getMessage(),
+            ]);
+        }
+
+        $replayReport = $preview['renewal_replay'];
+
+        $audit->log('platform.commercial_catalog.renewal_impact_previewed', $version, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $version->getKey(),
+            'version_number' => (int) $version->version,
+            'source_version_id' => $version->source_version_id,
+            'source_live_alignment_verified' => (bool) data_get($replayReport, 'source_live_alignment.verified', false),
+            'accounts_scanned' => (int) data_get($replayReport, 'summary.accounts_scanned', 0),
+            'evaluated_accounts' => (int) data_get($replayReport, 'summary.evaluated_accounts', 0),
+            'excluded_accounts' => (int) data_get($replayReport, 'summary.excluded_accounts', 0),
+            'currency_totals' => $replayReport['currency_totals'] ?? [],
+        ]);
+
+        return back()->with('commercial_catalog_renewal_preview', [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $version->getKey(),
+            'preview' => $preview,
         ]);
     }
 
