@@ -7,6 +7,7 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Module\Models\Module;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
