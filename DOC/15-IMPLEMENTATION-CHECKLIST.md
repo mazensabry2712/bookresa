@@ -376,3 +376,16 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Review the 16 legacy default-queue jobs and document individual disposition; keep them isolated until reviewed.
 - [ ] Complete Arabic/English, light/dark and responsive browser review.
 - [ ] Implement central phone OTP only after selecting and configuring an approved verification provider.
+
+
+### Commercial catalog versioning — 2026-12-09
+
+- [x] Persist immutable version records and checksum fields.
+- [x] Capture the full current commercial catalog into detached sequential drafts.
+- [x] Preserve the latest published version as the draft source reference.
+- [x] Add snapshot capture feature coverage.
+- [ ] Validate snapshot integrity and pricing consistency against the pricing engine.
+- [ ] Calculate workspace/customer impact before submission.
+- [ ] Enforce separate creator/submitter/approver roles and explicit state transitions.
+- [ ] Publish/rollback through a controlled activation mechanism and admin UI.
+- [ ] Obtain successful CI evidence for the latest commits and complete production release gates.
