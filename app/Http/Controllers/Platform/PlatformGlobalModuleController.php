@@ -67,6 +67,12 @@ final class PlatformGlobalModuleController
         $nextMode = isset($validated['pricing_mode'])
             ? ModulePricingMode::from($validated['pricing_mode'])
             : $module->pricing_mode;
+        if ($nextMode !== $module->pricing_mode) {
+            throw ValidationException::withMessages([
+                'pricing_mode' => __('Global pricing-mode changes must be captured, validated and independently approved in Global Pricing Governance.'),
+            ]);
+        }
+
         $nextRestricted = array_key_exists('business_type_restricted', $validated)
             ? $request->boolean('business_type_restricted')
             : (bool) $module->business_type_restricted;
@@ -232,6 +238,10 @@ final class PlatformGlobalModuleController
 
     public function storePrice(Request $request, Module $module, AuditLogger $audit): RedirectResponse
     {
+        throw ValidationException::withMessages([
+            'amount' => __('Direct global price writes are disabled. Create a detached proposal in Global Pricing Governance.'),
+        ]);
+
         abort_if($module->is_core, 404);
 
         $validated = $request->validate([
@@ -330,6 +340,12 @@ final class PlatformGlobalModuleController
 
     public function destroyPrice(Module $module, ModulePrice $price, AuditLogger $audit): RedirectResponse
     {
+        abort_unless((int) $price->module_id === (int) $module->getKey(), 404);
+
+        throw ValidationException::withMessages([
+            'amount' => __('Direct global price deactivation is disabled. Deactivate the row inside a detached Global Pricing Governance draft.'),
+        ]);
+
         abort_unless((int) $price->module_id === (int) $module->getKey(), 404);
         abort_if($module->is_core, 404);
 
