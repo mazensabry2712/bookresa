@@ -757,3 +757,17 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 
 - Build impact analysis against actual workspace counts/configurations and renewal exposure, using the existing pricing service rather than duplicating its pricing logic.
 - Then add maker-checker state transitions and audit logging. Validation alone does not authorize publication or change live pricing.
+
+
+## 2026-12-09 — Impact preview checkpoint
+
+- Added read-only `impactPreview()` to compare the draft snapshot with its published source version by catalog section.
+- The report inventories non-deleted workspaces, subscriptions, feature billing accounts, feature selections and feature invoices associated with the industry.
+- The report explicitly states that existing subscription/feature price snapshots and issued invoices are not mutated; activation is required before future quote behavior changes.
+- This is an exposure inventory, not yet a per-workspace re-quote or revenue forecast. Exact monetary impact remains blocked until workspace configuration capture and renewal-specific pricing replay are implemented.
+- Feature coverage verifies changed-section reporting, zero-workspace inventory, and historical-data protection flags.
+
+### Next
+
+- Build renewal/configuration replay using each workspace's saved module configuration and the existing authoritative pricing service.
+- Add maker-checker approval, audit trail, and controlled publication only after impact output can be reviewed.
