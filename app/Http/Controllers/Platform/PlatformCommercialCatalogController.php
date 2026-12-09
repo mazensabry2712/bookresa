@@ -192,6 +192,156 @@ final class PlatformCommercialCatalogController
         return back()->with('status', 'Module availability updated in the draft snapshot only. Validate the draft again before previewing renewal impact.');
     }
 
+    public function storeDraftModulePrice(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        Module $module,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+        abort_unless($module->is_active, 404);
+
+        $validated = $request->validate([
+            'amount' => ['required', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
+            'billing_period' => ['required', Rule::in($this->billingPeriodValues())],
+            'application_scope' => ['required', Rule::in(['both', 'new_workspaces', 'renewals'])],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+        ]);
+
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+        if ($amountMinor < 1) {
+            throw ValidationException::withMessages([
+                'amount' => 'An industry module price must be positive.',
+            ]);
+        }
+
+        $startsAt = CarbonImmutable::parse((string) $validated['starts_at'])->utc();
+        $endsAt = filled($validated['ends_at'] ?? null)
+            ? CarbonImmutable::parse((string) $validated['ends_at'])->utc()
+            : null;
+
+        try {
+            $updatedVersion = $catalogs->addDraftModulePrice(
+                $version,
+                (string) $module->key,
+                $amountMinor,
+                strtoupper((string) $validated['currency']),
+                (string) $validated['billing_period'],
+                (string) $validated['application_scope'],
+                $startsAt,
+                $endsAt,
+            );
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_module_price' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_module_price_added', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'module_id' => (int) $module->getKey(),
+            'module_key' => (string) $module->key,
+            'amount_minor' => $amountMinor,
+            'currency' => strtoupper((string) $validated['currency']),
+            'billing_period' => (string) $validated['billing_period'],
+            'application_scope' => (string) $validated['application_scope'],
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Industry module price added to the draft snapshot only. Validate the draft again before renewal preview.');
+    }
+
+    public function replaceDraftModulePrice(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        Module $module,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+        abort_unless($module->is_active, 404);
+
+        $validated = $request->validate([
+            'source_price_key' => ['required', 'string', 'max:128'],
+            'amount' => ['required', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/'],
+            'starts_at' => ['required', 'date'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $sourcePriceKey = (string) $validated['source_price_key'];
+        $sourceRowExists = collect(data_get($version->snapshot, 'module_prices', []))->contains(
+            static function ($entry) use ($module, $sourcePriceKey): bool {
+                if (!is_array($entry) || (int) data_get($entry, 'module.id') !== (int) $module->getKey()) {
+                    return false;
+                }
+
+                $price = (array) ($entry['price'] ?? []);
+
+                return (
+                    str_starts_with($sourcePriceKey, 'id:')
+                    && (int) ($price['id'] ?? 0) === (int) substr($sourcePriceKey, 3)
+                ) || (
+                    str_starts_with($sourcePriceKey, 'draft:')
+                    && (string) ($price['draft_key'] ?? '') === substr($sourcePriceKey, 6)
+                );
+            },
+        );
+
+        if (!$sourceRowExists) {
+            throw ValidationException::withMessages([
+                'source_price_key' => 'The selected module price does not belong to this draft module.',
+            ]);
+        }
+
+        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
+        if ($amountMinor < 1) {
+            throw ValidationException::withMessages([
+                'amount' => 'An industry module draft price must be positive.',
+            ]);
+        }
+
+        $startsAt = CarbonImmutable::parse((string) $validated['starts_at'])->utc();
+
+        try {
+            $updatedVersion = $catalogs->replaceDraftModulePrice(
+                $version,
+                $sourcePriceKey,
+                $amountMinor,
+                $startsAt,
+                isset($validated['reason']) ? (string) $validated['reason'] : null,
+            );
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_module_price' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_module_price_replaced', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'module_id' => (int) $module->getKey(),
+            'module_key' => (string) $module->key,
+            'source_price_key' => $sourcePriceKey,
+            'replacement_amount_minor' => $amountMinor,
+            'starts_at' => $startsAt->toIso8601String(),
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Industry module price replaced in the draft snapshot only. Validate the draft again before renewal preview.');
+    }
+
     public function storeDraftPriceRule(
         Request $request,
         BusinessType $businessType,
