@@ -113,3 +113,47 @@ test('catalog capture creates sequential detached snapshots with canonical check
         ->and($first->fresh()->snapshot['business_type']['name']['en'])->toBe('Snapshot Capture Test')
         ->and($second->snapshot_checksum)->not->toBe($first->snapshot_checksum);
 });
+
+
+test('valid catalog drafts receive a persisted validation report and validated status', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'validated-catalog-test',
+        'name' => ['en' => 'Validated Catalog Test'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor, 'Validation baseline');
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeTrue()
+        ->and($report['errors'])->toBe([])
+        ->and($report['warnings'])->not->toBeEmpty()
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+        ->and($draft->fresh()->validation_report['valid'])->toBeTrue();
+});
+
+test('catalog validation rejects snapshots whose checksum no longer matches', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'tampered-catalog-test',
+        'name' => ['en' => 'Tampered Catalog Test'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor);
+    $draft->forceFill([
+        'snapshot' => ['schema_version' => 1, 'business_type' => ['id' => 999], 'base_prices' => []],
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeFalse()
+        ->and(collect($report['errors'])->pluck('code')->all())->toContain('checksum_mismatch', 'industry_mismatch')
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
+});
