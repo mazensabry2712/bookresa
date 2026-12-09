@@ -644,17 +644,27 @@ final class GlobalModulePricingVersionService
 
                     $sourceMetadata = is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [];
                     $candidateMetadata = is_array($candidatePrice['metadata'] ?? null) ? $candidatePrice['metadata'] : [];
-                    foreach (['draft_only', 'replacement_effective_at', 'replacement_reason', 'draft_deactivation_reason', 'draft_rollback_target_version_id'] as $governedMetadataKey) {
-                        if (!array_key_exists($governedMetadataKey, $sourceMetadata)) {
-                            unset($candidateMetadata[$governedMetadataKey]);
-                        }
-                    }
+                    $preservedCandidateMetadata = array_intersect_key($candidateMetadata, $sourceMetadata);
+                    $addedMetadataKeys = array_diff(
+                        array_keys($candidateMetadata),
+                        array_keys($sourceMetadata),
+                    );
+                    $allowedAddedMetadataKeys = [
+                        'draft_only',
+                        'replacement_effective_at',
+                        'replacement_reason',
+                        'draft_deactivation_reason',
+                        'draft_rollback_target_version_id',
+                    ];
 
-                    if ($this->checksum($sourceMetadata) !== $this->checksum($candidateMetadata)) {
+                    if (
+                        $this->checksum($sourceMetadata) !== $this->checksum($preservedCandidateMetadata)
+                        || array_diff($addedMetadataKeys, $allowedAddedMetadataKeys) !== []
+                    ) {
                         $addError(
                             'immutable_global_price_metadata_changed',
                             "modules.{$moduleIndex}.global_prices",
-                            'Existing global price metadata must be preserved; only the documented replacement/deactivation audit fields may be appended.',
+                            'Existing global price metadata must be preserved exactly; only documented governance audit fields may be appended.',
                         );
                     }
 
