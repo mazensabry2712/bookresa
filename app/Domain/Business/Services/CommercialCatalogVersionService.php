@@ -136,6 +136,90 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Produce a read-only exposure inventory for a validated or draft snapshot.
+     *
+     * Counts are operational exposure indicators, not a claim that existing
+     * customer prices or issued invoices will be rewritten.
+     *
+     * @return array<string, mixed>
+     */
+    public function impactPreview(CommercialCatalogVersion $version): array
+    {
+        $version->loadMissing('sourceVersion');
+        $businessTypeId = (int) $version->business_type_id;
+        $source = $version->sourceVersion?->snapshot ?? [];
+        $target = $version->snapshot;
+        $sections = [
+            'business_type',
+            'base_prices',
+            'module_rules',
+            'module_prices',
+            'price_rules',
+            'modules',
+        ];
+        $changes = [];
+
+        foreach ($sections as $section) {
+            $before = $source[$section] ?? null;
+            $after = $target[$section] ?? null;
+            $beforeHash = hash('sha256', json_encode(
+                $this->canonicalize(is_array($before) ? $before : ['value' => $before]),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            ));
+            $afterHash = hash('sha256', json_encode(
+                $this->canonicalize(is_array($after) ? $after : ['value' => $after]),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            ));
+
+            $changes[$section] = [
+                'changed' => $beforeHash !== $afterHash,
+                'before_checksum' => $beforeHash,
+                'after_checksum' => $afterHash,
+            ];
+        }
+
+        $tenantQuery = DB::table('tenants')
+            ->where('business_type_id', $businessTypeId)
+            ->whereNull('deleted_at');
+
+        $workspaceCount = (clone $tenantQuery)->count();
+
+        $countRelated = static function (string $table) use ($businessTypeId): int {
+            return DB::table($table)
+                ->join('tenants', 'tenants.id', '=', $table.'.tenant_id')
+                ->where('tenants.business_type_id', $businessTypeId)
+                ->whereNull('tenants.deleted_at')
+                ->count();
+        };
+
+        return [
+            'business_type_id' => $businessTypeId,
+            'version' => (int) $version->version,
+            'source_version' => $version->sourceVersion?->version,
+            'changed_sections' => collect($changes)
+                ->filter(static fn (array $change): bool => $change['changed'])
+                ->keys()
+                ->values()
+                ->all(),
+            'section_changes' => $changes,
+            'exposure' => [
+                'workspaces' => $workspaceCount,
+                'subscriptions' => $countRelated('subscriptions'),
+                'feature_billing_accounts' => $countRelated('workspace_feature_billing_accounts'),
+                'feature_selections' => $countRelated('workspace_feature_selections'),
+                'feature_invoices' => $countRelated('workspace_feature_invoices'),
+            ],
+            'historical_data_policy' => [
+                'existing_subscription_snapshots_mutated' => false,
+                'existing_feature_price_snapshots_mutated' => false,
+                'issued_invoices_mutated' => false,
+                'activation_required_to_change_future_quotes' => true,
+            ],
+            'generated_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
      * Validate a detached draft before it can enter the approval workflow.
      *
      * @return array{valid: bool, errors: array<int, array{code: string, path: string, message: string}>, warnings: array<int, array{code: string, path: string, message: string}>, metrics: array<string, int>}
