@@ -945,6 +945,406 @@ final class GlobalModulePricingVersionService
         }, attempts: 3);
     }
 
+    /**
+     * Atomically project one independently approved global pricing candidate.
+     * The publication event stores both the reviewed candidate checksum and
+     * the final live snapshot checksum after new price IDs have been allocated.
+     */
+    public function publishApproved(
+        GlobalModulePricingVersion $version,
+        User $publisher,
+        string $reason,
+    ): GlobalModulePricingVersion {
+        $normalizedReason = trim($reason);
+        if (mb_strlen($normalizedReason) < 8) {
+            throw new LogicException('A global pricing publication requires a reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($version, $publisher, $normalizedReason): GlobalModulePricingVersion {
+            $modules = Module::query()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($modules->isEmpty()) {
+                throw new LogicException('The global module catalog is empty.');
+            }
+
+            $prices = ModulePrice::query()
+                ->orderBy('module_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $locked = GlobalModulePricingVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($locked->status !== GlobalModulePricingVersionStatus::Approved) {
+                throw new LogicException('Only an independently approved global pricing candidate can be published.');
+            }
+
+            if (
+                (int) $locked->created_by_user_id === (int) $publisher->getKey()
+                || (int) $locked->submitted_by_user_id === (int) $publisher->getKey()
+            ) {
+                throw new LogicException('The global pricing maker cannot publish their own proposal.');
+            }
+
+            $metadata = $locked->metadata ?? [];
+            $decision = $metadata['review_decision'] ?? [];
+            $approvalPreview = $metadata['review_preview'] ?? [];
+            $approvedChecksum = (string) data_get($decision, 'candidate_checksum', '');
+
+            if (
+                !is_array($decision)
+                || ($decision['action'] ?? null) !== 'approved'
+                || (int) ($decision['reviewer_id'] ?? 0) !== (int) $locked->approved_by_user_id
+                || $locked->approved_by_user_id === null
+                || !hash_equals((string) $locked->snapshot_checksum, $approvedChecksum)
+                || !is_array($approvalPreview)
+                || !hash_equals((string) $locked->snapshot_checksum, (string) ($approvalPreview['candidate_checksum'] ?? ''))
+                || !hash_equals((string) $locked->source_checksum, (string) ($approvalPreview['source_checksum'] ?? ''))
+                || !hash_equals((string) ($decision['impact_fingerprint'] ?? ''), (string) ($approvalPreview['impact_fingerprint'] ?? ''))
+            ) {
+                throw new LogicException('The approved global pricing decision or reviewer preview is missing or stale.');
+            }
+
+            $validation = $locked->validation_report;
+            if (
+                !is_array($validation)
+                || !($validation['valid'] ?? false)
+                || !hash_equals((string) $locked->snapshot_checksum, (string) ($validation['candidate_checksum'] ?? ''))
+                || !hash_equals((string) $locked->source_checksum, (string) ($validation['source_checksum'] ?? ''))
+            ) {
+                throw new LogicException('A current successful global pricing validation report is required before publication.');
+            }
+
+            $this->assertLiveBaseline($locked);
+
+            $latestPublished = GlobalModulePricingVersion::query()
+                ->where('status', GlobalModulePricingVersionStatus::Published->value)
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
+
+            if ((int) ($locked->source_version_id ?? 0) !== (int) ($latestPublished?->getKey() ?? 0)) {
+                throw new LogicException('The published global pricing version changed after this candidate was captured. Capture and review a fresh candidate.');
+            }
+
+            $candidate = $locked->snapshot;
+            $candidateModules = $candidate['modules'] ?? null;
+            if (!is_array($candidateModules) || !array_is_list($candidateModules) || count($candidateModules) !== $modules->count()) {
+                throw new LogicException('The approved global pricing snapshot is not a complete module catalog.');
+            }
+
+            $projectedModuleIds = [];
+            foreach ($candidateModules as $entry) {
+                if (!is_array($entry) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The approved global pricing snapshot contains a malformed module entry.');
+                }
+
+                $moduleData = $entry['module'];
+                $moduleId = (int) ($moduleData['id'] ?? 0);
+                $module = $modules->get($moduleId);
+                if (!$module instanceof Module || $module->key !== (string) ($moduleData['key'] ?? '')) {
+                    throw new LogicException('A global module reference changed after candidate validation.');
+                }
+
+                if (isset($projectedModuleIds[$moduleId])) {
+                    throw new LogicException('A global module appears more than once in the approved snapshot.');
+                }
+                $projectedModuleIds[$moduleId] = true;
+
+                $module->forceFill([
+                    'pricing_mode' => ModulePricingMode::from((string) $moduleData['pricing_mode']),
+                ])->save();
+
+                $priceRows = $entry['global_prices'] ?? null;
+                if (!is_array($priceRows) || !array_is_list($priceRows)) {
+                    throw new LogicException('A global module price collection is malformed.');
+                }
+
+                foreach ($priceRows as $priceData) {
+                    if (!is_array($priceData)) {
+                        throw new LogicException('A global price row is malformed.');
+                    }
+
+                    $priceId = (int) ($priceData['id'] ?? 0);
+                    $priceMetadata = is_array($priceData['metadata'] ?? null) ? $priceData['metadata'] : [];
+                    unset($priceMetadata['draft_only']);
+
+                    if ($priceId > 0) {
+                        $price = $prices->get($priceId);
+                        if (!$price instanceof ModulePrice || (int) $price->module_id !== $moduleId) {
+                            throw new LogicException('An existing global price reference no longer belongs to its captured module.');
+                        }
+
+                        $price->forceFill([
+                            'is_active' => (bool) ($priceData['is_active'] ?? false),
+                            'ends_at' => $this->dateValue($priceData['ends_at'] ?? null),
+                            'metadata' => $priceMetadata,
+                        ])->save();
+
+                        continue;
+                    }
+
+                    if (blank($priceData['draft_key'] ?? null)) {
+                        throw new LogicException('A newly proposed global price requires a stable draft key.');
+                    }
+
+                    $newPrice = ModulePrice::query()->create([
+                        'module_id' => $moduleId,
+                        'currency' => (string) $priceData['currency'],
+                        'billing_period' => (string) $priceData['billing_period'],
+                        'amount_minor' => (int) $priceData['amount_minor'],
+                        'is_active' => (bool) $priceData['is_active'],
+                        'starts_at' => $this->dateValue($priceData['starts_at'] ?? null),
+                        'ends_at' => $this->dateValue($priceData['ends_at'] ?? null),
+                        'metadata' => array_merge($priceMetadata, [
+                            'source_global_pricing_version_id' => (int) $locked->getKey(),
+                            'published_global_pricing_version_id' => (int) $locked->getKey(),
+                        ]),
+                    ]);
+
+                    $prices->put($newPrice->getKey(), $newPrice);
+                }
+            }
+
+            if (count($projectedModuleIds) !== $modules->count()) {
+                throw new LogicException('The approved global pricing snapshot omitted one or more live modules.');
+            }
+
+            $publishedSnapshot = $this->snapshot();
+            $publishedChecksum = $this->checksum($publishedSnapshot);
+            $previousVersionId = $latestPublished?->getKey();
+            $eventType = filled(data_get($metadata, 'rollback.target_version_id')) ? 'rollback' : 'publish';
+            $publishedAt = now();
+
+            $metadata['publication'] = [
+                'event_type' => $eventType,
+                'reason' => $normalizedReason,
+                'publisher_id' => (int) $publisher->getKey(),
+                'published_at' => $publishedAt->toIso8601String(),
+                'approved_candidate_checksum' => $approvedChecksum,
+                'published_snapshot_checksum' => $publishedChecksum,
+                'source_checksum' => $locked->source_checksum,
+                'previous_published_version_id' => $previousVersionId,
+                'rollback_target_version_id' => data_get($metadata, 'rollback.target_version_id'),
+            ];
+
+            $locked->forceFill([
+                'status' => GlobalModulePricingVersionStatus::Published,
+                'snapshot' => $publishedSnapshot,
+                'snapshot_checksum' => $publishedChecksum,
+                'published_by_user_id' => $publisher->getKey(),
+                'published_at' => $publishedAt,
+                'metadata' => $metadata,
+            ])->save();
+
+            if ($latestPublished instanceof GlobalModulePricingVersion) {
+                $latestPublished->forceFill([
+                    'status' => GlobalModulePricingVersionStatus::Superseded,
+                ])->save();
+            }
+
+            GlobalModulePricingPublicationEvent::query()->create([
+                'version_id' => (int) $locked->getKey(),
+                'previous_published_version_id' => $previousVersionId,
+                'actor_user_id' => (int) $publisher->getKey(),
+                'event_type' => $eventType,
+                'approved_candidate_checksum' => $approvedChecksum,
+                'published_snapshot_checksum' => $publishedChecksum,
+                'source_checksum' => (string) $locked->source_checksum,
+                'reason' => $normalizedReason,
+                'occurred_at' => $publishedAt,
+            ]);
+
+            return $locked->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Create a new Draft which restores a previously published pricing policy
+     * without reactivating or deleting any historical global price row.
+     */
+    public function captureRollbackDraft(
+        GlobalModulePricingVersion $targetVersion,
+        User $actor,
+        string $reason,
+    ): GlobalModulePricingVersion {
+        $normalizedReason = trim($reason);
+        if (mb_strlen($normalizedReason) < 8) {
+            throw new LogicException('A global pricing rollback requires a reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($targetVersion, $actor, $normalizedReason): GlobalModulePricingVersion {
+            Module::query()->orderBy('id')->lockForUpdate()->get();
+            ModulePrice::query()->orderBy('module_id')->orderBy('id')->lockForUpdate()->get();
+
+            $target = GlobalModulePricingVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($targetVersion->getKey());
+
+            if (!in_array($target->status, [
+                GlobalModulePricingVersionStatus::Published,
+                GlobalModulePricingVersionStatus::Superseded,
+            ], true)) {
+                throw new LogicException('Rollback target must be a version that was previously published.');
+            }
+
+            $publication = GlobalModulePricingPublicationEvent::query()
+                ->where('version_id', $target->getKey())
+                ->first();
+
+            if (
+                !$publication instanceof GlobalModulePricingPublicationEvent
+                || !hash_equals((string) $publication->published_snapshot_checksum, (string) $target->snapshot_checksum)
+            ) {
+                throw new LogicException('The selected rollback target has no matching immutable publication evidence.');
+            }
+
+            $targetSnapshotChecksum = $this->checksum($target->snapshot);
+            if (!hash_equals((string) $target->snapshot_checksum, $targetSnapshotChecksum)) {
+                throw new LogicException('The selected rollback target snapshot failed its integrity check.');
+            }
+
+            $draft = $this->captureDraft(
+                $actor,
+                sprintf('Rollback proposal to GLOBAL V%03d. %s', $target->version, $normalizedReason),
+            );
+
+            $locked = $this->lockDraft($draft);
+            $candidate = $locked->snapshot;
+            $targetModulesByKey = [];
+
+            foreach (($target->snapshot['modules'] ?? []) as $targetEntry) {
+                if (is_array($targetEntry)) {
+                    $targetModulesByKey[(string) data_get($targetEntry, 'module.key')] = $targetEntry;
+                }
+            }
+
+            $now = CarbonImmutable::now('UTC');
+            $restoredPriceCount = 0;
+
+            foreach ($candidate['modules'] as $moduleIndex => $entry) {
+                $moduleKey = (string) data_get($entry, 'module.key');
+                $targetEntry = $targetModulesByKey[$moduleKey] ?? null;
+                if (!is_array($targetEntry)) {
+                    throw new LogicException('The rollback target does not contain every current global module.');
+                }
+
+                $targetMode = (string) data_get($targetEntry, 'module.pricing_mode', '');
+                $candidate['modules'][$moduleIndex]['module']['pricing_mode'] = $targetMode;
+                $currentPrices = $candidate['modules'][$moduleIndex]['global_prices'] ?? [];
+                $targetPrices = $targetEntry['global_prices'] ?? [];
+
+                if (!is_array($currentPrices) || !array_is_list($currentPrices) || !is_array($targetPrices) || !array_is_list($targetPrices)) {
+                    throw new LogicException('A rollback target or current global price list is malformed.');
+                }
+
+                foreach ($currentPrices as $priceIndex => $currentPrice) {
+                    if (!is_array($currentPrice) || !(bool) ($currentPrice['is_active'] ?? false)) {
+                        continue;
+                    }
+
+                    $currentPrices[$priceIndex]['is_active'] = false;
+                    $currentPrices[$priceIndex]['metadata'] = array_merge(
+                        is_array($currentPrice['metadata'] ?? null) ? $currentPrice['metadata'] : [],
+                        [
+                            'draft_only' => true,
+                            'deactivation_reason' => $normalizedReason,
+                            'rollback_target_version_id' => (int) $target->getKey(),
+                        ],
+                    );
+                }
+
+                $moduleRestoredPriceCount = 0;
+                if ($targetMode === ModulePricingMode::Paid->value) {
+                    foreach ($targetPrices as $targetPrice) {
+                        if (!is_array($targetPrice) || !(bool) ($targetPrice['is_active'] ?? false)) {
+                            continue;
+                        }
+
+                        $targetStart = $this->dateValue($targetPrice['starts_at'] ?? null);
+                        $targetEnd = $this->dateValue($targetPrice['ends_at'] ?? null);
+                        if ($targetStart === null || ($targetEnd !== null && !$targetEnd->greaterThan($now))) {
+                            continue;
+                        }
+
+                        $startsAt = $targetStart->greaterThan($now) ? $targetStart : $now;
+                        $currency = strtoupper((string) ($targetPrice['currency'] ?? ''));
+                        $period = (string) ($targetPrice['billing_period'] ?? '');
+                        $amount = (int) ($targetPrice['amount_minor'] ?? 0);
+                        $this->assertPriceEligible(
+                            $candidate['modules'][$moduleIndex]['module'],
+                            $amount,
+                            $currency,
+                            $period,
+                        );
+
+                        $draftKey = hash('sha256', implode('|', [
+                            (string) $locked->getKey(),
+                            (string) $target->getKey(),
+                            $moduleKey,
+                            $currency,
+                            $period,
+                            $startsAt->toIso8601String(),
+                            (string) $amount,
+                        ]));
+
+                        $currentPrices[] = [
+                            'id' => null,
+                            'draft_key' => $draftKey,
+                            'currency' => $currency,
+                            'billing_period' => $period,
+                            'amount_minor' => $amount,
+                            'is_active' => true,
+                            'starts_at' => $startsAt->toIso8601String(),
+                            'ends_at' => $targetEnd?->toIso8601String(),
+                            'metadata' => [
+                                'draft_only' => true,
+                                'rollback_target_version_id' => (int) $target->getKey(),
+                                'rollback_target_price_id' => (int) ($targetPrice['id'] ?? 0),
+                                'rollback_reason' => $normalizedReason,
+                            ],
+                        ];
+                        $restoredPriceCount++;
+                        $moduleRestoredPriceCount++;
+                    }
+
+                    if ($moduleRestoredPriceCount === 0) {
+                        throw new LogicException(sprintf('The rollback target has no currently effective or scheduled paid price for module %s.', $moduleKey));
+                    }
+                }
+
+                $candidate['modules'][$moduleIndex]['global_prices'] = $currentPrices;
+            }
+
+            $locked->forceFill([
+                'metadata' => array_merge($locked->metadata ?? [], [
+                    'rollback' => [
+                        'target_version_id' => (int) $target->getKey(),
+                        'target_version_number' => (int) $target->version,
+                        'reason' => $normalizedReason,
+                        'captured_at' => now()->toIso8601String(),
+                        'restored_price_rows' => $restoredPriceCount,
+                    ],
+                ]),
+            ])->save();
+
+            $this->appendChange(
+                $locked,
+                $candidate,
+                sprintf('Rollback proposal to GLOBAL V%03d. Reason: %s', $target->version, $normalizedReason),
+            );
+
+            return $locked->refresh();
+        }, attempts: 3);
+    }
+
     public function rejectForReview(
         GlobalModulePricingVersion $version,
         User $reviewer,
