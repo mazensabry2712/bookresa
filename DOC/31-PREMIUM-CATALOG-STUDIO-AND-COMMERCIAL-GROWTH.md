@@ -808,3 +808,23 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Add bounded pagination/export for full workspace-level replay details if the admin review requires more than the 100-row in-response sample.
 - Review effective-date and lifecycle edge cases against real production billing records before treating replay output as a finance forecast.
 - Only after replay evidence is accepted should Maker–Checker approval, audit transitions and controlled publication be implemented.
+
+## 2026-12-09 — Version governance and renewal review checkpoint
+
+- Added a version-aware Platform Catalog Studio flow: capture a detached draft, validate its checksum and structure, edit supported base-price rows inside the draft only, and run a read-only next-cycle renewal impact preview.
+- Added independent maker-checker transitions: submit a validated candidate, prevent self-approval, allow an independent reviewer to approve or reject with a reason, and persist audit metadata. Approval deliberately leaves the candidate in approved; it does not publish or mutate the live pricing tables.
+- Renewal-impact evidence is stored with candidate/source checksums, a deterministic impact fingerprint, currency-separated totals, exclusion counts, and bounded workspace/exclusion samples.
+- Reviewer approval replays the impact against current data. If the workspace billing population or monetary exposure changes after the reviewer last opened the report, approval is stopped and the refreshed evidence is saved for a new review.
+- Renewal replay now refuses to compare a published source against live base/group pricing when the live pricing baseline has drifted from that published snapshot.
+- The current governed editor changes the mandatory base price in a detached draft. Module availability, module price overrides, group-price rules and global module prices are still managed through the existing live catalog controls; these have not yet been converted to draft-only editing.
+- Last fully successful CI before the latest group-price validator hardening: run 3454, 824 passed, 1 skipped, 4,987 assertions; PHPStan, syntax scan, Pint, npm audit and Vite production build all passed.
+- The latest validator hardening adds group-price configuration-hash, module-key, scope, priority, effective-window and overlap checks. CI run 3458 is pending and must pass before this checkpoint is considered fully verified.
+- No publish/rollback action, production price activation, production migration execution, deployment or Kashier live collection verification is included in this checkpoint.
+
+### Remaining commercial release gates
+
+- Convert module availability, module price overrides and group-price rules to detached draft-only editing, including their effective-window replacement semantics.
+- Implement a separate publication transaction that projects an approved snapshot to the live pricing tables, rechecks baseline/source/version checksums, and records a reversible publication event. Do not publish until the projection and rollback tests cover every supported section.
+- Decide whether global module price changes can be published through an industry-specific candidate or require a separate platform-wide approval workflow.
+- Review a representative sample of actual production billing records and confirm the next-cycle period/effective-date interpretation with finance.
+- Complete production migration review, Kashier end-to-end validation and a controlled release plan before live activation.
