@@ -346,6 +346,39 @@
                                                     <p class="mt-2 text-[10px] leading-5 text-slate-500">
                                                         {{ $isArabic ? 'القاعدة تُحفظ داخل النسخة فقط. لن يتغير أي سعر حي أو قاعدة فوترة قبل مسار نشر مستقل.' : 'The rule is stored in this version only. No live price or billing rule changes before a separate publication workflow.' }}
                                                     </p>
+                                                    @php
+                                                        $draftPriceRules = collect($catalogVersion->snapshot['price_rules'] ?? [])
+                                                            ->filter(fn ($rule) => is_array($rule))
+                                                            ->values();
+                                                    @endphp
+                                                    @if($draftPriceRules->isNotEmpty())
+                                                        <div class="mt-3 space-y-2">
+                                                            <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{{ $isArabic ? 'قواعد الأسعار الموجودة في هذه النسخة' : 'Pricing rules in this draft' }}</p>
+                                                            @foreach($draftPriceRules as $draftPriceRule)
+                                                                <div class="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/70 sm:flex-row sm:items-center sm:justify-between">
+                                                                    <div class="min-w-0">
+                                                                        <p class="truncate text-[11px] font-semibold">{{ $draftPriceRule['name'] ?? ($isArabic ? 'قاعدة بدون اسم' : 'Unnamed rule') }}</p>
+                                                                        <p class="mt-0.5 text-[10px] text-slate-500">
+                                                                            {{ ($draftPriceRule['configuration_key'] ?? '*') === '*' ? ($isArabic ? 'كل التكوينات' : 'Industry default') : implode(' + ', (array) ($draftPriceRule['module_keys'] ?? [])) }}
+                                                                            · {{ $draftPriceRule['currency'] ?? '' }}
+                                                                            · {{ $labels[$draftPriceRule['billing_period'] ?? ''] ?? ($draftPriceRule['billing_period'] ?? '') }}
+                                                                            · {{ $labels[$draftPriceRule['application_scope'] ?? ''] ?? ($draftPriceRule['application_scope'] ?? '') }}
+                                                                        </p>
+                                                                    </div>
+                                                                    <div class="flex shrink-0 items-center gap-2">
+                                                                        <span class="text-[11px] font-bold tabular-nums">
+                                                                            @if(($draftPriceRule['rule_type'] ?? '') === 'percentage_discount')
+                                                                                {{ number_format(((int) ($draftPriceRule['percentage_basis_points'] ?? 0)) / 100, 2) }}%
+                                                                            @else
+                                                                                {{ number_format(((int) ($draftPriceRule['value_minor'] ?? 0)) / 100, 2) }} {{ $draftPriceRule['currency'] ?? '' }}
+                                                                            @endif
+                                                                        </span>
+                                                                        <span class="rounded-full bg-cyan-50 px-2 py-1 text-[9px] font-semibold text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">{{ $isArabic ? 'Draft' : 'Draft only' }}</span>
+                                                                    </div>
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
                                                     <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.store', [$businessType, $catalogVersion]) }}" class="mt-3 space-y-3">
                                                         @csrf
                                                         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
