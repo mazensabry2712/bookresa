@@ -39,7 +39,7 @@ final class PlatformCommercialCatalogController
                     'modulePrices.module' => fn ($query) => $query->orderBy('modules.id'),
                     'priceRules' => fn ($query) => $query->orderBy('priority')->orderByDesc('starts_at'),
                     'commercialCatalogVersions' => fn ($query) => $query
-                        ->with(['sourceVersion', 'createdBy', 'validatedBy'])
+                        ->with(['sourceVersion', 'createdBy'])
                         ->orderByDesc('version'),
                 ])
                 ->orderBy('id')
