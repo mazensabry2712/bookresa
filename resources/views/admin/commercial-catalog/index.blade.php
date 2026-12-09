@@ -216,6 +216,53 @@
                                                     @endif
                                                 </div>
                                             </div>
+                                            @if($versionStatus === 'draft')
+                                                @php
+                                                    $replaceableBasePrices = collect($catalogVersion->snapshot['base_prices'] ?? [])
+                                                        ->filter(fn ($price) => is_array($price) && (bool) ($price['is_active'] ?? false) && blank($price['ends_at'] ?? null))
+                                                        ->values();
+                                                @endphp
+                                                @if($replaceableBasePrices->isNotEmpty())
+                                                    <details class="mt-3 rounded-lg border border-dashed border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-900 dark:bg-indigo-950/20">
+                                                        <summary class="cursor-pointer text-xs font-semibold text-indigo-700 dark:text-indigo-200">
+                                                            {{ $isArabic ? 'تعديل سعر الأساس داخل الـ Draft' : 'Change base price in this draft' }}
+                                                        </summary>
+                                                        <form method="POST" action="{{ route('admin.commercial-catalog.versions.base-prices.store', [$businessType, $catalogVersion]) }}" class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                                                            @csrf
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'السعر الذي سيتم استبداله' : 'Price row to replace' }}</span>
+                                                                <select name="source_price_id" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                    @foreach($replaceableBasePrices as $basePrice)
+                                                                        <option value="{{ $basePrice['id'] }}">
+                                                                            {{ $basePrice['currency'] }} · {{ $labels[$basePrice['billing_period']] ?? $basePrice['billing_period'] }} · {{ number_format(((int) $basePrice['amount_minor']) / 100, 2) }}
+                                                                        </option>
+                                                                    @endforeach
+                                                                </select>
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'السعر الجديد' : 'New amount' }}</span>
+                                                                <input name="amount" required inputmode="decimal" placeholder="650.00" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'يبدأ في' : 'Effective from' }}</span>
+                                                                <input type="datetime-local" name="starts_at" required value="{{ now()->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'سبب التغيير' : 'Change reason' }}</span>
+                                                                <input name="reason" maxlength="500" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <div class="sm:col-span-2 xl:col-span-4">
+                                                                <button class="rounded-lg bg-indigo-700 px-4 py-2 text-[11px] font-semibold text-white transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                                                    {{ $isArabic ? 'حفظ التغيير داخل Draft فقط' : 'Save change to draft only' }}
+                                                                </button>
+                                                                <p class="mt-2 text-[10px] leading-5 text-slate-500">
+                                                                    {{ $isArabic ? 'لن تتغير أسعار الفوترة الحية. التعديل سيُبطل التحقق السابق ويتطلب Validate جديد.' : 'Live billing prices are untouched. This edit clears the previous validation and requires a fresh validation pass.' }}
+                                                                </p>
+                                                            </div>
+                                                        </form>
+                                                    </details>
+                                                @endif
+                                            @endif
                                         </div>
                                     @empty
                                         <div class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center dark:border-slate-700">
