@@ -189,6 +189,7 @@ final class CommercialCatalogRenewalImpactReplayService
                                 'currency' => $currency,
                                 'billing_period' => (string) $result['billing_period'],
                                 'renewal_at' => (string) $result['renewal_at'],
+                                'pricing_effective_at' => (string) $result['pricing_effective_at'],
                                 'before_total_minor' => $before,
                                 'after_total_minor' => $after,
                                 'delta_minor' => $delta,
