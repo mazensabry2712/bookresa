@@ -339,6 +339,113 @@
                                                         </form>
                                                     </details>
                                                 @endif
+                                                <details class="mt-3 rounded-lg border border-dashed border-cyan-200 bg-cyan-50/40 p-3 dark:border-cyan-900 dark:bg-cyan-950/20">
+                                                    <summary class="cursor-pointer text-xs font-semibold text-cyan-800 dark:text-cyan-200">
+                                                        {{ $isArabic ? 'إضافة قاعدة سعر داخل الـ Draft' : 'Add a group-price rule to this draft' }}
+                                                    </summary>
+                                                    <p class="mt-2 text-[10px] leading-5 text-slate-500">
+                                                        {{ $isArabic ? 'القاعدة تُحفظ داخل النسخة فقط. لن يتغير أي سعر حي أو قاعدة فوترة قبل مسار نشر مستقل.' : 'The rule is stored in this version only. No live price or billing rule changes before a separate publication workflow.' }}
+                                                    </p>
+                                                    <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.store', [$businessType, $catalogVersion]) }}" class="mt-3 space-y-3">
+                                                        @csrf
+                                                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                                                            <label class="text-[11px] font-medium sm:col-span-2">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'اسم العرض' : 'Rule name' }}</span>
+                                                                <input name="name" required maxlength="160" value="{{ old('name', $isArabic ? 'عرض خاص للمجموعة' : 'Configuration offer') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'نوع القاعدة' : 'Rule type' }}</span>
+                                                                <select name="rule_type" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                    <option value="fixed_final_price">{{ $isArabic ? 'سعر نهائي ثابت' : 'Fixed final price' }}</option>
+                                                                    <option value="fixed_discount">{{ $isArabic ? 'خصم ثابت' : 'Fixed discount' }}</option>
+                                                                    <option value="percentage_discount">{{ $isArabic ? 'خصم بنسبة مئوية' : 'Percentage discount' }}</option>
+                                                                </select>
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'السعر / الخصم الثابت' : 'Fixed amount' }}</span>
+                                                                <input name="amount" inputmode="decimal" placeholder="450.00" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'نسبة الخصم %' : 'Discount percentage %' }}</span>
+                                                                <input name="percentage" inputmode="decimal" placeholder="10.00" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
+                                                                <input name="currency" required maxlength="3" value="EGP" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
+                                                                <select name="billing_period" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                    @foreach($billingPeriods as $period)
+                                                                        <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                                                    @endforeach
+                                                                </select>
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
+                                                                <select name="application_scope" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                    <option value="both">{{ $labels['both'] }}</option>
+                                                                    <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
+                                                                    <option value="renewals">{{ $labels['renewals'] }}</option>
+                                                                </select>
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'الأولوية' : 'Priority' }}</span>
+                                                                <input type="number" name="priority" min="0" max="65535" required value="100" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'يبدأ في' : 'Effective from' }}</span>
+                                                                <input type="datetime-local" name="starts_at" required value="{{ now()->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                            <label class="text-[11px] font-medium sm:col-span-2">
+                                                                <span class="mb-1 block">{{ $isArabic ? 'سبب أو مرجع الموافقة' : 'Reason / approval reference' }}</span>
+                                                                <input name="reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                            </label>
+                                                        </div>
+
+                                                        <div class="rounded-lg border border-slate-200 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+                                                            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                                                <p class="text-[11px] font-semibold">{{ $isArabic ? 'تكوين الموديولات المدفوعة' : 'Optional paid module configuration' }}</p>
+                                                                <p class="text-[10px] text-slate-500">{{ $isArabic ? 'اترك كل المربعات فارغة لقاعدة المجال الافتراضية.' : 'Leave all boxes clear for an industry-wide default rule.' }}</p>
+                                                            </div>
+                                                            <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                                                @php
+                                                                    $draftModuleRules = collect($catalogVersion->snapshot['module_rules'] ?? []);
+                                                                    $draftDefaultModules = (array) data_get($catalogVersion->snapshot, 'business_type.default_modules', []);
+                                                                @endphp
+                                                                @foreach(($catalogVersion->snapshot['modules'] ?? []) as $moduleEntry)
+                                                                    @php
+                                                                        $moduleSnapshot = is_array($moduleEntry) ? (array) ($moduleEntry['module'] ?? []) : [];
+                                                                        $moduleKey = trim((string) ($moduleSnapshot['key'] ?? ''));
+                                                                        $explicitDraftRule = $draftModuleRules->first(
+                                                                            fn ($entry) => (string) data_get($entry, 'module.key') === $moduleKey,
+                                                                        );
+                                                                        $draftAvailability = $explicitDraftRule !== null
+                                                                            ? (string) data_get($explicitDraftRule, 'rule.availability', '')
+                                                                            : match ((string) ($moduleSnapshot['pricing_mode'] ?? 'included_only')) {
+                                                                                'paid' => 'optional_paid',
+                                                                                'free' => 'optional_free',
+                                                                                'admin_only' => 'admin_only',
+                                                                                default => 'unavailable',
+                                                                            };
+                                                                    @endphp
+                                                                    @if($moduleKey !== '' && (bool) ($moduleSnapshot['is_active'] ?? false) && !(bool) ($moduleSnapshot['is_core'] ?? false) && !in_array($moduleKey, $draftDefaultModules, true) && $draftAvailability === 'optional_paid')
+                                                                        <label class="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] dark:bg-slate-900">
+                                                                            <input type="checkbox" name="module_keys[]" value="{{ $moduleKey }}" class="h-4 w-4 rounded border-slate-300">
+                                                                            <span class="truncate">{{ data_get($moduleSnapshot, 'name.'.app()->getLocale()) ?? data_get($moduleSnapshot, 'name.en') ?? $moduleKey }}</span>
+                                                                        </label>
+                                                                    @endif
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                        <button class="rounded-lg bg-cyan-800 px-4 py-2 text-[11px] font-semibold text-white transition hover:bg-cyan-700 dark:bg-cyan-700 dark:hover:bg-cyan-600">
+                                                            {{ $isArabic ? 'إضافة القاعدة إلى Draft' : 'Add rule to draft' }}
+                                                        </button>
+                                                        <p class="text-[10px] leading-5 text-slate-500">
+                                                            {{ $isArabic ? 'بعد الحفظ يلزم Validate جديد ثم Renewal Preview جديد؛ القواعد الحية لن تتغير.' : 'After saving, run validation and a fresh renewal preview. Live pricing rules remain unchanged.' }}
+                                                        </p>
+                                                    </form>
+                                                </details>
                                             @endif
                                         </div>
                                     @empty
