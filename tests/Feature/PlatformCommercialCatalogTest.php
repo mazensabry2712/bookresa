@@ -1008,6 +1008,12 @@ test('platform admin can add a group-price rule to a detached draft without muta
     $updatedCandidate = $candidate->fresh();
     $draftRule = $updatedCandidate->snapshot['price_rules'][0] ?? [];
 
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Add a group-price rule to this draft')
+        ->assertSee('Inventory configuration discount');
+
     expect($updatedCandidate->status)->toBe(CommercialCatalogVersionStatus::Draft)
         ->and($updatedCandidate->validation_report)->toBeNull()
         ->and($draftRule['id'])->toBeNull()
