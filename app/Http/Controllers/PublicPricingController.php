@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use Illuminate\\Support\\Collection;
-use Illuminate\\View\\View;
+use Illuminate\Support\Collection;
+use Illuminate\View\View;
 
 final class PublicPricingController
 {
