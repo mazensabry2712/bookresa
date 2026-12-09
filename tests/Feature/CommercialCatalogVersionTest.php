@@ -157,3 +157,26 @@ test('catalog validation rejects snapshots whose checksum no longer matches', fu
         ->and(collect($report['errors'])->pluck('code')->all())->toContain('checksum_mismatch', 'industry_mismatch')
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
 });
+
+
+test('catalog impact preview reports changed sections and historical data protection', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'impact-catalog-test',
+        'name' => ['en' => 'Impact Catalog Test'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor, 'Impact baseline');
+
+    $impact = $service->impactPreview($draft);
+
+    expect($impact['business_type_id'])->toBe($businessType->getKey())
+        ->and($impact['version'])->toBe(1)
+        ->and($impact['changed_sections'])->toContain('business_type', 'base_prices', 'modules')
+        ->and($impact['exposure']['workspaces'])->toBe(0)
+        ->and($impact['historical_data_policy']['issued_invoices_mutated'])->toBeFalse()
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
+});
