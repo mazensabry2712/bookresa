@@ -7,6 +7,7 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Module\Models\Module;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use JsonException;
@@ -215,6 +216,33 @@ final class CommercialCatalogVersionService
                 'issued_invoices_mutated' => false,
                 'activation_required_to_change_future_quotes' => true,
             ],
+            'generated_at' => now()->toIso8601String(),
+        ];
+    }
+
+
+    /**
+     * Combine the operational exposure inventory with an exact read-only renewal replay.
+     *
+     * Only validated candidate versions can be used for this financial preview.
+     *
+     * @return array<string, mixed>
+     */
+    public function renewalImpactPreview(
+        CommercialCatalogVersion $version,
+        CommercialCatalogRenewalImpactReplayService $replayService,
+        ?CarbonInterface $evaluatedAt = null,
+    ): array {
+        $version->refresh();
+
+        if ($version->status !== CommercialCatalogVersionStatus::Validated) {
+            throw new \LogicException('Only a validated commercial catalog version can produce a renewal impact preview.');
+        }
+
+        return [
+            'preview_schema_version' => 1,
+            'exposure_inventory' => $this->impactPreview($version),
+            'renewal_replay' => $replayService->replay($version, $evaluatedAt),
             'generated_at' => now()->toIso8601String(),
         ];
     }
