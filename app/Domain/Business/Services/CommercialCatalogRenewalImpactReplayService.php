@@ -13,7 +13,6 @@ use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
