@@ -422,3 +422,8 @@ The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industr
 
 **Deployment status:** these migrations and models are present on GitHub main and covered by CI. They have not been verified as applied in production. Apply only through the reviewed release process, with a fresh verified database backup and explicit release approval. See DOC/17.
 
+
+
+### Commercial catalog version capture
+
+`commercial_catalog_versions` stores versioned detached snapshots. `CommercialCatalogVersionService` captures industry base prices, module rules, industry overrides, group-price rules, module pricing modes, and global module prices into a canonical SHA-256 checked draft. Capture allocates sequential versions under a business-type row lock. Validation, impact analysis, approval, publication, and rollback are not yet wired.
