@@ -6,6 +6,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
@@ -1260,4 +1261,129 @@ test('platform admin can add and replace an industry module price inside a detac
 
     expect($catalogs->validateDraft($updatedDraft)['valid'])->toBeTrue()
         ->and($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
+
+test('platform admin can replace a group-price rule in a draft without mutating live pricing', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $sourceStartsAt = CarbonImmutable::now('UTC')->subDays(3)->startOfMinute();
+    $liveRule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Inventory configuration discount',
+        'configuration_key' => WorkspaceConfigurationPricingService::configurationKey(['inventory']),
+        'module_keys' => ['inventory'],
+        'rule_type' => BusinessTypePriceRuleType::PercentageDiscount,
+        'value_minor' => null,
+        'percentage_basis_points' => 1000,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'application_scope' => 'renewals',
+        'priority' => 120,
+        'is_active' => true,
+        'starts_at' => $sourceStartsAt,
+        'ends_at' => null,
+        'created_by_user_id' => $admin->getKey(),
+        'metadata' => ['origin' => 'fixture'],
+    ]);
+    $liveRuleBefore = $liveRule->getAttributes();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Replace a group-price rule');
+    $replacementStartsAt = CarbonImmutable::now('UTC')->addDays(2)->startOfMinute();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.price-rules.replace', [$businessType, $candidate]), [
+            'source_rule_key' => 'id:'.$liveRule->getKey(),
+            'percentage' => '15.00',
+            'starts_at' => $replacementStartsAt->format('Y-m-d\\\\TH:i'),
+            'reason' => 'Approved percentage refresh for the next billing window.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedCandidate = $candidate->fresh();
+    $draftRules = collect($updatedCandidate->snapshot['price_rules']);
+    $closedSource = $draftRules->first(
+        fn ($rule) => (int) ($rule['id'] ?? 0) === (int) $liveRule->getKey(),
+    );
+    $replacement = $draftRules->first(
+        fn ($rule) => data_get($rule, 'metadata.replacement_of') === 'id:'.$liveRule->getKey(),
+    );
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Schedule a replacement')
+        ->assertSee('Deactivate in this draft');
+
+    expect($draftRules)->toHaveCount(2)
+        ->and(data_get($closedSource, 'ends_at'))->toBe(data_get($replacement, 'starts_at'))
+        ->and(data_get($replacement, 'id'))->toBeNull()
+        ->and(data_get($replacement, 'draft_key'))->not->toBeEmpty()
+        ->and(data_get($replacement, 'percentage_basis_points'))->toBe(1500)
+        ->and(data_get($replacement, 'value_minor'))->toBeNull()
+        ->and(data_get($replacement, 'metadata.draft_only'))->toBeTrue()
+        ->and($updatedCandidate->validation_report)->toBeNull()
+        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+
+    expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
+        ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
+
+test('platform admin can deactivate a group-price rule in a draft while retaining its history', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $sourceStartsAt = CarbonImmutable::now('UTC')->subDays(2)->startOfMinute();
+    $liveRule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Inventory fixed discount',
+        'configuration_key' => WorkspaceConfigurationPricingService::configurationKey(['inventory']),
+        'module_keys' => ['inventory'],
+        'rule_type' => BusinessTypePriceRuleType::FixedDiscount,
+        'value_minor' => 2500,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'application_scope' => 'renewals',
+        'priority' => 130,
+        'is_active' => true,
+        'starts_at' => $sourceStartsAt,
+        'ends_at' => null,
+        'created_by_user_id' => $admin->getKey(),
+        'metadata' => ['origin' => 'fixture'],
+    ]);
+    $liveRuleBefore = $liveRule->getAttributes();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Deactivate a group-price rule');
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.price-rules.deactivate', [$businessType, $candidate]), [
+            'source_rule_key' => 'id:'.$liveRule->getKey(),
+            'reason' => 'Commercial offer withdrawn before release.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedCandidate = $candidate->fresh();
+    $draftRule = collect($updatedCandidate->snapshot['price_rules'])
+        ->first(fn ($rule) => (int) ($rule['id'] ?? 0) === (int) $liveRule->getKey());
+
+    expect($draftRule)->not->toBeNull()
+        ->and(data_get($draftRule, 'is_active'))->toBeFalse()
+        ->and(data_get($draftRule, 'metadata.draft_only'))->toBeTrue()
+        ->and(data_get($draftRule, 'metadata.deactivation_reason'))->toBe('Commercial offer withdrawn before release.')
+        ->and(data_get($draftRule, 'starts_at'))->not->toBeEmpty()
+        ->and(data_get($draftRule, 'ends_at'))->toBeNull()
+        ->and($updatedCandidate->validation_report)->toBeNull()
+        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+
+    expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
+        ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
