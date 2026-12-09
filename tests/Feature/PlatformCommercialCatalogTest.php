@@ -1031,3 +1031,130 @@ test('platform admin can add a group-price rule to a detached draft without muta
     expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
+
+test('platform admin can change module availability inside a draft without mutating live rules', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $liveRule = BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->firstOrFail();
+    $liveRuleBefore = $liveRule->getAttributes();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Draft module availability change');
+    $checksumBefore = $candidate->snapshot_checksum;
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.rule', [$businessType, $candidate, $inventory]), [
+            'availability' => BusinessTypeModuleAvailability::OptionalFree->value,
+            'display_order' => 42,
+            'reason' => 'Include inventory as a free salon option in this candidate.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedCandidate = $candidate->fresh();
+    $draftRule = collect($updatedCandidate->snapshot['module_rules'])
+        ->first(fn ($entry) => (int) data_get($entry, 'module.id') === (int) $inventory->getKey());
+
+    $this->actingAs($admin)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Change module availability in this draft')
+        ->assertSee('Save to draft only');
+
+    expect($updatedCandidate->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($updatedCandidate->validation_report)->toBeNull()
+        ->and($updatedCandidate->snapshot_checksum)->not->toBe($checksumBefore)
+        ->and(data_get($draftRule, 'rule.id'))->toBe($liveRule->getKey())
+        ->and(data_get($draftRule, 'rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalFree->value)
+        ->and(data_get($draftRule, 'rule.display_order'))->toBe(42)
+        ->and(data_get($draftRule, 'rule.trial_access_enabled'))->toBeFalse()
+        ->and(data_get($draftRule, 'rule.metadata.draft_only'))->toBeTrue()
+        ->and(data_get($draftRule, 'rule.metadata.change_reason'))->toBe('Include inventory as a free salon option in this candidate.')
+        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+});
+
+test('draft module availability can add a detached rule and protects essential modules', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $inventory->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => true,
+    ])->save();
+
+    expect(BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->exists())->toBeFalse();
+
+    $candidate = app(CommercialCatalogVersionService::class)
+        ->captureDraft($businessType, $admin, 'Draft optional module rule');
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.rule', [$businessType, $candidate, $inventory]), [
+            'availability' => BusinessTypeModuleAvailability::OptionalPaid->value,
+            'display_order' => 25,
+            'trial_access_enabled' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $draftRule = collect($candidate->fresh()->snapshot['module_rules'])
+        ->first(fn ($entry) => (int) data_get($entry, 'module.id') === (int) $inventory->getKey());
+
+    expect(data_get($draftRule, 'rule.id'))->toBeNull()
+        ->and(data_get($draftRule, 'draft_key'))->not->toBeEmpty()
+        ->and(data_get($draftRule, 'rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalPaid->value)
+        ->and(data_get($draftRule, 'rule.trial_access_enabled'))->toBeTrue()
+        ->and(BusinessTypeModuleRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $inventory->getKey())
+            ->exists())->toBeFalse();
+
+    $coreModule = Module::query()->where('is_core', true)->firstOrFail();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.rule', [$businessType, $candidate, $coreModule]), [
+            'availability' => BusinessTypeModuleAvailability::Unavailable->value,
+            'display_order' => 1,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('draft_module_rule');
+
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and(BusinessTypeModuleRule::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->where('module_id', $coreModule->getKey())
+            ->exists())->toBeFalse();
+});
+
+test('draft optional-free module cannot be configured with paid-trial access', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $candidate = app(CommercialCatalogVersionService::class)
+        ->captureDraft($businessType, $admin, 'Reject invalid draft trial configuration');
+    $checksumBefore = $candidate->snapshot_checksum;
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.modules.rule', [$businessType, $candidate, $inventory]), [
+            'availability' => BusinessTypeModuleAvailability::OptionalFree->value,
+            'display_order' => 10,
+            'trial_access_enabled' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('draft_module_rule');
+
+    expect($candidate->fresh()->snapshot_checksum)->toBe($checksumBefore)
+        ->and(data_get($candidate->fresh()->snapshot, 'module_rules.0.rule.availability'))->toBe(BusinessTypeModuleAvailability::OptionalPaid->value);
+});
