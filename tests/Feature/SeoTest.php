@@ -16,11 +16,11 @@ use Illuminate\Support\Facades\Cache;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    Cache::forget('bookresa:sitemap:xml:v6');
+    Cache::forget('bookresa:sitemap:xml:v7');
     $this->seed([BusinessTypeSeeder::class, ModuleSeeder::class]);
 });
 
-afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v6'));
+afterEach(fn () => Cache::forget('bookresa:sitemap:xml:v7'));
 
 test('Arabic is the default public language while English remains selectable', function (): void {
     config()->set('app.locale', 'ar');
