@@ -462,11 +462,25 @@ final class CommercialCatalogVersionService
         $reviewedImpactFingerprint = (string) data_get($candidate->metadata, 'renewal_impact_preview.impact_fingerprint', '');
 
         if ($reviewedImpactFingerprint === '' || ! hash_equals($reviewedImpactFingerprint, $freshImpactFingerprint)) {
-            $this->recordRenewalImpactEvidence($candidate, $freshReplay);
-            $metadata = $candidate->metadata ?? [];
-            $metadata['review_refresh_required_at'] = now()->toIso8601String();
-            $metadata['review_refresh_required_by'] = (int) $actor->getKey();
-            $candidate->forceFill(['metadata' => $metadata])->save();
+            DB::transaction(function () use ($candidate, $actor, $freshReplay): void {
+                $lockedVersion = CommercialCatalogVersion::query()
+                    ->lockForUpdate()
+                    ->findOrFail($candidate->getKey());
+
+                if (
+                    $lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval
+                    || ! hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
+                    || (int) $lockedVersion->submitted_by_user_id !== (int) $candidate->submitted_by_user_id
+                ) {
+                    throw new \LogicException('The catalog version changed while the reviewer was refreshing its financial impact. Reload and review it again.');
+                }
+
+                $this->recordRenewalImpactEvidence($lockedVersion, $freshReplay);
+                $metadata = $lockedVersion->metadata ?? [];
+                $metadata['review_refresh_required_at'] = now()->toIso8601String();
+                $metadata['review_refresh_required_by'] = (int) $actor->getKey();
+                $lockedVersion->forceFill(['metadata' => $metadata])->save();
+            }, attempts: 3);
 
             throw new \LogicException('The renewal impact changed since the reviewer last opened it. The updated financial preview is now saved; review the refreshed figures before approving.');
         }
