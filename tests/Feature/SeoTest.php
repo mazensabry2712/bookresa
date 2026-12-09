@@ -266,9 +266,24 @@ test('sitemap includes public marketing and active bookable pages with language 
         ->assertDontSee(route('public.booking.canonical.show', $inactive).'?locale=ar', false);
 });
 
-test('pricing stays out of search and the sitemap until an active plan is published', function (): void {
+test('public pricing never exposes legacy plans before the modular catalog is published', function (): void {
+    Plan::query()->create([
+        'name' => ['en' => 'Legacy Demo Package', 'ar' => 'باقة تجريبية قديمة'],
+        'description' => ['en' => 'A retired package.', 'ar' => 'باقة متوقفة.'],
+        'price_minor' => 99900,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'included_customer_limit' => 1000,
+        'additional_customer_price_minor' => 0,
+        'trial_days' => 0,
+        'is_active' => true,
+        'metadata' => ['legacy_fixture' => true],
+    ]);
+
     $this->get(route('pricing'))
         ->assertOk()
+        ->assertDontSee('Legacy Demo Package')
+        ->assertDontSee('999.00')
         ->assertSee('name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"', false);
 
     $this->get(route('sitemap'))
