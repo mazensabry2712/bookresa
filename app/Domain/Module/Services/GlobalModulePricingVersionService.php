@@ -1519,7 +1519,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     private function appendChange(
         GlobalModulePricingVersion $version,
@@ -1536,7 +1536,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     private function moduleIndex(array $snapshot, string $moduleKey): int
     {
@@ -1569,7 +1569,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<string, mixed> $module
+     * @param  array<string, mixed>  $module
      */
     private function assertPriceEligible(
         array $module,
@@ -1598,7 +1598,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<int, mixed> $prices
+     * @param  array<int, mixed>  $prices
      */
     private function assertNoOverlap(
         array $prices,
@@ -1694,7 +1694,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<string, mixed> $value
+     * @param  array<string, mixed>  $value
      *
      * @throws JsonException
      */
@@ -1709,7 +1709,7 @@ final class GlobalModulePricingVersionService
     }
 
     /**
-     * @param array<mixed> $value
+     * @param  array<mixed>  $value
      * @return array<mixed>
      */
     private function canonicalize(array $value): array
