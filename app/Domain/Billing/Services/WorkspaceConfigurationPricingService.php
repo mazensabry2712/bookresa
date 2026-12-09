@@ -281,6 +281,7 @@ final class WorkspaceConfigurationPricingService
      * group-price rule to their regular total.
      *
      * @param  array<int, array<string, mixed>>  $selectedModuleSnapshots
+     * @param  array<int, array<string, mixed>>|null  $priceRuleSnapshots
      * @return array<string, mixed>
      */
     public function quoteFromSnapshots(
@@ -291,6 +292,7 @@ final class WorkspaceConfigurationPricingService
         PlanBillingPeriod|string $billingPeriod,
         ?CarbonInterface $at = null,
         bool $forRenewal = false,
+        ?array $priceRuleSnapshots = null,
     ): array {
         $at = CarbonImmutable::instance($at ?? now())->utc();
         $currency = strtoupper(trim($currency));
@@ -348,14 +350,24 @@ final class WorkspaceConfigurationPricingService
         $addonTotalMinor = array_sum(array_column($normalizedModules, 'amount_minor'));
         $regularTotalMinor = $baseAmountMinor + $addonTotalMinor;
 
-        $matchedRule = $this->resolvePriceRule(
-            $businessType,
-            $moduleKeys,
-            $currency,
-            $period,
-            $at,
-            $forRenewal,
-        );
+        $matchedRule = $priceRuleSnapshots === null
+            ? $this->resolvePriceRule(
+                $businessType,
+                $moduleKeys,
+                $currency,
+                $period,
+                $at,
+                $forRenewal,
+            )
+            : $this->resolvePriceRuleFromSnapshots(
+                $businessType,
+                $moduleKeys,
+                $currency,
+                $period,
+                $at,
+                $forRenewal,
+                $priceRuleSnapshots,
+            );
 
         [$discountMinor, $adjustmentMinor, $finalTotalMinor] = $this->applyPriceRule(
             $matchedRule,
@@ -644,6 +656,94 @@ final class WorkspaceConfigurationPricingService
 
         if ($highestPriorityMatches->count() !== 1) {
             throw new LogicException('Multiple group-price rules with the same highest priority match the same workspace configuration.');
+        }
+
+        $rule = $highestPriorityMatches->first();
+        $this->validatePriceRule($rule);
+
+        return $rule;
+    }
+
+    /**
+     * Resolve the matching group-price rule exclusively from a detached catalog snapshot.
+     *
+     * Passing an empty list is intentional: it means the candidate catalog has no
+     * matching rule and must not fall back to the mutable live price-rule table.
+     *
+     * @param  array<int, string>  $moduleKeys
+     * @param  array<int, array<string, mixed>>  $priceRuleSnapshots
+     */
+    private function resolvePriceRuleFromSnapshots(
+        BusinessType $businessType,
+        array $moduleKeys,
+        string $currency,
+        PlanBillingPeriod $period,
+        CarbonImmutable $at,
+        bool $forRenewal,
+        array $priceRuleSnapshots,
+    ): ?BusinessTypePriceRule {
+        if (! array_is_list($priceRuleSnapshots)) {
+            throw new LogicException('Catalog group-price rules must be provided as a list.');
+        }
+
+        $configurationKey = self::configurationKey($moduleKeys);
+        $rules = [];
+
+        foreach ($priceRuleSnapshots as $attributes) {
+            if (! is_array($attributes)) {
+                throw new LogicException('A catalog group-price rule snapshot must be an object.');
+            }
+
+            $rule = new BusinessTypePriceRule();
+            $rule->forceFill($attributes);
+
+            if (
+                ! $rule->is_active
+                || ! in_array($rule->configuration_key, [$configurationKey, '*'], true)
+                || strtoupper((string) $rule->currency) !== $currency
+                || (string) $rule->billing_period !== $period->value
+            ) {
+                continue;
+            }
+
+            if (! ($rule->starts_at instanceof CarbonInterface)) {
+                throw new LogicException('A catalog group-price rule snapshot must include a valid effective start date.');
+            }
+
+            if ($rule->ends_at !== null && ! ($rule->ends_at instanceof CarbonInterface)) {
+                throw new LogicException('A catalog group-price rule snapshot contains an invalid effective end date.');
+            }
+
+            if ($rule->isEffectiveAt($at, $forRenewal)) {
+                $rules[] = $rule;
+            }
+        }
+
+        $matches = collect($rules)
+            ->where('configuration_key', $configurationKey)
+            ->values();
+
+        if ($matches->isEmpty()) {
+            $matches = collect($rules)
+                ->where('configuration_key', '*')
+                ->values();
+        }
+
+        if ($matches->isEmpty()) {
+            return null;
+        }
+
+        $matches = $matches
+            ->sortByDesc('priority')
+            ->values();
+
+        $highestPriority = (int) $matches->first()->priority;
+        $highestPriorityMatches = $matches
+            ->where('priority', $highestPriority)
+            ->values();
+
+        if ($highestPriorityMatches->count() !== 1) {
+            throw new LogicException('Multiple snapshot group-price rules with the same highest priority match the same workspace configuration.');
         }
 
         $rule = $highestPriorityMatches->first();
