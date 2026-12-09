@@ -122,9 +122,10 @@
                             'key' => 'platform-operations',
                             'icon' => 'operations',
                             'label' => __('platform.nav_platform_operations'),
-                            'active_routes' => ['admin.modules.*', 'admin.commercial-catalog.*', 'admin.health.*', 'admin.settings.*'],
+                            'active_routes' => ['admin.modules.*', 'admin.global-module-pricing.*', 'admin.commercial-catalog.*', 'admin.health.*', 'admin.settings.*'],
                             'links' => [
                                 ['route' => 'admin.modules.index', 'active' => 'admin.modules.*', 'label' => __('platform.global_modules'), 'permission' => 'modules.manage'],
+                                ['route' => 'admin.global-module-pricing.index', 'active' => 'admin.global-module-pricing.*', 'label' => app()->isLocale('ar') ? 'حوكمة الأسعار العامة' : 'Global Pricing Governance', 'permission' => 'modules.manage'],
                                 ['route' => 'admin.commercial-catalog.index', 'active' => 'admin.commercial-catalog.*', 'label' => app()->isLocale('ar') ? 'كتالوج التسعير التجاري' : 'Commercial Catalog Studio', 'permission' => 'modules.manage'],
                                 ['route' => 'admin.health.index', 'active' => 'admin.health.*', 'label' => __('platform.system_health'), 'permission' => 'health.view'],
                                 ['route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'label' => __('app.settings'), 'permission' => 'settings.manage'],
