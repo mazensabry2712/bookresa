@@ -85,14 +85,14 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 ## Latest source CI and production checkpoint — 2026-12-09
 
 ### Source baseline
-The latest application-code baseline verified by CI is `d1db057b32d5019ccab163ddf1dbac78cff381c4`. GitHub Actions [run 3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) passed:
+The latest application-code baseline verified by CI is `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`. GitHub Actions [run 3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) passed:
 
-- **848 passed**
+- **854 passed**
 - **1 skipped**
-- **5,205 assertions**
+- **5,267 assertions**
 - PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
-The commercial source now includes versioned industry Catalog Studio drafts and a separate platform-wide Global Module Pricing Governance workflow. Both have snapshot validation and independent Maker–Checker approval; global pricing additionally has immutable source baselines, price-history integrity checks and protection against changes leaking through industry drafts. Approval does **not** publish or activate live pricing. Controlled transactional publication, immutable publish history, rollback-as-new-version, public onboarding/hosted checkout and real commercial approval remain incomplete.
+The commercial source includes versioned industry Catalog Studio drafts plus separate platform-wide Global Module Pricing Governance. Global module pricing now has controlled transactional publication, append-only publication history and rollback-as-new-version, protected by model-level lifecycle transitions and Maker–Checker review. Industry-scoped catalog publication/rollback is still not implemented. Public onboarding/hosted checkout, real approved prices, Finance/legal acceptance and Kashier E2E remain open.
 
 ### Production evidence — last verified 2026-12-08
 The latest verified production checkout at the read-only audit was `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The Customer Portal demo journey `BR-277993` passed its recorded production E2E checks.
