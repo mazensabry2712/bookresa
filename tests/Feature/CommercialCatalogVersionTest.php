@@ -9,7 +9,9 @@ use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
 use Database\Seeders\ModuleSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use LogicException;
 
 uses(RefreshDatabase::class);
 
@@ -71,7 +73,7 @@ test('commercial catalog versions persist detached snapshots with unique industr
         'status' => CommercialCatalogVersionStatus::Draft,
         'snapshot' => $snapshot,
         'snapshot_checksum' => hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR)),
-    ]))->toThrow(\Illuminate\Database\QueryException::class);
+    ]))->toThrow(QueryException::class);
 });
 
 test('published commercial catalog snapshots cannot be mutated', function (): void {
