@@ -288,10 +288,15 @@ final class PlatformGlobalModulePricingController
             'changed_module_count' => (int) data_get($result, 'preview.changed_module_count', 0),
         ]);
 
-        return back()->with('global_module_pricing_review_preview', [
-            'version_id' => (int) $version->getKey(),
-            'preview' => $result['preview'],
-        ]);
+        return back()
+            ->with('status', $this->message(
+                'The current global pricing impact preview was saved for this reviewer.',
+                'تم حفظ معاينة أثر الأسعار العامة للمراجع الحالي.',
+            ))
+            ->with('global_module_pricing_review_preview', [
+                'version_id' => (int) $version->getKey(),
+                'preview' => $result['preview'],
+            ]);
     }
 
     public function approveVersion(
