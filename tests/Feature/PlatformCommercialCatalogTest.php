@@ -195,6 +195,7 @@ test('platform admin can save an explicit industry module availability rule', fu
         ->put(route('admin.commercial-catalog.modules.rule', [$businessType, $module]), [
             'availability' => 'optional_paid',
             'display_order' => 30,
+            'trial_access_enabled' => true,
         ])
         ->assertRedirect()
         ->assertSessionHas('status');
@@ -205,7 +206,29 @@ test('platform admin can save an explicit industry module availability rule', fu
         ->firstOrFail();
 
     expect($rule->availability)->toBe(BusinessTypeModuleAvailability::OptionalPaid)
-        ->and($rule->display_order)->toBe(30);
+        ->and($rule->display_order)->toBe(30)
+        ->and($rule->trial_access_enabled)->toBeTrue();
+});
+
+test('optional paid industry modules do not receive trial access by default', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->put(route('admin.commercial-catalog.modules.rule', [$businessType, $module]), [
+            'availability' => 'optional_paid',
+            'display_order' => 30,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rule = BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $module->getKey())
+        ->firstOrFail();
+
+    expect($rule->trial_access_enabled)->toBeFalse();
 });
 
 test('core modules cannot be made optional or unavailable for an industry', function (): void {
