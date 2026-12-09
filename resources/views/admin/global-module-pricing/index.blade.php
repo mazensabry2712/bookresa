@@ -10,7 +10,9 @@
         'draft' => $isArabic ? 'مسودة' : 'Draft',
         'validated' => $isArabic ? 'تم التحقق' : 'Validated',
         'pending_approval' => $isArabic ? 'بانتظار المراجعة' : 'Pending approval',
-        'approved' => $isArabic ? 'معتمد · غير منشور' : 'Approved · not published',
+        'approved' => $isArabic ? 'معتمد · بانتظار النشر' : 'Approved · awaiting publication',
+        'published' => $isArabic ? 'منشور' : 'Published',
+        'superseded' => $isArabic ? 'إصدار سابق' : 'Superseded',
         'rejected' => $isArabic ? 'مرفوض' : 'Rejected',
     ];
     $modeLabels = [
@@ -33,6 +35,8 @@
         'validated' => 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200',
         'pending_approval' => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
         'approved' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200',
+        'published' => 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200',
+        'superseded' => 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
         'rejected' => 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200',
     ];
 @endphp
@@ -358,15 +362,43 @@
                                 </div>
                             @endif
                         </section>
+                    @elseif($status === 'approved')
+                        <section class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+                            <p class="font-bold text-emerald-900 dark:text-emerald-100">{{ $isArabic ? 'اجتاز المراجعة المستقلة' : 'Independent approval complete' }}</p>
+                            <p class="mt-1 text-xs leading-5 text-emerald-800/80 dark:text-emerald-200/80">{{ $isArabic ? 'المراجع' : 'Checker' }}: {{ $version->approvedBy?->name ?? '—' }} · {{ $version->approved_at?->format('Y-m-d H:i') }}. {{ $isArabic ? 'لم تتغير الأسعار الحية بعد. النشر خطوة منفصلة.' : 'Live prices remain unchanged. Publication is a separate release action.' }}</p>
+                            <form method="POST" action="{{ route('admin.global-module-pricing.versions.publish', $version) }}" class="mt-4 flex flex-col gap-2 sm:flex-row">
+                                @csrf
+                                <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب النشر / مرجع موافقة الإصدار' : 'Publication reason / release approval reference' }}" class="min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-xs dark:border-emerald-800 dark:bg-slate-950">
+                                <button class="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-600">{{ $isArabic ? 'نشر الإصدار المعتمد' : 'Publish approved version' }}</button>
+                            </form>
+                        </section>
+                    @elseif(in_array($status, ['published', 'superseded'], true))
+                        <section class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/20">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="font-bold text-indigo-900 dark:text-indigo-100">{{ $status === 'published' ? ($isArabic ? 'الإصدار الفعّال حاليًا' : 'Current published version') : ($isArabic ? 'إصدار منشور سابق' : 'Previously published version') }}</p>
+                                <span class="text-xs text-indigo-800 dark:text-indigo-200">{{ $isArabic ? 'نشره' : 'Published by' }}: {{ $version->publishedBy?->name ?? '—' }} · {{ $version->published_at?->format('Y-m-d H:i') }}</span>
+                            </div>
+                            <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                <div class="rounded-xl bg-white/80 p-3 dark:bg-slate-950/70">
+                                    <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">{{ $isArabic ? 'نوع الحدث' : 'Publication event' }}</p>
+                                    <p class="mt-1 text-xs font-semibold">{{ data_get($version->publicationEvent, 'event_type', '—') }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white/80 p-3 dark:bg-slate-950/70">
+                                    <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">{{ $isArabic ? 'بصمة الإصدار المنشور' : 'Published checksum' }}</p>
+                                    <p class="mt-1 break-all font-mono text-[10px]">{{ $version->publicationEvent?->published_snapshot_checksum ?? $version->snapshot_checksum }}</p>
+                                </div>
+                            </div>
+                            <form method="POST" action="{{ route('admin.global-module-pricing.versions.rollback', $version) }}" class="mt-4 flex flex-col gap-2 sm:flex-row">
+                                @csrf
+                                <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب إنشاء مسودة Rollback' : 'Reason for creating a rollback draft' }}" class="min-w-0 flex-1 rounded-xl border border-indigo-300 bg-white px-3 py-2.5 text-xs dark:border-indigo-800 dark:bg-slate-950">
+                                <button class="rounded-xl border border-indigo-400 px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-700 dark:text-indigo-200 dark:hover:bg-indigo-950/50">{{ $isArabic ? 'إنشاء مسودة Rollback' : 'Create rollback draft' }}</button>
+                            </form>
+                            <p class="mt-2 text-[10px] leading-5 text-indigo-800/70 dark:text-indigo-200/70">{{ $isArabic ? 'هذا لا يغيّر الأسعار الآن. ينشئ Draft جديدًا يُراجع ويُنشر بشكل مستقل، ولا يعيد تنشيط أي صف تاريخي.' : 'This does not change live prices. It creates a new Draft for separate review/publication and never reactivates a historical row.' }}</p>
+                        </section>
                     @else
-                        <section class="rounded-2xl border {{ $status === 'approved' ? 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20' : 'border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/20' }} p-4">
-                            @if($status === 'approved')
-                                <p class="font-bold text-emerald-900 dark:text-emerald-100">{{ $isArabic ? 'تم اعتماد المقترح · لم يتم نشره' : 'Proposal approved · not published' }}</p>
-                                <p class="mt-1 text-xs leading-5 text-emerald-800/80 dark:text-emerald-200/80">{{ $isArabic ? 'المراجع' : 'Checker' }}: {{ $version->approvedBy?->name ?? '—' }} · {{ $version->approved_at?->format('Y-m-d H:i') }}. {{ $isArabic ? 'الأسعار الحية لم تتغير.' : 'Live prices remain unchanged.' }}</p>
-                            @else
-                                <p class="font-bold text-rose-900 dark:text-rose-100">{{ $isArabic ? 'تم رفض المقترح' : 'Proposal rejected' }}</p>
-                                <p class="mt-1 text-xs leading-5 text-rose-800/80 dark:text-rose-200/80">{{ data_get($decision, 'reason') }}</p>
-                            @endif
+                        <section class="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900 dark:bg-rose-950/20">
+                            <p class="font-bold text-rose-900 dark:text-rose-100">{{ $isArabic ? 'تم رفض المقترح' : 'Proposal rejected' }}</p>
+                            <p class="mt-1 text-xs leading-5 text-rose-800/80 dark:text-rose-200/80">{{ data_get($decision, 'reason') }}</p>
                         </section>
                     @endif
                 </div>
