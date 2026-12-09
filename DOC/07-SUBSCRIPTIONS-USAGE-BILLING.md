@@ -4,7 +4,7 @@
 
 DOC/30 is the authoritative target model. A workspace must have a mandatory base subscription price for its selected industry, plus any paid add-ons it selects. The Super Admin controls industry base prices, included/optional/unavailable modules, global and industry-specific module prices, and final group pricing/discounts. The target invoice combines the base subscription and add-ons. The 14-day onboarding trial is retained; the base price becomes due after the applicable trial even with no add-ons, unless an explicit complimentary exception applies.
 
-The feature-only consolidated invoice path described later in this document is an existing implementation foundation, not the final customer pricing requirement. Its current invoice composition must be extended/verified to include the base subscription and group-price adjustment. See DOC/30 for the full rules and acceptance criteria.
+The consolidated invoice path now supports both the mandatory industry base subscription and selected paid add-ons, including the resolved group-price adjustment and immutable line snapshots. Base-only post-trial invoicing, settlement-gated entitlement fulfillment, grace/overdue and full-refund behavior are implemented in source and covered by focused tests. Public self-serve onboarding, production pricing, Kashier sandbox E2E, scheduler verification and finance/legal policies remain open. See DOC/30 for the full rules and acceptance criteria.
 
 ## Revenue and implementation status
 
