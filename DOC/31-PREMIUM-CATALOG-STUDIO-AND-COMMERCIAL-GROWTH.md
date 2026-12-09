@@ -857,7 +857,7 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Group-price rules can be added, replaced with a new effective window, and deactivated with a required reason. Historical draft rows remain visible and are not deleted.
 - The Platform Catalog Studio displays saved group rules and module prices and provides draft-only controls. Controller actions are audit logged, and route permissions are tied to modules.manage.
 - Snapshot validation rejects industry module prices unless their module is active, non-core, non-default, and Optional Paid in the same snapshot. It also validates group rule configuration hashes, scope, priority, effective windows and overlap.
-- CI run 3491 passed: 830 tests passed, 1 skipped, 5,075 assertions. PHPStan, PHP syntax, Pint, npm audit and Vite production build all passed.
+- CI run 3491 passed: 830 tests passed, 1 skipped, 5,074 assertions. PHPStan, PHP syntax, Pint, npm audit and Vite production build all passed.
 - Global module prices remain outside the industry-scoped Draft workflow because they affect multiple industries. They require a separate platform-wide version and approval boundary.
 - Controlled publication and rollback remain intentionally unavailable. Approved versions still do not change live prices; no production migrations, deployment, live entitlement activation or Kashier collection validation were performed.
 
