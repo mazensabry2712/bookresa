@@ -43,7 +43,7 @@ final class GlobalModulePricingVersionService
                 ->first();
 
             return GlobalModulePricingVersion::query()->create([
-                'version' => ((int) ($latest?->version ?? 0)) + 1,
+                'version' => ((int) ($latest->version ?? 0)) + 1,
                 'status' => GlobalModulePricingVersionStatus::Draft,
                 'source_snapshot' => $snapshot,
                 'snapshot' => $snapshot,
