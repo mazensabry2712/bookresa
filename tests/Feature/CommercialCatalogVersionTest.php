@@ -222,3 +222,43 @@ test('catalog validation treats industry module price windows independently per 
         ->and(collect($report['errors'])->pluck('code')->all())->not->toContain('overlapping_effective_prices')
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
+
+test('catalog validation rejects malformed snapshot collection shapes without crashing', function (): void {
+    $businessType = BusinessType::query()->create([
+        'slug' => 'malformed-catalog-test',
+        'name' => ['en' => 'Malformed Catalog Test'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $actor = User::factory()->create();
+    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor, 'Malformed collection validation');
+
+    $snapshot = $draft->snapshot;
+    $snapshot['base_prices'] = ['unexpected' => []];
+    $snapshot['module_rules'] = 'not-a-list';
+    $snapshot['module_prices'] = ['unexpected' => []];
+    $snapshot['price_rules'] = 'not-a-list';
+    $snapshot['modules'] = ['unexpected' => []];
+
+    $draft->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => hash('sha256', json_encode(
+            $snapshot,
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        )),
+    ])->save();
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeFalse()
+        ->and(collect($report['errors'])->pluck('code')->all())->toContain(
+            'invalid_base_prices',
+            'invalid_module_rules',
+            'invalid_module_prices',
+            'invalid_price_rules',
+            'invalid_modules',
+        )
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
+});
