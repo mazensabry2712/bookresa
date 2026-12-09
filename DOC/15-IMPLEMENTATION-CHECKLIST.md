@@ -403,6 +403,13 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Obtain successful CI evidence for the latest commits.
 
 
+### Commercial catalog validation hardening — 2026-12-09
+
+- [x] Scope effective-price overlap checks independently by module, currency, billing period and intersecting application scope.
+- [x] Reject malformed/non-list catalog sections and malformed row structures without crashing validation.
+- [x] Add regression tests for independent add-on pricing windows and malformed snapshot payloads.
+- [ ] Obtain successful CI evidence for the latest hardening commits.
+
 ### Commercial catalog impact preview — 2026-12-09
 
 - [x] Compare draft snapshot sections with the source published snapshot.
