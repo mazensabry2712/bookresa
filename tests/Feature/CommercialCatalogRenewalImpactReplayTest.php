@@ -229,13 +229,13 @@ test('renewal impact replay compares detached catalog pricing while preserving l
         ->and($preview['exposure_inventory']['exposure']['feature_billing_accounts'])->toBe(1)
         ->and($preview['exposure_inventory']['exposure']['feature_selections'])->toBe(1)
         ->and($result['summary'])->toMatchArray([
-        'accounts_scanned' => 1,
-        'evaluated_accounts' => 1,
-        'excluded_accounts' => 0,
-        'increased_accounts' => 1,
-        'decreased_accounts' => 0,
-        'unchanged_accounts' => 0,
-    ])
+            'accounts_scanned' => 1,
+            'evaluated_accounts' => 1,
+            'excluded_accounts' => 0,
+            'increased_accounts' => 1,
+            'decreased_accounts' => 0,
+            'unchanged_accounts' => 0,
+        ])
         ->and($result['currency_totals']['EGP']['before_total_minor'])->toBe(75000)
         ->and($result['currency_totals']['EGP']['after_total_minor'])->toBe(90000)
         ->and($result['currency_totals']['EGP']['delta_minor'])->toBe(15000)
