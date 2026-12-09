@@ -229,6 +229,8 @@ return [
         'admin.global-module-pricing.versions.rollback' => 'modules.manage',
         'admin.global-module-pricing.versions.reject' => 'modules.manage',
         'admin.commercial-catalog.index' => 'modules.manage',
+        'admin.commercial-catalog.baseline' => 'modules.manage',
+        'admin.commercial-catalog.versions.publish' => 'modules.manage',
         'admin.commercial-catalog.versions.store' => 'modules.manage',
         'admin.commercial-catalog.versions.base-prices.store' => 'modules.manage',
         'admin.commercial-catalog.versions.price-rules.store' => 'modules.manage',
