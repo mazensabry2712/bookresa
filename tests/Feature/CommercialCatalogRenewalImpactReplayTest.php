@@ -61,7 +61,7 @@ function commercialCatalogReplayChecksum(array $snapshot): string
 }
 
 /**
- * @return array{source: \\App\\Domain\\Business\\Models\\CommercialCatalogVersion, candidate: \\App\\Domain\\Business\\Models\\CommercialCatalogVersion}
+ * @return array{source: \App\Domain\Business\Models\CommercialCatalogVersion, candidate: \App\Domain\Business\Models\CommercialCatalogVersion}
  */
 function commercialCatalogReplayVersions(\App\Domain\Business\Models\BusinessType $businessType, \Carbon\CarbonImmutable $startsAt): array
 {
