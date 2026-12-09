@@ -372,7 +372,7 @@ final class PlatformGlobalModulePricingController
     /**
      * @template T of GlobalModulePricingVersion
      *
-     * @param callable(): T $action
+     * @param  callable(): T  $action
      * @return T
      */
     private function runDraftAction(callable $action): GlobalModulePricingVersion
