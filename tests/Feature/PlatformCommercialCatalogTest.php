@@ -1387,3 +1387,59 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
     expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
+
+test('draft validation requires active group-price rules to target optional-paid modules in the same snapshot', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $liveRule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Inventory configuration discount',
+        'configuration_key' => WorkspaceConfigurationPricingService::configurationKey(['inventory']),
+        'module_keys' => ['inventory'],
+        'rule_type' => BusinessTypePriceRuleType::PercentageDiscount,
+        'value_minor' => null,
+        'percentage_basis_points' => 1000,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'application_scope' => 'renewals',
+        'priority' => 120,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay()->startOfMinute(),
+        'ends_at' => null,
+        'created_by_user_id' => $admin->getKey(),
+        'metadata' => [],
+    ]);
+    $liveRuleBefore = $liveRule->getAttributes();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $candidate = $catalogs->captureDraft($businessType, $admin, 'Free inventory with a paid-only group rule');
+    $catalogs->setDraftModuleAvailability(
+        $candidate,
+        'inventory',
+        BusinessTypeModuleAvailability::OptionalFree,
+        10,
+        false,
+        'Make inventory available without a module charge.',
+    );
+
+    $invalidReport = $catalogs->validateDraft($candidate);
+
+    expect($invalidReport['valid'])->toBeFalse()
+        ->and(collect($invalidReport['errors'])->pluck('code')->all())->toContain('group_price_requires_optional_paid')
+        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+
+    $catalogs->deactivateDraftPriceRule(
+        $candidate,
+        'id:'.$liveRule->getKey(),
+        'The optional paid group offer was retired with the module price.',
+    );
+    $validReport = $catalogs->validateDraft($candidate);
+
+    expect($validReport['valid'])->toBeTrue()
+        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+        ->and($liveRule->fresh()->getAttributes())->toBe($liveRuleBefore);
+});
