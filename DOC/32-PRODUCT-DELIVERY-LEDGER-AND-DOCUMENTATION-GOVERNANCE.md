@@ -47,6 +47,7 @@ A feature may be implemented and CI-verified while still not deployed, configure
 | Platform-wide global module pricing version/approval | Not implemented | Must be isolated from industry-scoped candidates |
 | Controlled catalog publication and rollback-as-new-version | Not implemented | Requires transactional projection, baseline re-checks, immutable publish history and projection/rollback tests |
 | Public Build Your Business onboarding and hosted checkout | Not complete | Current server-backed quote is read-only; it does not create the full customer checkout journey |
+| Public pricing page and legacy plan cards | Source route no longer passes legacy Plan records and remains noindex pending a published catalog | The 2026-12-08 production audit still observed legacy Plans in the live pricing query; source correction is not production-verified until deployed and smoke-tested |
 | Smart Configuration Recipes, Custom Offers, dependencies, metered capacity, industry switching, pricing intelligence | Roadmap | Do not market as available product workflows |
 
 The exact implementation checklist and catalog-specific tests are in DOC/15 and DOC/31. The approved pricing model is DOC/30.
