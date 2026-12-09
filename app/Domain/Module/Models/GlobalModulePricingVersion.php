@@ -15,6 +15,7 @@ use LogicException;
  *
  * @property int $version
  * @property GlobalModulePricingVersionStatus $status
+ * @property array<string, mixed> $source_snapshot
  * @property array<string, mixed> $snapshot
  * @property string $snapshot_checksum
  * @property string $source_checksum
