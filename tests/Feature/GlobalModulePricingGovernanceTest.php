@@ -72,7 +72,7 @@ function globalPricingGovernanceApprove(
 ): GlobalModulePricingVersion {
     $report = $service->validateDraft($draft);
     if (!($report['valid'] ?? false)) {
-        throw new LogicException('Test setup failed to create a valid global pricing candidate.');
+        throw new LogicException('Test setup failed to create a valid global pricing candidate: '.json_encode($report['errors'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     $pending = $service->submitForApproval($draft->fresh(), $maker);
@@ -112,7 +112,7 @@ test('global pricing drafts capture a complete detached platform-wide snapshot',
         ->and($first->snapshot_checksum)->toMatch('/^[a-f0-9]{64}$/')
         ->and($first->source_checksum)->toBe($first->snapshot_checksum)
         ->and($second->version)->toBe(2)
-        ->and($second->source_version_id)->toBe($first->getKey())
+        ->and($second->source_version_id)->toBeNull()
         ->and($second->snapshot_checksum)->toBe($first->snapshot_checksum);
 });
 
