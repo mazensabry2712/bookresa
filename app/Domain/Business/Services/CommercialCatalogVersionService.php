@@ -847,6 +847,9 @@ final class CommercialCatalogVersionService
         ));
     }
 
+    /**
+     * Ensure the candidate and its financial evidence are valid for an independent review decision.
+     */
     private function assertReadyForIndependentReview(CommercialCatalogVersion $version): void
     {
         $snapshot = $version->snapshot;
@@ -969,6 +972,7 @@ final class CommercialCatalogVersionService
             $end = $row['ends_at'] ?? null;
             if ($start === '') {
                 $addError('missing_effective_start', "{$path}.{$index}.starts_at", 'An active price must have an effective start date.');
+
                 continue;
             }
 
@@ -977,6 +981,7 @@ final class CommercialCatalogVersionService
                 $endAt = $end !== null ? CarbonImmutable::parse((string) $end) : null;
                 if ($endAt !== null && $endAt->lessThanOrEqualTo($startAt)) {
                     $addError('invalid_effective_window', "{$path}.{$index}.ends_at", 'The effective end must be later than the start.');
+
                     continue;
                 }
                 foreach ($windows[$key] ?? [] as $existing) {
@@ -988,6 +993,7 @@ final class CommercialCatalogVersionService
 
                     if ($scopesOverlap && $datesOverlap) {
                         $addError('overlapping_effective_prices', "{$path}.{$index}", 'Active price windows overlap for the same currency, billing period and intersecting application scope.');
+
                         break;
                     }
                 }
