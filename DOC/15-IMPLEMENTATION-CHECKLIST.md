@@ -418,3 +418,13 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Add feature coverage for impact inventory and no-mutation guarantees.
 - [ ] Replay current workspace configurations and upcoming renewals through the authoritative pricing engine.
 - [ ] Produce exact before/after financial exposure before approval and publication.
+
+### Snapshot-isolated renewal pricing input — 2026-12-09
+
+- [x] Add an explicit catalog group-price-rule snapshot input to consolidated snapshot quotes.
+- [x] Treat an explicit empty rule list as authoritative; never fall back to live group-price tables during candidate replay.
+- [x] Preserve the existing invoice-generation path when no snapshot override is supplied.
+- [x] Fix enum-safe published snapshot immutability enforcement and retain the regression test.
+- [ ] Implement read-only per-workspace renewal replay, currency-separated financial deltas and exclusion reasons.
+- [ ] Add no-mutation coverage for billing accounts, selections, immutable price snapshots and issued invoices.
+- [ ] Re-run full CI and review the new test evidence before moving to approval/publication.
