@@ -725,3 +725,21 @@ Do not invent prices for these capabilities. DOC/24's Egyptian market anchors re
 | Industry Switch | Controlled migration of an existing workspace to a different business type |
 
 DOC/30 remains the canonical source for the core commercial pricing rules. This DOC/31 is the canonical source for the premium administration, configuration, offer, dependency, capacity, switching and pricing-intelligence expansion. DOC/15 records implementation state, DOC/17 records production evidence, and DOC/29 orders the delivery work.
+
+
+## 2026-12-09 — Snapshot capture service checkpoint
+
+- Added `CommercialCatalogVersionService::captureDraft()` to capture the complete current industry commercial catalog into a detached versioned draft.
+- Snapshot scope includes industry identity/default modules, mandatory base prices, module availability rules, industry module-price overrides, group-price rules, global module pricing modes, and global module prices.
+- Each capture is serialized deterministically and protected by a SHA-256 checksum; version allocation is serialized under a business-type row lock and retried on transaction conflicts.
+- The newest published version is recorded as the draft's source version. A new capture never changes live pricing records, existing workspace selections, or issued invoices.
+- Added feature coverage for sequential versions, detached historical snapshots, and checksum creation. The validation report column is JSON to match its model cast.
+- CI for the newest commits has not yet reported a run/status. Treat this code as committed but not CI-verified.
+
+### Remaining release workflow
+
+- Add validation and impact analysis against the actual pricing engine and active workspaces.
+- Add controlled transitions, maker/checker approval (approver must differ from creator/submitter), rejection reasons, and permission/policy enforcement.
+- Publish only approved snapshots through an explicit activation strategy; preserve rollback as a new version rather than editing history.
+- Add admin UI actions and audit events for capture, validation, submit, approve, publish, reject, and rollback.
+- Run full CI and database migration tests before any production rollout. No production migration or commercial price activation is implied by these commits.
