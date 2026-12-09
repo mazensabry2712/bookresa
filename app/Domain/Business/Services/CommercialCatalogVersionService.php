@@ -280,6 +280,369 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Change one industry's module availability inside a detached Draft snapshot.
+     */
+    public function setDraftModuleAvailability(
+        CommercialCatalogVersion $version,
+        string $moduleKey,
+        BusinessTypeModuleAvailability $availability,
+        int $displayOrder = 0,
+        bool $trialAccessEnabled = false,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $moduleKey,
+            $availability,
+            $displayOrder,
+            $trialAccessEnabled,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can change module availability.');
+            }
+
+            if ($displayOrder < 0 || $displayOrder > 65535) {
+                throw new LogicException('Draft module display order must be between 0 and 65535.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $moduleRules = $snapshot['module_rules'] ?? [];
+            $moduleSnapshots = $snapshot['modules'] ?? [];
+            $defaultModules = data_get($snapshot, 'business_type.default_modules', []);
+
+            if (
+                !is_array($snapshot)
+                || !is_array($moduleRules)
+                || !array_is_list($moduleRules)
+                || !is_array($moduleSnapshots)
+                || !array_is_list($moduleSnapshots)
+                || !is_array($defaultModules)
+            ) {
+                throw new LogicException('The draft module catalog sections are invalid.');
+            }
+
+            $moduleSnapshot = null;
+            foreach ($moduleSnapshots as $entry) {
+                if (is_array($entry) && (string) data_get($entry, 'module.key') === $moduleKey) {
+                    $moduleSnapshot = (array) ($entry['module'] ?? []);
+                    break;
+                }
+            }
+
+            if (
+                $moduleSnapshot === null
+                || !(bool) ($moduleSnapshot['is_active'] ?? false)
+            ) {
+                throw new LogicException('The selected module is not active in this draft snapshot.');
+            }
+
+            $isCore = (bool) ($moduleSnapshot['is_core'] ?? false);
+            $isDefault = in_array($moduleKey, $defaultModules, true);
+
+            if (($isCore || $isDefault) && $availability !== BusinessTypeModuleAvailability::Included) {
+                throw new LogicException('Core and industry-default modules must remain included in the draft catalog.');
+            }
+
+            if ($trialAccessEnabled && $availability !== BusinessTypeModuleAvailability::OptionalPaid) {
+                throw new LogicException('Trial access can only be enabled for optional paid draft modules.');
+            }
+
+            $moduleId = (int) ($moduleSnapshot['id'] ?? 0);
+            if ($moduleId < 1) {
+                throw new LogicException('The selected draft module does not have a valid identifier.');
+            }
+
+            $matchIndex = null;
+            foreach ($moduleRules as $index => $entry) {
+                if (!is_array($entry)) {
+                    throw new LogicException('The draft module rule list contains a malformed entry.');
+                }
+
+                if ((int) data_get($entry, 'module.id') === $moduleId) {
+                    if ($matchIndex !== null) {
+                        throw new LogicException('The selected module has duplicate availability rules in this draft.');
+                    }
+
+                    $matchIndex = $index;
+                }
+            }
+
+            $rule = [
+                'id' => null,
+                'availability' => $availability->value,
+                'display_order' => $displayOrder,
+                'trial_access_enabled' => $trialAccessEnabled,
+                'metadata' => [
+                    'draft_only' => true,
+                ],
+            ];
+
+            $entry = [
+                'rule' => $rule,
+                'module' => [
+                    'id' => $moduleId,
+                    'key' => $moduleKey,
+                ],
+            ];
+
+            if ($matchIndex === null) {
+                $moduleRules[] = $entry;
+            } else {
+                $existingRule = (array) ($moduleRules[$matchIndex]['rule'] ?? []);
+                $rule['id'] = $existingRule['id'] ?? null;
+                $rule['metadata'] = array_merge(
+                    is_array($existingRule['metadata'] ?? null) ? $existingRule['metadata'] : [],
+                    ['draft_only' => true],
+                );
+                $moduleRules[$matchIndex] = [
+                    'rule' => $rule,
+                    'module' => [
+                        'id' => $moduleId,
+                        'key' => $moduleKey,
+                    ],
+                ];
+            }
+
+            $snapshot['module_rules'] = array_values($moduleRules);
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim(
+                    (string) $lockedVersion->change_summary
+                    .' Draft module availability '.$moduleKey.' set to '.$availability->value.'.',
+                ), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
+     * Replace an industry module-price row inside a Draft without touching live prices.
+     */
+    public function replaceDraftModulePrice(
+        CommercialCatalogVersion $version,
+        string $sourcePriceKey,
+        int $amountMinor,
+        CarbonInterface $startsAt,
+        ?string $reason = null,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $sourcePriceKey,
+            $amountMinor,
+            $startsAt,
+            $reason,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can be edited.');
+            }
+
+            $sourcePriceId = null;
+            $sourceDraftKey = null;
+
+            if (str_starts_with($sourcePriceKey, 'id:') && ctype_digit(substr($sourcePriceKey, 3))) {
+                $sourcePriceId = (int) substr($sourcePriceKey, 3);
+            } elseif (str_starts_with($sourcePriceKey, 'draft:') && filled(substr($sourcePriceKey, 6))) {
+                $sourceDraftKey = substr($sourcePriceKey, 6);
+            } else {
+                throw new LogicException('The selected draft module-price reference is invalid.');
+            }
+
+            if ($amountMinor < 1) {
+                throw new LogicException('An industry module draft price must be positive.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $modulePrices = $snapshot['module_prices'] ?? [];
+            $moduleSnapshots = $snapshot['modules'] ?? [];
+            $moduleRules = $snapshot['module_rules'] ?? [];
+            $defaultModules = data_get($snapshot, 'business_type.default_modules', []);
+
+            if (
+                !is_array($snapshot)
+                || !is_array($modulePrices)
+                || !array_is_list($modulePrices)
+                || !is_array($moduleSnapshots)
+                || !array_is_list($moduleSnapshots)
+                || !is_array($moduleRules)
+                || !array_is_list($moduleRules)
+                || !is_array($defaultModules)
+            ) {
+                throw new LogicException('The draft module price or module catalog sections are invalid.');
+            }
+
+            $sourceIndex = null;
+            $sourceEntry = null;
+
+            foreach ($modulePrices as $index => $entry) {
+                if (!is_array($entry) || !is_array($entry['price'] ?? null)) {
+                    throw new LogicException('The draft module-price list contains a malformed entry.');
+                }
+
+                $price = $entry['price'];
+                $matchesSource = (
+                    $sourcePriceId !== null
+                    && (int) ($price['id'] ?? 0) === $sourcePriceId
+                ) || (
+                    $sourceDraftKey !== null
+                    && (string) ($price['draft_key'] ?? '') === $sourceDraftKey
+                );
+
+                if ($matchesSource) {
+                    if ($sourceIndex !== null) {
+                        throw new LogicException('The selected module-price reference is duplicated in this draft snapshot.');
+                    }
+
+                    $sourceIndex = $index;
+                    $sourceEntry = $entry;
+                }
+            }
+
+            if (!is_array($sourceEntry) || $sourceIndex === null) {
+                throw new LogicException('The selected source module price does not belong to this draft snapshot.');
+            }
+
+            $module = (array) ($sourceEntry['module'] ?? []);
+            $moduleId = (int) ($module['id'] ?? 0);
+            $moduleKey = (string) ($module['key'] ?? '');
+
+            if ($moduleId < 1 || $moduleKey === '' || !(bool) ($sourceEntry['price']['is_active'] ?? false)) {
+                throw new LogicException('The selected source module-price row is invalid or inactive.');
+            }
+
+            $moduleSnapshot = null;
+            foreach ($moduleSnapshots as $entry) {
+                if (is_array($entry) && (string) data_get($entry, 'module.key') === $moduleKey) {
+                    $moduleSnapshot = (array) ($entry['module'] ?? []);
+                    break;
+                }
+            }
+
+            if (
+                $moduleSnapshot === null
+                || !(bool) ($moduleSnapshot['is_active'] ?? false)
+                || (bool) ($moduleSnapshot['is_core'] ?? false)
+                || in_array($moduleKey, $defaultModules, true)
+            ) {
+                throw new LogicException('Industry module prices can only be configured for active non-core optional modules.');
+            }
+
+            $availability = null;
+            foreach ($moduleRules as $ruleEntry) {
+                if (
+                    is_array($ruleEntry)
+                    && (int) data_get($ruleEntry, 'module.id') === $moduleId
+                ) {
+                    $availability = (string) data_get($ruleEntry, 'rule.availability', '');
+                    break;
+                }
+            }
+
+            if ($availability === null) {
+                $availability = match ((string) ($moduleSnapshot['pricing_mode'] ?? 'included_only')) {
+                    'paid' => 'optional_paid',
+                    'free' => 'optional_free',
+                    'admin_only' => 'admin_only',
+                    default => 'unavailable',
+                };
+            }
+
+            if ($availability !== 'optional_paid') {
+                throw new LogicException('The module must be optional paid in this draft before an industry price override can be edited.');
+            }
+
+            $sourcePrice = (array) $sourceEntry['price'];
+
+            try {
+                $sourceStartsAt = CarbonImmutable::parse((string) ($sourcePrice['starts_at'] ?? ''))->utc();
+                $replacementStartsAt = CarbonImmutable::instance($startsAt)->utc();
+                $sourceEndsAt = blank($sourcePrice['ends_at'] ?? null)
+                    ? null
+                    : CarbonImmutable::parse((string) $sourcePrice['ends_at'])->utc();
+            } catch (Throwable) {
+                throw new LogicException('The selected source module-price row has an invalid effective date.');
+            }
+
+            if (!$replacementStartsAt->greaterThan($sourceStartsAt)) {
+                throw new LogicException('The replacement must start after the selected source module-price start date.');
+            }
+
+            if ($sourceEndsAt !== null && !$replacementStartsAt->lessThan($sourceEndsAt)) {
+                throw new LogicException('The selected module price is no longer effective at the replacement start date.');
+            }
+
+            $replacementStartsAtIso = $replacementStartsAt->toIso8601String();
+            $snapshot['module_prices'][$sourceIndex]['price']['ends_at'] = $replacementStartsAtIso;
+
+            $replacement = $sourcePrice;
+            $replacement['id'] = null;
+            $replacement['draft_key'] = hash('sha256', implode('|', [
+                (string) $lockedVersion->getKey(),
+                $sourcePriceKey,
+                $replacementStartsAtIso,
+                (string) $amountMinor,
+            ]));
+            $replacement['amount_minor'] = $amountMinor;
+            $replacement['starts_at'] = $replacementStartsAtIso;
+            $replacement['ends_at'] = $sourceEndsAt?->toIso8601String();
+            $replacement['metadata'] = array_merge(
+                is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [],
+                [
+                    'draft_only' => true,
+                    'replaces_source_price_key' => $sourcePriceKey,
+                    'change_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+                ],
+            );
+
+            $snapshot['module_prices'][] = [
+                'price' => $replacement,
+                'module' => [
+                    'id' => $moduleId,
+                    'key' => $moduleKey,
+                ],
+            ];
+
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $summary = trim((string) $lockedVersion->change_summary);
+            $changeLabel = sprintf(
+                'Draft module price %s (%s) replaced with %s %s minor units effective %s.',
+                $sourcePriceKey,
+                $moduleKey,
+                $currency = (string) ($sourcePrice['currency'] ?? ''),
+                number_format($amountMinor),
+                $replacementStartsAtIso,
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Add a group-price rule to a detached draft without mutating live pricing tables.
      *
      * @param  array<int, string>  $moduleKeys
