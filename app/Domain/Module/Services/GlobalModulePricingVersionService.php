@@ -443,10 +443,13 @@ final class GlobalModulePricingVersionService
         $liveModules = Module::query()->get()->keyBy('id');
         $seenIds = [];
         $seenKeys = [];
-        $sourceModules = $sourceSnapshot['modules'] ?? [];
-        if (!is_array($sourceModules) || !array_is_list($sourceModules)) {
+        $sourceModulesValue = $sourceSnapshot['modules'] ?? null;
+        if (!is_array($sourceModulesValue) || !array_is_list($sourceModulesValue)) {
             $addError('invalid_source_modules', 'source_snapshot.modules', 'The immutable source module list is malformed.');
             $sourceModules = [];
+        } else {
+            /** @var array<int, mixed> $sourceModules */
+            $sourceModules = $sourceModulesValue;
         }
         $sourceModulesById = [];
         foreach ($sourceModules as $sourceIndex => $sourceEntry) {
