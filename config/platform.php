@@ -225,6 +225,8 @@ return [
         'admin.global-module-pricing.versions.submit' => 'modules.manage',
         'admin.global-module-pricing.versions.review-preview' => 'modules.manage',
         'admin.global-module-pricing.versions.approve' => 'modules.manage',
+        'admin.global-module-pricing.versions.publish' => 'modules.manage',
+        'admin.global-module-pricing.versions.rollback' => 'modules.manage',
         'admin.global-module-pricing.versions.reject' => 'modules.manage',
         'admin.commercial-catalog.index' => 'modules.manage',
         'admin.commercial-catalog.versions.store' => 'modules.manage',
