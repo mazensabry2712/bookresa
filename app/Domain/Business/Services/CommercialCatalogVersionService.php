@@ -1964,6 +1964,286 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Compute a stable checksum for a catalog snapshot using canonical key order.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function snapshotChecksum(array $snapshot): string
+    {
+        return hash('sha256', json_encode(
+            $this->canonicalize($snapshot),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+    }
+
+    /**
+     * Verify that a candidate changes only fields owned by its industry catalog.
+     *
+     * @param  array<string, mixed>  $source
+     * @param  array<string, mixed>  $candidate
+     * @param  callable(string, string, string): void  $addError
+     */
+    private function validateSnapshotProvenance(
+        array $source,
+        array $candidate,
+        callable $addError,
+    ): void {
+        foreach (['business_type', 'modules'] as $section) {
+            if (
+                $this->snapshotChecksum(['section' => $source[$section] ?? null])
+                !== $this->snapshotChecksum(['section' => $candidate[$section] ?? null])
+            ) {
+                $addError(
+                    'immutable_catalog_section_changed',
+                    $section,
+                    'Industry identity and the platform-wide module snapshot are read-only in an industry-scoped candidate.',
+                );
+            }
+        }
+
+        $this->validateSourceRows(
+            is_array($source['base_prices'] ?? null) ? $source['base_prices'] : [],
+            is_array($candidate['base_prices'] ?? null) ? $candidate['base_prices'] : [],
+            'base_prices',
+            ['ends_at'],
+            ['draft_only', 'replaces_source_price_key', 'change_reason'],
+            false,
+            true,
+            $addError,
+        );
+
+        $this->validateSourceRows(
+            $this->flattenModuleRules(is_array($source['module_rules'] ?? null) ? $source['module_rules'] : []),
+            $this->flattenModuleRules(is_array($candidate['module_rules'] ?? null) ? $candidate['module_rules'] : []),
+            'module_rules',
+            ['availability', 'display_order', 'trial_access_enabled'],
+            ['draft_only', 'change_reason'],
+            false,
+            false,
+            $addError,
+        );
+
+        $this->validateSourceRows(
+            $this->flattenModulePrices(is_array($source['module_prices'] ?? null) ? $source['module_prices'] : []),
+            $this->flattenModulePrices(is_array($candidate['module_prices'] ?? null) ? $candidate['module_prices'] : []),
+            'module_prices',
+            ['ends_at'],
+            ['draft_only', 'replaces_source_price_key', 'change_reason'],
+            false,
+            true,
+            $addError,
+        );
+
+        $this->validateSourceRows(
+            is_array($source['price_rules'] ?? null) ? $source['price_rules'] : [],
+            is_array($candidate['price_rules'] ?? null) ? $candidate['price_rules'] : [],
+            'price_rules',
+            ['ends_at', 'is_active'],
+            ['draft_only', 'replacement_draft_key', 'replacement_effective_at', 'replacement_reason', 'reason', 'replacement_of', 'deactivated_at', 'deactivation_reason'],
+            true,
+            true,
+            $addError,
+        );
+    }
+
+    /**
+     * @param  array<int, mixed>  $entries
+     * @return array<int, array<string, mixed>>
+     */
+    private function flattenModuleRules(array $entries): array
+    {
+        $rows = [];
+        foreach ($entries as $entry) {
+            if (is_array($entry) && is_array($entry['rule'] ?? null)) {
+                $rows[] = array_merge($entry['rule'], [
+                    'module_id' => (int) data_get($entry, 'module.id', 0),
+                    'module_key' => (string) data_get($entry, 'module.key', ''),
+                    'draft_key' => $entry['draft_key'] ?? null,
+                ]);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<int, mixed>  $entries
+     * @return array<int, array<string, mixed>>
+     */
+    private function flattenModulePrices(array $entries): array
+    {
+        $rows = [];
+        foreach ($entries as $entry) {
+            if (is_array($entry) && is_array($entry['price'] ?? null)) {
+                $rows[] = array_merge($entry['price'], [
+                    'module_id' => (int) data_get($entry, 'module.id', 0),
+                    'module_key' => (string) data_get($entry, 'module.key', ''),
+                ]);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Ensure captured DB rows remain represented and immutable fields are preserved.
+     *
+     * @param  array<int, mixed>  $sourceRows
+     * @param  array<int, mixed>  $candidateRows
+     * @param  array<int, string>  $mutableFields
+     * @param  array<int, string>  $allowedMetadataAdditions
+     * @param  callable(string, string, string): void  $addError
+     */
+    private function validateSourceRows(
+        array $sourceRows,
+        array $candidateRows,
+        string $path,
+        array $mutableFields,
+        array $allowedMetadataAdditions,
+        bool $allowDeactivate,
+        bool $requireReplacement,
+        callable $addError,
+    ): void {
+        $sourceById = [];
+        foreach ($sourceRows as $index => $row) {
+            if (!is_array($row)) {
+                $addError('invalid_source_row', "{$path}.source.{$index}", 'The immutable source row is malformed.');
+
+                continue;
+            }
+
+            $id = (int) ($row['id'] ?? 0);
+            if ($id < 1 || isset($sourceById[$id])) {
+                $addError('invalid_source_row_id', "{$path}.source.{$index}.id", 'Every captured source row must have a unique positive database ID.');
+
+                continue;
+            }
+
+            $sourceById[$id] = $row;
+        }
+
+        $candidateById = [];
+        $draftKeys = [];
+        foreach ($candidateRows as $index => $row) {
+            if (!is_array($row)) {
+                $addError('invalid_candidate_row', "{$path}.{$index}", 'A candidate row must be an object.');
+
+                continue;
+            }
+
+            $id = (int) ($row['id'] ?? 0);
+            if ($id > 0) {
+                if (isset($candidateById[$id])) {
+                    $addError('duplicate_candidate_row_id', "{$path}.{$index}.id", 'A captured database row can appear only once in this candidate.');
+                }
+                if (!isset($sourceById[$id])) {
+                    $addError('foreign_candidate_row_id', "{$path}.{$index}.id", 'A candidate cannot reference a live row outside its captured source baseline.');
+                }
+                $candidateById[$id] = $row;
+
+                continue;
+            }
+
+            if (array_key_exists('id', $row) && $row['id'] !== null) {
+                $addError('invalid_new_candidate_id', "{$path}.{$index}.id", 'A detached draft row cannot assign an existing database ID.');
+            }
+
+            $draftKey = trim((string) ($row['draft_key'] ?? ''));
+            if ($draftKey === '' || isset($draftKeys[$draftKey])) {
+                $addError('invalid_candidate_draft_key', "{$path}.{$index}.draft_key", 'Every new candidate row requires a unique non-empty draft key.');
+            }
+            $draftKeys[$draftKey] = true;
+
+            if (!(bool) ($row['is_active'] ?? true)) {
+                $addError('new_candidate_row_inactive', "{$path}.{$index}.is_active", 'New catalog rows must enter the candidate as active.');
+            }
+
+            $metadata = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
+            if (array_diff(array_keys($metadata), array_merge($allowedMetadataAdditions, ['draft_only'])) !== []) {
+                $addError('unapproved_candidate_metadata', "{$path}.{$index}.metadata", 'A new candidate row contains metadata outside the governed audit fields.');
+            }
+        }
+
+        foreach ($sourceById as $id => $sourceRow) {
+            $candidateRow = $candidateById[$id] ?? null;
+            if (!is_array($candidateRow)) {
+                $addError('source_row_removed', "{$path}.{$id}", 'A captured database row cannot be removed from a commercial catalog candidate.');
+
+                continue;
+            }
+
+            $immutableSource = $sourceRow;
+            $immutableCandidate = $candidateRow;
+            foreach (array_merge($mutableFields, ['metadata', 'draft_key']) as $mutableField) {
+                unset($immutableSource[$mutableField], $immutableCandidate[$mutableField]);
+            }
+
+            if ($this->snapshotChecksum($immutableSource) !== $this->snapshotChecksum($immutableCandidate)) {
+                $addError('immutable_source_row_changed', "{$path}.{$id}", 'A captured source row contains changed fields outside the catalog workflow allowed changes.');
+            }
+
+            $sourceActive = (bool) ($sourceRow['is_active'] ?? false);
+            $candidateActive = (bool) ($candidateRow['is_active'] ?? false);
+            if (!$sourceActive && $candidateActive) {
+                $addError('source_row_reactivated', "{$path}.{$id}.is_active", 'A historical row cannot be reactivated; create a new effective-dated row.');
+            }
+            if ($sourceActive && !$candidateActive) {
+                $deactivationReason = trim((string) data_get($candidateRow, 'metadata.deactivation_reason', ''));
+                if (!$allowDeactivate || mb_strlen($deactivationReason) < 8) {
+                    $addError('missing_source_deactivation_reason', "{$path}.{$id}.is_active", 'Deactivating a captured row requires an allowed workflow and a reason of at least eight characters.');
+                }
+            }
+
+            $sourceEnd = $sourceRow['ends_at'] ?? null;
+            $candidateEnd = $candidateRow['ends_at'] ?? null;
+            if ($sourceEnd !== $candidateEnd) {
+                try {
+                    $sourceEndAt = blank($sourceEnd) ? null : CarbonImmutable::parse((string) $sourceEnd)->utc();
+                    $candidateEndAt = blank($candidateEnd) ? null : CarbonImmutable::parse((string) $candidateEnd)->utc();
+                } catch (Throwable) {
+                    $addError('invalid_source_row_window', "{$path}.{$id}.ends_at", 'A candidate effective window contains an invalid date.');
+
+                    continue;
+                }
+
+                if ($candidateEndAt === null || ($sourceEndAt !== null && !$candidateEndAt->lessThan($sourceEndAt))) {
+                    $addError('source_row_window_extended', "{$path}.{$id}.ends_at", 'A captured row can only be closed earlier; its effective window cannot be extended.');
+                } elseif ($requireReplacement) {
+                    $idReference = 'id:'.$id;
+                    $hasReplacement = collect($candidateRows)->contains(function ($row) use ($idReference): bool {
+                        if (!is_array($row) || (int) ($row['id'] ?? 0) > 0) {
+                            return false;
+                        }
+
+                        $metadata = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
+
+                        return in_array($idReference, [
+                            $metadata['replaces_source_price_key'] ?? null,
+                            $metadata['replacement_of'] ?? null,
+                        ], true);
+                    });
+
+                    if (!$hasReplacement) {
+                        $addError('source_row_replacement_missing', "{$path}.{$id}.ends_at", 'Closing a captured row requires a matching replacement row in this candidate.');
+                    }
+                }
+            }
+
+            $sourceMetadata = is_array($sourceRow['metadata'] ?? null) ? $sourceRow['metadata'] : [];
+            $candidateMetadata = is_array($candidateRow['metadata'] ?? null) ? $candidateRow['metadata'] : [];
+            $preservedMetadata = array_intersect_key($candidateMetadata, $sourceMetadata);
+            $addedMetadataKeys = array_diff(array_keys($candidateMetadata), array_keys($sourceMetadata));
+
+            if (
+                $this->snapshotChecksum($sourceMetadata) !== $this->snapshotChecksum($preservedMetadata)
+                || array_diff($addedMetadataKeys, $allowedMetadataAdditions) !== []
+            ) {
+                $addError('source_row_metadata_changed', "{$path}.{$id}.metadata", 'A captured source row must retain its original metadata; only documented governance audit fields may be appended.');
+            }
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $replayReport
      */
     private function recordRenewalImpactEvidence(
