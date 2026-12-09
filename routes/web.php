@@ -29,8 +29,8 @@ use App\Http\Controllers\Platform\PlatformAuditController;
 use App\Http\Controllers\Platform\PlatformAuditExportController;
 use App\Http\Controllers\Platform\PlatformBroadcastController;
 use App\Http\Controllers\Platform\PlatformBusinessController;
-use App\Http\Controllers\Platform\PlatformCommissionController;
 use App\Http\Controllers\Platform\PlatformCommercialCatalogController;
+use App\Http\Controllers\Platform\PlatformCommissionController;
 use App\Http\Controllers\Platform\PlatformCustomerController;
 use App\Http\Controllers\Platform\PlatformDashboardController;
 use App\Http\Controllers\Platform\PlatformEntitlementController;
@@ -104,8 +104,6 @@ Route::prefix('customer-portal')->name('customer.portal.')->group(function (): v
             ->name('logout');
     });
 });
-
-
 
 Route::view('/features', 'public.site', ['page' => 'features'])->name('features');
 Route::get('/pricing', PublicPricingController::class)->name('pricing');
