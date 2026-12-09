@@ -666,7 +666,8 @@ Latest source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1
 ### Not implemented / not a live commercial release
 
 - Catalog Draft → Validation → Preview → Approval → Publish → Monitor → Rollback with immutable published catalog versions and a separate maker/checker approval flow.
-- The current Catalog Studio writes effective-dated records directly; it does not yet edit a detached draft, calculate a complete publish impact report or publish/rollback immutable catalog versions. Do not mistake effective dates for a draft workflow.
+- A persistence foundation is now present: `commercial_catalog_versions` stores per-industry version numbers, detached JSON snapshots, SHA-256 checksums, lifecycle status, source-version links and maker/checker/publisher audit references. The model blocks mutation of a Published snapshot/checksum.
+- This is not yet an end-to-end workflow: snapshot capture, validation, impact preview, separate approver enforcement, publish activation, superseding and rollback-as-new-version remain unimplemented. Current Catalog Studio writes effective-dated records directly; do not mistake those records or the new storage table for a live draft/publish workflow.
 - Public onboarding and hosted checkout using the final industry/group price.
 - CRM-linked Custom Offers, Smart Configuration Recipes, module dependency/conflict graph, capacity/usage meters, safe industry switching and Pricing Intelligence.
 - Actual approved industry base prices and add-on prices in production. The 2026-12-08 read-only production audit found no module price or feature-billing records, and the new commercial migrations have not been verified as applied in production.
