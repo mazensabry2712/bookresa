@@ -145,6 +145,7 @@ class GlobalModulePricingVersion extends Model
                         || !is_array($decision)
                         || (int) ($decision['reviewer_id'] ?? 0) !== $reviewerId
                         || !hash_equals((string) $version->snapshot_checksum, (string) ($decision['candidate_checksum'] ?? ''))
+                        || !hash_equals((string) $version->source_checksum, (string) ($decision['source_checksum'] ?? ''))
                         || !hash_equals((string) ($review['impact_fingerprint'] ?? ''), (string) ($decision['impact_fingerprint'] ?? ''))
                     ) {
                         throw new LogicException('A global pricing decision requires current validation and a matching independent review preview.');
