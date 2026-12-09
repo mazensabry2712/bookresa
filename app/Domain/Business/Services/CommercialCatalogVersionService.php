@@ -403,7 +403,7 @@ final class CommercialCatalogVersionService
                 ]),
             ]);
 
-            $entry = is_array($existingEntry) ? $existingEntry : [];
+            $entry = $existingEntry;
             $entry['rule'] = $rule;
             $entry['module'] = [
                 'id' => $moduleId,
