@@ -80,8 +80,8 @@
                 <p class="font-semibold">{{ $isArabic ? 'حماية التفعيل والتحصيل' : 'Commercial activation safeguard' }}</p>
                 <p class="mt-1">
                     {{ $isArabic
-                        ? 'هذه الشاشة تحفظ إعدادات الكتالوج وأسعارها بإصدارات وتواريخ سريان. محرك التسعير أصبح موجودًا، لكن ربط عروض العملاء واختيار الموديولات والفواتير والتحصيل لم يكتمل بعد؛ لا تعتبر الأسعار هنا منشورة للبيع ولا تغيّر اشتراكات التجربة الحالية.'
-                        : 'This screen stores versioned catalog rules and effective dates. The pricing engine exists, but customer configuration, invoice integration and payment activation are not complete yet. These records do not publish live offers or alter existing trial subscriptions.' }}
+                        ? 'الفاتورة الموحدة أصبحت تدعم الاشتراك الأساسي الإلزامي والإضافات المدفوعة في مسار واحد مختبر داخل الكود. التعديلات في هذه الشاشة تُحفظ كسجلات بتاريخ سريان وليست مسودات؛ وعند حلول تاريخها قد تؤثر في عروض المساحات الجديدة أو التجديدات المطابقة. الفواتير الصادرة ولقطات الأسعار المحفوظة تظل تاريخية. ما زالت موافقات المسودة والنشر والتراجع، واعتماد أسعار الإنتاج، وتطبيق الميجريشنز والتحقق من Kashier مطلوبة قبل الإطلاق.'
+                        : 'The source now supports one tested invoice lifecycle for the mandatory industry base and paid add-ons. Changes made here are saved as effective-dated records, not drafts; when effective, they may affect new-workspace quotes or matching future renewals. Issued invoices and captured price snapshots remain historical. Draft approval, published-version rollback, approved production prices, reviewed migrations and Kashier end-to-end verification are still required before launch.' }}
                 </p>
             </div>
         </div>
