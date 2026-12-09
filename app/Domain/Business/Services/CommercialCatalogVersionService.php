@@ -453,7 +453,7 @@ final class CommercialCatalogVersionService
 
             if (
                 $lockedVersion->status !== CommercialCatalogVersionStatus::PendingApproval
-                || (int) $lockedVersion->snapshot_checksum !== (int) $candidate->snapshot_checksum
+                || ! hash_equals((string) $lockedVersion->snapshot_checksum, (string) $candidate->snapshot_checksum)
                 || (int) $lockedVersion->submitted_by_user_id !== (int) $candidate->submitted_by_user_id
             ) {
                 throw new \LogicException('The catalog version changed while approval was being processed. Reload and review it again.');
