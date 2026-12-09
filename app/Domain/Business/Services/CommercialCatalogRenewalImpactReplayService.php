@@ -27,6 +27,7 @@ final class CommercialCatalogRenewalImpactReplayService
 
     public function __construct(
         private readonly WorkspaceConfigurationPricingService $pricing,
+        private readonly CommercialCatalogVersionService $catalogVersions,
     ) {
     }
 
@@ -68,6 +69,15 @@ final class CommercialCatalogRenewalImpactReplayService
         $this->assertSnapshotIntegrity($catalogVersion, $candidateSnapshot);
         $this->assertSnapshotIndustry($sourceSnapshot, (int) $catalogVersion->business_type_id);
         $this->assertSnapshotIndustry($candidateSnapshot, (int) $catalogVersion->business_type_id);
+
+        $liveBusinessType = BusinessType::query()->findOrFail((int) $catalogVersion->business_type_id);
+        $liveCatalogSnapshot = $this->catalogVersions->snapshot($liveBusinessType);
+        $sourcePricingChecksum = $this->pricingBaselineChecksum($sourceSnapshot);
+        $livePricingChecksum = $this->pricingBaselineChecksum($liveCatalogSnapshot);
+
+        if (! hash_equals($sourcePricingChecksum, $livePricingChecksum)) {
+            throw new LogicException('The live base-price or group-price tables do not match the published source catalog. Reconcile the live pricing baseline before running a financial renewal replay.');
+        }
 
         $sourceBusinessType = $this->businessTypeFromSnapshot($sourceSnapshot);
         $candidateBusinessType = $this->businessTypeFromSnapshot($candidateSnapshot);
@@ -221,6 +231,11 @@ final class CommercialCatalogRenewalImpactReplayService
                 'id' => (int) $catalogVersion->getKey(),
                 'version' => (int) $catalogVersion->version,
                 'checksum' => $catalogVersion->snapshot_checksum,
+            ],
+            'source_live_alignment' => [
+                'verified' => true,
+                'scope' => ['business_type_id', 'base_prices', 'price_rules'],
+                'pricing_checksum' => $livePricingChecksum,
             ],
             'evaluated_at' => $evaluatedAt->toIso8601String(),
             'scope' => 'next_consolidated_renewal_cycle',
@@ -590,6 +605,27 @@ final class CommercialCatalogRenewalImpactReplayService
     /**
      * @param  array<string, mixed>  $snapshot
      */
+    /**
+     * Checksum only the live catalog inputs that currently determine an existing
+     * consolidated renewal quote. Existing add-ons remain governed by locked
+     * selection snapshots, not today's module catalog prices.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function pricingBaselineChecksum(array $snapshot): string
+    {
+        $baseline = [
+            'business_type_id' => (int) data_get($snapshot, 'business_type.id'),
+            'base_prices' => $snapshot['base_prices'] ?? [],
+            'price_rules' => $snapshot['price_rules'] ?? [],
+        ];
+
+        return hash('sha256', json_encode(
+            $this->canonicalize($baseline),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+    }
+
     private function assertSnapshotIndustry(array $snapshot, int $businessTypeId): void
     {
         if ((int) data_get($snapshot, 'business_type.id') !== $businessTypeId) {
