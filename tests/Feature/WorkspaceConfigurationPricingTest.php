@@ -429,3 +429,79 @@ test('an explicit industry module rule can authorize a module restricted by the 
     expect($quote['selected_module_keys'])->toBe(['inventory'])
         ->and($quote['final_total_minor'])->toBe(60000);
 });
+
+test('snapshot-based re-quotes use only the supplied catalog group-price rules', function (): void {
+    $businessType = workspaceConfigurationPricingType();
+    $now = CarbonImmutable::now('UTC');
+
+    BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Live rule that must not leak into a candidate replay',
+        'configuration_key' => '*',
+        'module_keys' => null,
+        'rule_type' => BusinessTypePriceRuleType::FixedFinalPrice,
+        'value_minor' => 25000,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'application_scope' => 'renewals',
+        'priority' => 100,
+        'is_active' => true,
+        'starts_at' => $now->subDay(),
+    ]);
+
+    $selectedSnapshots = [[
+        'key' => 'inventory',
+        'name' => ['en' => 'Inventory'],
+        'amount_minor' => 10000,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'price_source' => 'locked_price_snapshot',
+        'price_id' => 41,
+    ]];
+
+    $candidateRules = [[
+        'id' => 900001,
+        'name' => 'Candidate catalog final price',
+        'configuration_key' => '*',
+        'module_keys' => null,
+        'rule_type' => BusinessTypePriceRuleType::FixedFinalPrice->value,
+        'value_minor' => 55000,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly->value,
+        'application_scope' => 'renewals',
+        'priority' => 200,
+        'is_active' => true,
+        'starts_at' => $now->subDay()->toIso8601String(),
+        'ends_at' => null,
+    ]];
+
+    $pricing = app(WorkspaceConfigurationPricingService::class);
+    $candidateQuote = $pricing->quoteFromSnapshots(
+        $businessType,
+        50000,
+        $selectedSnapshots,
+        'EGP',
+        PlanBillingPeriod::Monthly,
+        $now,
+        true,
+        $candidateRules,
+    );
+    $emptyCatalogQuote = $pricing->quoteFromSnapshots(
+        $businessType,
+        50000,
+        $selectedSnapshots,
+        'EGP',
+        PlanBillingPeriod::Monthly,
+        $now,
+        true,
+        [],
+    );
+
+    expect($candidateQuote['regular_total_minor'])->toBe(60000)
+        ->and($candidateQuote['final_total_minor'])->toBe(55000)
+        ->and($candidateQuote['matched_price_rule']['id'])->toBe(900001)
+        ->and($emptyCatalogQuote['final_total_minor'])->toBe(60000)
+        ->and($emptyCatalogQuote['matched_price_rule'])->toBeNull();
+});
