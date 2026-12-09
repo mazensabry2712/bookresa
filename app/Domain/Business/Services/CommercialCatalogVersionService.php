@@ -2737,7 +2737,22 @@ final class CommercialCatalogVersionService
             }
 
             if ($this->snapshotChecksum($immutableSource) !== $this->snapshotChecksum($immutableCandidate)) {
-                $addError('immutable_source_row_changed', "{$path}.{$id}", 'A captured source row contains changed fields outside the catalog workflow allowed changes.');
+                $changedFields = [];
+                foreach (array_unique(array_merge(array_keys($immutableSource), array_keys($immutableCandidate))) as $field) {
+                    if (
+                        !array_key_exists($field, $immutableSource)
+                        || !array_key_exists($field, $immutableCandidate)
+                        || $this->snapshotChecksum(['value' => $immutableSource[$field]]) !== $this->snapshotChecksum(['value' => $immutableCandidate[$field]])
+                    ) {
+                        $changedFields[] = (string) $field;
+                    }
+                }
+
+                $addError(
+                    'immutable_source_row_changed',
+                    "{$path}.{$id}",
+                    'A captured source row contains changed fields outside the catalog workflow allowed changes: '.implode(', ', $changedFields),
+                );
             }
 
             $sourceActive = (bool) ($sourceRow['is_active'] ?? false);
