@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Billing\Models\Plan;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Service\Models\Service;
 use App\Domain\Tenant\Enums\TenantStatus;
