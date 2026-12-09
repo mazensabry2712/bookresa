@@ -139,6 +139,59 @@ final class PlatformCommercialCatalogController
         return back()->with('status', 'Base price updated in the draft snapshot only. Validate the draft again before previewing renewal impact.');
     }
 
+    public function storeDraftModuleRule(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        Module $module,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+        abort_unless($module->is_active, 404);
+
+        $validated = $request->validate([
+            'availability' => ['required', Rule::in($this->availabilityValues())],
+            'display_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
+            'trial_access_enabled' => ['nullable', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $availability = BusinessTypeModuleAvailability::from((string) $validated['availability']);
+        $displayOrder = (int) ($validated['display_order'] ?? 0);
+        $trialAccessEnabled = (bool) ($validated['trial_access_enabled'] ?? false);
+
+        try {
+            $updatedVersion = $catalogs->replaceDraftModuleRule(
+                $version,
+                (int) $module->getKey(),
+                $availability,
+                $displayOrder,
+                $trialAccessEnabled,
+                isset($validated['reason']) ? (string) $validated['reason'] : null,
+            );
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_module_rule' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_module_rule_replaced', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'module_id' => (int) $module->getKey(),
+            'module_key' => $module->key,
+            'availability' => $availability->value,
+            'display_order' => $displayOrder,
+            'trial_access_enabled' => $trialAccessEnabled,
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Module availability updated in the draft snapshot only. Validate the draft again before previewing renewal impact.');
+    }
+
     public function storeDraftPriceRule(
         Request $request,
         BusinessType $businessType,
