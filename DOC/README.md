@@ -55,10 +55,10 @@ The documents serve different purposes:
 ## Latest operational checkpoint — 2026-12-09
 
 ### Source and CI
-- Latest application-code baseline: `d1db057b32d5019ccab163ddf1dbac78cff381c4`.
-- GitHub Actions CI run [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) passed: **848 passed, 1 skipped, 5,205 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
-- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance with immutable source baselines, draft-only pricing edits, history/overlap validation and independent Maker–Checker review. Industry candidates cannot modify the embedded global module/pricing snapshot.
-- Draft editing and approval do not publish or mutate live pricing tables. Controlled transactional publication, immutable publication history, rollback-as-new-version, public hosted onboarding/checkout and Finance/legal price approval remain incomplete.
+- Latest application-code baseline: `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`.
+- GitHub Actions CI run [3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) passed: **854 passed, 1 skipped, 5,267 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance. Global module pricing now has transactional publication, append-only publication events, model-enforced lifecycle transitions and rollback-as-new-version. Industry-scoped catalog publication/rollback remains incomplete.
+- No new commercial migrations in this scope are confirmed applied to production. Global price activation is source/CI-verified only; public hosted onboarding/checkout, Finance/legal price approval and Kashier E2E remain open.
 
 ### Production — last independently checked 2026-12-08
 - Latest verified production checkout at the read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
