@@ -3,7 +3,7 @@
 **Decision status:** Product expansion approved for documentation and roadmap planning  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical premium experience and commercial-control supplement to DOC/30  
-**Implementation status:** The first Catalog Studio control surface and server-backed customer quote-preview slice are implemented on GitHub main and CI-verified. Draft/publish versioning, recipes, custom offers, dependencies, industry switching, metered products and commercial intelligence remain roadmap work. The complete mandatory base-invoice lifecycle is not implemented or production-ready.  
+**Implementation status:** The first Catalog Studio control surface, server-backed customer quote preview, and mandatory industry-base plus paid-add-on invoice lifecycle are implemented in GitHub main and covered by CI. This is source-level readiness only. Draft/publish versioning, recipes, custom offers, dependencies, industry switching, metered products and commercial intelligence remain roadmap work; approved production pricing, migration release, Kashier E2E and operational verification remain mandatory before live collection.  
 **Primary reference:** DOC/30 — Industry-Based Modular Commercial Catalog & Pricing Control  
 **Related references:** DOC/15, DOC/17, DOC/20, DOC/22, DOC/23, DOC/24 and DOC/29
 
@@ -642,7 +642,7 @@ The premium catalog layer is not complete until tests and operational evidence d
 29. Arabic/English, RTL/LTR, mobile/desktop and accessibility behavior passes QA.
 30. Every commercial capability has automated regression coverage and production release evidence before live use.
 
-## 15.1 Implementation checkpoint — 2026-12-08
+## 15.1 Implementation checkpoint — 2026-12-09
 
 ### Implemented on GitHub main
 
@@ -654,22 +654,25 @@ The first operational slice of Catalog Studio and the workspace pricing experien
 - Super Admin can create fixed final-price, fixed-discount and percentage-discount rules for exact module configurations or the industry default.
 - A central server-side WorkspaceConfigurationPricingService calculates mandatory base, selected optional modules, regular total, one matching group rule, final amount, discount/adjustment and savings.
 - A read-only Super Admin quote simulator and a read-only customer workspace-configuration preview use that service.
-- The paid add-on selection flow captures the correct global/industry price reference and source in its immutable selection snapshot; the consolidated add-on invoice line retains the source.
-- Industry availability is enforced in the workspace catalog, entitlement service, free activation, paid add-on selection, legacy direct purchase guards and verified add-on payment fulfillment.
+- The paid add-on selection flow captures the correct global/industry price reference and source in its immutable selection snapshot; invoice lines retain the source.
+- Industry availability is enforced in the workspace catalog, entitlement service, free activation, paid add-on selection, legacy direct purchase guards and verified invoice fulfillment.
+- Trial initialization captures the industry base snapshot and included-module set; the account is created even if no add-ons are selected.
+- The consolidated invoice lifecycle supports mandatory industry-base-only invoices, paid add-ons and group-price adjustments, with immutable line snapshots and idempotent issuance.
+- Verified payment settlement validates the whole invoice amount/currency before fulfilling base and paid add-on entitlements; overdue/grace handling and full-refund reversal are covered by source tests.
 - New Catalog Studio mutations are permission-protected, effective-dated, audited and deactivated rather than deleted.
 
-CI verification for this source slice: GitHub Actions run 48125972341 — 785 passed, 1 skipped, 4,601 assertions; PHPStan, PHP syntax scan, changed-file Pint and Vite production build passed.
+Latest source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1 skipped, 4,763 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
 
 ### Not implemented / not a live commercial release
 
-- Catalog Draft → Validation → Preview → Approval → Publish → Monitor → Rollback with immutable published catalog versions.
+- Catalog Draft → Validation → Preview → Approval → Publish → Monitor → Rollback with immutable published catalog versions and a separate maker/checker approval flow.
+- The current Catalog Studio writes effective-dated records directly; it does not yet edit a detached draft, calculate a complete publish impact report or publish/rollback immutable catalog versions. Do not mistake effective dates for a draft workflow.
 - Public onboarding and hosted checkout using the final industry/group price.
-- Mandatory base-subscription invoice after the existing 14-day trial, including workspaces with zero selected add-ons.
-- Base-invoice payment reconciliation, essential module fulfillment from verified base payment, overdue/grace/suspension/recovery behavior and integration with the workspace subscription gate.
 - CRM-linked Custom Offers, Smart Configuration Recipes, module dependency/conflict graph, capacity/usage meters, safe industry switching and Pricing Intelligence.
 - Actual approved industry base prices and add-on prices in production. The 2026-12-08 read-only production audit found no module price or feature-billing records, and the new commercial migrations have not been verified as applied in production.
+- Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E, scheduler execution, backup restore drill, and finance/legal approval for tax, partial refunds and chargebacks.
 
-Do not enable live commercial collection until the base-invoice lifecycle, public onboarding/checkout, finance policy, production migration release and Kashier sandbox E2E are all complete and approved. DOC/15 is the implementation checklist and DOC/17 is the production/release evidence source.
+Do not enable live commercial collection until approved production prices, reviewed migrations, public onboarding/checkout, provider E2E, scheduler/restore evidence and finance/legal policy are complete. DOC/15 is the implementation checklist and DOC/17 is the production/release evidence source.
 
 ### Trial access policy — 2026-12-09
 
@@ -683,7 +686,7 @@ The 14-day workspace trial now follows the industry catalog instead of granting 
 - An approved trial add-on receives temporary entitlement ending at the trial boundary; the selected price remains captured for the first consolidated invoice.
 - Existing active subscriptions and previously captured trial snapshots are not rewritten by this change.
 
-This is a source-level implementation slice. It is not a production release: the new migration must be applied through the approved deployment process, and the end-to-end invoice/payment/recovery lifecycle remains a release blocker.
+This is a source-level implementation slice, not a production release. The applicable migrations must be reviewed/applied through the approved deployment process; real Kashier settlement/refund E2E, scheduler execution and the finance/legal gates remain release blockers.
 
 ## 16. Decisions still required
 
