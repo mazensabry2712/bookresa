@@ -79,30 +79,34 @@ function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmut
         'ends_at' => null,
     ]);
 
-    $sourceSnapshot = app(CommercialCatalogVersionService::class)->snapshot($businessType);
-    $candidateSnapshot = $sourceSnapshot;
+    $service = app(CommercialCatalogVersionService::class);
+    $source = $service->bootstrapPublishedBaseline(
+        $businessType,
+        User::factory()->create(),
+        'Initial published baseline for renewal impact replay tests.',
+    );
+    $candidate = $service->captureDraft(
+        $businessType,
+        User::factory()->create(),
+        'Renewal impact replay candidate.',
+    );
+
+    $candidateSnapshot = $candidate->snapshot;
     $candidateSnapshot['base_prices'][0]['amount_minor'] = 65000;
-
-    $source = CommercialCatalogVersion::query()->create([
-        'business_type_id' => $businessType->getKey(),
-        'version' => 1,
-        'status' => CommercialCatalogVersionStatus::Published,
-        'snapshot' => $sourceSnapshot,
-        'snapshot_checksum' => commercialCatalogReplayChecksum($sourceSnapshot),
-        'published_at' => $startsAt->subHour(),
-    ]);
-
-    $candidate = CommercialCatalogVersion::query()->create([
-        'business_type_id' => $businessType->getKey(),
-        'version' => 2,
-        'status' => CommercialCatalogVersionStatus::Validated,
+    $candidate->forceFill([
         'snapshot' => $candidateSnapshot,
         'snapshot_checksum' => commercialCatalogReplayChecksum($candidateSnapshot),
-        'source_version_id' => $source->getKey(),
-        'validation_report' => ['valid' => true, 'errors' => [], 'warnings' => []],
-    ]);
+    ])->save();
 
-    return ['source' => $source, 'candidate' => $candidate];
+    $report = $service->validateDraft($candidate);
+    if (!($report['valid'] ?? false)) {
+        throw new LogicException('The renewal replay fixture candidate must be valid: '.json_encode($report['errors'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    return [
+        'source' => $source,
+        'candidate' => $candidate->fresh(),
+    ];
 }
 
 function commercialCatalogReplayTenant(BusinessType $businessType, string $name): Tenant
