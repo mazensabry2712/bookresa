@@ -27,14 +27,14 @@ BookResa is a **modular monolith**. Blade is the primary renderer; this reposito
 - Service and staff management, business hours, breaks, holidays, special hours and staff availability.
 - Public booking pages, availability checks, booking confirmation, rescheduling and booking management.
 - Customer records, customer history, booking calendar and reports.
-- Subscription plans, trials, renewals, expiry, scheduled plan changes and unique-customer usage measurement.
+- Industry-based mandatory base subscriptions, industry-essential modules, optional add-ons, 14-day onboarding trial, consolidated billing and a separate unique-customer usage metric.
 - Cash-at-business and centralized online booking-payment choices.
 - Kashier hosted checkout, signed return/webhook handling, server verification, idempotency, refunds and eligible payment retry/expiry handling.
 - Monthly booking-commission allocation and online-payment reconciliation.
 - Separate workspace cash collection/refund records and cash-commission receivables/remittance ledger.
 - Platform Admin workspace controls, finance, users, security, support, broadcasts, audit and health screens.
 - Arabic/English UI, RTL/LTR handling, light/dark theme support and public SEO metadata.
-- Public About, Features, Pricing, Solutions and Contact pages; pricing reads active plans and modules from the database, while contact messages are validated and sent to the configured support inbox.
+- Public About, Features, Pricing, Solutions and Contact pages. The source pricing route no longer exposes legacy Plan cards and remains noindex until an approved industry catalog is published; the final public onboarding/hosted-checkout journey is still pending. Contact messages are validated and sent to the configured support inbox.
 
 A feature being present in source code does not prove it is deployed or enabled in production. See the implementation and release documents below.
 
@@ -82,23 +82,26 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
-## Latest CI and production checkpoint — 2026-12-08
+## Latest source CI and production checkpoint — 2026-12-09
 
-The application-code commit for this checkpoint is **ed3e6826eb428197ed4a522cced17a98b81f3f06**. GitHub Actions [run 48084802999](https://github.com/mazensabry2712/bookresa/actions/runs/48084802999) completed successfully:
+### Source baseline
+The latest application-code baseline verified by CI is `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`. GitHub Actions [run 3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) passed:
 
-- **743 passed**
+- **833 passed**
 - **1 skipped**
-- **4,411 assertions**
-- PHPStan, PHP syntax scan, changed-file Pint, npm audit and the Vite production build passed in that workflow.
-- Documentation follow-up CI [run 48085539595](https://github.com/mazensabry2712/bookresa/actions/runs/48085539595) also passed.
+- **5,110 assertions**
+- PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
 
-Production is deployed at **e30e21dc35ad14fc181cf208565b6efe34067ab6**. The Customer Portal auth-routing fix is deployed and its production smoke checks passed: unauthenticated Customer Portal dashboard requests redirect to the dedicated login, the Customer Portal login returns HTTP 200, and workspace login remains HTTP 200. The Customer Portal migration remains recorded in batch 16.
+The commercial Catalog Studio source includes versioned Draft snapshots, canonical checksums, snapshot validation, draft-only industry pricing edits, read-only renewal impact replay and independent Maker–Checker review. It does **not** yet publish the approved snapshot to live tables or provide a tested rollback. Platform-wide global module-price approval and final public onboarding/hosted checkout are also pending.
 
-The Customer Portal production E2E journey was completed with demo booking **BR-277993**: the customer and workspace-owner emails were both received; the signed 72-hour claim created and linked the customer account; the dashboard showed the booking; logout/login and password-reset email, password change and re-login succeeded. Production probes returned HTTP 403 for an expired claim URL and HTTP 409 for replay of an already-claimed profile. Four live queue jobs drained, two expected database notifications were recorded and failed_jobs remained zero.
+### Production evidence — last verified 2026-12-08
+The latest verified production checkout at the read-only audit was `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The Customer Portal demo journey `BR-277993` passed its recorded production E2E checks.
 
-Two hPanel Cron Jobs invoke the BookResa scheduler and isolated live-queue worker every minute. Automatic invocations were observed, but sustained one-minute cadence and successful execution of every due business command still need monitoring. The 16 older jobs remain isolated on the default queue and have not been processed. Do not start a default-queue worker or retry the backlog blindly. Full migration audit, database/upload restore drill, Kashier sandbox E2E, broader browser/accessibility QA, WhatsApp activation and commercial launch gates remain open.
+The 2026-12-08 production audit covered the 77 migration files then present and found all Ran, with 43 expected tables present. **The 2026-12-09 commercial-governance source has not been confirmed deployed or re-audited against production migrations.** Do not treat the latest source commit or green CI as a production release.
 
-The complete current remaining-work and acceptance plan is [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md). Production evidence and release gates are in [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md).
+The 16 old default-queue jobs remained isolated. Queue/scheduler monitoring, database and private-file restore drills, Kashier sandbox E2E, WhatsApp Meta activation, wider browser/accessibility/load QA, approved prices, Finance/legal approval and commercial launch remain open.
+
+Read [DOC/README.md](DOC/README.md) for the complete document map, [DOC/15](DOC/15-IMPLEMENTATION-CHECKLIST.md) for code status, [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production evidence and gates, [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered execution plan, and [DOC/32](DOC/32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) for consolidated product status and documentation rules.
 
 ## Repository workflow
 
