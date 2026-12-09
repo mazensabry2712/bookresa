@@ -5,8 +5,10 @@ namespace App\Domain\Business\Services;
 use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
@@ -16,9 +18,7 @@ use App\Domain\Business\Models\CommercialCatalogVersion;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Collection;
 use LogicException;
-use Throwable;
 
 final class CommercialCatalogRenewalImpactReplayService
 {
@@ -55,7 +55,7 @@ final class CommercialCatalogRenewalImpactReplayService
         $sourceVersion = $catalogVersion->sourceVersion;
 
         if (
-            ! $sourceVersion instanceof CommercialCatalogVersion
+            !$sourceVersion instanceof CommercialCatalogVersion
             || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
             || (int) $sourceVersion->business_type_id !== (int) $catalogVersion->business_type_id
         ) {
@@ -113,7 +113,7 @@ final class CommercialCatalogRenewalImpactReplayService
                     &$workspaceSamples,
                 ): void {
                     foreach ($accounts as $account) {
-                        if (! $account instanceof WorkspaceFeatureBillingAccount) {
+                        if (!$account instanceof WorkspaceFeatureBillingAccount) {
                             continue;
                         }
 
@@ -269,8 +269,8 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $sourceSnapshot
-     * @param array<string, mixed> $candidateSnapshot
+     * @param  array<string, mixed>  $sourceSnapshot
+     * @param  array<string, mixed>  $candidateSnapshot
      * @return array<string, mixed>
      */
     private function replayAccount(
@@ -281,12 +281,21 @@ final class CommercialCatalogRenewalImpactReplayService
         BusinessType $candidateBusinessType,
         CarbonImmutable $evaluatedAt,
     ): array {
-        if (! in_array($account->status, [
+        if (!in_array($account->status, [
             WorkspaceFeatureBillingAccountStatus::Trialing,
             WorkspaceFeatureBillingAccountStatus::Active,
             WorkspaceFeatureBillingAccountStatus::PastDue,
         ], true)) {
             return $this->excluded('account_not_billable', 'The billing account is suspended, closed or in an unsupported state.');
+        }
+
+        $hasOpenInvoice = WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('billing_account_id', $account->getKey())
+            ->where('status', WorkspaceFeatureInvoiceStatus::Open->value)
+            ->exists();
+
+        if ($hasOpenInvoice) {
+            return $this->excluded('open_invoice_already_issued', 'An open invoice already exists for this billing account and remains governed by its issued price snapshot.');
         }
 
         if ($account->next_invoice_at === null) {
@@ -339,7 +348,7 @@ final class CommercialCatalogRenewalImpactReplayService
 
         $currency = strtoupper(trim((string) $account->currency));
 
-        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+        if (!preg_match('/^[A-Z]{3}$/', $currency)) {
             return $this->excluded('invalid_account_currency', 'The billing account currency is invalid.');
         }
 
@@ -349,7 +358,7 @@ final class CommercialCatalogRenewalImpactReplayService
 
         $period = PlanBillingPeriod::tryFrom($billingPeriod);
 
-        if (! $period instanceof PlanBillingPeriod) {
+        if (!$period instanceof PlanBillingPeriod) {
             return $this->excluded('invalid_billing_period', 'The billing account does not have one supported renewal period.');
         }
 
@@ -360,12 +369,12 @@ final class CommercialCatalogRenewalImpactReplayService
                 (int) $selection->amount_minor < 1
                 || strtoupper((string) $selection->currency) !== $currency
                 || $selection->billing_period !== $period->value
-                || ! is_array($selection->price_snapshot)
+                || !is_array($selection->price_snapshot)
                 || blank(data_get($selection->price_snapshot, 'module.key'))
                 || (int) data_get($selection->price_snapshot, 'price.amount_minor', -1) !== (int) $selection->amount_minor
                 || strtoupper((string) data_get($selection->price_snapshot, 'price.currency')) !== $currency
                 || (string) data_get($selection->price_snapshot, 'price.billing_period') !== $period->value
-                || ! $selection->module
+                || !$selection->module
             ) {
                 return $this->excluded('invalid_locked_addon_snapshot', 'A selected add-on is missing a valid immutable price snapshot or its module record.');
             }
@@ -381,7 +390,7 @@ final class CommercialCatalogRenewalImpactReplayService
             ];
         }
 
-        if ($selections->isEmpty() && ! $baseDue) {
+        if ($selections->isEmpty() && !$baseDue) {
             return $this->excluded('nothing_due_for_renewal', 'No base subscription or add-on selection is due for this renewal cycle.');
         }
 
@@ -411,7 +420,7 @@ final class CommercialCatalogRenewalImpactReplayService
                 return $this->excluded('missing_effective_base_price', 'The source or candidate catalog has no unique effective renewal base price for this currency and period.');
             }
 
-            if (! $this->isValidBaseAmount($sourcePrice) || ! $this->isValidBaseAmount($candidatePrice)) {
+            if (!$this->isValidBaseAmount($sourcePrice) || !$this->isValidBaseAmount($candidatePrice)) {
                 return $this->excluded('invalid_effective_base_price', 'The source or candidate catalog contains an invalid base price or complimentary-price approval.');
             }
 
@@ -469,7 +478,7 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      * @return array<string, mixed>|null
      */
     private function resolveBasePriceSnapshot(
@@ -480,21 +489,21 @@ final class CommercialCatalogRenewalImpactReplayService
     ): ?array {
         $rows = $snapshot['base_prices'] ?? [];
 
-        if (! is_array($rows) || ! array_is_list($rows)) {
+        if (!is_array($rows) || !array_is_list($rows)) {
             throw new LogicException('A catalog base-price snapshot must be a list.');
         }
 
         $matches = [];
 
         foreach ($rows as $row) {
-            if (! is_array($row) || ! (bool) ($row['is_active'] ?? false)) {
+            if (!is_array($row) || !(bool) ($row['is_active'] ?? false)) {
                 continue;
             }
 
             if (
                 strtoupper((string) ($row['currency'] ?? '')) !== $currency
                 || (string) ($row['billing_period'] ?? '') !== $period->value
-                || ! in_array((string) ($row['application_scope'] ?? ''), ['both', 'renewals'], true)
+                || !in_array((string) ($row['application_scope'] ?? ''), ['both', 'renewals'], true)
             ) {
                 continue;
             }
@@ -530,7 +539,7 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $price
+     * @param  array<string, mixed>  $price
      */
     private function isValidBaseAmount(array $price): bool
     {
@@ -546,14 +555,14 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      * @return array<int, array<string, mixed>>
      */
     private function priceRules(array $snapshot): array
     {
         $rules = $snapshot['price_rules'] ?? [];
 
-        if (! is_array($rules) || ! array_is_list($rules)) {
+        if (!is_array($rules) || !array_is_list($rules)) {
             throw new LogicException('Catalog group-price rule snapshots must be a list.');
         }
 
@@ -561,24 +570,24 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     private function businessTypeFromSnapshot(array $snapshot): BusinessType
     {
         $attributes = $snapshot['business_type'] ?? [];
 
-        if (! is_array($attributes)) {
+        if (!is_array($attributes)) {
             throw new LogicException('The catalog business-type snapshot is invalid.');
         }
 
-        $businessType = new BusinessType();
+        $businessType = new BusinessType;
         $businessType->forceFill($attributes);
 
         return $businessType;
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     private function assertSnapshotIndustry(array $snapshot, int $businessTypeId): void
     {
@@ -588,7 +597,7 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string, mixed> $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     private function assertSnapshotIntegrity(CommercialCatalogVersion $version, array $snapshot): void
     {
@@ -598,7 +607,7 @@ final class CommercialCatalogRenewalImpactReplayService
         );
         $actualChecksum = hash('sha256', $canonicalJson);
 
-        if (! hash_equals((string) $version->snapshot_checksum, $actualChecksum)) {
+        if (!hash_equals((string) $version->snapshot_checksum, $actualChecksum)) {
             throw new LogicException('A commercial catalog snapshot checksum does not match its stored contents.');
         }
     }
@@ -615,7 +624,7 @@ final class CommercialCatalogRenewalImpactReplayService
             }
         }
 
-        if (! array_is_list($value)) {
+        if (!array_is_list($value)) {
             ksort($value);
         }
 
