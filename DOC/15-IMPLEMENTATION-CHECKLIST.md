@@ -81,12 +81,12 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 ### Still required before a complete commercial release
 
 - [ ] Configure and approve real mandatory base prices, currencies, billing periods and effective dates for every industry accepting paid workspaces. The 2026-12-08 production audit found no configured industry base prices or module add-on prices.
-- [ ] Implement a separate platform-wide version and independent approval boundary for global module prices; an industry candidate must not publish a platform-wide price change.
+- [x] Implement separate platform-wide global module-pricing versions with immutable source baselines, source/candidate checksums, Draft-only pricing-mode/price edits, structural/history/overlap validation and an independent Maker–Checker decision. Industry candidates now reject changes to their embedded global module snapshot.
 - [ ] Implement controlled publication from an approved catalog snapshot to every supported live pricing table in one reviewed transaction, rechecking source/version/checksum baselines and recording an immutable publication event.
 - [ ] Implement safe rollback as a new catalog version, not by editing or deleting the published version; require projection and rollback regression coverage before enabling publish.
 - [ ] Connect the final industry catalog and server quote to public registration/onboarding and hosted checkout. The current quote preview is read-only and does not create an invoice, collect payment or complete workspace onboarding.
 - [ ] Decide mid-cycle add-on billing/proration, cancellation timing, renewal price-change notice, existing-trial migration, tax/VAT, invoice presentation/numbering, grace/dunning and partial-refund/chargeback policies.
-- [ ] Restrict or retire the legacy direct-write Catalog Studio controls before broad commercial use; Draft actions are isolated, but older live-write paths remain distinct.
+- [ ] Retire or explicitly restrict the older live-write controls for industry base prices, industry module overrides and group-price rules before broad commercial use. Global module direct price create/deactivate endpoints are blocked, and direct pricing-mode changes are routed through Global Pricing Governance.
 - [ ] Review representative billing records with Finance, approve the live price book, reconcile current-source migrations against production and complete the real Kashier sandbox matrix before collection.
 - [ ] Verify the complete customer journey in Arabic/English, RTL/LTR, mobile/desktop and light/dark themes.
 - [ ] Complete the backup/restore, scheduler/queue, production migration and operational release gates in DOC/17.
@@ -100,9 +100,9 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Draft-only editing for mandatory industry base prices, module availability, industry-specific module prices, and group-price add/replace/deactivate actions.
 - [x] Read-only, snapshot-isolated renewal impact replay with currency-separated deltas, exclusion reason codes, source/candidate checksum checks and no-mutation tests.
 - [x] Independent Maker–Checker review with self-approval prevention, persisted decisions and stale-impact refresh protection.
-- [x] Full CI run 3508 passed on the latest pricing-governance source: 833 passed, 1 skipped, 5,110 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions. Latest combined industry + global-pricing governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 - [ ] Controlled publication, immutable publish history, monitoring/release controls and rollback-as-new-version.
-- [ ] Separate platform-wide global module-price versioning and approval.
+- [x] Separate platform-wide global module-price versioning and independent approval.
 - [ ] Public workspace builder, customer acceptance and hosted checkout for the final configuration.
 - [ ] Smart Configuration Recipes, CRM-linked Custom Offers, module dependencies/conflicts, trusted usage/capacity metering, safe industry switching and Pricing Intelligence.
 
@@ -457,7 +457,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Full CI verified through run 3491: 830 passed, 1 skipped, 5,075 assertions.
 - [x] Move module availability, industry module prices, and group-price add/replace/deactivate into Draft snapshots.
 - [ ] Implement tested controlled publication and rollback for the complete supported catalog.
-- [ ] Define a separate approval boundary for platform-wide global module prices.
+- [x] Define and implement a separate approval boundary for platform-wide global module prices; approval remains non-publishing.
 - [ ] Complete finance/production billing-data review, migration verification and Kashier E2E before any live activation.
 
 ### Draft-only industry pricing controls — 2026-12-09
@@ -470,16 +470,31 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Display draft group rules and module prices in the bilingual Catalog Studio editor.
 - [x] Verify route authorization for draft pricing actions through modules.manage.
 - [x] Pass full CI run 3491: 830 passed, 1 skipped, 5,075 assertions.
-- [ ] Govern platform-wide global module prices in a separate approval scope.
+- [x] Govern platform-wide global module prices in a separate versioned approval scope; industry candidates cannot alter that global snapshot.
 - [ ] Publish approved snapshots to live pricing tables through a transactional, reversible and fully tested activation workflow.
 - [ ] Complete finance review, production data review, migration checks and Kashier E2E before any live activation.
 
+### Platform-wide Global Module Pricing Governance — 2026-12-09
+
+- [x] Add an independent `global_module_pricing_versions` persistence boundary with sequential versions, immutable `source_snapshot`, source/candidate SHA-256 checksums and maker/checker references.
+- [x] Capture the whole platform-wide module catalog and global `module_prices` rows without copying industry-specific override tables into the global aggregate.
+- [x] Edit global pricing modes and global price rows only inside Draft snapshots; add, effective-date replace and reasoned deactivate while retaining source price history.
+- [x] Validate complete module coverage, immutable module identity/activation/business-type scope, immutable historical price identity/amount/start dates, allowed end-date shortening, source row references, price windows, overlaps, core-module restrictions and paid-mode price requirements.
+- [x] Require a separate reviewer to open the current impact preview before approve/reject; block self-review, stale source baselines and changed impact fingerprints.
+- [x] Block direct global price create/deactivate endpoints and direct pricing-mode changes from the legacy Global Modules editor.
+- [x] Reject industry-scoped candidates that mutate the embedded platform-wide module/pricing snapshot.
+- [x] Add bilingual Global Pricing Governance UI, audit events, authorization mapping and feature regression coverage.
+- [x] CI run 3559: 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.
+- [ ] Implement the controlled publication transaction, immutable publication event/history, monitored activation and rollback-as-new-version. Approval is not publication.
+- [ ] Re-audit the exact release migration/schema on production; no deployment or live-price activation is included in this source implementation.
+
 ### Final verification — 2026-12-09
 
-- [x] Full CI run 3508: 833 passed, 1 skipped, 5,110 assertions.
+- [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions.
+- [x] Latest combined governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.
 - [x] Draft-only editing for industry base prices, module availability, industry-specific module prices, and group-price rules.
 - [x] Group-price effective-dated replacement and reasoned deactivation preserve source rows inside the draft snapshot.
 - [x] Maker/checker approval remains separate from publication; approval does not activate live prices.
-- [ ] Platform-wide global module price versioning and approval.
+- [x] Platform-wide global module price versioning, isolated source baseline, draft-only edits, validation and independent approval.
 - [ ] Controlled, transactional publication and rollback across all supported pricing domains.
 - [ ] Finance review of representative production billing records, production migration review, and Kashier end-to-end validation.
