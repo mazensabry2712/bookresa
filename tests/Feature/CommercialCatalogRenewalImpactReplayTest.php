@@ -4,6 +4,7 @@ use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
@@ -278,4 +279,56 @@ test('renewal impact replay rejects catalog snapshots whose checksum has been al
 
     expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($candidate, $now))
         ->toThrow(LogicException::class, 'checksum');
+});
+
+test('renewal impact replay does not reprice a billing account with an already issued open invoice', function (): void {
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $tenant = commercialCatalogReplayTenant($businessType, 'Catalog Renewal Replay Open Invoice');
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $renewalAt = $now->addDays(5);
+    $versions = commercialCatalogReplayVersions($businessType, $now);
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'next_invoice_at' => $renewalAt,
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Active,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => [
+            'business_type' => ['id' => (int) $businessType->getKey()],
+            'billing_period' => 'monthly',
+            'base_price' => ['amount_minor' => 50000],
+        ],
+    ]));
+
+    WorkspaceFeatureInvoice::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'reference' => 'WFI-CATALOG-REPLAY-OPEN-001',
+        'invoice_number' => 'BR-REPLAY-OPEN-001',
+        'idempotency_key' => 'catalog-replay-open-invoice-001',
+        'status' => WorkspaceFeatureInvoiceStatus::Open,
+        'currency' => 'EGP',
+        'period_start' => $renewalAt,
+        'period_end' => $renewalAt->addMonth(),
+        'issued_at' => $now,
+        'due_at' => $renewalAt,
+        'subtotal_minor' => 50000,
+        'discount_minor' => 0,
+        'tax_minor' => 0,
+        'total_minor' => 50000,
+        'refunded_minor' => 0,
+        'pricing_snapshot' => ['currency' => 'EGP', 'total_minor' => 50000],
+    ]);
+
+    $result = app(CommercialCatalogRenewalImpactReplayService::class)->replay(
+        $versions['candidate'],
+        $now,
+    );
+
+    expect($result['summary']['accounts_scanned'])->toBe(1)
+        ->and($result['summary']['evaluated_accounts'])->toBe(0)
+        ->and($result['summary']['excluded_accounts'])->toBe(1)
+        ->and($result['exclusions']['counts_by_reason']['open_invoice_already_issued'])->toBe(1);
 });
