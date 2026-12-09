@@ -664,6 +664,12 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::post('/global-module-pricing/versions/{version}/approve', [PlatformGlobalModulePricingController::class, 'approveVersion'])
             ->whereNumber('version')->middleware('throttle:5,1')
             ->name('global-module-pricing.versions.approve');
+        Route::post('/global-module-pricing/versions/{version}/publish', [PlatformGlobalModulePricingController::class, 'publishVersion'])
+            ->whereNumber('version')->middleware('throttle:3,1')
+            ->name('global-module-pricing.versions.publish');
+        Route::post('/global-module-pricing/versions/{version}/rollback', [PlatformGlobalModulePricingController::class, 'rollbackVersion'])
+            ->whereNumber('version')->middleware('throttle:3,1')
+            ->name('global-module-pricing.versions.rollback');
         Route::post('/global-module-pricing/versions/{version}/reject', [PlatformGlobalModulePricingController::class, 'rejectVersion'])
             ->whereNumber('version')->middleware('throttle:5,1')
             ->name('global-module-pricing.versions.reject');
