@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-09 (latest source/CI checkpoint; production evidence remains dated 2026-12-08)  
 **Source branch:** main  
-**Latest application-code baseline:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`. **Application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
+**Latest application-code baseline:** `d1db057b32d5019ccab163ddf1dbac78cff381c4`. **Application CI:** run [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) — 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The 2026-12-09 pricing-governance source changes have not been confirmed deployed or migrated on production. Customer Portal core E2E remains verified for the controlled demo journey only.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
@@ -76,7 +76,7 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Allow paid add-on selection from either a global price or a matching industry override; store the selected price-source FK and immutable price.source snapshot, and retain that source in the consolidated invoice line.
 - [x] Prevent the legacy direct ModulePurchase/checkout path from bypassing industry module availability or charging a global price where an effective industry override applies.
 - [x] Add regression tests for base price resolution, complimentary rules, module availability and entitlement precedence, override/fallback resolution, exact group price/discount calculation, quote-preview no-side-effects, industry-priced add-on selection and invoice-line snapshot, and tenant isolation.
-- [x] Earlier implementation milestone CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: [run 48125972341](https://github.com/mazensabry2712/bookresa/actions/runs/48125972341) — 785 passed, 1 skipped, 4,601 assertions. The later/current pricing-governance verification is run 3508, recorded below and at the top of this checklist.
+- [x] Earlier implementation milestone CI on source commit 7886d8bdb3b98123328976eee383dbf37397b145: [run 48125972341](https://github.com/mazensabry2712/bookresa/actions/runs/48125972341) — 785 passed, 1 skipped, 4,601 assertions. The latest combined industry/global pricing-governance verification is run 3559, recorded below.
 
 ### Still required before a complete commercial release
 
