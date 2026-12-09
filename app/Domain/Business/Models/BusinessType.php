@@ -46,6 +46,12 @@ class BusinessType extends Model
         )->withTimestamps();
     }
 
+    /** @return HasMany<CommercialCatalogVersion, $this> */
+    public function commercialCatalogVersions(): HasMany
+    {
+        return $this->hasMany(CommercialCatalogVersion::class);
+    }
+
     /** @return HasMany<BusinessTypePrice, $this> */
     public function prices(): HasMany
     {
