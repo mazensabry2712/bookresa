@@ -132,15 +132,6 @@ final class CommercialCatalogRenewalImpactReplayService
                                 'reason_code' => 'pricing_configuration_error',
                                 'reason' => $exception->getMessage(),
                             ];
-                        } catch (Throwable $exception) {
-                            report($exception);
-
-                            $result = [
-                                'excluded' => true,
-                                'reason_code' => 'replay_data_error',
-                                'reason' => 'The workspace could not be safely evaluated from its stored billing snapshots.',
-                            ];
-                        }
 
                         if (($result['excluded'] ?? false) === true) {
                             $excludedAccounts++;
@@ -613,7 +604,7 @@ final class CommercialCatalogRenewalImpactReplayService
     }
 
     /**
-     * @param array<string|int, mixed> $value
+     * @param  array<string|int, mixed>  $value
      * @return array<string|int, mixed>
      */
     private function canonicalize(array $value): array
