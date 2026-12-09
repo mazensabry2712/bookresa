@@ -8,10 +8,9 @@ use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Business\Actions\CreateBusiness;
-use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Business\Services\CommercialCatalogVersionService;
@@ -67,35 +66,21 @@ function commercialCatalogReplayChecksum(array $snapshot): string
  */
 function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmutable $startsAt): array
 {
-    $businessTypeSnapshot = [
-        'id' => (int) $businessType->getKey(),
-        'slug' => $businessType->slug,
-        'name' => $businessType->name,
-    ];
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'reason' => null,
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $startsAt->subDay(),
+        'ends_at' => null,
+    ]);
 
-    $sourceSnapshot = [
-        'schema_version' => 1,
-        'business_type' => $businessTypeSnapshot,
-        'base_prices' => [[
-            'id' => 501,
-            'currency' => 'EGP',
-            'billing_period' => 'monthly',
-            'amount_minor' => 50000,
-            'is_complimentary' => false,
-            'reason' => null,
-            'application_scope' => 'renewals',
-            'is_active' => true,
-            'starts_at' => $startsAt->subDay()->toIso8601String(),
-            'ends_at' => null,
-        ]],
-        'module_rules' => [],
-        'module_prices' => [],
-        'price_rules' => [],
-        'modules' => [],
-    ];
-
+    $sourceSnapshot = app(CommercialCatalogVersionService::class)->snapshot($businessType);
     $candidateSnapshot = $sourceSnapshot;
-    $candidateSnapshot['base_prices'][0]['id'] = 502;
     $candidateSnapshot['base_prices'][0]['amount_minor'] = 65000;
 
     $source = CommercialCatalogVersion::query()->create([
@@ -139,24 +124,6 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $now = CarbonImmutable::now('UTC')->startOfSecond();
     $renewalAt = $now->addDays(5);
     $versions = commercialCatalogReplayVersions($businessType, $now);
-
-    // This live rule is deliberately absent from both detached catalog snapshots.
-    // An isolated replay must not allow it to override either catalog version.
-    BusinessTypePriceRule::query()->create([
-        'business_type_id' => $businessType->getKey(),
-        'name' => 'Live rule excluded from catalog replay',
-        'configuration_key' => '*',
-        'module_keys' => null,
-        'rule_type' => BusinessTypePriceRuleType::FixedFinalPrice,
-        'value_minor' => 10000,
-        'percentage_basis_points' => null,
-        'currency' => 'EGP',
-        'billing_period' => 'monthly',
-        'application_scope' => 'renewals',
-        'priority' => 100,
-        'is_active' => true,
-        'starts_at' => $now->subDay(),
-    ]);
 
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
 
@@ -396,4 +363,17 @@ test('renewal impact replay excludes a billing cycle that already has a paid inv
         ->and($result['summary']['evaluated_accounts'])->toBe(0)
         ->and($result['summary']['excluded_accounts'])->toBe(1)
         ->and($result['exclusions']['counts_by_reason']['invoice_cycle_already_recorded'])->toBe(1);
+});
+
+test('renewal impact replay refuses a published baseline that has drifted from live pricing tables', function (): void {
+    $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $versions = commercialCatalogReplayVersions($businessType, $now);
+
+    BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->update(['amount_minor' => 52000]);
+
+    expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($versions['candidate'], $now))
+        ->toThrow(LogicException::class, 'do not match the published source catalog');
 });
