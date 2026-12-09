@@ -427,6 +427,234 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Add a new industry-specific module price inside a detached Draft.
+     */
+    public function addDraftModulePrice(
+        CommercialCatalogVersion $version,
+        string $moduleKey,
+        int $amountMinor,
+        string $currency,
+        PlanBillingPeriod|string $billingPeriod,
+        string $applicationScope,
+        CarbonInterface $startsAt,
+        ?CarbonInterface $endsAt = null,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $moduleKey,
+            $amountMinor,
+            $currency,
+            $billingPeriod,
+            $applicationScope,
+            $startsAt,
+            $endsAt,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can receive an industry module price.');
+            }
+
+            if ($amountMinor < 1) {
+                throw new LogicException('An industry module price must be positive.');
+            }
+
+            $currency = strtoupper(trim($currency));
+            if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+                throw new LogicException('A valid three-letter currency code is required.');
+            }
+
+            $period = $billingPeriod instanceof PlanBillingPeriod
+                ? $billingPeriod
+                : PlanBillingPeriod::tryFrom(trim($billingPeriod));
+
+            if (!$period instanceof PlanBillingPeriod) {
+                throw new LogicException('The industry module price billing period is not supported.');
+            }
+
+            if (!in_array($applicationScope, ['both', 'new_workspaces', 'renewals'], true)) {
+                throw new LogicException('The industry module price application scope is not supported.');
+            }
+
+            $startsAt = CarbonImmutable::instance($startsAt)->utc();
+            $endsAt = $endsAt !== null ? CarbonImmutable::instance($endsAt)->utc() : null;
+
+            if ($endsAt !== null && !$endsAt->greaterThan($startsAt)) {
+                throw new LogicException('The module price effective end must be later than its start.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+            $modulePrices = $snapshot['module_prices'] ?? [];
+            $moduleSnapshots = $snapshot['modules'] ?? [];
+            $moduleRules = $snapshot['module_rules'] ?? [];
+            $defaultModules = data_get($snapshot, 'business_type.default_modules', []);
+
+            if (
+                !is_array($snapshot)
+                || !is_array($modulePrices)
+                || !array_is_list($modulePrices)
+                || !is_array($moduleSnapshots)
+                || !array_is_list($moduleSnapshots)
+                || !is_array($moduleRules)
+                || !array_is_list($moduleRules)
+                || !is_array($defaultModules)
+            ) {
+                throw new LogicException('The draft module price or module catalog sections are invalid.');
+            }
+
+            $moduleSnapshot = null;
+            foreach ($moduleSnapshots as $entry) {
+                if (is_array($entry) && (string) data_get($entry, 'module.key') === $moduleKey) {
+                    $moduleSnapshot = (array) ($entry['module'] ?? []);
+                    break;
+                }
+            }
+
+            $moduleId = (int) ($moduleSnapshot['id'] ?? 0);
+            if (
+                $moduleSnapshot === null
+                || $moduleId < 1
+                || !(bool) ($moduleSnapshot['is_active'] ?? false)
+                || (bool) ($moduleSnapshot['is_core'] ?? false)
+                || in_array($moduleKey, $defaultModules, true)
+            ) {
+                throw new LogicException('Industry module prices require an active non-core optional module in the draft snapshot.');
+            }
+
+            $availability = null;
+            foreach ($moduleRules as $ruleEntry) {
+                if (
+                    is_array($ruleEntry)
+                    && (int) data_get($ruleEntry, 'module.id') === $moduleId
+                ) {
+                    $availability = (string) data_get($ruleEntry, 'rule.availability', '');
+                    break;
+                }
+            }
+
+            if ($availability === null) {
+                $availability = match ((string) ($moduleSnapshot['pricing_mode'] ?? 'included_only')) {
+                    'paid' => 'optional_paid',
+                    'free' => 'optional_free',
+                    'admin_only' => 'admin_only',
+                    default => 'unavailable',
+                };
+            }
+
+            if ($availability !== BusinessTypeModuleAvailability::OptionalPaid->value) {
+                throw new LogicException('Set this module to optional paid in the draft before adding an industry price.');
+            }
+
+            $windows = [];
+            foreach ($modulePrices as $index => $entry) {
+                if (!is_array($entry) || !is_array($entry['price'] ?? null)) {
+                    throw new LogicException('The draft module-price list contains a malformed entry.');
+                }
+
+                if ((int) data_get($entry, 'module.id') !== $moduleId) {
+                    continue;
+                }
+
+                $price = $entry['price'];
+                if (
+                    !(bool) ($price['is_active'] ?? false)
+                    || strtoupper((string) ($price['currency'] ?? '')) !== $currency
+                    || (string) ($price['billing_period'] ?? '') !== $period->value
+                ) {
+                    continue;
+                }
+
+                $existingScope = (string) ($price['application_scope'] ?? '');
+                $scopesOverlap = $applicationScope === 'both'
+                    || $existingScope === 'both'
+                    || $applicationScope === $existingScope;
+
+                if (!$scopesOverlap) {
+                    continue;
+                }
+
+                try {
+                    $existingStart = CarbonImmutable::parse((string) ($price['starts_at'] ?? ''))->utc();
+                    $existingEnd = blank($price['ends_at'] ?? null)
+                        ? null
+                        : CarbonImmutable::parse((string) $price['ends_at'])->utc();
+                } catch (Throwable) {
+                    throw new LogicException('An existing module price in the draft contains an invalid effective date.');
+                }
+
+                $datesOverlap = ($endsAt === null || $existingStart->lessThan($endsAt))
+                    && ($existingEnd === null || $startsAt->lessThan($existingEnd));
+
+                if ($datesOverlap) {
+                    throw new LogicException('This draft already contains an overlapping module price for the same currency, period and application scope. Replace the existing row or choose a non-overlapping window.');
+                }
+
+                $windows[$index] = true;
+            }
+
+            $startsAtIso = $startsAt->toIso8601String();
+            $draftKey = hash('sha256', implode('|', [
+                (string) $lockedVersion->getKey(),
+                $moduleKey,
+                $currency,
+                $period->value,
+                $applicationScope,
+                $startsAtIso,
+                (string) $amountMinor,
+            ]));
+
+            $modulePrices[] = [
+                'price' => [
+                    'id' => null,
+                    'draft_key' => $draftKey,
+                    'currency' => $currency,
+                    'billing_period' => $period->value,
+                    'amount_minor' => $amountMinor,
+                    'application_scope' => $applicationScope,
+                    'is_active' => true,
+                    'starts_at' => $startsAtIso,
+                    'ends_at' => $endsAt?->toIso8601String(),
+                    'metadata' => [
+                        'draft_only' => true,
+                    ],
+                ],
+                'module' => [
+                    'id' => $moduleId,
+                    'key' => $moduleKey,
+                ],
+            ];
+
+            $snapshot['module_prices'] = $modulePrices;
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $changeLabel = sprintf(
+                'Draft industry module price added for %s: %s %s %s effective %s.',
+                $moduleKey,
+                $currency,
+                number_format($amountMinor),
+                $period->value,
+                $startsAtIso,
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim(
+                    (string) $lockedVersion->change_summary.' '.$changeLabel,
+                ), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Replace an industry module-price row inside a Draft without touching live prices.
      */
     public function replaceDraftModulePrice(
