@@ -203,6 +203,39 @@
                                                     @if($catalogVersion->approvedBy)
                                                         <p class="mt-1 text-[10px] text-slate-400">{{ $isArabic ? 'اعتمدها' : 'Approved by' }}: {{ $catalogVersion->approvedBy->name }}</p>
                                                     @endif
+                                                    @if($versionStatus === 'pending_approval')
+                                                        @php
+                                                            $reviewEvidence = data_get($catalogVersion->metadata, 'renewal_impact_preview', []);
+                                                            $reviewTotals = is_array($reviewEvidence) ? ($reviewEvidence['currency_totals'] ?? []) : [];
+                                                            $reviewRefreshRequired = filled(data_get($catalogVersion->metadata, 'review_refresh_required_at'));
+                                                        @endphp
+                                                        <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                            @if($reviewRefreshRequired)
+                                                                <p class="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                                                                    {{ $isArabic ? 'تغيّر أثر التجديد منذ آخر معاينة. راجع الأرقام المحدثة قبل الاعتماد.' : 'Renewal impact changed since the last preview. Review the refreshed figures before approval.' }}
+                                                                </p>
+                                                            @else
+                                                                <p class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                                    {{ $isArabic ? 'ملخص الأثر المالي محل المراجعة' : 'Financial impact currently under review' }}
+                                                                </p>
+                                                            @endif
+                                                            <div class="mt-2 flex flex-wrap gap-2">
+                                                                @foreach($reviewTotals as $currency => $total)
+                                                                    <span class="rounded-md bg-white px-2 py-1 text-[10px] text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+                                                                        {{ $currency }}:
+                                                                        {{ number_format(($total['before_total_minor'] ?? 0) / 100, 2) }}
+                                                                        →
+                                                                        {{ number_format(($total['after_total_minor'] ?? 0) / 100, 2) }}
+                                                                        ({{ ($total['delta_minor'] ?? 0) > 0 ? '+' : '' }}{{ number_format(($total['delta_minor'] ?? 0) / 100, 2) }})
+                                                                    </span>
+                                                                @endforeach
+                                                            </div>
+                                                            <p class="mt-2 text-[10px] text-slate-400">
+                                                                {{ $isArabic ? 'المعاينة' : 'Previewed' }}:
+                                                                {{ isset($reviewEvidence['generated_at']) ? \Carbon\CarbonImmutable::parse($reviewEvidence['generated_at'])->timezone(config('app.timezone'))->format('Y-m-d H:i') : '—' }}
+                                                            </p>
+                                                        </div>
+                                                    @endif
                                                 </div>
                                                 <div class="flex shrink-0 flex-wrap gap-2">
                                                     @if($versionStatus === 'draft')
