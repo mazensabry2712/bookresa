@@ -114,6 +114,223 @@
                     </summary>
 
                     <div class="space-y-6 border-t border-slate-200 p-4 dark:border-slate-800 sm:p-6">
+                        @php
+                            $catalogVersions = $businessType->commercialCatalogVersions;
+                            $validationState = session('commercial_catalog_validation');
+                            $validationForIndustry = is_array($validationState)
+                                && (int) ($validationState['business_type_id'] ?? 0) === (int) $businessType->id;
+                            $validationReport = $validationForIndustry ? ($validationState['report'] ?? null) : null;
+                            $renewalState = session('commercial_catalog_renewal_preview');
+                            $renewalForIndustry = is_array($renewalState)
+                                && (int) ($renewalState['business_type_id'] ?? 0) === (int) $businessType->id;
+                            $renewalForVersion = $renewalForIndustry
+                                ? $catalogVersions->firstWhere('id', (int) ($renewalState['version_id'] ?? 0))
+                                : null;
+                            $renewalPreview = $renewalForVersion ? ($renewalState['preview'] ?? null) : null;
+                            $publishedBaseline = $catalogVersions->first(fn ($version) => $version->status->value === 'published');
+                        @endphp
+
+                        <section class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <div class="flex flex-col gap-4 border-b border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/60 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">{{ $isArabic ? 'حوكمة النسخ' : 'Catalog version governance' }}</p>
+                                        <span class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">{{ $isArabic ? 'Capture · Validate · Preview' : 'Capture · Validate · Preview' }}</span>
+                                    </div>
+                                    <h4 class="mt-1 text-base font-bold">{{ $isArabic ? 'نسخ الكتالوج وأثر التجديد' : 'Catalog versions & renewal impact' }}</h4>
+                                    <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
+                                        {{ $isArabic
+                                            ? 'التقط نسخة منفصلة من الأسعار، تحقق من سلامتها، ثم احسب أثرها على دورة التجديد القادمة دون إنشاء فواتير أو تغيير أي اشتراك.'
+                                            : 'Capture a detached catalog version, validate it, then calculate its next-cycle renewal impact without issuing invoices or changing subscriptions.' }}
+                                    </p>
+                                </div>
+                                <form method="POST" action="{{ route('admin.commercial-catalog.versions.store', $businessType) }}" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72">
+                                    @csrf
+                                    <input name="change_summary" maxlength="500" placeholder="{{ $isArabic ? 'ملخص التغيير (اختياري)' : 'Change summary (optional)' }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                    <button class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                        {{ $isArabic ? 'التقاط نسخة Draft' : 'Capture draft version' }}
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="grid gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.7fr)]">
+                                <div class="space-y-3">
+                                    @forelse($catalogVersions as $catalogVersion)
+                                        @php
+                                            $versionStatus = $catalogVersion->status->value;
+                                            $statusLabel = match ($versionStatus) {
+                                                'draft' => $isArabic ? 'مسودة' : 'Draft',
+                                                'validated' => $isArabic ? 'تم التحقق' : 'Validated',
+                                                'pending_approval' => $isArabic ? 'بانتظار الموافقة' : 'Pending approval',
+                                                'approved' => $isArabic ? 'معتمدة' : 'Approved',
+                                                'published' => $isArabic ? 'منشورة' : 'Published',
+                                                'superseded' => $isArabic ? 'مستبدلة' : 'Superseded',
+                                                'rejected' => $isArabic ? 'مرفوضة' : 'Rejected',
+                                                default => $versionStatus,
+                                            };
+                                            $statusClasses = match ($versionStatus) {
+                                                'published' => 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200',
+                                                'validated', 'approved' => 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-200',
+                                                'draft', 'pending_approval' => 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200',
+                                                'rejected' => 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200',
+                                                default => 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                                            };
+                                        @endphp
+                                        <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                <div class="min-w-0">
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <p class="text-sm font-bold">v{{ $catalogVersion->version }}</p>
+                                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold {{ $statusClasses }}">{{ $statusLabel }}</span>
+                                                        @if($catalogVersion->sourceVersion)
+                                                            <span class="text-[10px] text-slate-500">{{ $isArabic ? 'المصدر' : 'Source' }} v{{ $catalogVersion->sourceVersion->version }}</span>
+                                                        @endif
+                                                    </div>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ $catalogVersion->change_summary ?: ($isArabic ? 'بدون ملخص تغيير' : 'No change summary') }}</p>
+                                                    <p class="mt-1 break-all font-mono text-[10px] text-slate-400">{{ $catalogVersion->snapshot_checksum }}</p>
+                                                    <p class="mt-1 text-[10px] text-slate-400">
+                                                        {{ $isArabic ? 'أُنشئت بواسطة' : 'Captured by' }}:
+                                                        {{ $catalogVersion->createdBy?->name ?? '—' }}
+                                                        · {{ $catalogVersion->created_at?->timezone(config('app.timezone'))->format('Y-m-d H:i') }}
+                                                    </p>
+                                                </div>
+                                                <div class="flex shrink-0 flex-wrap gap-2">
+                                                    @if($versionStatus === 'draft')
+                                                        <form method="POST" action="{{ route('admin.commercial-catalog.versions.validate', [$businessType, $catalogVersion]) }}">
+                                                            @csrf
+                                                            <button class="rounded-lg border border-indigo-200 px-3 py-2 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-900 dark:text-indigo-200 dark:hover:bg-indigo-950/50">
+                                                                {{ $isArabic ? 'تحقق من النسخة' : 'Validate draft' }}
+                                                            </button>
+                                                        </form>
+                                                    @elseif($versionStatus === 'validated' && $catalogVersion->source_version_id !== null)
+                                                        <form method="POST" action="{{ route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $catalogVersion]) }}">
+                                                            @csrf
+                                                            <button class="rounded-lg bg-indigo-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                                                {{ $isArabic ? 'احسب أثر التجديد' : 'Run renewal preview' }}
+                                                            </button>
+                                                        </form>
+                                                    @elseif($versionStatus === 'validated')
+                                                        <span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                                            {{ $isArabic ? 'تحتاج نسخة Published مصدرًا' : 'Published source required' }}
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <div class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center dark:border-slate-700">
+                                            <p class="text-sm font-semibold">{{ $isArabic ? 'لم يتم التقاط أي نسخ بعد' : 'No catalog versions captured yet' }}</p>
+                                            <p class="mt-1 text-xs text-slate-500">{{ $isArabic ? 'ابدأ بالتقاط نسخة منفصلة لمراجعتها والتحقق منها.' : 'Capture a detached version to begin validation and review.' }}</p>
+                                        </div>
+                                    @endforelse
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                        <p class="text-xs font-semibold">{{ $isArabic ? 'حالة خط الأساس المنشور' : 'Published baseline status' }}</p>
+                                        @if($publishedBaseline)
+                                            <div class="mt-2 flex items-center gap-2">
+                                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                                                <p class="text-sm font-bold">v{{ $publishedBaseline->version }} · {{ $isArabic ? 'منشورة' : 'Published' }}</p>
+                                            </div>
+                                            <p class="mt-1 break-all font-mono text-[10px] text-slate-400">{{ $publishedBaseline->snapshot_checksum }}</p>
+                                        @else
+                                            <p class="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                                                {{ $isArabic
+                                                    ? 'لا توجد نسخة Published لهذا المجال. يمكن التقاط النسخ والتحقق منها، لكن إعادة التسعير المالي ستظل متوقفة حتى إنشاء خط أساس منشور عبر مسار موافقات مستقل.'
+                                                    : 'No Published version exists for this industry. Draft capture and validation are available, but financial replay remains blocked until a published baseline exists through a separate approval workflow.' }}
+                                            </p>
+                                        @endif
+                                        <p class="mt-3 border-t border-slate-200 pt-3 text-[10px] leading-5 text-slate-500 dark:border-slate-800">
+                                            {{ $isArabic
+                                                ? 'لا يوجد زر نشر في هذه المرحلة. لا يتم تعديل الاشتراكات أو الفواتير أو أسعار الإنتاج من خلال هذه العمليات.'
+                                                : 'Publishing is deliberately unavailable in this phase. These actions do not change subscriptions, invoices or production prices.' }}
+                                        </p>
+                                    </div>
+                                    @if($validationForIndustry && (int) ($validationState['version_id'] ?? 0) > 0)
+                                        <div class="rounded-xl border {{ data_get($validationReport, 'valid') ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20' : 'border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/20' }} p-3">
+                                            <p class="text-xs font-semibold">{{ $isArabic ? 'نتيجة التحقق للنسخة' : 'Validation result for version' }} #{{ $validationState['version_id'] }}</p>
+                                            <p class="mt-1 text-sm font-bold">{{ data_get($validationReport, 'valid') ? ($isArabic ? 'النسخة سليمة بنيويًا' : 'Snapshot validation passed') : ($isArabic ? 'النسخة تحتاج تصحيحًا' : 'Snapshot validation failed') }}</p>
+                                            <p class="mt-1 text-xs text-slate-500">{{ count(data_get($validationReport, 'errors', [])) }} {{ $isArabic ? 'أخطاء' : 'errors' }} · {{ count(data_get($validationReport, 'warnings', [])) }} {{ $isArabic ? 'تحذيرات' : 'warnings' }}</p>
+                                            @if(count(data_get($validationReport, 'errors', [])) > 0)
+                                                <ul class="mt-2 space-y-1 text-xs text-rose-800 dark:text-rose-200">
+                                                    @foreach(data_get($validationReport, 'errors', []) as $error)
+                                                        <li>• {{ $error['path'] }} — {{ $error['message'] }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @if($renewalForVersion && is_array($renewalPreview))
+                                @php
+                                    $replayReport = $renewalPreview['renewal_replay'] ?? [];
+                                    $replaySummary = $replayReport['summary'] ?? [];
+                                    $currencyTotals = $replayReport['currency_totals'] ?? [];
+                                @endphp
+                                <div class="border-t border-slate-200 p-4 dark:border-slate-800 sm:p-5">
+                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                        <div>
+                                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">{{ $isArabic ? 'نتيجة إعادة التسعير' : 'Renewal impact replay' }}</p>
+                                            <h5 class="mt-1 text-base font-bold">{{ $isArabic ? 'مقارنة دورة التجديد القادمة · النسخة' : 'Next consolidated renewal cycle · version' }} {{ $renewalForVersion->version }}</h5>
+                                            <p class="mt-1 text-xs text-slate-500">{{ $isArabic ? 'تم التحقق من تطابق خط الأساس المنشور مع أسعار الأساس وقواعد المجموعة الحية.' : 'Published baseline alignment with live base prices and group rules was verified.' }}</p>
+                                        </div>
+                                        <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">{{ $isArabic ? 'قراءة فقط' : 'Read-only' }}</span>
+                                    </div>
+
+                                    <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                        @foreach([
+                                            [$replaySummary['accounts_scanned'] ?? 0, $isArabic ? 'حسابات تمت مراجعتها' : 'Accounts scanned'],
+                                            [$replaySummary['evaluated_accounts'] ?? 0, $isArabic ? 'تم تقييمها' : 'Evaluated'],
+                                            [$replaySummary['excluded_accounts'] ?? 0, $isArabic ? 'مستبعدة' : 'Excluded'],
+                                            [$replaySummary['increased_accounts'] ?? 0, $isArabic ? 'زيادة' : 'Increased'],
+                                        ] as [$value, $label])
+                                            <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
+                                                <p class="text-xl font-bold tabular-nums">{{ number_format($value) }}</p>
+                                                <p class="mt-1 text-[10px] text-slate-500">{{ $label }}</p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+
+                                    @if(count($currencyTotals) > 0)
+                                        <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                            @foreach($currencyTotals as $currency => $totals)
+                                                <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                                                    <p class="text-xs font-bold">{{ $currency }} · {{ $totals['accounts'] }} {{ $isArabic ? 'حساب' : 'accounts' }}</p>
+                                                    <div class="mt-3 space-y-2 text-xs">
+                                                        <div class="flex justify-between gap-3"><span class="text-slate-500">{{ $isArabic ? 'قبل' : 'Before' }}</span><strong class="tabular-nums">{{ number_format($totals['before_total_minor'] / 100, 2) }}</strong></div>
+                                                        <div class="flex justify-between gap-3"><span class="text-slate-500">{{ $isArabic ? 'بعد' : 'After' }}</span><strong class="tabular-nums">{{ number_format($totals['after_total_minor'] / 100, 2) }}</strong></div>
+                                                        <div class="flex justify-between gap-3 border-t border-slate-200 pt-2 dark:border-slate-800"><span class="text-slate-500">{{ $isArabic ? 'الفرق' : 'Delta' }}</span><strong class="tabular-nums {{ $totals['delta_minor'] > 0 ? 'text-amber-700 dark:text-amber-300' : ($totals['delta_minor'] < 0 ? 'text-emerald-700 dark:text-emerald-300' : '') }}">{{ $totals['delta_minor'] > 0 ? '+' : '' }}{{ number_format($totals['delta_minor'] / 100, 2) }} {{ $currency }}</strong></div>
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <p class="mt-4 rounded-xl bg-slate-50 px-3 py-4 text-xs text-slate-500 dark:bg-slate-900">{{ $isArabic ? 'لا توجد حسابات قابلة للمقارنة في نطاق هذه النسخة.' : 'No billable workspace accounts were available in this replay scope.' }}</p>
+                                    @endif
+
+                                    @if(!empty($replayReport['exclusions']['counts_by_reason']))
+                                        <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                                            <p class="text-xs font-semibold">{{ $isArabic ? 'أسباب الاستبعاد' : 'Exclusion reasons' }}</p>
+                                            <div class="mt-2 flex flex-wrap gap-2">
+                                                @foreach($replayReport['exclusions']['counts_by_reason'] as $reason => $count)
+                                                    <span class="rounded-full bg-white px-2.5 py-1 text-[10px] text-amber-900 dark:bg-slate-900 dark:text-amber-200">{{ str_replace('_', ' ', $reason) }} · {{ $count }}</span>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <p class="mt-4 text-[10px] leading-5 text-slate-500">
+                                        {{ $isArabic
+                                            ? 'الإجماليات لدورة واحدة فقط وبأصغر وحدة للعملة. لا تمثل MRR أو إيرادًا محققًا أو تحصيلًا نقديًا. تفاصيل كل الحسابات الكاملة غير معروضة هنا، والعينات محدودة لحماية استجابة الصفحة.'
+                                            : 'Totals cover one cycle in currency minor units only. They are not MRR, recognized revenue or cash collection. Full per-account detail is not rendered here; response samples are bounded.' }}
+                                    </p>
+                                </div>
+                            @endif
+                        </section>
+
                         <section class="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
                             <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800 sm:p-5">
                                 <div class="flex items-start justify-between gap-3">
