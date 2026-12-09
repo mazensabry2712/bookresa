@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-09  
 **Repository:** `mazensabry2712/bookresa`  
-**Latest application-code baseline verified by CI:** `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`  
-**CI evidence:** run [3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) — 854 passed, 1 skipped, 5,267 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Latest application-code baseline verified by CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
+**CI evidence:** run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Latest production evidence:** DOC/17, audited 2026-12-08; production checkout `59a43cc95fdc9e421a4a485904842283d6b8d8a8`, deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
 
 This document is the executive delivery ledger. It is a navigation and consistency layer, not a replacement for detailed technical specifications, test plans or production runbooks. When this ledger and a detailed document disagree, the latest dated evidence in the designated source-of-truth document wins; update this ledger in the same documentation change.
@@ -46,8 +46,8 @@ A feature may be implemented and CI-verified while still not deployed, configure
 | Renewal impact replay and Maker–Checker approval | Implemented and CI-verified | Approval is a review decision only, not publication |
 | Platform-wide global module pricing version/approval | Implemented and CI-verified | Separate version aggregate, immutable source baseline, Draft-only price/mode edits, structural/history/overlap validation, independent previewed Maker–Checker decision; approval does not publish |
 | Global module pricing controlled publication and rollback-as-new-version | Implemented and CI-verified | Atomic `modules`/global `module_prices` projection; source/version/checksum and Maker–Checker evidence rechecked; append-only publication event; previous Published version becomes Superseded; rollback creates a new reviewed Draft and new price rows |
-| Industry-scoped catalog controlled publication and rollback | Not implemented | `CommercialCatalogVersion` industry base/module/group price projection, immutable publication event/history and rollback-as-new-version remain separate release work |
-| Public Build Your Business onboarding and hosted checkout | Not complete | Current server-backed quote is read-only; it does not create the full customer checkout journey |
+| Industry-scoped catalog controlled publication | Implemented and CI-verified | Rechecks approved candidate/source and financial impact under locks, atomically projects base prices, module availability, industry module prices and group-price rules, records an append-only publication event and supersedes the previous Published version |
+| Industry-scoped catalog rollback-as-new-version | Not implemented | Restore a previous published industry policy as a new Draft with new effective-dated rows, independent review and a new publication event; never reactivate historical rows |
 | Public pricing page and legacy plan cards | Source route no longer passes legacy Plan records and remains noindex pending a published catalog | The 2026-12-08 production audit still observed legacy Plans in the live pricing query; source correction is not production-verified until deployed and smoke-tested |
 | Smart Configuration Recipes, Custom Offers, dependencies, metered capacity, industry switching, pricing intelligence | Roadmap | Do not market as available product workflows |
 
@@ -67,7 +67,7 @@ Do not make paid commercial activation dependent on assumptions. The release pat
 
 1. **P0 operations:** disposition the 16 legacy default-queue jobs individually without blindly retrying them; prove scheduler cadence and each due command's outcome; complete database and uploaded/private-file restore drills.
 2. **Release schema review:** compare the exact candidate migrations with the last audited production schema. The 2026-12-08 audit covered 77 then-current source migration files; later changes require a fresh read-only migration/schema audit before deployment.
-3. **Commercial governance:** implement controlled publish transactions for industry-scoped approved candidates, immutable publish history, monitored activation and rollback-as-new-version. Global module pricing already has its own controlled publication and rollback lifecycle.
+3. **Commercial governance:** implement industry-catalog rollback-as-new-version, release monitoring/reconciliation and production verification. Both global pricing and industry-scoped catalogs now have controlled, atomic, CI-verified publication and immutable publication events.
 4. **Finance and pricing:** configure and independently approve real industry base prices, module prices, currencies, billing periods, effective-date semantics, proration, cancellations, tax/invoice policy, dunning, refunds and chargebacks.
 5. **Payment acceptance:** complete Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund matrix against the consolidated invoice lifecycle, with amount/currency/merchant/signature verification.
 6. **Customer journey:** connect the approved industry catalog to public onboarding, customer acceptance, hosted checkout and post-payment entitlement fulfillment; validate Arabic/English, RTL/LTR, mobile/desktop and all important error states.
