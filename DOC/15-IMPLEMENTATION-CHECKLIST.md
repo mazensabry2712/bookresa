@@ -428,3 +428,16 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Implement read-only per-workspace renewal replay, currency-separated financial deltas and exclusion reasons.
 - [ ] Add no-mutation coverage for billing accounts, selections, immutable price snapshots and issued invoices.
 - [ ] Re-run full CI and review the new test evidence before moving to approval/publication.
+
+### Renewal Impact Replay — 2026-12-09
+
+- [x] Add detached snapshot-only group-price rule matching to the authoritative quote engine.
+- [x] Replay current due selections using immutable add-on price snapshots.
+- [x] Resolve the mandatory base renewal price independently from source and candidate catalog snapshots.
+- [x] Keep currencies separate and aggregate one-cycle before/after/delta amounts in minor units.
+- [x] Exclude accounts with an open issued invoice, non-billable account state or unsupported/malformed billing configuration with reason codes.
+- [x] Verify source and candidate catalog checksums before replay.
+- [x] Add read-only regression tests for pricing deltas, live-rule isolation, exclusions and no-mutation guarantees.
+- [ ] Obtain successful full CI for the final replay implementation and review all findings.
+- [ ] Review a representative sample of real billing-account lifecycle states before using the output for commercial approval.
+- [ ] Implement Maker–Checker and controlled publication only after replay is accepted.
