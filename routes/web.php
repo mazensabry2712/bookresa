@@ -36,6 +36,7 @@ use App\Http\Controllers\Platform\PlatformDashboardController;
 use App\Http\Controllers\Platform\PlatformEntitlementController;
 use App\Http\Controllers\Platform\PlatformFinanceController;
 use App\Http\Controllers\Platform\PlatformGlobalModuleController;
+use App\Http\Controllers\Platform\PlatformGlobalModulePricingController;
 use App\Http\Controllers\Platform\PlatformHealthController;
 use App\Http\Controllers\Platform\PlatformImpersonationController;
 use App\Http\Controllers\Platform\PlatformModuleController;
@@ -631,6 +632,41 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::put('/settings/kashier', [PlatformSettingsController::class, 'updateKashier'])->name('settings.kashier.update');
         Route::get('/health', [PlatformHealthController::class, 'index'])->name('health.index');
         Route::get('/modules', [PlatformGlobalModuleController::class, 'index'])->name('modules.index');
+        Route::get('/global-module-pricing', [PlatformGlobalModulePricingController::class, 'index'])->name('global-module-pricing.index');
+        Route::post('/global-module-pricing/versions', [PlatformGlobalModulePricingController::class, 'captureVersion'])
+            ->middleware('throttle:10,1')
+            ->name('global-module-pricing.versions.store');
+        Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/mode', [PlatformGlobalModulePricingController::class, 'storeDraftPricingMode'])
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->middleware('throttle:15,1')
+            ->name('global-module-pricing.versions.modules.mode');
+        Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices', [PlatformGlobalModulePricingController::class, 'storeDraftPrice'])
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->middleware('throttle:15,1')
+            ->name('global-module-pricing.versions.modules.prices.store');
+        Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices/replace', [PlatformGlobalModulePricingController::class, 'replaceDraftPrice'])
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->middleware('throttle:15,1')
+            ->name('global-module-pricing.versions.modules.prices.replace');
+        Route::post('/global-module-pricing/versions/{version}/modules/{moduleKey}/prices/deactivate', [PlatformGlobalModulePricingController::class, 'deactivateDraftPrice'])
+            ->whereNumber('version')->where('moduleKey', '[a-z0-9-]+')
+            ->middleware('throttle:15,1')
+            ->name('global-module-pricing.versions.modules.prices.deactivate');
+        Route::post('/global-module-pricing/versions/{version}/validate', [PlatformGlobalModulePricingController::class, 'validateVersion'])
+            ->whereNumber('version')->middleware('throttle:15,1')
+            ->name('global-module-pricing.versions.validate');
+        Route::post('/global-module-pricing/versions/{version}/submit', [PlatformGlobalModulePricingController::class, 'submitVersion'])
+            ->whereNumber('version')->middleware('throttle:10,1')
+            ->name('global-module-pricing.versions.submit');
+        Route::post('/global-module-pricing/versions/{version}/review-preview', [PlatformGlobalModulePricingController::class, 'reviewPreview'])
+            ->whereNumber('version')->middleware('throttle:10,1')
+            ->name('global-module-pricing.versions.review-preview');
+        Route::post('/global-module-pricing/versions/{version}/approve', [PlatformGlobalModulePricingController::class, 'approveVersion'])
+            ->whereNumber('version')->middleware('throttle:5,1')
+            ->name('global-module-pricing.versions.approve');
+        Route::post('/global-module-pricing/versions/{version}/reject', [PlatformGlobalModulePricingController::class, 'rejectVersion'])
+            ->whereNumber('version')->middleware('throttle:5,1')
+            ->name('global-module-pricing.versions.reject');
         Route::get('/commercial-catalog', [PlatformCommercialCatalogController::class, 'index'])->name('commercial-catalog.index');
         Route::post('/commercial-catalog/{businessType}/versions', [PlatformCommercialCatalogController::class, 'captureVersion'])
             ->middleware('throttle:10,1')
