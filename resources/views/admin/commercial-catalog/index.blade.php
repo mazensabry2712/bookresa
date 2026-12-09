@@ -306,6 +306,9 @@
                                                             </details>
                                                         @endif
                                                     @elseif($versionStatus === 'approved')
+                                                        <span class="rounded-lg bg-indigo-50 px-3 py-2 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
+                                                            {{ $isArabic ? 'معتمدة — لم تُنشر بعد' : 'Approved · not published' }}
+                                                        </span>
                                                         @if((int) $catalogVersion->created_by_user_id === (int) auth()->id() || (int) $catalogVersion->submitted_by_user_id === (int) auth()->id())
                                                             <span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                                                                 {{ $isArabic ? 'بانتظار ناشر مستقل' : 'Awaiting independent publisher' }}
