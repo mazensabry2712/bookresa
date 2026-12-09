@@ -2,9 +2,12 @@
 
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Module\Models\Module;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
+use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -179,4 +182,43 @@ test('catalog impact preview reports changed sections and historical data protec
         ->and($impact['exposure']['workspaces'])->toBe(0)
         ->and($impact['historical_data_policy']['issued_invoices_mutated'])->toBeFalse()
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
+});
+
+
+test('catalog validation treats industry module price windows independently per module', function (): void {
+    $this->seed(ModuleSeeder::class);
+
+    $businessType = BusinessType::query()->create([
+        'slug' => 'independent-module-prices',
+        'name' => ['en' => 'Independent Module Prices'],
+        'description' => [],
+        'default_modules' => [],
+        'is_active' => true,
+    ]);
+    $modules = Module::query()->whereIn('key', ['inventory', 'branches'])->get()->keyBy('key');
+
+    expect($modules->keys()->all())->toContain('inventory', 'branches');
+
+    foreach (['inventory', 'branches'] as $key) {
+        BusinessTypeModulePrice::query()->create([
+            'business_type_id' => $businessType->getKey(),
+            'module_id' => $modules[$key]->getKey(),
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'amount_minor' => 10000,
+            'application_scope' => 'both',
+            'is_active' => true,
+            'starts_at' => now()->subDay(),
+        ]);
+    }
+
+    $actor = User::factory()->create();
+    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $draft = $service->captureDraft($businessType, $actor, 'Two independent module prices');
+
+    $report = $service->validateDraft($draft);
+
+    expect($report['valid'])->toBeTrue()
+        ->and(collect($report['errors'])->pluck('code')->all())->not->toContain('overlapping_effective_prices')
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
