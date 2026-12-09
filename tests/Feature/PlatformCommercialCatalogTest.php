@@ -1337,6 +1337,7 @@ test('platform admin can replace a group-price rule in a draft without mutating 
     $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before group rule replacement.');
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Replace a group-price rule');
     $replacementStartsAt = CarbonImmutable::now('UTC')->addDays(2)->startOfMinute();
 
@@ -1407,6 +1408,7 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
     $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before group rule deactivation.');
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Deactivate a group-price rule');
 
     $this->actingAs($admin)
@@ -1461,6 +1463,7 @@ test('draft validation requires active group-price rules to target optional-paid
     $liveRuleBefore = commercialCatalogRawPriceRuleSnapshot($liveRule);
 
     $catalogs = app(CommercialCatalogVersionService::class);
+    commercialCatalogPublishedBaseline($businessType, $admin, 'Initial baseline before paid-only group rule validation.');
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Free inventory with a paid-only group rule');
     $catalogs->setDraftModuleAvailability(
         $candidate,
