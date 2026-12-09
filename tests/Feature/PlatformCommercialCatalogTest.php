@@ -884,4 +884,3 @@ test('a validated catalog version cannot be submitted without a matching live-al
     expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
         ->and($candidate->fresh()->submitted_by_user_id)->toBeNull();
 });
-
