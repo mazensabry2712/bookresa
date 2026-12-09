@@ -25,6 +25,7 @@ class GlobalModulePricingVersion extends Model
     protected $fillable = [
         'version',
         'status',
+        'source_snapshot',
         'snapshot',
         'snapshot_checksum',
         'source_checksum',
@@ -44,6 +45,7 @@ class GlobalModulePricingVersion extends Model
         return [
             'version' => 'integer',
             'status' => GlobalModulePricingVersionStatus::class,
+            'source_snapshot' => 'array',
             'snapshot' => 'array',
             'validation_report' => 'array',
             'submitted_at' => 'immutable_datetime',
@@ -58,7 +60,8 @@ class GlobalModulePricingVersion extends Model
             if (
                 $version->getRawOriginal('status') !== GlobalModulePricingVersionStatus::Draft->value
                 && (
-                    $version->isDirty('snapshot')
+                    $version->isDirty('source_snapshot')
+                    || $version->isDirty('snapshot')
                     || $version->isDirty('snapshot_checksum')
                     || $version->isDirty('source_checksum')
                 )
