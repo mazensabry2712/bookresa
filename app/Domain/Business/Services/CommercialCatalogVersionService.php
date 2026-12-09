@@ -1703,12 +1703,41 @@ final class CommercialCatalogVersionService
             $addError('industry_mismatch', 'business_type.id', 'The snapshot industry does not match the version owner.');
         }
 
+        $sourceSnapshot = $version->source_snapshot;
+        if (!is_array($sourceSnapshot)) {
+            $addError('missing_source_snapshot', 'source_snapshot', 'The immutable source baseline is missing. Capture a fresh Draft after the baseline is established.');
+            $sourceSnapshot = [];
+        } else {
+            $sourceChecksum = $this->snapshotChecksum($sourceSnapshot);
+            if ($version->source_checksum === null || !hash_equals((string) $version->source_checksum, $sourceChecksum)) {
+                $addError('source_snapshot_checksum_mismatch', 'source_checksum', 'The immutable source snapshot does not match its recorded checksum.');
+            }
+
+            $sourceVersion = $version->sourceVersion()->first();
+            if (
+                !$sourceVersion instanceof CommercialCatalogVersion
+                || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
+                || (int) $sourceVersion->business_type_id !== (int) $version->business_type_id
+                || !hash_equals((string) $sourceVersion->snapshot_checksum, $sourceChecksum)
+            ) {
+                $addError('invalid_published_source', 'source_version_id', 'A matching published source baseline for this industry is required.');
+            }
+
+            $this->validateSnapshotProvenance($sourceSnapshot, $snapshot, $addError);
+        }
+
         $businessType = BusinessType::query()->find($version->business_type_id);
         if (!$businessType instanceof BusinessType) {
             $addError('missing_industry', 'business_type.id', 'The industry no longer exists.');
         } else {
+            $liveSnapshot = $this->snapshot($businessType);
+            $liveChecksum = $this->snapshotChecksum($liveSnapshot);
+            if ($version->source_checksum === null || !hash_equals((string) $version->source_checksum, $liveChecksum)) {
+                $addError('live_source_drift', 'source_checksum', 'Industry pricing or the global module catalog changed after this Draft was captured. Capture a fresh Draft before review.');
+            }
+
             $candidateGlobalModules = $snapshot['modules'] ?? null;
-            $liveGlobalModules = $this->snapshot($businessType)['modules'] ?? null;
+            $liveGlobalModules = $liveSnapshot['modules'] ?? null;
 
             if (
                 !is_array($candidateGlobalModules)
