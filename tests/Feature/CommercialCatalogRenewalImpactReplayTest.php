@@ -14,6 +14,7 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
+use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Tenant\Models\Tenant;
@@ -211,7 +212,7 @@ test('renewal impact replay compares detached catalog pricing while preserving l
     $beforeInvoiceCount = WorkspaceFeatureInvoice::withoutGlobalScopes()->count();
     $beforeEntitlementCount = TenantModuleEntitlement::withoutGlobalScopes()->count();
 
-    $preview = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class)
+    $preview = app(CommercialCatalogVersionService::class)
         ->renewalImpactPreview(
             $versions['candidate'],
             app(CommercialCatalogRenewalImpactReplayService::class),
