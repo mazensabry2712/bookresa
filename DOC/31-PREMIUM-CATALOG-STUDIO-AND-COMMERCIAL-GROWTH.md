@@ -846,5 +846,24 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - The draft panel shows active industry-specific prices and exposes add/replace controls only for non-essential modules classified as Optional Paid.
 - Regression coverage checks add-and-replace lifecycle, new draft keys, validation, and unchanged live industry module-price records.
 - This does not govern platform-wide global module prices. Those affect multiple industries and require a platform-wide version/approval scope instead of being published accidentally from one industry's candidate.
-- Group-price rules can be added to a draft and inspected in the review panel. Draft-side replacement/deactivation for existing group rules remains open.
+- Group-price rules can be added, replaced with a new effective window, or deactivated inside the draft. Replacements retain the original row and close its effective window; deactivation retains the row and records a reason. All three actions update only the detached snapshot.
 - No publication, rollback, migration execution, deployment, live entitlement activation or payment collection is part of this checkpoint.
+
+## 2026-12-09 — Complete industry-scoped draft pricing controls checkpoint
+
+- The detached draft editor now covers all industry-scoped pricing sections: mandatory base prices, module availability, industry-specific module prices, and group-price rules.
+- Module availability changes enforce essential-module inclusion and optional-paid trial-access rules, preserve prior rule identity, and write only to the draft snapshot.
+- Industry module prices can be added and replaced with effective-dated rows. Replacements close the source row and append a detached replacement; prices for modules that are not Optional Paid in the same snapshot are rejected.
+- Group-price rules can be added, replaced with a new effective window, and deactivated with a required reason. Historical draft rows remain visible and are not deleted.
+- The Platform Catalog Studio displays saved group rules and module prices and provides draft-only controls. Controller actions are audit logged, and route permissions are tied to modules.manage.
+- Snapshot validation rejects industry module prices unless their module is active, non-core, non-default, and Optional Paid in the same snapshot. It also validates group rule configuration hashes, scope, priority, effective windows and overlap.
+- CI run 3491 passed: 830 tests passed, 1 skipped, 5,075 assertions. PHPStan, PHP syntax, Pint, npm audit and Vite production build all passed.
+- Global module prices remain outside the industry-scoped Draft workflow because they affect multiple industries. They require a separate platform-wide version and approval boundary.
+- Controlled publication and rollback remain intentionally unavailable. Approved versions still do not change live prices; no production migrations, deployment, live entitlement activation or Kashier collection validation were performed.
+
+### Remaining release gates
+
+- Create a platform-wide global module pricing proposal/approval workflow.
+- Implement a controlled publication transaction and rollback only after all supported pricing domains have approved snapshots and projection tests.
+- Review representative production billing records and confirm effective-date/period semantics with finance.
+- Complete production migration review and Kashier end-to-end validation before any live activation.
