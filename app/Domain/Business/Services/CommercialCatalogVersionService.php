@@ -318,7 +318,7 @@ final class CommercialCatalogVersionService
                     ...(array) (((array) $entry)['price'] ?? []),
                     'module_id' => (int) data_get($entry, 'module.id'),
                 ],
-                is_array($modulePrices) ? $modulePrices : [],
+                $modulePrices,
             ),
             'module_prices',
             true,
