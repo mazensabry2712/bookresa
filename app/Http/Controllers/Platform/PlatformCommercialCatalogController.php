@@ -517,7 +517,7 @@ final class PlatformCommercialCatalogController
                 $startsAt,
                 isset($validated['reason']) ? (string) $validated['reason'] : null,
             );
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             throw ValidationException::withMessages([
                 'draft_price_rule' => $exception->getMessage(),
             ]);
@@ -561,7 +561,7 @@ final class PlatformCommercialCatalogController
                 $sourceRuleKey,
                 (string) $validated['reason'],
             );
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             throw ValidationException::withMessages([
                 'draft_price_rule' => $exception->getMessage(),
             ]);
