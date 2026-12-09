@@ -127,7 +127,7 @@ test('valid catalog drafts receive a persisted validation report and validated s
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Validation baseline');
 
     $report = $service->validateDraft($draft);
@@ -148,7 +148,7 @@ test('catalog validation rejects snapshots whose checksum no longer matches', fu
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor);
     $draft->forceFill([
         'snapshot' => ['schema_version' => 1, 'business_type' => ['id' => 999], 'base_prices' => []],
@@ -171,7 +171,7 @@ test('catalog impact preview reports changed sections and historical data protec
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Impact baseline');
 
     $impact = $service->impactPreview($draft);
@@ -213,7 +213,7 @@ test('catalog validation treats industry module price windows independently per 
     }
 
     $actor = User::factory()->create();
-    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Two independent module prices');
 
     $report = $service->validateDraft($draft);
