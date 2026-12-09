@@ -388,7 +388,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Calculate read-only workspace exposure and one-cycle renewal financial impact before submission.
 - [x] Enforce separate maker/checker roles, self-approval prevention, and audited state transitions.
 - [ ] Publish/rollback through a controlled activation mechanism and admin UI.
-- [ ] Obtain successful CI evidence for the latest commits and complete production release gates.
+- [x] Obtain full CI evidence for the final pricing-governance code SHA through run 3508 (833 passed, 1 skipped, 5,110 assertions); production release gates remain open.
 
 
 ### Commercial catalog validation — 2026-12-09
@@ -400,7 +400,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Cover valid and tampered snapshot outcomes with feature tests.
 - [x] Build workspace and renewal impact analysis using authoritative pricing data.
 - [x] Enforce maker-checker approval and audited approval/rejection. Controlled publish/rollback remains separate.
-- [ ] Obtain successful CI evidence for the latest commits.
+- [x] Obtain full CI evidence for the completed catalog validation scope through run 3508 (833 passed, 1 skipped, 5,110 assertions).
 
 
 ### Commercial catalog validation hardening — 2026-12-09
@@ -408,7 +408,7 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Scope effective-price overlap checks independently by module, currency, billing period and intersecting application scope.
 - [x] Reject malformed/non-list catalog sections and malformed row structures without crashing validation.
 - [x] Add regression tests for independent add-on pricing windows and malformed snapshot payloads.
-- [ ] Obtain successful CI evidence for the latest hardening commits.
+- [x] Obtain full CI evidence for the validation-hardening scope through run 3508 (833 passed, 1 skipped, 5,110 assertions).
 
 ### Commercial catalog impact preview — 2026-12-09
 
@@ -438,9 +438,9 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Exclude accounts with an open issued invoice, non-billable account state or unsupported/malformed billing configuration with reason codes.
 - [x] Verify source and candidate catalog checksums before replay.
 - [x] Add read-only regression tests for pricing deltas, live-rule isolation, exclusions and no-mutation guarantees.
-- [ ] Obtain successful full CI for the final replay implementation and review all findings.
+- [x] Obtain successful full CI for the final replay/governance implementation through run 3508 (833 passed, 1 skipped, 5,110 assertions).
 - [ ] Review a representative sample of real billing-account lifecycle states before using the output for commercial approval.
-- [ ] Implement Maker–Checker and controlled publication only after replay is accepted.
+- [x] Implement Maker–Checker approval after replay evidence is accepted; controlled publication and rollback remain separate open work.
 
 ### Commercial catalog governance — 2026-12-09
 
