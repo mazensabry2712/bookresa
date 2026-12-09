@@ -79,7 +79,8 @@ test('platform admin can review the module catalog and supported business types'
         ->assertSee('inventory')
         ->assertSee('Clinic')
         ->assertSee('Pricing mode')
-        ->assertSee('Price history');
+        ->assertSee('Global price history')
+        ->assertSee('Global Pricing Governance');
 });
 
 test('non platform users cannot manage the global module catalog', function (): void {
@@ -90,21 +91,20 @@ test('non platform users cannot manage the global module catalog', function (): 
         ->assertForbidden();
 });
 
-test('platform admin can configure a free module and restrict it to selected business types', function (): void {
+test('platform admin can configure module business-type eligibility without changing global pricing', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $clinic = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
     $this->actingAs($admin)
         ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'pricing_mode' => 'free',
             'business_type_restricted' => 1,
             'business_type_ids' => [$clinic->getKey()],
         ]))
         ->assertRedirect()
         ->assertSessionHas('status');
 
-    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::Free)
+    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly)
         ->and($module->fresh()->business_type_restricted)->toBeTrue()
         ->and($module->fresh()->businessTypes()->whereKey($clinic->getKey())->exists())->toBeTrue();
 });
@@ -250,7 +250,7 @@ test('inactive business types cannot be added to the module catalog', function (
     expect($module->fresh()->businessTypes()->count())->toBe(0);
 });
 
-test('platform admin can add a versioned module price using minor units', function (): void {
+test('legacy global module price creation redirects administrators to governed drafts', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
 
@@ -263,17 +263,12 @@ test('platform admin can add a versioned module price using minor units', functi
             'ends_at' => '',
         ])
         ->assertRedirect()
-        ->assertSessionHas('status');
+        ->assertSessionHasErrors('amount');
 
-    $price = ModulePrice::query()->where('module_id', $module->getKey())->firstOrFail();
-
-    expect($price->amount_minor)->toBe(12950)
-        ->and($price->currency)->toBe('EGP')
-        ->and($price->billing_period)->toBe('monthly')
-        ->and($price->is_active)->toBeTrue();
+    expect(ModulePrice::query()->where('module_id', $module->getKey())->count())->toBe(0);
 });
 
-test('overlapping active prices for the same currency and period are rejected', function (): void {
+test('legacy global module price writes remain blocked regardless of overlap', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
 
@@ -288,7 +283,7 @@ test('overlapping active prices for the same currency and period are rejected', 
     $this->actingAs($admin)
         ->post(route('admin.modules.prices.store', $module), $payload)
         ->assertRedirect()
-        ->assertSessionHas('status');
+        ->assertSessionHasErrors('amount');
 
     $this->actingAs($admin)
         ->post(route('admin.modules.prices.store', $module), array_merge($payload, [
@@ -297,10 +292,10 @@ test('overlapping active prices for the same currency and period are rejected', 
         ->assertRedirect()
         ->assertSessionHasErrors('amount');
 
-    expect(ModulePrice::query()->where('module_id', $module->getKey())->count())->toBe(1);
+    expect(ModulePrice::query()->where('module_id', $module->getKey())->count())->toBe(0);
 });
 
-test('deactivating a module price preserves its history', function (): void {
+test('legacy global module price deactivation redirects administrators to governed drafts', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
 
@@ -316,9 +311,9 @@ test('deactivating a module price preserves its history', function (): void {
     $this->actingAs($admin)
         ->delete(route('admin.modules.prices.destroy', [$module, $price]))
         ->assertRedirect()
-        ->assertSessionHas('status');
+        ->assertSessionHasErrors('amount');
 
-    expect($price->fresh()->is_active)->toBeFalse()
+    expect($price->fresh()->is_active)->toBeTrue()
         ->and(ModulePrice::query()->whereKey($price->getKey())->exists())->toBeTrue();
 });
 
