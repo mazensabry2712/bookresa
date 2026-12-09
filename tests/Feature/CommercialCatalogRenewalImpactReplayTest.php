@@ -62,7 +62,7 @@ function commercialCatalogReplayChecksum(array $snapshot): string
 /**
  * @return array{source: CommercialCatalogVersion, candidate: CommercialCatalogVersion}
  */
-function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmutable $startsAt): array
+function commercialCatalogReplayVersions(\App\Domain\Business\Models\BusinessType $businessType, \Carbon\CarbonImmutable $startsAt): array
 {
     $businessTypeSnapshot = [
         'id' => (int) $businessType->getKey(),
@@ -117,7 +117,7 @@ function commercialCatalogReplayVersions(BusinessType $businessType, CarbonImmut
     return ['source' => $source, 'candidate' => $candidate];
 }
 
-function commercialCatalogReplayTenant(BusinessType $businessType, string $name): Tenant
+function commercialCatalogReplayTenant(\App\Domain\Business\Models\BusinessType $businessType, string $name): \App\Domain\Tenant\Models\Tenant
 {
     $owner = User::factory()->create(['name' => $name.' Owner']);
 
