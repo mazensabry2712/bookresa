@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2026-12-09 (latest source/CI checkpoint; production evidence remains dated 2026-12-08)  
 **Source branch:** main  
-**Latest application-code baseline:** `f2c6049fd72156c29c280d25f6f2f8cd1a629dcd`. **Application CI:** run [3590](https://github.com/mazensabry2712/bookresa/actions/runs/48225849891) — 854 passed, 1 skipped, 5,267 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Latest application-code baseline:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`. **Application CI:** run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The 2026-12-09 pricing-governance source changes have not been confirmed deployed or migrated on production. Customer Portal core E2E remains verified for the controlled demo journey only.
 
 This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
@@ -82,7 +82,8 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 
 - [ ] Configure and approve real mandatory base prices, currencies, billing periods and effective dates for every industry accepting paid workspaces. The 2026-12-08 production audit found no configured industry base prices or module add-on prices.
 - [x] Implement separate platform-wide global module-pricing versions with immutable source baselines, source/candidate checksums, Draft-only pricing-mode/price edits, structural/history/overlap validation and an independent Maker–Checker decision. Industry candidates now reject changes to their embedded global module snapshot.
-- [ ] Implement controlled transactional publication and rollback for industry-scoped `CommercialCatalogVersion` candidates, with source/version/checksum revalidation, immutable publication events, reversible projection and full regression coverage. Platform-wide global module pricing publication/rollback is implemented separately and CI-verified.
+- [x] Implement controlled transactional publication for industry-scoped `CommercialCatalogVersion` candidates: revalidate source/version/checksums and financial impact under locks, atomically project the four industry pricing sections, write an immutable publication event and supersede the previous Published version. CI-verified; no production deployment is implied.
+- [ ] Implement industry-catalog rollback as a new reviewed version with effective-dated replacement rows and immutable publication history. Platform-wide global module pricing already has publish and rollback-as-new-version.
 - [ ] Connect the final industry catalog and server quote to public registration/onboarding and hosted checkout. The current quote preview is read-only and does not create an invoice, collect payment or complete workspace onboarding.
 - [ ] Decide mid-cycle add-on billing/proration, cancellation timing, renewal price-change notice, existing-trial migration, tax/VAT, invoice presentation/numbering, grace/dunning and partial-refund/chargeback policies.
 - [ ] Retire or explicitly restrict the older live-write controls for industry base prices, industry module overrides and group-price rules before broad commercial use. Global module direct price create/deactivate endpoints are blocked, and direct pricing-mode changes are routed through Global Pricing Governance.
@@ -100,7 +101,9 @@ The approved commercial model is defined in DOC/30. The industry catalog, pricin
 - [x] Read-only, snapshot-isolated renewal impact replay with currency-separated deltas, exclusion reason codes, source/candidate checksum checks and no-mutation tests.
 - [x] Independent Maker–Checker review with self-approval prevention, persisted decisions and stale-impact refresh protection.
 - [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions. Latest combined industry + global-pricing governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
-- [ ] Controlled publication, immutable publish history, monitoring/release controls and rollback-as-new-version for industry-scoped catalogs. Global module price publication/rollback is completed separately below.
+- [x] Controlled industry-catalog publication and immutable publication event/history with a separate publisher and one transaction; verified by the atomic four-section projection and source-drift regression tests.
+- [ ] Industry-catalog rollback-as-new-version, release monitoring and post-publish reconciliation.
+- [x] Platform-wide global module-price publication/history/rollback-as-new-version.
 - [x] Separate platform-wide global module-price versioning and independent approval.
 - [x] Controlled transactional publication to `modules.pricing_mode` and global `module_prices`, with locked source baseline/version/checksum revalidation and atomic projection.
 - [x] Record append-only global pricing publication events with prior version, actor, event type, reason, approved candidate checksum and final published snapshot checksum.
@@ -499,11 +502,13 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 
 - [x] Historical industry-governance CI run 3508: 833 passed, 1 skipped, 5,110 assertions.
 - [x] Historical combined governance CI run 3559: 848 passed, 1 skipped, 5,205 assertions.
-- [x] Latest combined global publish/rollback CI run 3590: 854 passed, 1 skipped, 5,267 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- [x] Latest combined global + industry publisher CI run 3639: 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 - [x] Draft-only editing for industry base prices, module availability, industry-specific module prices, and group-price rules.
 - [x] Group-price effective-dated replacement and reasoned deactivation preserve source rows inside the draft snapshot.
 - [x] Maker/checker approval remains separate from publication; approval does not activate live prices.
 - [x] Platform-wide global module price versioning, isolated source baseline, draft-only edits, validation and independent approval.
 - [x] Controlled, transactional publication, immutable history and rollback-as-new-version for platform-wide global module pricing.
+- [x] Controlled, transactional industry-catalog publication across all four industry pricing sections with immutable publication history and previous-version superseding.
+- [ ] Industry-catalog rollback-as-new-version and production reconciliation.
 - [ ] Controlled, transactional publication and rollback for industry-scoped catalog versions and every supported industry pricing table.
 - [ ] Finance review of representative production billing records, production migration review, and Kashier end-to-end validation.
