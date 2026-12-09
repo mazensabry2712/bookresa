@@ -92,10 +92,14 @@ function commercialCatalogPricePayload(array $overrides = []): array
     ], $overrides);
 }
 
-function commercialCatalogRawPriceRuleSnapshot(BusinessTypePriceRule $priceRule): array
+function commercialCatalogRawPriceRuleSnapshot(BusinessTypePriceRule|BusinessTypeModuleRule $rule): array
 {
-    $attributes = (array) DB::table('business_type_price_rules')
-        ->where('id', $priceRule->getKey())
+    $table = $rule instanceof BusinessTypeModuleRule
+        ? 'business_type_module_rules'
+        : 'business_type_price_rules';
+
+    $attributes = (array) DB::table($table)
+        ->where('id', $rule->getKey())
         ->first();
 
     ksort($attributes);
