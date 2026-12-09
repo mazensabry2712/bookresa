@@ -532,14 +532,16 @@ final class GlobalModulePricingVersionService
                 $addError('module_not_in_source', "modules.{$moduleIndex}.module", 'A module was added to the candidate but was not present in the captured source catalog.');
             } else {
                 $sourceModule = (array) ($sourceEntry['module'] ?? []);
-                foreach (['id', 'key', 'is_core', 'is_active', 'business_type_restricted'] as $immutableField) {
-                    if (($module[$immutableField] ?? null) !== ($sourceModule[$immutableField] ?? null)) {
-                        $addError(
-                            'immutable_module_identity_changed',
-                            "modules.{$moduleIndex}.module.{$immutableField}",
-                            'Module identity, core status, activation and business-type scope cannot be changed through global pricing proposals.',
-                        );
-                    }
+                $candidateModuleIdentity = $module;
+                $sourceModuleIdentity = $sourceModule;
+                unset($candidateModuleIdentity['pricing_mode'], $sourceModuleIdentity['pricing_mode']);
+
+                if ($this->checksum($candidateModuleIdentity) !== $this->checksum($sourceModuleIdentity)) {
+                    $addError(
+                        'immutable_module_identity_changed',
+                        "modules.{$moduleIndex}.module",
+                        'Only pricing_mode may change in a global pricing proposal. Module identity, labels, descriptions, activation and business-type scope are immutable in this workflow.',
+                    );
                 }
 
                 $sourcePrices = $sourceEntry['global_prices'] ?? [];
@@ -565,8 +567,28 @@ final class GlobalModulePricingVersionService
                             $addError('duplicate_global_price_id', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.id", 'A global price ID can appear only once per module.');
                         }
                         $candidatePriceIds[$candidatePriceId] = $candidatePrice;
-                    } elseif (blank($candidatePrice['draft_key'] ?? null)) {
-                        $addError('missing_draft_global_price_key', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.draft_key", 'A newly added price requires a stable draft key.');
+                    } else {
+                        if (array_key_exists('id', $candidatePrice) && $candidatePrice['id'] !== null) {
+                            $addError('invalid_new_global_price_id', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.id", 'New global price rows cannot assign an existing database ID.');
+                        }
+                        if (blank($candidatePrice['draft_key'] ?? null)) {
+                            $addError('missing_draft_global_price_key', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.draft_key", 'A newly added price requires a stable draft key.');
+                        }
+                        if (!(bool) ($candidatePrice['is_active'] ?? false)) {
+                            $addError('new_global_price_must_be_active', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.is_active", 'A new price row must be proposed as active; deactivate it in a later reviewed version if required.');
+                        }
+                        $allowedNewPriceMetadata = [
+                            'draft_only',
+                            'change_reason',
+                            'replaces_source_price_key',
+                            'rollback_target_version_id',
+                            'rollback_target_price_id',
+                            'rollback_reason',
+                        ];
+                        $newPriceMetadata = is_array($candidatePrice['metadata'] ?? null) ? $candidatePrice['metadata'] : [];
+                        if (array_diff(array_keys($newPriceMetadata), $allowedNewPriceMetadata) !== []) {
+                            $addError('unapproved_new_global_price_metadata', "modules.{$moduleIndex}.global_prices.{$candidatePriceIndex}.metadata", 'A new global price contains metadata that is not part of the governed pricing workflow.');
+                        }
                     }
                 }
 
@@ -614,6 +636,22 @@ final class GlobalModulePricingVersionService
                             );
                             break;
                         }
+                    }
+
+                    $sourceMetadata = is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [];
+                    $candidateMetadata = is_array($candidatePrice['metadata'] ?? null) ? $candidatePrice['metadata'] : [];
+                    foreach (['draft_only', 'replacement_effective_at', 'change_reason', 'deactivation_reason', 'rollback_target_version_id'] as $governedMetadataKey) {
+                        if (!array_key_exists($governedMetadataKey, $sourceMetadata)) {
+                            unset($candidateMetadata[$governedMetadataKey]);
+                        }
+                    }
+
+                    if ($this->checksum($sourceMetadata) !== $this->checksum($candidateMetadata)) {
+                        $addError(
+                            'immutable_global_price_metadata_changed',
+                            "modules.{$moduleIndex}.global_prices",
+                            'Existing global price metadata must be preserved; only the documented replacement/deactivation audit fields may be appended.',
+                        );
                     }
 
                     if (!(bool) ($sourcePrice['is_active'] ?? false) && (bool) ($candidatePrice['is_active'] ?? false)) {
