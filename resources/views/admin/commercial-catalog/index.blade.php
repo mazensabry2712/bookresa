@@ -175,6 +175,10 @@
                                                 'rejected' => 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200',
                                                 default => 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
                                             };
+                                            $previewEvidence = data_get($catalogVersion->metadata, 'renewal_impact_preview');
+                                            $hasCurrentRenewalPreview = is_array($previewEvidence)
+                                                && (bool) ($previewEvidence['source_live_alignment_verified'] ?? false)
+                                                && hash_equals((string) $catalogVersion->snapshot_checksum, (string) ($previewEvidence['candidate_checksum'] ?? ''));
                                         @endphp
                                         <div class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                                             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -193,6 +197,12 @@
                                                         {{ $catalogVersion->createdBy?->name ?? '—' }}
                                                         · {{ $catalogVersion->created_at?->timezone(config('app.timezone'))->format('Y-m-d H:i') }}
                                                     </p>
+                                                    @if($catalogVersion->submittedBy)
+                                                        <p class="mt-1 text-[10px] text-slate-400">{{ $isArabic ? 'أرسلها للمراجعة' : 'Submitted by' }}: {{ $catalogVersion->submittedBy->name }}</p>
+                                                    @endif
+                                                    @if($catalogVersion->approvedBy)
+                                                        <p class="mt-1 text-[10px] text-slate-400">{{ $isArabic ? 'اعتمدها' : 'Approved by' }}: {{ $catalogVersion->approvedBy->name }}</p>
+                                                    @endif
                                                 </div>
                                                 <div class="flex shrink-0 flex-wrap gap-2">
                                                     @if($versionStatus === 'draft')
@@ -203,15 +213,49 @@
                                                             </button>
                                                         </form>
                                                     @elseif($versionStatus === 'validated' && $catalogVersion->source_version_id !== null)
-                                                        <form method="POST" action="{{ route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $catalogVersion]) }}">
-                                                            @csrf
-                                                            <button class="rounded-lg bg-indigo-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
-                                                                {{ $isArabic ? 'احسب أثر التجديد' : 'Run renewal preview' }}
-                                                            </button>
-                                                        </form>
+                                                        @if($hasCurrentRenewalPreview)
+                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.submit', [$businessType, $catalogVersion]) }}">
+                                                                @csrf
+                                                                <button class="rounded-lg bg-indigo-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                                                    {{ $isArabic ? 'إرسال لمراجع مستقل' : 'Submit for approval' }}
+                                                                </button>
+                                                            </form>
+                                                        @else
+                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $catalogVersion]) }}">
+                                                                @csrf
+                                                                <button class="rounded-lg bg-indigo-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
+                                                                    {{ $isArabic ? 'احسب أثر التجديد' : 'Run renewal preview' }}
+                                                                </button>
+                                                            </form>
+                                                        @endif
                                                     @elseif($versionStatus === 'validated')
                                                         <span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                                                             {{ $isArabic ? 'تحتاج نسخة Published مصدرًا' : 'Published source required' }}
+                                                        </span>
+                                                    @elseif($versionStatus === 'pending_approval')
+                                                        @if((int) $catalogVersion->submitted_by_user_id === (int) auth()->id())
+                                                            <span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                                                {{ $isArabic ? 'بانتظار مراجع مستقل' : 'Awaiting independent reviewer' }}
+                                                            </span>
+                                                        @else
+                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.approve', [$businessType, $catalogVersion]) }}">
+                                                                @csrf
+                                                                <button class="rounded-lg bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-emerald-600 dark:bg-emerald-600">
+                                                                    {{ $isArabic ? 'اعتماد' : 'Approve' }}
+                                                                </button>
+                                                            </form>
+                                                            <details class="rounded-lg border border-rose-200 px-3 py-2 dark:border-rose-900">
+                                                                <summary class="cursor-pointer text-[11px] font-semibold text-rose-700 dark:text-rose-200">{{ $isArabic ? 'رفض' : 'Reject' }}</summary>
+                                                                <form method="POST" action="{{ route('admin.commercial-catalog.versions.reject', [$businessType, $catalogVersion]) }}" class="mt-2 flex min-w-48 flex-col gap-2">
+                                                                    @csrf
+                                                                    <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب الرفض مطلوب' : 'Required rejection reason' }}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[11px] dark:border-slate-700 dark:bg-slate-950">
+                                                                    <button class="rounded-lg bg-rose-700 px-3 py-2 text-[11px] font-semibold text-white">{{ $isArabic ? 'تأكيد الرفض' : 'Confirm rejection' }}</button>
+                                                                </form>
+                                                            </details>
+                                                        @endif
+                                                    @elseif($versionStatus === 'approved')
+                                                        <span class="rounded-lg bg-indigo-50 px-3 py-2 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
+                                                            {{ $isArabic ? 'معتمدة — لم تُنشر بعد' : 'Approved · not published' }}
                                                         </span>
                                                     @endif
                                                 </div>
