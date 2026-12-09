@@ -3,7 +3,7 @@
 **Decision status:** Product expansion approved for documentation and roadmap planning  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical premium experience and commercial-control supplement to DOC/30  
-**Implementation status:** GitHub main now contains the Catalog Studio control surface, server-backed customer quote preview, mandatory industry-base plus paid-add-on invoice lifecycle, detached catalog capture/checksums/validation, draft-only base-price and group-price authoring, module-availability editing inside a draft, read-only renewal impact replay and independent maker/checker review. This is source-level implementation, not production release approval. Draft-only module-price override editing, global module-price governance, full publication and rollback, recipes, custom offers, dependencies, industry switching, metered products and commercial intelligence remain open. The legacy live catalog controls still write effective-dated records and must not be mistaken for draft editing. Approved production prices, migration release, Kashier E2E and operational verification remain mandatory before live collection.
+**Implementation status:** GitHub main now contains the Catalog Studio control surface, server-backed customer quote preview, mandatory industry-base plus paid-add-on invoice lifecycle, detached catalog capture/checksums/validation, draft-only base-price editing, module-availability editing, industry-specific module-price additions and replacements, draft group-price authoring, read-only renewal impact replay and independent maker/checker review. This is source-level implementation, not production release approval. Global module-price governance, group-rule replacement/deactivation, full publication and rollback, recipes, custom offers, dependencies, industry switching, metered products and commercial intelligence remain open. The legacy live catalog controls still write effective-dated records and must not be mistaken for draft editing. Approved production prices, migration release, Kashier E2E and operational verification remain mandatory before live collection.
 **Primary reference:** DOC/30 — Industry-Based Modular Commercial Catalog & Pricing Control  
 **Related references:** DOC/15, DOC/17, DOC/20, DOC/22, DOC/23, DOC/24 and DOC/29
 
@@ -837,4 +837,14 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - The draft review panel now lists saved group-price rules by name, configuration, currency, period, scope and value so reviewers can inspect the actual candidate rather than only seeing the rule composer.
 - Automated regression coverage checks existing-rule replacement, detached row creation, essential-module protection, trial-access constraints, draft UI rendering and unchanged live rules.
 - The legacy live module availability and industry module-price controls remain available as separate live-writing forms. Draft-only module-price overrides and global module-price governance are still open.
+- No publication, rollback, migration execution, deployment, live entitlement activation or payment collection is part of this checkpoint.
+
+## 2026-12-09 — Industry-specific module price editor checkpoint
+
+- Added draft-only addition and effective-date replacement for an industry's optional-paid module price rows. Replacements close the selected source row at the new start time and append a detached draft row; both existing and newly created rows retain reviewable identity metadata.
+- The editor is scoped to the captured module identity and draft version. The server rejects prices for modules that are not optional-paid in that snapshot, as well as invalid amounts, unsupported periods/scopes and invalid effective windows.
+- The draft panel shows active industry-specific prices and exposes add/replace controls only for non-essential modules classified as Optional Paid.
+- Regression coverage checks add-and-replace lifecycle, new draft keys, validation, and unchanged live industry module-price records.
+- This does not govern platform-wide global module prices. Those affect multiple industries and require a platform-wide version/approval scope instead of being published accidentally from one industry's candidate.
+- Group-price rules can be added to a draft and inspected in the review panel. Draft-side replacement/deactivation for existing group rules remains open.
 - No publication, rollback, migration execution, deployment, live entitlement activation or payment collection is part of this checkpoint.
