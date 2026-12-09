@@ -264,6 +264,10 @@ final class GlobalModulePricingVersionService
                 throw new LogicException('Only an active global price row can be replaced in a draft.');
             }
 
+            if ($this->dateValue(data_get($sourcePrice, 'metadata.replacement_effective_at')) !== null) {
+                throw new LogicException('This price row already has a scheduled replacement. Select the newer scheduled price row to make another change.');
+            }
+
             $normalizedReason = $this->normalizedReason($reason);
             if ($normalizedReason === null || mb_strlen($normalizedReason) < 8) {
                 throw new LogicException('A global price replacement requires a reason of at least eight characters.');
@@ -640,7 +644,7 @@ final class GlobalModulePricingVersionService
 
                     $sourceMetadata = is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [];
                     $candidateMetadata = is_array($candidatePrice['metadata'] ?? null) ? $candidatePrice['metadata'] : [];
-                    foreach (['draft_only', 'replacement_effective_at', 'replacement_reason', 'draft_deactivation_reason', 'rollback_target_version_id'] as $governedMetadataKey) {
+                    foreach (['draft_only', 'replacement_effective_at', 'replacement_reason', 'draft_deactivation_reason', 'draft_rollback_target_version_id'] as $governedMetadataKey) {
                         if (!array_key_exists($governedMetadataKey, $sourceMetadata)) {
                             unset($candidateMetadata[$governedMetadataKey]);
                         }
@@ -1294,7 +1298,7 @@ final class GlobalModulePricingVersionService
                         [
                             'draft_only' => true,
                             'draft_deactivation_reason' => $normalizedReason,
-                            'rollback_target_version_id' => (int) $target->getKey(),
+                            'draft_rollback_target_version_id' => (int) $target->getKey(),
                         ],
                     );
                 }
