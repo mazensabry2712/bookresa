@@ -410,7 +410,7 @@ The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industr
 - WorkspaceFeatureSelection may reference a global price or industry override; the source and amount are retained in its price snapshot.
 - The server-side \`WorkspaceConfigurationPricingService\` is the source of truth for base/add-on/regular/final totals, discounts and customer savings.
 - Catalog writes are permission-protected, effective-dated and audited. Historical price rows are deactivated rather than deleted.
-- This extension does not yet implement a base-only invoice after the 14-day trial. Base invoice lines, base subscription settlement/access lifecycle and renewal/dunning policy remain separate release requirements.
+- The 2026-12-08 industry-base extension adds mandatory base invoice lines, base subscription status/snapshot fields and invoice price adjustments. The base-only invoice, verified settlement/access lifecycle, complimentary renewal boundaries and overdue/refund handling are implemented in source and covered by focused tests. Production migration application, live pricing configuration, Kashier E2E, scheduler execution and dunning/partial-refund policy remain separate release requirements.
 
 **Deployment status:** these migrations and models are present on GitHub main and covered by CI. They have not been verified as applied in production. Apply only through the reviewed release process, with a fresh verified database backup and explicit release approval. See DOC/17.
 
