@@ -690,3 +690,198 @@ test('non platform users cannot capture commercial catalog versions', function (
 
     expect(CommercialCatalogVersion::query()->count())->toBe(0);
 });
+
+test('commercial catalog maker cannot approve their own submission and an independent reviewer can approve without publishing', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $livePrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+    $livePriceBefore = $livePrice->getAttributes();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $maker, 'Independent review candidate');
+    $snapshot = $candidate->snapshot;
+    $snapshot['base_prices'][0]['amount_minor'] = 65000;
+    $candidate->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    $validation = $catalogs->validateDraft($candidate);
+
+    expect($validation['valid'])->toBeTrue()
+        ->and($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
+        ->assertRedirect()
+        ->assertSessionHas('commercial_catalog_renewal_preview.preview.renewal_replay.source_live_alignment.verified', true);
+
+    $candidate->refresh();
+
+    expect(data_get($candidate->metadata, 'renewal_impact_preview.candidate_checksum'))
+        ->toBe($candidate->snapshot_checksum)
+        ->and(data_get($candidate->metadata, 'renewal_impact_preview.source_live_alignment_verified'))
+        ->toBeTrue();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.submit', [$businessType, $candidate]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $pending = $candidate->fresh();
+
+    expect($pending->status)->toBe(CommercialCatalogVersionStatus::PendingApproval)
+        ->and($pending->submitted_by_user_id)->toBe($maker->getKey())
+        ->and($pending->submitted_at)->not->toBeNull();
+
+    $this->actingAs($maker)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.versions.approve', [$businessType, $pending]))
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('catalog_approval');
+
+    expect($pending->fresh()->status)->toBe(CommercialCatalogVersionStatus::PendingApproval)
+        ->and($pending->fresh()->approved_by_user_id)->toBeNull();
+
+    $this->actingAs($reviewer)
+        ->post(route('admin.commercial-catalog.versions.approve', [$businessType, $pending]))
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $approved = $candidate->fresh();
+
+    expect($approved->status)->toBe(CommercialCatalogVersionStatus::Approved)
+        ->and($approved->submitted_by_user_id)->toBe($maker->getKey())
+        ->and($approved->approved_by_user_id)->toBe($reviewer->getKey())
+        ->and($approved->approved_at)->not->toBeNull()
+        ->and(data_get($approved->metadata, 'review_decision.action'))->toBe('approved')
+        ->and(data_get($approved->metadata, 'review_decision.publication_status'))->toBe('not_published')
+        ->and(data_get($approved->metadata, 'renewal_impact_preview.candidate_checksum'))->toBe($approved->snapshot_checksum)
+        ->and($approved->fresh()->status)->not->toBe(CommercialCatalogVersionStatus::Published)
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Published)
+        ->and($livePrice->fresh()->getAttributes())->toBe($livePriceBefore)
+        ->and(BusinessTypePrice::query()->count())->toBe(1);
+
+    $this->actingAs($reviewer)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Approved · not published')
+        ->assertSee($reviewer->name);
+});
+
+test('an independent catalog reviewer can reject a pending version with an auditable reason', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate requiring review');
+    $snapshot = $candidate->snapshot;
+    $snapshot['base_prices'][0]['amount_minor'] = 67500;
+    $candidate->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
+        ->assertRedirect();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.submit', [$businessType, $candidate]))
+        ->assertRedirect();
+
+    $pending = $candidate->fresh();
+
+    $this->actingAs($maker)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.versions.reject', [$businessType, $pending]), [
+            'reason' => 'Pricing rationale needs another finance review.',
+        ])
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('catalog_rejection');
+
+    expect($pending->fresh()->status)->toBe(CommercialCatalogVersionStatus::PendingApproval);
+
+    $reason = 'The effective date does not match the approved commercial plan.';
+
+    $this->actingAs($reviewer)
+        ->post(route('admin.commercial-catalog.versions.reject', [$businessType, $pending]), [
+            'reason' => $reason,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rejected = $candidate->fresh();
+
+    expect($rejected->status)->toBe(CommercialCatalogVersionStatus::Rejected)
+        ->and(data_get($rejected->metadata, 'review_decision.action'))->toBe('rejected')
+        ->and(data_get($rejected->metadata, 'review_decision.reviewer_id'))->toBe($reviewer->getKey())
+        ->and(data_get($rejected->metadata, 'review_decision.reason'))->toBe($reason)
+        ->and($rejected->approved_by_user_id)->toBeNull()
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Published);
+});
+
+test('a validated catalog version cannot be submitted without a matching live-aligned renewal preview', function (): void {
+    $maker = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate without impact evidence');
+    $snapshot = $candidate->snapshot;
+    $snapshot['base_prices'][0]['amount_minor'] = 68000;
+    $candidate->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
+
+    $this->actingAs($maker)
+        ->from(route('admin.commercial-catalog.index'))
+        ->post(route('admin.commercial-catalog.versions.submit', [$businessType, $candidate]))
+        ->assertRedirect(route('admin.commercial-catalog.index'))
+        ->assertSessionHasErrors('catalog_submission');
+
+    expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
+        ->and($candidate->fresh()->submitted_by_user_id)->toBeNull();
+});
+
