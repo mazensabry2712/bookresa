@@ -212,6 +212,16 @@ test('selecting a paid feature during trial creates temporary access and capture
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Trial');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
+    BusinessTypeModuleRule::query()->updateOrCreate(
+        [
+            'business_type_id' => $tenant->business_type_id,
+            'module_id' => $module->getKey(),
+        ],
+        [
+            'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+            'trial_access_enabled' => true,
+        ],
+    );
     $price = workspaceFeatureSelectionTestPrice($module, 25000);
     $trialEndsAt = CarbonImmutable::now('UTC')->addDays(10)->startOfSecond();
 
@@ -253,6 +263,16 @@ test('reselecting the same active feature is idempotent and does not create anot
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Idempotency');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
     $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
+    BusinessTypeModuleRule::query()->updateOrCreate(
+        [
+            'business_type_id' => $tenant->business_type_id,
+            'module_id' => $module->getKey(),
+        ],
+        [
+            'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+            'trial_access_enabled' => true,
+        ],
+    );
     $price = workspaceFeatureSelectionTestPrice($module);
     $trialEndsAt = CarbonImmutable::now('UTC')->addDays(5);
 
