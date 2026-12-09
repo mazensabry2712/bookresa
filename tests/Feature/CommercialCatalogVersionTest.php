@@ -3,8 +3,8 @@
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
-use App\Domain\Module\Models\Module;
 use App\Domain\Business\Models\CommercialCatalogVersion;
+use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
 use Database\Seeders\ModuleSeeder;
@@ -232,7 +232,7 @@ test('catalog validation rejects malformed snapshot collection shapes without cr
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\\App\\Domain\\Business\\Services\\CommercialCatalogVersionService::class);
+    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Malformed collection validation');
 
     $snapshot = $draft->snapshot;
