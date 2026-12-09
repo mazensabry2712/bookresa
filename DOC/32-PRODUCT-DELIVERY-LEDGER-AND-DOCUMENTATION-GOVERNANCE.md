@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-09  
 **Repository:** `mazensabry2712/bookresa`  
-**Latest application-code baseline verified by CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
-**CI evidence:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.  
+**Latest application-code baseline verified by CI:** `d1db057b32d5019ccab163ddf1dbac78cff381c4`  
+**CI evidence:** run [3559](https://github.com/mazensabry2712/bookresa/actions/runs/48222231489) — 848 passed, 1 skipped, 5,205 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Latest production evidence:** DOC/17, audited 2026-12-08; production checkout `59a43cc95fdc9e421a4a485904842283d6b8d8a8`, deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
 
 This document is the executive delivery ledger. It is a navigation and consistency layer, not a replacement for detailed technical specifications, test plans or production runbooks. When this ledger and a detailed document disagree, the latest dated evidence in the designated source-of-truth document wins; update this ledger in the same documentation change.
@@ -44,7 +44,7 @@ A feature may be implemented and CI-verified while still not deployed, configure
 | Versioned catalog snapshots/checksums and schema validation | Implemented and CI-verified | Snapshot creation/validation does not activate live prices |
 | Draft-only edits for industry base, module availability, industry module prices and group-price rules | Implemented and CI-verified | Older direct-write controls remain separate and need restriction/retirement before broad use |
 | Renewal impact replay and Maker–Checker approval | Implemented and CI-verified | Approval is a review decision only, not publication |
-| Platform-wide global module pricing version/approval | Not implemented | Must be isolated from industry-scoped candidates |
+| Platform-wide global module pricing version/approval | Implemented and CI-verified | Separate version aggregate, immutable source baseline, Draft-only price/mode edits, structural/history/overlap validation, independent previewed Maker–Checker decision; approval does not publish |
 | Controlled catalog publication and rollback-as-new-version | Not implemented | Requires transactional projection, baseline re-checks, immutable publish history and projection/rollback tests |
 | Public Build Your Business onboarding and hosted checkout | Not complete | Current server-backed quote is read-only; it does not create the full customer checkout journey |
 | Public pricing page and legacy plan cards | Source route no longer passes legacy Plan records and remains noindex pending a published catalog | The 2026-12-08 production audit still observed legacy Plans in the live pricing query; source correction is not production-verified until deployed and smoke-tested |
@@ -66,7 +66,7 @@ Do not make paid commercial activation dependent on assumptions. The release pat
 
 1. **P0 operations:** disposition the 16 legacy default-queue jobs individually without blindly retrying them; prove scheduler cadence and each due command's outcome; complete database and uploaded/private-file restore drills.
 2. **Release schema review:** compare the exact candidate migrations with the last audited production schema. The 2026-12-08 audit covered 77 then-current source migration files; later changes require a fresh read-only migration/schema audit before deployment.
-3. **Commercial governance:** implement the separate global module-price approval boundary, controlled publish transaction, immutable publish history and rollback-as-new-version.
+3. **Commercial governance:** implement controlled publish transactions for industry and global approved candidates, immutable publish history, monitored activation and rollback-as-new-version.
 4. **Finance and pricing:** configure and independently approve real industry base prices, module prices, currencies, billing periods, effective-date semantics, proration, cancellations, tax/invoice policy, dunning, refunds and chargebacks.
 5. **Payment acceptance:** complete Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund matrix against the consolidated invoice lifecycle, with amount/currency/merchant/signature verification.
 6. **Customer journey:** connect the approved industry catalog to public onboarding, customer acceptance, hosted checkout and post-payment entitlement fulfillment; validate Arabic/English, RTL/LTR, mobile/desktop and all important error states.
