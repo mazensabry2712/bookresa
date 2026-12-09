@@ -558,6 +558,57 @@ test('platform admins can capture and validate detached catalog versions without
         ->assertSee('No Published version exists for this industry');
 });
 
+
+
+test('platform admin can replace a base price inside a draft snapshot without changing live pricing', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $livePrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+    $originalLiveAttributes = $livePrice->getAttributes();
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $draft = $catalogs->captureDraft($businessType, $admin, 'Draft-only pricing change');
+    $sourcePriceId = (int) $draft->snapshot['base_prices'][0]['id'];
+    $effectiveAt = CarbonImmutable::now('UTC')->subMinute();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.base-prices.store', [$businessType, $draft]), [
+            'source_price_id' => $sourcePriceId,
+            'amount' => '650.00',
+            'starts_at' => $effectiveAt->format('Y-m-d\\TH:i'),
+            'reason' => 'Approved commercial pricing proposal.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $updatedDraft = $draft->fresh();
+    $draftPrices = $updatedDraft->snapshot['base_prices'];
+    $replacement = collect($draftPrices)->first(fn ($price) => is_array($price)
+        && (int) ($price['amount_minor'] ?? 0) === 65000
+        && (int) data_get($price, 'metadata.replaces_source_price_id') === $sourcePriceId);
+
+    expect($updatedDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($updatedDraft->validation_report)->toBeNull()
+        ->and(count($draftPrices))->toBe(2)
+        ->and($draftPrices[0]['ends_at'])->not->toBeNull()
+        ->and($replacement)->not->toBeNull()
+        ->and($replacement['starts_at'])->toBe($draftPrices[0]['ends_at'])
+        ->and($livePrice->fresh()->getAttributes())->toBe($originalLiveAttributes)
+        ->and(BusinessTypePrice::query()->count())->toBe(1);
+
+    $report = $catalogs->validateDraft($updatedDraft);
+
+    expect($report['valid'])->toBeTrue()
+        ->and($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
+
 test('platform admins can run a read-only renewal preview from a validated catalog version', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
