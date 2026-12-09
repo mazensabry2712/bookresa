@@ -208,6 +208,52 @@ test('industry optional paid rule can select a module despite its legacy global 
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $module))->toBeFalse();
 });
 
+test('paid feature selected during trial stays locked unless the industry explicitly enables trial access', function (): void {
+    [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Trial Locked');
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $module->forceFill(['pricing_mode' => ModulePricingMode::Paid])->save();
+    BusinessTypeModuleRule::query()->updateOrCreate(
+        [
+            'business_type_id' => $tenant->business_type_id,
+            'module_id' => $module->getKey(),
+        ],
+        [
+            'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+            'trial_access_enabled' => false,
+        ],
+    );
+
+    $price = workspaceFeatureSelectionTestPrice($module, 25000);
+    $trialEndsAt = CarbonImmutable::now('UTC')->addDays(10)->startOfSecond();
+
+    app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Trialing,
+        'trial_ends_at' => $trialEndsAt,
+        'billing_anchor_at' => $trialEndsAt,
+        'current_period_start' => CarbonImmutable::now('UTC')->subDays(4),
+        'current_period_end' => $trialEndsAt,
+        'next_invoice_at' => $trialEndsAt,
+    ]));
+
+    $selection = app(CurrentTenant::class)->run($tenant, fn () => app(WorkspaceFeatureSelectionService::class)->select(
+        $tenant,
+        $module,
+        $price,
+        $owner,
+    ));
+
+    expect($selection->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
+        ->and($selection->next_invoice_at->equalTo($trialEndsAt))->toBeTrue()
+        ->and(app(ModuleEntitlementService::class)->allows($tenant, $module))->toBeFalse()
+        ->and(TenantModuleEntitlement::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->getKey())
+            ->where('module_id', $module->getKey())
+            ->where('source', ModuleEntitlementSource::TrialAddon->value)
+            ->exists())->toBeFalse();
+});
+
 test('selecting a paid feature during trial creates temporary access and captures its price', function (): void {
     [$owner, $tenant] = workspaceFeatureSelectionTestTenant('Feature Selection Trial');
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
