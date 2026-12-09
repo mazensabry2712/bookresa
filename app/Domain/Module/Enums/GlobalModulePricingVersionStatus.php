@@ -8,5 +8,7 @@ enum GlobalModulePricingVersionStatus: string
     case Validated = 'validated';
     case PendingApproval = 'pending_approval';
     case Approved = 'approved';
+    case Published = 'published';
+    case Superseded = 'superseded';
     case Rejected = 'rejected';
 }
