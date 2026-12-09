@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedInteger('version');
             $table->string('status', 24)->default('draft');
+            $table->json('source_snapshot');
             $table->json('snapshot');
             $table->char('snapshot_checksum', 64);
             $table->char('source_checksum', 64);
