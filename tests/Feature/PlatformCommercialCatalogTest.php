@@ -90,6 +90,9 @@ test('platform admin can open the industry commercial catalog studio', function 
         ->assertSee('Mandatory industry base')
         ->assertSee('Module availability')
         ->assertSee('Configuration-level pricing')
+        ->assertSee('one tested invoice lifecycle for the mandatory industry base and paid add-ons')
+        ->assertSee('Changes made here are saved as effective-dated records, not drafts')
+        ->assertSee('Draft approval, published-version rollback')
         ->assertSee('beauty-salon')
         ->assertSee('inventory');
 });
