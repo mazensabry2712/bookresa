@@ -60,7 +60,7 @@ class CommercialCatalogVersion extends Model
     {
         static::updating(function (self $version): void {
             if (
-                $version->getOriginal('status') === CommercialCatalogVersionStatus::Published->value
+                $version->getRawOriginal('status') === CommercialCatalogVersionStatus::Published->value
                 && ($version->isDirty('snapshot') || $version->isDirty('snapshot_checksum'))
             ) {
                 throw new LogicException('A published commercial catalog snapshot is immutable.');
