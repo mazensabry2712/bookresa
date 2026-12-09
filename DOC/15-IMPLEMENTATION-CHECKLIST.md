@@ -416,8 +416,8 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Inventory industry workspaces, subscriptions, billing accounts, feature selections and invoices.
 - [x] Explicitly protect historical price snapshots and issued invoices in the impact report.
 - [x] Add feature coverage for impact inventory and no-mutation guarantees.
-- [ ] Replay current workspace configurations and upcoming renewals through the authoritative pricing engine.
-- [ ] Produce exact before/after financial exposure before approval and publication.
+- [x] Replay current workspace configurations and upcoming renewals through the authoritative pricing engine.
+- [x] Produce one-cycle, currency-separated before/after financial exposure in minor units before approval and publication.
 
 ### Snapshot-isolated renewal pricing input — 2026-12-09
 
@@ -425,9 +425,9 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Treat an explicit empty rule list as authoritative; never fall back to live group-price tables during candidate replay.
 - [x] Preserve the existing invoice-generation path when no snapshot override is supplied.
 - [x] Fix enum-safe published snapshot immutability enforcement and retain the regression test.
-- [ ] Implement read-only per-workspace renewal replay, currency-separated financial deltas and exclusion reasons.
-- [ ] Add no-mutation coverage for billing accounts, selections, immutable price snapshots and issued invoices.
-- [ ] Re-run full CI and review the new test evidence before moving to approval/publication.
+- [x] Implement read-only per-workspace renewal replay, currency-separated financial deltas and exclusion reasons.
+- [x] Add no-mutation coverage for billing accounts, selections, immutable price snapshots and issued invoices.
+- [x] Re-run full CI and review the new test evidence before moving to approval/publication.
 
 ### Renewal Impact Replay — 2026-12-09
 
@@ -453,8 +453,22 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Require a distinct independent reviewer; prevent self-approval; record approve/reject decisions and reviewer identity.
 - [x] Refresh and block approval when replay exposure changes after the reviewer last opened the candidate.
 - [x] Show version status, source checksum, maker/checker identities and renewal impact in the Platform Catalog Studio.
-- [ ] Finish CI for the latest group-price effective-window validation hardening (run 3458 pending).
-- [ ] Move module availability, industry module prices and group-price rule editing into Draft snapshots.
+- [x] Full CI verified through run 3491: 830 passed, 1 skipped, 5,075 assertions.
+- [x] Move module availability, industry module prices, and group-price add/replace/deactivate into Draft snapshots.
 - [ ] Implement tested controlled publication and rollback for the complete supported catalog.
 - [ ] Define a separate approval boundary for platform-wide global module prices.
 - [ ] Complete finance/production billing-data review, migration verification and Kashier E2E before any live activation.
+
+### Draft-only industry pricing controls — 2026-12-09
+
+- [x] Edit mandatory base prices in detached Draft snapshots with effective-dated replacement.
+- [x] Change module availability inside Draft snapshots; protect core/default modules and paid-trial rules.
+- [x] Add and replace industry-specific Optional Paid module prices without writing live rows.
+- [x] Add, replace and deactivate group-price rules inside Draft snapshots, retaining row history and reasons.
+- [x] Validate module-price eligibility against the same snapshot's module availability.
+- [x] Display draft group rules and module prices in the bilingual Catalog Studio editor.
+- [x] Verify route authorization for draft pricing actions through modules.manage.
+- [x] Pass full CI run 3491: 830 passed, 1 skipped, 5,075 assertions.
+- [ ] Govern platform-wide global module prices in a separate approval scope.
+- [ ] Publish approved snapshots to live pricing tables through a transactional, reversible and fully tested activation workflow.
+- [ ] Complete finance review, production data review, migration checks and Kashier E2E before any live activation.
