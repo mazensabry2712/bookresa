@@ -81,7 +81,6 @@ function globalPricingGovernanceApprove(
     return $service->approveForReview($pending, $reviewer);
 }
 
-
 test('global pricing governance is isolated from industry catalog routes and requires a platform admin', function (): void {
     $admin = globalPricingGovernanceAdmin();
     $user = User::factory()->create();
@@ -371,7 +370,6 @@ test('legacy global module editor cannot directly change a module pricing mode',
     expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly);
 });
 
-
 test('global pricing candidates cannot alter captured module identity or delete source price history', function (): void {
     $admin = globalPricingGovernanceAdmin();
     $module = globalPricingGovernanceModule();
@@ -453,7 +451,6 @@ test('global pricing candidates reject forged live price IDs from another module
     expect($report['valid'])->toBeFalse()
         ->and(collect($report['errors'])->pluck('code')->all())->toContain('unknown_live_price_reference');
 });
-
 
 test('an approved global pricing candidate publishes atomically with immutable publication evidence', function (): void {
     $maker = globalPricingGovernanceAdmin();
@@ -674,7 +671,6 @@ test('global pricing publication rejects a maker attempting to publish their own
         ->and(ModulePrice::query()->count())->toBe(0)
         ->and(GlobalModulePricingPublicationEvent::query()->count())->toBe(0);
 });
-
 
 test('legacy global module screen links to governed pricing and no longer renders direct price mutation forms', function (): void {
     $admin = globalPricingGovernanceAdmin();
