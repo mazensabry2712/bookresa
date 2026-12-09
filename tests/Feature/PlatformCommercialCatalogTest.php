@@ -13,6 +13,7 @@ use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\BusinessTypeModuleRule;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
+use App\Domain\Business\Models\CommercialCatalogPublicationEvent;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Business\Services\CommercialCatalogVersionService;
@@ -1434,6 +1435,298 @@ test('platform admin can deactivate a group-price rule in a draft while retainin
 
     expect($catalogs->validateDraft($updatedCandidate)['valid'])->toBeTrue()
         ->and($updatedCandidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+});
+
+
+
+test('platform admin can capture an initial published industry baseline without mutating live prices', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $liveBasePrices = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->get()
+        ->map(fn (BusinessTypePrice $price) => $price->getAttributes())
+        ->all();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.baseline', $businessType), [
+            'reason' => 'Initial live catalog baseline approved for controlled pricing governance.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $baseline = CommercialCatalogVersion::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('status', CommercialCatalogVersionStatus::Published->value)
+        ->firstOrFail();
+    $event = CommercialCatalogPublicationEvent::query()
+        ->where('version_id', $baseline->getKey())
+        ->firstOrFail();
+
+    expect($baseline->source_version_id)->toBeNull()
+        ->and($baseline->source_checksum)->toBe($baseline->snapshot_checksum)
+        ->and($baseline->source_snapshot)->toBe($baseline->snapshot)
+        ->and($baseline->published_by_user_id)->toBe($admin->getKey())
+        ->and(data_get($baseline->metadata, 'publication.event_type'))->toBe('baseline')
+        ->and($event->event_type)->toBe('baseline')
+        ->and($event->previous_published_version_id)->toBeNull()
+        ->and($event->published_snapshot_checksum)->toBe($baseline->snapshot_checksum)
+        ->and(BusinessTypePrice::query()
+            ->where('business_type_id', $businessType->getKey())
+            ->get()
+            ->map(fn (BusinessTypePrice $price) => $price->getAttributes())
+            ->all())->toBe($liveBasePrices);
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.baseline', $businessType), [
+            'reason' => 'Attempt to create a second initial baseline.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('catalog_baseline');
+
+    expect(CommercialCatalogVersion::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('status', CommercialCatalogVersionStatus::Published->value)
+        ->count())->toBe(1);
+});
+
+test('approved industry catalog publishes all four industry pricing sections atomically and supersedes its source', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $publisher = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $liveBasePrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+
+    $baseline = commercialCatalogPublishedBaseline(
+        $businessType,
+        $maker,
+        'Initial source baseline before atomic industry catalog publish.',
+    );
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $draft = $catalogs->captureDraft($businessType, $maker, 'Publish a complete salon commercial catalog');
+    $baseReplacementStartsAt = CarbonImmutable::now('UTC')->addDays(2)->startOfMinute();
+    $moduleStartsAt = CarbonImmutable::now('UTC')->addDays(2)->startOfMinute();
+
+    $draft = $catalogs->replaceDraftBasePrice(
+        $draft,
+        'id:'.$liveBasePrice->getKey(),
+        65000,
+        $baseReplacementStartsAt,
+        'Updated mandatory salon subscription after finance review.',
+    );
+
+    $draft = $catalogs->setDraftModuleAvailability(
+        $draft,
+        'inventory',
+        BusinessTypeModuleAvailability::OptionalPaid,
+        42,
+        true,
+        'Enable the optional inventory module with controlled trial access.',
+    );
+
+    $draft = $catalogs->addDraftModulePrice(
+        $draft,
+        'inventory',
+        15900,
+        'EGP',
+        PlanBillingPeriod::Monthly,
+        'both',
+        $moduleStartsAt,
+        null,
+    );
+
+    $draft = $catalogs->addDraftPriceRule(
+        $draft,
+        'Inventory bundle renewal discount',
+        ['inventory'],
+        BusinessTypePriceRuleType::PercentageDiscount,
+        null,
+        1250,
+        'EGP',
+        PlanBillingPeriod::Monthly,
+        'both',
+        125,
+        $moduleStartsAt,
+        'A controlled group offer for inventory-enabled salon workspaces.',
+    );
+
+    $validation = $catalogs->validateDraft($draft);
+
+    expect($validation['valid'])->toBeTrue()
+        ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+
+    $replay = app(CommercialCatalogRenewalImpactReplayService::class);
+    $catalogs->renewalImpactPreview($draft, $replay);
+    $pending = $catalogs->submitForApproval($draft->fresh(), $maker);
+    $approved = $catalogs->approveForReview($pending, $reviewer, $replay);
+    $approvedCandidateChecksum = $approved->snapshot_checksum;
+
+    $baseCountBeforePublish = BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count();
+    $moduleRuleCountBeforePublish = BusinessTypeModuleRule::query()->where('business_type_id', $businessType->getKey())->count();
+    $modulePriceCountBeforePublish = BusinessTypeModulePrice::query()->where('business_type_id', $businessType->getKey())->count();
+    $groupRuleCountBeforePublish = BusinessTypePriceRule::query()->where('business_type_id', $businessType->getKey())->count();
+
+    $this->actingAs($publisher)
+        ->post(route('admin.commercial-catalog.versions.publish', [$businessType, $approved]), [
+            'reason' => 'Publish the finance-reviewed salon catalog as one atomic release.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $published = $approved->fresh();
+    $event = CommercialCatalogPublicationEvent::query()
+        ->where('version_id', $published->getKey())
+        ->firstOrFail();
+    $replacementBasePrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('amount_minor', 65000)
+        ->firstOrFail();
+    $publishedModuleRule = BusinessTypeModuleRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->firstOrFail();
+
+    expect($published->status)->toBe(CommercialCatalogVersionStatus::Published)
+        ->and($published->published_by_user_id)->toBe($publisher->getKey())
+        ->and($published->published_at)->not->toBeNull()
+        ->and($published->snapshot_checksum)->toBe(platformCommercialCatalogChecksum($published->snapshot))
+        ->and(data_get($published->metadata, 'publication.approved_candidate_checksum'))->toBe($approvedCandidateChecksum)
+        ->and(data_get($published->metadata, 'publication.event_type'))->toBe('publish')
+        ->and($event->event_type)->toBe('publish')
+        ->and($event->actor_user_id)->toBe($publisher->getKey())
+        ->and($event->previous_published_version_id)->toBe($baseline->getKey())
+        ->and($event->approved_candidate_checksum)->toBe($approvedCandidateChecksum)
+        ->and($event->published_snapshot_checksum)->toBe($published->snapshot_checksum)
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Superseded)
+        ->and($baseline->fresh()->superseded_at)->not->toBeNull()
+        ->and(BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe($baseCountBeforePublish + 1)
+        ->and($replacementBasePrice->starts_at->toIso8601String())->toBe($baseReplacementStartsAt->toIso8601String())
+        ->and($liveBasePrice->fresh()->ends_at)->not->toBeNull()
+        ->and($publishedModuleRule->display_order)->toBe(42)
+        ->and($publishedModuleRule->trial_access_enabled)->toBeTrue()
+        ->and(BusinessTypeModuleRule::query()->where('business_type_id', $businessType->getKey())->count())->toBe($moduleRuleCountBeforePublish)
+        ->and(BusinessTypeModulePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe($modulePriceCountBeforePublish + 1)
+        ->and(BusinessTypePriceRule::query()->where('business_type_id', $businessType->getKey())->count())->toBe($groupRuleCountBeforePublish + 1)
+        ->and(BusinessTypeModulePrice::query()->where('business_type_id', $businessType->getKey())->firstOrFail()->metadata['published_commercial_catalog_version_id'])->toBe($published->getKey())
+        ->and(CommercialCatalogPublicationEvent::query()->count())->toBe(2);
+
+    $this->actingAs($publisher)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Published live version')
+        ->assertSee('Publish the finance-reviewed salon catalog as one atomic release.');
+});
+
+test('industry catalog publication fails closed if live source changes after approval', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $publisher = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $livePrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->firstOrFail();
+    $baseline = commercialCatalogPublishedBaseline(
+        $businessType,
+        $maker,
+        'Initial source baseline before testing publication drift protection.',
+    );
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $draft = $catalogs->captureDraft($businessType, $maker, 'Candidate that must not publish after source drift.');
+    $catalogs->replaceDraftBasePrice(
+        $draft,
+        'id:'.$livePrice->getKey(),
+        69000,
+        CarbonImmutable::now('UTC')->addDays(2)->startOfMinute(),
+        'Proposed base price increase pending review.',
+    );
+
+    expect($catalogs->validateDraft($draft)['valid'])->toBeTrue();
+
+    $replay = app(CommercialCatalogRenewalImpactReplayService::class);
+    $catalogs->renewalImpactPreview($draft, $replay);
+    $pending = $catalogs->submitForApproval($draft->fresh(), $maker);
+    $approved = $catalogs->approveForReview($pending, $reviewer, $replay);
+
+    $livePrice->forceFill(['amount_minor' => 99000])->save();
+    $baselineCount = BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count();
+    $publicationEventsBefore = CommercialCatalogPublicationEvent::query()->count();
+
+    expect(fn () => $catalogs->publishApproved(
+        $approved,
+        $publisher,
+        'Attempt publication after live source drift.',
+        $replay,
+    ))->toThrow(LogicException::class, 'live industry catalog changed after review');
+
+    expect($approved->fresh()->status)->toBe(CommercialCatalogVersionStatus::Approved)
+        ->and($livePrice->fresh()->amount_minor)->toBe(99000)
+        ->and(BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->count())->toBe($baselineCount)
+        ->and(CommercialCatalogPublicationEvent::query()->count())->toBe($publicationEventsBefore)
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Published);
+});
+
+test('a commercial catalog maker cannot publish an approved version they created', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect();
+
+    $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial baseline for publisher independence check.');
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $draft = $catalogs->captureDraft($businessType, $maker, 'Maker must not publish this candidate.');
+    $livePrice = BusinessTypePrice::query()->where('business_type_id', $businessType->getKey())->firstOrFail();
+    $catalogs->replaceDraftBasePrice(
+        $draft,
+        'id:'.$livePrice->getKey(),
+        62000,
+        CarbonImmutable::now('UTC')->addDays(2)->startOfMinute(),
+        'Price change subject to independent publisher.',
+    );
+
+    expect($catalogs->validateDraft($draft)['valid'])->toBeTrue();
+
+    $replay = app(CommercialCatalogRenewalImpactReplayService::class);
+    $catalogs->renewalImpactPreview($draft, $replay);
+    $pending = $catalogs->submitForApproval($draft->fresh(), $maker);
+    $approved = $catalogs->approveForReview($pending, $reviewer, $replay);
+
+    expect(fn () => $catalogs->publishApproved(
+        $approved,
+        $maker,
+        'Maker attempts self-publication after independent approval.',
+        $replay,
+    ))->toThrow(LogicException::class, 'maker cannot publish their own proposal');
+
+    expect($approved->fresh()->status)->toBe(CommercialCatalogVersionStatus::Approved)
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Published)
+        ->and(CommercialCatalogPublicationEvent::query()->count())->toBe(1);
 });
 
 test('draft validation requires active group-price rules to target optional-paid modules in the same snapshot', function (): void {
