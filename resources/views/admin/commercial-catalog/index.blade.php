@@ -588,6 +588,94 @@
                                                                             </form>
                                                                         @endif
                                                                     </div>
+                                                                    @if(!$draftModuleIsEssential && $draftModuleAvailability === 'optional_paid')
+                                                                        @php
+                                                                            $draftModulePrices = collect($catalogVersion->snapshot['module_prices'] ?? [])
+                                                                                ->filter(fn ($entry) => is_array($entry) && (int) data_get($entry, 'module.id') === $draftModuleId && is_array($entry['price'] ?? null) && (bool) data_get($entry, 'price.is_active'))
+                                                                                ->values();
+                                                                        @endphp
+                                                                        <div class="mt-3 rounded-lg border border-dashed border-amber-200 bg-amber-50/40 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                                                                            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                                                                <p class="text-[11px] font-semibold">{{ $isArabic ? 'أسعار الإضافة داخل المسودة' : 'Industry prices in this draft' }}</p>
+                                                                                <span class="text-[10px] text-slate-500">{{ $draftModulePrices->count() }} {{ $isArabic ? 'سعر نشط' : 'active price rows' }}</span>
+                                                                            </div>
+                                                                            @if($draftModulePrices->isNotEmpty())
+                                                                                <div class="mt-2 space-y-2">
+                                                                                    @foreach($draftModulePrices as $draftModulePriceEntry)
+                                                                                        @php
+                                                                                            $draftModulePrice = (array) ($draftModulePriceEntry['price'] ?? []);
+                                                                                            $draftModulePriceKey = filled($draftModulePrice['draft_key'] ?? null)
+                                                                                                ? 'draft:'.$draftModulePrice['draft_key']
+                                                                                                : 'id:'.($draftModulePrice['id'] ?? 0);
+                                                                                        @endphp
+                                                                                        <details class="rounded-lg border border-slate-200 bg-white/80 p-2 dark:border-slate-800 dark:bg-slate-950/70">
+                                                                                            <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-[10px]">
+                                                                                                <span class="font-semibold">{{ $draftModulePrice['currency'] ?? '' }} {{ number_format(((int) ($draftModulePrice['amount_minor'] ?? 0)) / 100, 2) }} · {{ $labels[$draftModulePrice['billing_period'] ?? ''] ?? ($draftModulePrice['billing_period'] ?? '') }} · {{ $labels[$draftModulePrice['application_scope'] ?? ''] ?? ($draftModulePrice['application_scope'] ?? '') }}</span>
+                                                                                                <span class="text-slate-500">{{ $isArabic ? 'استبدال بسعر جديد' : 'Replace effective price' }}</span>
+                                                                                            </summary>
+                                                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.modules.prices.replace', [$businessType, $catalogVersion, $draftModuleId]) }}" class="mt-2 grid gap-2 sm:grid-cols-3">
+                                                                                                @csrf
+                                                                                                <input type="hidden" name="source_price_key" value="{{ $draftModulePriceKey }}">
+                                                                                                <label class="text-[10px] font-medium">
+                                                                                                    <span class="mb-1 block">{{ $isArabic ? 'السعر الجديد' : 'Replacement amount' }}</span>
+                                                                                                    <input name="amount" required inputmode="decimal" placeholder="85.00" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                                </label>
+                                                                                                <label class="text-[10px] font-medium">
+                                                                                                    <span class="mb-1 block">{{ $isArabic ? 'يسري من' : 'Effective from' }}</span>
+                                                                                                    <input type="datetime-local" name="starts_at" required value="{{ now()->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                                </label>
+                                                                                                <label class="text-[10px] font-medium">
+                                                                                                    <span class="mb-1 block">{{ $isArabic ? 'سبب التعديل' : 'Change reason' }}</span>
+                                                                                                    <input name="reason" maxlength="500" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                                </label>
+                                                                                                <div class="sm:col-span-3">
+                                                                                                    <button class="rounded-lg border border-amber-300 px-3 py-2 text-[10px] font-semibold text-amber-900 dark:border-amber-900 dark:text-amber-200">{{ $isArabic ? 'استبدال داخل Draft' : 'Replace in draft only' }}</button>
+                                                                                                </div>
+                                                                                            </form>
+                                                                                        </details>
+                                                                                    @endforeach
+                                                                                </div>
+                                                                            @endif
+                                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.modules.prices.store', [$businessType, $catalogVersion, $draftModuleId]) }}" class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                                                                                @csrf
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'السعر' : 'Amount' }}</span>
+                                                                                    <input name="amount" required inputmode="decimal" placeholder="85.00" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
+                                                                                    <input name="currency" required maxlength="3" value="EGP" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
+                                                                                    <select name="billing_period" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                        @foreach($billingPeriods as $period)
+                                                                                            <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
+                                                                                        @endforeach
+                                                                                    </select>
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
+                                                                                    <select name="application_scope" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                        <option value="both">{{ $labels['both'] }}</option>
+                                                                                        <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
+                                                                                        <option value="renewals">{{ $labels['renewals'] }}</option>
+                                                                                    </select>
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'يبدأ في' : 'Starts at' }}</span>
+                                                                                    <input type="datetime-local" name="starts_at" required value="{{ now()->format('Y-m-d\\TH:i') }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'ينتهي في (اختياري)' : 'Ends at (optional)' }}</span>
+                                                                                    <input type="datetime-local" name="ends_at" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <div class="sm:col-span-2 xl:col-span-4">
+                                                                                    <button class="rounded-lg bg-amber-700 px-3 py-2 text-[10px] font-semibold text-white dark:bg-amber-600">{{ $isArabic ? 'إضافة سعر إلى Draft فقط' : 'Add price to draft only' }}</button>
+                                                                                </div>
+                                                                            </form>
+                                                                        </div>
+                                                                    @endif
                                                                 </div>
                                                             @endif
                                                         @endforeach
