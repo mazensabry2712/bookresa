@@ -1951,6 +1951,7 @@ final class CommercialCatalogVersionService
             ],
             'validated_at' => now()->toIso8601String(),
             'checksum' => $version->snapshot_checksum,
+            'source_checksum' => $version->source_checksum,
         ];
 
         $version->forceFill([
@@ -2316,42 +2317,55 @@ final class CommercialCatalogVersionService
     private function assertReadyForIndependentReview(CommercialCatalogVersion $version): void
     {
         $snapshot = $version->snapshot;
-        $canonicalJson = json_encode(
-            $this->canonicalize($snapshot),
-            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-        );
+        $sourceSnapshot = $version->source_snapshot;
 
-        if (!hash_equals((string) $version->snapshot_checksum, hash('sha256', $canonicalJson))) {
-            throw new LogicException('The catalog snapshot checksum is invalid and cannot be approved.');
+        if (!is_array($snapshot) || !is_array($sourceSnapshot)) {
+            throw new LogicException('The candidate and immutable source snapshots are required before review.');
+        }
+
+        $candidateChecksum = $this->snapshotChecksum($snapshot);
+        $sourceChecksum = $this->snapshotChecksum($sourceSnapshot);
+
+        if (
+            !hash_equals((string) $version->snapshot_checksum, $candidateChecksum)
+            || $version->source_checksum === null
+            || !hash_equals((string) $version->source_checksum, $sourceChecksum)
+        ) {
+            throw new LogicException('The candidate or source snapshot checksum is invalid and cannot be approved.');
         }
 
         $validation = $version->validation_report;
-
         if (
             !is_array($validation)
             || ($validation['valid'] ?? false) !== true
             || !hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''))
+            || !hash_equals((string) $version->source_checksum, (string) ($validation['source_checksum'] ?? ''))
         ) {
-            throw new LogicException('A current successful validation report is required before submission or approval.');
+            throw new LogicException('A current candidate and source validation report is required before submission or approval.');
         }
 
         $sourceVersion = $version->sourceVersion()->first();
-
         if (
             !$sourceVersion instanceof CommercialCatalogVersion
             || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
             || (int) $sourceVersion->business_type_id !== (int) $version->business_type_id
+            || !hash_equals((string) $sourceVersion->snapshot_checksum, (string) $version->source_checksum)
         ) {
-            throw new LogicException('A published source catalog for the same industry is required before approval.');
+            throw new LogicException('A matching published source catalog for the same industry is required before approval.');
+        }
+
+        $businessType = BusinessType::query()->findOrFail((int) $version->business_type_id);
+        $liveSnapshot = $this->snapshot($businessType);
+        if (!hash_equals((string) $version->source_checksum, $this->snapshotChecksum($liveSnapshot))) {
+            throw new LogicException('The live industry catalog changed after this Draft was captured. Capture and review a fresh version.');
         }
 
         $evidence = data_get($version->metadata, 'renewal_impact_preview');
-
         if (
             !is_array($evidence)
             || (int) ($evidence['source_version_id'] ?? 0) !== (int) $sourceVersion->getKey()
             || !hash_equals((string) $version->snapshot_checksum, (string) ($evidence['candidate_checksum'] ?? ''))
-            || !hash_equals((string) $sourceVersion->snapshot_checksum, (string) ($evidence['source_checksum'] ?? ''))
+            || !hash_equals((string) $version->source_checksum, (string) ($evidence['source_checksum'] ?? ''))
             || ($evidence['source_live_alignment_verified'] ?? false) !== true
         ) {
             throw new LogicException('A matching, live-aligned renewal impact preview is required before approval.');
@@ -2363,7 +2377,6 @@ final class CommercialCatalogVersionService
         }
 
         $evidenceChecksum = (string) ($evidence['evidence_checksum'] ?? '');
-
         unset($evidence['evidence_checksum']);
         $actualEvidenceChecksum = hash('sha256', json_encode(
             $this->canonicalize($evidence),
