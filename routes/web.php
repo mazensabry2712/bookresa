@@ -635,6 +635,10 @@ Route::middleware(['auth', 'verified', 'platform'])
         Route::post('/commercial-catalog/{businessType}/versions', [PlatformCommercialCatalogController::class, 'captureVersion'])
             ->middleware('throttle:10,1')
             ->name('commercial-catalog.versions.store');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/price-rules', [PlatformCommercialCatalogController::class, 'storeDraftPriceRule'])
+            ->whereNumber('version')
+            ->middleware('throttle:10,1')
+            ->name('commercial-catalog.versions.price-rules.store');
         Route::post('/commercial-catalog/{businessType}/versions/{version}/base-prices', [PlatformCommercialCatalogController::class, 'storeDraftBasePrice'])
             ->whereNumber('version')
             ->middleware('throttle:10,1')
