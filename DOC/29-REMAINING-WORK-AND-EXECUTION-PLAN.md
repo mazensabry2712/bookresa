@@ -1,11 +1,10 @@
 # BookResa — Remaining Work & Step-by-Step Execution Plan
 
-**Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
+**Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
 **Source branch:** main  
-**Latest application-code commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
-**Application CI run:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
-**Documentation follow-up CI checkpoint (before this E2E evidence refresh):** 48085539595 — successful  
-**Verified production release commit at latest read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06)  
+**Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
+**Application CI run:** [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed  
+**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The latest commercial-governance code has not been confirmed deployed.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
@@ -23,6 +22,32 @@ The Customer Portal's core booking-to-account journey was completed on Hostinger
 - CI regression coverage at application commit `ed3e6826eb428197ed4a522cced17a98b81f3f06` includes different-account claim rejection, explicit cross-tenant dashboard isolation and second-workspace profile linking. Those additional negative/multi-workspace cases are automated-test evidence, not live production-browser tests.
 
 **Phase 1 core production E2E is complete.** Remaining P0 work starts with queue-backlog/scheduler operations and the full production migration audit. The separate-database restore drill, complete browser/accessibility review, Kashier sandbox, WhatsApp activation and commercial launch gates remain open.
+
+## Latest source and commercial-governance checkpoint — 2026-12-09
+
+The latest application-code commit verified by CI is `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1` (run 3508: 833 passed, 1 skipped, 5,110 assertions). PHPStan, syntax scan, Pint, npm audit and Vite build all passed. The four commits from this source baseline to the previously inspected main HEAD changed only DOC/15 and DOC/31; no later application-code change was identified in that comparison.
+
+### Commercial Catalog Studio — source status
+
+Implemented and CI-verified:
+- Mandatory industry-base pricing, optional module eligibility/prices, deterministic group pricing and consolidated base-plus-add-on invoice lifecycle.
+- Detached versioned catalog candidates with source-version linkage and canonical checksums.
+- Snapshot structural/ownership/price/effective-window validation.
+- Draft-only edits for industry base prices, module availability, industry module prices and group-price rules (add, replace and deactivate).
+- Read-only candidate renewal impact replay, currency-separated exposure, exclusion reasons, source/candidate checksum checks and no-mutation guarantees.
+- Independent Maker–Checker approval, self-approval prevention and stale-impact refresh protection.
+
+Still not implemented / not approved for live release:
+- A separate platform-wide global module-price version and approval workflow.
+- Controlled transactional publication, immutable publication history, monitoring and rollback-as-new-version.
+- Public onboarding/customer acceptance and hosted checkout for the final selected industry configuration.
+- Approved production price book, Finance/legal decisions, production migration re-audit and real Kashier E2E.
+
+The Draft editor does not write live pricing tables. Maker–Checker approval is a review decision, not publication. Older direct-write controls remain a separate live-writing surface and must be restricted or retired before broad commercial use.
+
+### Current production boundary
+
+The last verified Hostinger evidence remains the 2026-12-08 checkpoint in DOC/17. The 2026-12-08 audit found 77/77 then-current source migration files Ran, but this does not verify migrations added or changed after that audit. The source commit above has not been claimed as deployed, and no production price configuration, paid catalog activation or Kashier collection is claimed.
 
 ## 1. Status rules
 
@@ -141,14 +166,14 @@ Work through one phase at a time. The first incomplete phase is the current task
 |---:|---|---|---|---|
 | 1 | Customer Portal production E2E | P0 | Core production E2E complete; additional cross-account/multi-workspace negative cases covered by CI, not live browser QA | Signed invite received, account created, profile linked, portal/login/reset verified; satisfied for the core journey |
 | 2 | Queue backlog and notification operations | P0 | New customer/owner notification path processed and delivered; 16 legacy default jobs still held; scheduler cadence/due-command evidence remains open | Old jobs individually dispositioned and scheduler/worker operations monitored |
-| 3 | Full production migration audit | P0 | Current source migration audit completed 2026-12-08: 77/77 source migration files Ran, zero pending; 15 legacy migration-history rows have no current source files and are preserved for provenance review | Current source migrations and expected schema are reconciled; legacy history rows remain documented; restore drill is tracked separately |
+| 3 | Production migration and schema release review | P0 | The 2026-12-08 baseline audit covered 77/77 then-current migration files and 43 expected tables; later commercial source changes have not been reconciled against production | Re-audit the exact release candidate, reconcile new migrations/schema and preserve the 15 legacy history rows; complete a separate restore drill |
 | 4 | Kashier and payment E2E | P1 | Code and automated tests exist; real sandbox E2E pending | Success, decline, duplicate, late settlement, retry and refund matrix passes |
-| 5 | Feature Billing and sales payout release gates | P1 | Application features exist; production schema/status and commercial gates need verification | Migrations, invoice/payment flows, audit and finance approval verified |
+| 5 | Industry catalog, Feature Billing and sales-finance release | P1 | Industry pricing and Maker–Checker governance are implemented/CI-verified in source; controlled publish/rollback, approved live prices, public checkout, production migration verification and provider/legal gates remain open | Approved price book, reviewed production schema, published catalog, end-to-end hosted checkout/settlement/refund and Finance/legal sign-off |
 | 6 | Vertical-specific product modules | P2 | Some catalogue entries exist; specialist workflows remain incomplete | Approved module scope implemented and accepted per target business type |
 | 7 | WhatsApp Business and AI receptionist | P2 | Integration/source exists; Meta activation and real-number E2E incomplete | Meta onboarding complete and real inbound-to-booking workflow verified |
 | 8 | Production hardening and browser QA | P1 | Partial smoke checks complete | Restore drill, UX/accessibility/load/security and operational monitoring signed off |
 | 9 | Egypt pilot and commercial launch | P2 | Playbooks and CRM exist; real pilot evidence still required | Five-business pilot evidence and approved pricing/finance/legal gates |
-| 10 | Premium Catalog Studio and commercial growth layer | P2/P3 | Product direction documented in DOC/31; not implemented as a complete workflow | Versioned Catalog Studio, workspace builder, custom offers, dependency controls, metered-capacity safeguards, industry switching and pricing intelligence pass the DOC/31 acceptance matrix |
+| 10 | Premium growth capabilities beyond the first Catalog Studio release | P2/P3 | Catalog drafts, validation, renewal impact replay and independent Maker–Checker are implemented/CI-verified; publication and rollback are still open | Public workspace builder, Smart Recipes, secure Custom Offers, dependency graph, trusted usage metering, safe industry switching and Pricing Intelligence pass DOC/31 acceptance criteria |
 
 ## 4. Phase 1 — Customer Portal end-to-end acceptance
 
