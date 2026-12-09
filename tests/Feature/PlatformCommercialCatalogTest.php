@@ -575,12 +575,12 @@ test('platform admin can replace a base price inside a draft snapshot without ch
     $originalLiveAttributes = $livePrice->getAttributes();
     $catalogs = app(CommercialCatalogVersionService::class);
     $draft = $catalogs->captureDraft($businessType, $admin, 'Draft-only pricing change');
-    $sourcePriceId = (int) $draft->snapshot['base_prices'][0]['id'];
+    $sourcePriceKey = 'id:'.(int) $draft->snapshot['base_prices'][0]['id'];
     $effectiveAt = CarbonImmutable::now('UTC')->subMinute();
 
     $this->actingAs($admin)
         ->post(route('admin.commercial-catalog.versions.base-prices.store', [$businessType, $draft]), [
-            'source_price_id' => $sourcePriceId,
+            'source_price_key' => $sourcePriceKey,
             'amount' => '650.00',
             'starts_at' => $effectiveAt->format('Y-m-d\\TH:i'),
             'reason' => 'Approved commercial pricing proposal.',
@@ -592,21 +592,45 @@ test('platform admin can replace a base price inside a draft snapshot without ch
     $draftPrices = $updatedDraft->snapshot['base_prices'];
     $replacement = collect($draftPrices)->first(fn ($price) => is_array($price)
         && (int) ($price['amount_minor'] ?? 0) === 65000
-        && (int) data_get($price, 'metadata.replaces_source_price_id') === $sourcePriceId);
+        && (string) data_get($price, 'metadata.replaces_source_price_key') === $sourcePriceKey);
 
     expect($updatedDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
         ->and($updatedDraft->validation_report)->toBeNull()
         ->and(count($draftPrices))->toBe(2)
         ->and($draftPrices[0]['ends_at'])->not->toBeNull()
         ->and($replacement)->not->toBeNull()
-        ->and($replacement['starts_at'])->toBe($draftPrices[0]['ends_at'])
+        ->and($replacement['starts_at'])->toBe($draftPrices[0]['ends_at']);
+
+    $secondEffectiveAt = $effectiveAt->addMinute();
+
+    $this->actingAs($admin)
+        ->post(route('admin.commercial-catalog.versions.base-prices.store', [$businessType, $draft]), [
+            'source_price_key' => 'draft:'.$replacement['draft_key'],
+            'amount' => '700.00',
+            'starts_at' => $secondEffectiveAt->format('Y-m-d\\TH:i'),
+            'reason' => 'Second pricing iteration.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $finalDraft = $draft->fresh();
+    $finalPrices = $finalDraft->snapshot['base_prices'];
+    $secondReplacement = collect($finalPrices)->first(fn ($price) => is_array($price)
+        && (int) ($price['amount_minor'] ?? 0) === 70000
+        && (string) data_get($price, 'metadata.replaces_source_price_key') === 'draft:'.$replacement['draft_key']);
+
+    expect($finalDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and($finalDraft->validation_report)->toBeNull()
+        ->and(count($finalPrices))->toBe(3)
+        ->and($secondReplacement)->not->toBeNull()
+        ->and($replacement['ends_at'])->toBe($secondReplacement['starts_at'])
         ->and($livePrice->fresh()->getAttributes())->toBe($originalLiveAttributes)
         ->and(BusinessTypePrice::query()->count())->toBe(1);
 
-    $report = $catalogs->validateDraft($updatedDraft);
+    $report = $catalogs->validateDraft($finalDraft);
 
     expect($report['valid'])->toBeTrue()
-        ->and($updatedDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
+        ->and($finalDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
 test('platform admins can run a read-only renewal preview from a validated catalog version', function (): void {
