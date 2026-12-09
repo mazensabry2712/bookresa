@@ -389,3 +389,15 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Enforce separate creator/submitter/approver roles and explicit state transitions.
 - [ ] Publish/rollback through a controlled activation mechanism and admin UI.
 - [ ] Obtain successful CI evidence for the latest commits and complete production release gates.
+
+
+### Commercial catalog validation — 2026-12-09
+
+- [x] Verify canonical snapshot checksum and schema/industry ownership.
+- [x] Validate currency, billing period, price amounts, complimentary base rules, effective windows and overlapping scopes.
+- [x] Validate module rules, module price references, group pricing rule values and global module price structure.
+- [x] Persist structured validation reports and transition clean drafts to validated.
+- [x] Cover valid and tampered snapshot outcomes with feature tests.
+- [ ] Build workspace and renewal impact analysis using authoritative pricing data.
+- [ ] Enforce maker-checker approval and controlled publish/rollback.
+- [ ] Obtain successful CI evidence for the latest commits.
