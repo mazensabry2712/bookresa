@@ -445,6 +445,31 @@ final class CommercialCatalogVersionService
 
         // Re-run the entire read-only replay immediately before approval.
         $freshReplay = $replayService->replay($candidate);
+        $freshEvidence = [
+            'candidate_checksum' => (string) $candidate->snapshot_checksum,
+            'source_checksum' => (string) data_get($freshReplay, 'source_catalog.checksum', ''),
+            'source_live_alignment_verified' => (bool) data_get($freshReplay, 'source_live_alignment.verified', false),
+            'summary' => $freshReplay['summary'] ?? [],
+            'currency_totals' => $freshReplay['currency_totals'] ?? [],
+            'exclusion_counts' => data_get($freshReplay, 'exclusions.counts_by_reason', []),
+            'exclusion_samples' => data_get($freshReplay, 'exclusions.samples', []),
+            'exclusion_samples_truncated' => (bool) data_get($freshReplay, 'exclusions.samples_truncated', false),
+            'workspace_samples' => $freshReplay['workspace_samples'] ?? [],
+            'workspace_samples_truncated' => (bool) ($freshReplay['workspace_samples_truncated'] ?? false),
+            'pricing_policy' => $freshReplay['pricing_policy'] ?? [],
+        ];
+        $freshImpactFingerprint = $this->renewalImpactFingerprint($freshEvidence);
+        $reviewedImpactFingerprint = (string) data_get($candidate->metadata, 'renewal_impact_preview.impact_fingerprint', '');
+
+        if ($reviewedImpactFingerprint === '' || ! hash_equals($reviewedImpactFingerprint, $freshImpactFingerprint)) {
+            $this->recordRenewalImpactEvidence($candidate, $freshReplay);
+            $metadata = $candidate->metadata ?? [];
+            $metadata['review_refresh_required_at'] = now()->toIso8601String();
+            $metadata['review_refresh_required_by'] = (int) $actor->getKey();
+            $candidate->forceFill(['metadata' => $metadata])->save();
+
+            throw new \LogicException('The renewal impact changed since the reviewer last opened it. The updated financial preview is now saved; review the refreshed figures before approving.');
+        }
 
         return DB::transaction(function () use ($candidate, $actor, $freshReplay): CommercialCatalogVersion {
             $lockedVersion = CommercialCatalogVersion::query()
@@ -461,6 +486,7 @@ final class CommercialCatalogVersionService
 
             $this->recordRenewalImpactEvidence($lockedVersion, $freshReplay);
             $metadata = $lockedVersion->metadata ?? [];
+            unset($metadata['review_refresh_required_at'], $metadata['review_refresh_required_by']);
             $metadata['review_decision'] = [
                 'action' => 'approved',
                 'reviewer_id' => (int) $actor->getKey(),
@@ -540,8 +566,14 @@ final class CommercialCatalogVersionService
             'summary' => $replayReport['summary'] ?? [],
             'currency_totals' => $replayReport['currency_totals'] ?? [],
             'exclusion_counts' => data_get($replayReport, 'exclusions.counts_by_reason', []),
+            'exclusion_samples' => data_get($replayReport, 'exclusions.samples', []),
+            'exclusion_samples_truncated' => (bool) data_get($replayReport, 'exclusions.samples_truncated', false),
+            'workspace_samples' => $replayReport['workspace_samples'] ?? [],
+            'workspace_samples_truncated' => (bool) ($replayReport['workspace_samples_truncated'] ?? false),
+            'pricing_policy' => $replayReport['pricing_policy'] ?? [],
         ];
 
+        $evidence['impact_fingerprint'] = $this->renewalImpactFingerprint($evidence);
         $evidence['evidence_checksum'] = hash('sha256', json_encode(
             $this->canonicalize($evidence),
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
@@ -551,6 +583,37 @@ final class CommercialCatalogVersionService
         $metadata['renewal_impact_preview'] = $evidence;
 
         $version->forceFill(['metadata' => $metadata])->save();
+    }
+
+    /**
+     * Build a deterministic comparison key for the reviewed financial exposure.
+     *
+     * Timestamps are excluded so a fresh replay with unchanged business data remains
+     * equivalent; customer counts, per-currency totals, bounded workspace samples,
+     * exclusions and pricing rules remain part of the reviewed result.
+     *
+     * @param  array<string, mixed>  $evidence
+     */
+    private function renewalImpactFingerprint(array $evidence): string
+    {
+        $impact = [
+            'candidate_checksum' => (string) ($evidence['candidate_checksum'] ?? ''),
+            'source_checksum' => (string) ($evidence['source_checksum'] ?? ''),
+            'source_live_alignment_verified' => (bool) ($evidence['source_live_alignment_verified'] ?? false),
+            'summary' => $evidence['summary'] ?? [],
+            'currency_totals' => $evidence['currency_totals'] ?? [],
+            'exclusion_counts' => $evidence['exclusion_counts'] ?? [],
+            'exclusion_samples' => $evidence['exclusion_samples'] ?? [],
+            'exclusion_samples_truncated' => (bool) ($evidence['exclusion_samples_truncated'] ?? false),
+            'workspace_samples' => $evidence['workspace_samples'] ?? [],
+            'workspace_samples_truncated' => (bool) ($evidence['workspace_samples_truncated'] ?? false),
+            'pricing_policy' => $evidence['pricing_policy'] ?? [],
+        ];
+
+        return hash('sha256', json_encode(
+            $this->canonicalize($impact),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
     }
 
     private function assertReadyForIndependentReview(CommercialCatalogVersion $version): void
@@ -595,6 +658,11 @@ final class CommercialCatalogVersionService
             || ($evidence['source_live_alignment_verified'] ?? false) !== true
         ) {
             throw new \LogicException('A matching, live-aligned renewal impact preview is required before approval.');
+        }
+
+        $storedImpactFingerprint = (string) ($evidence['impact_fingerprint'] ?? '');
+        if ($storedImpactFingerprint === '' || ! hash_equals($storedImpactFingerprint, $this->renewalImpactFingerprint($evidence))) {
+            throw new \LogicException('The reviewed financial impact fingerprint is invalid.');
         }
 
         $evidenceChecksum = (string) ($evidence['evidence_checksum'] ?? '');
