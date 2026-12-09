@@ -302,6 +302,14 @@ Unique identity: `(tenant_id, module_id, source, reference)` named `tenant_modul
 
 See DOC/23 for entitlement decision order, seed defaults, and commercial lifecycle requirements.
 
+## 2026-12-09 immutable commercial catalog version foundation
+
+Migration: `2026_12_09_000002_create_commercial_catalog_versions`.
+
+The `commercial_catalog_versions` table stores one versioned JSON snapshot per industry/version, a SHA-256 checksum, lifecycle status, optional source version, change/validation summaries and maker/checker/publisher user references with timestamps. The `CommercialCatalogVersion` model exposes these relations and prevents snapshot/checksum mutation after a record reaches Published status. Status values are Draft, Validated, Pending Approval, Approved, Published, Superseded and Rejected.
+
+This is the persistence foundation only. Snapshot generation from live catalog rows, validation/impact calculation, transition authorization, separate approver enforcement, publish activation, superseding and rollback-as-new-version are not yet wired. Do not claim a complete draft/publish workflow or use these records to alter live pricing until those services and tests exist.
+
 ## 2026-12-08 industry-based commercial catalog schema extension
 
 Migrations:
