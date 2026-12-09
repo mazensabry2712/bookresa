@@ -51,8 +51,9 @@ final class CommercialCatalogRenewalImpactReplayService
         if (! in_array($catalogVersion->status, [
             CommercialCatalogVersionStatus::Validated,
             CommercialCatalogVersionStatus::PendingApproval,
+            CommercialCatalogVersionStatus::Approved,
         ], true)) {
-            throw new LogicException('Only a validated or pending-approval commercial catalog version can be replayed.');
+            throw new LogicException('Only a validated, pending-approval or approved commercial catalog version can be replayed.');
         }
 
         $sourceVersion = $catalogVersion->sourceVersion;
