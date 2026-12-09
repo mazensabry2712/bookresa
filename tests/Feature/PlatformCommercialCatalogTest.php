@@ -114,6 +114,39 @@ function commercialCatalogPricePayload(array $overrides = []): array
     ], $overrides);
 }
 
+function commercialCatalogDraftWithBasePriceChange(
+    CommercialCatalogVersionService $catalogs,
+    CommercialCatalogVersion $draft,
+    int $amountMinor,
+    string $reason,
+): CommercialCatalogVersion {
+    $source = collect($draft->snapshot['base_prices'] ?? [])
+        ->filter(fn ($price) => is_array($price)
+            && (bool) ($price['is_active'] ?? false)
+            && blank($price['ends_at'] ?? null)
+            && (int) ($price['id'] ?? 0) > 0)
+        ->sortBy('id')
+        ->last();
+
+    if (!is_array($source)) {
+        throw new LogicException('The commercial catalog test requires an active, open-ended source base price.');
+    }
+
+    $sourceStart = CarbonImmutable::parse((string) $source['starts_at'])->utc();
+    $replacementStart = CarbonImmutable::now('UTC')->addDays(2);
+    if (!$replacementStart->greaterThan($sourceStart)) {
+        $replacementStart = $sourceStart->addMinute();
+    }
+
+    return $catalogs->replaceDraftBasePrice(
+        $draft,
+        'id:'.(int) $source['id'],
+        $amountMinor,
+        $replacementStart->startOfMinute(),
+        $reason,
+    );
+}
+
 function commercialCatalogRawPriceRuleSnapshot(BusinessTypePriceRule|BusinessTypeModuleRule $rule): array
 {
     $table = $rule instanceof BusinessTypeModuleRule
@@ -733,12 +766,12 @@ test('platform admins can run a read-only renewal preview from a validated catal
     $baseline = commercialCatalogPublishedBaseline($businessType, $admin, 'Initial live industry pricing baseline for renewal replay.');
 
     $candidate = $catalogs->captureDraft($businessType, $admin, 'Candidate renewal pricing');
-    $snapshot = $candidate->snapshot;
-    $snapshot['base_prices'][0]['amount_minor'] = 65000;
-    $candidate->forceFill([
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
-    ])->save();
+    $candidate = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $candidate,
+        65000,
+        'Raise the mandatory industry base price for renewal comparison.',
+    );
 
     $report = $catalogs->validateDraft($candidate);
 
@@ -792,12 +825,12 @@ test('commercial catalog maker cannot approve their own submission and an indepe
     $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Independent review candidate');
-    $snapshot = $candidate->snapshot;
-    $snapshot['base_prices'][0]['amount_minor'] = 65000;
-    $candidate->forceFill([
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
-    ])->save();
+    $candidate = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $candidate,
+        65000,
+        'Propose the mandatory base price for independent review.',
+    );
 
     $validation = $catalogs->validateDraft($candidate);
 
@@ -876,12 +909,12 @@ test('an independent catalog reviewer can reject a pending version with an audit
     $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate requiring review');
-    $snapshot = $candidate->snapshot;
-    $snapshot['base_prices'][0]['amount_minor'] = 67500;
-    $candidate->forceFill([
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
-    ])->save();
+    $candidate = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $candidate,
+        67500,
+        'Prepare a reviewed price proposal for the rejection path.',
+    );
 
     expectCommercialCatalogValidationToPass($catalogs->validateDraft($candidate), 'catalog review validation');
 
@@ -936,12 +969,12 @@ test('a validated catalog version cannot be submitted without a matching live-al
     $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate without impact evidence');
-    $snapshot = $candidate->snapshot;
-    $snapshot['base_prices'][0]['amount_minor'] = 68000;
-    $candidate->forceFill([
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
-    ])->save();
+    $candidate = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $candidate,
+        68000,
+        'Create a pricing change without renewal preview evidence.',
+    );
 
     expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
 
@@ -968,12 +1001,12 @@ test('checker approval stops and refreshes evidence when renewal impact changed 
     $baseline = commercialCatalogPublishedBaseline($businessType, $maker, 'Initial published source baseline for independent commercial review.');
 
     $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate subject to independent review');
-    $snapshot = $candidate->snapshot;
-    $snapshot['base_prices'][0]['amount_minor'] = 69000;
-    $candidate->forceFill([
-        'snapshot' => $snapshot,
-        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
-    ])->save();
+    $candidate = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $candidate,
+        69000,
+        'Create a proposal for a refreshed financial review.',
+    );
 
     expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
 
