@@ -21,7 +21,7 @@ The Customer Portal's core booking-to-account journey was completed on Hostinger
 - Production claim-security probes: an expired signed claim URL returned HTTP 403; replaying a claim for the already-linked profile while unauthenticated returned HTTP 409. A read-only DB check confirmed one profile link and an active, email-verified account.
 - CI regression coverage at application commit `ed3e6826eb428197ed4a522cced17a98b81f3f06` includes different-account claim rejection, explicit cross-tenant dashboard isolation and second-workspace profile linking. Those additional negative/multi-workspace cases are automated-test evidence, not live production-browser tests.
 
-**Phase 1 core production E2E is complete.** Remaining P0 work starts with queue-backlog/scheduler operations and the full production migration audit. The separate-database restore drill, complete browser/accessibility review, Kashier sandbox, WhatsApp activation and commercial launch gates remain open.
+**Phase 1 core production E2E is complete.** The 2026-12-08 baseline migration/schema audit is also complete for the source files present at that date. Remaining P0 operations are individual review/disposition of the 16 legacy default-queue jobs, scheduler/worker monitoring and database/file restore drills. Re-audit the exact new migration set before any later release. Kashier sandbox, broader browser/accessibility review, WhatsApp activation and commercial launch gates remain open.
 
 ## Latest source and commercial-governance checkpoint — 2026-12-09
 
@@ -365,22 +365,23 @@ The source currently supports twelve business types: clinic, dental clinic, beau
 
 Do not sell a proposed capability as available. For clinics, appointment management is not an electronic medical record: patient charts, diagnoses, prescriptions, lab records and clinical workflows require a separate, privacy-focused product scope and legal review.
 
-### Premium Catalog Studio and commercial growth layer — future work
+### Premium Catalog Studio and commercial growth layer — remaining work
 
-DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. DOC/31 expands the premium administration and growth experience. This is future roadmap work and must not jump ahead of P0 production operations, feature-invoice verification, Kashier E2E and the first safe commercial billing release.
+DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. The first Catalog Studio governance slice is now implemented and CI-verified: detached snapshots, validation, draft-only industry pricing edits, read-only renewal impact replay and independent Maker–Checker approval. It is not a live publisher and does not activate commercial prices. Complete the release gates in DOC/17 before opening paid customer journeys.
 
-Recommended sequence after the commercial foundation is approved:
+Recommended next sequence:
 
-1. Catalog Studio with draft, validation, price/impact preview, approval, immutable publish history and safe rollback.
-2. Server-backed Build Your Business Workspace with clear base price, essential modules, optional add-ons and regular/final price presentation.
-3. Editable Smart Configuration Recipes; they are suggestions, not fixed plans or entitlement sources.
-4. Group Pricing Studio with deterministic precedence, non-stacking discount defaults and price-version snapshots.
-5. CRM-linked Custom Offers with secure one-time acceptance, expiry, approval and sales attribution.
-6. Module dependency/conflict graph, followed by customer-safe industry switching.
-7. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
-8. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
+1. Separate platform-wide global module-price versioning and approval from industry-scoped candidates.
+2. Controlled transactional publication with source/version/checksum revalidation, immutable publish history, monitoring and rollback-as-new-version.
+3. Finance-approved real industry prices, billing periods/effective-date rules and existing-trial migration policy.
+4. Public Build Your Business Workspace with final customer acceptance and hosted checkout, linked to the published catalog version.
+5. Editable Smart Configuration Recipes; recommendations only, not fixed plans or entitlement sources.
+6. CRM-linked Custom Offers with secure one-time acceptance, expiry, maker/checker approval and sales attribution.
+7. Module dependency/conflict graph, followed by customer-safe industry switching.
+8. Usage/capacity add-ons only after trusted event metering, immutable usage ledgers, notifications and no-surprise billing protections exist.
+9. Aggregate Pricing Intelligence with explicit currency, invoice/payment-state and privacy rules.
 
-Keep the future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
+Keep future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
 
 The detailed permissions, architecture, UI behaviors, data safeguards and test matrix are in DOC/31.
 
