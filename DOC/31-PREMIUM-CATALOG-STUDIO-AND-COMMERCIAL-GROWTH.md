@@ -771,3 +771,11 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 
 - Build renewal/configuration replay using each workspace's saved module configuration and the existing authoritative pricing service.
 - Add maker-checker approval, audit trail, and controlled publication only after impact output can be reviewed.
+
+## 2026-12-09 — Validation hardening checkpoint
+
+- Corrected overlapping-price validation so independent industry add-ons are checked in separate module/currency/period windows rather than incorrectly conflicting with one another.
+- Hardened snapshot validation to reject malformed/non-list collection sections and malformed entries for base prices, module rules, industry module prices, group-price rules and global modules without crashing the validation pass.
+- Added regression coverage for independent module price windows and malformed snapshot collection shapes.
+- The earlier CI run exposed namespace parse errors and then a PHPStan nullsafe-access warning; those findings were corrected. The latest hardening commits do not yet have a completed CI result. Do not treat this checkpoint as CI-verified.
+- Renewal replay remains intentionally blocked until the snapshot can be supplied as an isolated catalog input to the authoritative pricing engine; replaying against live mutable price tables would produce misleading historical impact.
