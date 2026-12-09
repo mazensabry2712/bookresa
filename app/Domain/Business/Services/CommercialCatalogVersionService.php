@@ -362,7 +362,6 @@ final class CommercialCatalogVersionService
         ];
     }
 
-
     /**
      * Combine the operational exposure inventory with an exact read-only renewal replay.
      *
