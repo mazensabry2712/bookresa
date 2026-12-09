@@ -20,7 +20,7 @@ return new class extends Migration
             $table->json('snapshot');
             $table->char('snapshot_checksum', 64);
             $table->text('change_summary')->nullable();
-            $table->text('validation_report')->nullable();
+            $table->json('validation_report')->nullable();
 
             $table->foreignId('source_version_id')
                 ->nullable()
