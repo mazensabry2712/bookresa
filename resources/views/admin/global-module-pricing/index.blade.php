@@ -216,6 +216,7 @@
                                     $moduleName = data_get($liveModule?->name, app()->getLocale()) ?? data_get($liveModule?->name, 'en') ?? $moduleKey;
                                     $moduleMode = (string) data_get($entry, 'module.pricing_mode', 'included_only');
                                     $moduleCore = (bool) data_get($entry, 'module.is_core', false);
+                                    $moduleActive = (bool) data_get($entry, 'module.is_active', false);
                                     $modulePrices = is_array($entry['global_prices'] ?? null) ? $entry['global_prices'] : [];
                                 @endphp
                                 <section class="min-w-0 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
@@ -224,17 +225,20 @@
                                             <p class="font-mono text-[10px] text-slate-400">{{ $moduleKey }}</p>
                                             <h6 class="mt-1 truncate font-bold">{{ $moduleName }}</h6>
                                         </div>
-                                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $modeLabels[$moduleMode] ?? $moduleMode }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ $modeLabels[$moduleMode] ?? $moduleMode }}</span>
+                                            <span class="rounded-full px-2 py-1 text-[10px] font-semibold {{ $moduleActive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-slate-200 text-slate-500 dark:bg-slate-800' }}">{{ $moduleActive ? ($isArabic ? 'نشط' : 'Active') : ($isArabic ? 'غير نشط' : 'Inactive') }}</span>
+                                        </div>
                                     </div>
 
                                     <form method="POST" action="{{ route('admin.global-module-pricing.versions.modules.mode', [$version, $moduleKey]) }}" class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                                         @csrf
-                                        <select name="pricing_mode" @disabled($moduleCore) class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                        <select name="pricing_mode" @disabled($moduleCore || !$moduleActive) class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
                                             @foreach($pricingModes as $modeOption)
-                                                <option value="{{ $modeOption->value }}" @selected($moduleMode === $modeOption->value)>{{ $modeLabels[$modeOption->value] ?? $modeOption->value }}</option>
+                                                <option value="{{ $modeOption->value }}" @disabled($modeOption->value === 'paid' && !$moduleActive) @selected($moduleMode === $modeOption->value)>{{ $modeLabels[$modeOption->value] ?? $modeOption->value }}</option>
                                             @endforeach
                                         </select>
-                                        <button @disabled($moduleCore) class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800">{{ $isArabic ? 'حفظ الوضع' : 'Save mode' }}</button>
+                                        <button @disabled($moduleCore || !$moduleActive) class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800">{{ $isArabic ? 'حفظ الوضع' : 'Save mode' }}</button>
                                     </form>
 
                                     <div class="mt-4 space-y-2">
@@ -251,7 +255,7 @@
                                                 <p class="mt-1 break-all font-mono text-[9px] text-slate-400">{{ $sourcePriceKey }}</p>
                                                 <p class="mt-1 text-[10px] text-slate-500">{{ $price['starts_at'] ?? '—' }} → {{ $price['ends_at'] ?? ($isArabic ? 'مفتوح' : 'No end') }}</p>
 
-                                                @if($priceActive && $moduleMode === 'paid' && !$moduleCore)
+                                                @if($priceActive && $moduleMode === 'paid' && !$moduleCore && $moduleActive)
                                                     <div class="mt-3 grid gap-2 border-t border-slate-200 pt-3 dark:border-slate-700 sm:grid-cols-2">
                                                         <form method="POST" action="{{ route('admin.global-module-pricing.versions.modules.prices.replace', [$version, $moduleKey]) }}" class="space-y-2">
                                                             @csrf
@@ -278,7 +282,7 @@
                                         @endforelse
                                     </div>
 
-                                    @if(!$moduleCore && $moduleMode === 'paid')
+                                    @if(!$moduleCore && $moduleMode === 'paid' && $moduleActive)
                                         <form method="POST" action="{{ route('admin.global-module-pricing.versions.modules.prices.store', [$version, $moduleKey]) }}" class="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
                                             @csrf
                                             <p class="text-xs font-bold">{{ $isArabic ? 'إضافة سعر عام للمسودة' : 'Add a global draft price' }}</p>
