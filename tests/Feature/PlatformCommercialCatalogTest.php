@@ -614,7 +614,7 @@ test('industry catalog candidates cannot modify platform-wide module pricing sna
 
     expect($report['valid'])->toBeFalse()
         ->and(collect($report['errors'])->pluck('code')->all())->toContain('global_module_catalog_scope_changed')
-        ->and(Module::query()->where('key', 'inventory')->value('pricing_mode'))->toBe('included_only')
+        ->and(Module::query()->where('key', 'inventory')->firstOrFail()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly)
         ->and(DB::table('module_prices')->count())->toBe(0);
 });
 
