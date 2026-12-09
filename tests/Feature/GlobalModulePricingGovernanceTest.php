@@ -112,6 +112,12 @@ test('global pricing lifecycle state transitions cannot bypass validation, revie
     $validated = $draft->fresh();
 
     expect(fn () => $validated->forceFill([
+        'status' => GlobalModulePricingVersionStatus::PendingApproval,
+    ])->save())->toThrow(LogicException::class, 'submission evidence');
+
+    $validated = $draft->fresh();
+
+    expect(fn () => $validated->forceFill([
         'status' => GlobalModulePricingVersionStatus::Approved,
     ])->save())->toThrow(LogicException::class, 'Invalid global pricing lifecycle transition');
 
@@ -122,7 +128,16 @@ test('global pricing lifecycle state transitions cannot bypass validation, revie
     ])->save())->toThrow(LogicException::class, 'Invalid global pricing lifecycle transition');
 
     $service->reviewPreview($pending, $reviewer);
-    $approved = $service->approveForReview($pending, $reviewer);
+
+    expect(fn () => $pending->fresh()->forceFill([
+        'status' => GlobalModulePricingVersionStatus::Approved,
+    ])->save())->toThrow(LogicException::class, 'matching independent review preview');
+
+    $approved = $service->approveForReview($pending->fresh(), $reviewer);
+
+    expect(fn () => $approved->fresh()->forceFill([
+        'status' => GlobalModulePricingVersionStatus::Published,
+    ])->save())->toThrow(LogicException::class, 'controlled publication projection');
 
     expect($approved->status)->toBe(GlobalModulePricingVersionStatus::Approved)
         ->and(ModulePrice::query()->count())->toBe(0)
