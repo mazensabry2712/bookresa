@@ -97,7 +97,9 @@ class CommercialCatalogVersion extends Model
                 $validation = $version->validation_report;
                 $validationMatches = is_array($validation)
                     && ($validation['valid'] ?? false) === true
-                    && hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''));
+                    && hash_equals((string) $version->snapshot_checksum, (string) ($validation['checksum'] ?? ''))
+                    && $version->source_checksum !== null
+                    && hash_equals((string) $version->source_checksum, (string) ($validation['source_checksum'] ?? ''));
 
                 if (
                     $originalStatus === CommercialCatalogVersionStatus::Draft
@@ -116,6 +118,10 @@ class CommercialCatalogVersion extends Model
                         || !hash_equals(
                             (string) $version->snapshot_checksum,
                             (string) data_get($version->metadata, 'submitted_checksum', ''),
+                        )
+                        || !hash_equals(
+                            (string) $version->source_checksum,
+                            (string) data_get($version->metadata, 'submitted_source_checksum', ''),
                         )
                     )
                 ) {
