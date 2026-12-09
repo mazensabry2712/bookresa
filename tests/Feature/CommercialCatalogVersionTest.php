@@ -4,6 +4,7 @@ use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Business\Models\CommercialCatalogVersion;
+use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Models\User;
@@ -100,7 +101,6 @@ test('published commercial catalog snapshots cannot be mutated', function (): vo
     expect($version->fresh()->snapshot)->toBe($snapshot);
 });
 
-
 test('catalog capture creates sequential detached snapshots with canonical checksums', function (): void {
     $businessType = BusinessType::query()->create([
         'slug' => 'snapshot-capture-test',
@@ -110,7 +110,7 @@ test('catalog capture creates sequential detached snapshots with canonical check
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
 
     $first = $service->captureDraft($businessType, $actor, 'Initial commercial baseline');
 
@@ -132,7 +132,6 @@ test('catalog capture creates sequential detached snapshots with canonical check
         ->and($second->snapshot_checksum)->not->toBe($first->snapshot_checksum);
 });
 
-
 test('valid catalog drafts receive a persisted validation report and validated status', function (): void {
     $businessType = BusinessType::query()->create([
         'slug' => 'validated-catalog-test',
@@ -142,7 +141,7 @@ test('valid catalog drafts receive a persisted validation report and validated s
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Validation baseline');
 
     $report = $service->validateDraft($draft);
@@ -163,7 +162,7 @@ test('catalog validation rejects snapshots whose checksum no longer matches', fu
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor);
     $draft->forceFill([
         'snapshot' => ['schema_version' => 1, 'business_type' => ['id' => 999], 'base_prices' => []],
@@ -176,7 +175,6 @@ test('catalog validation rejects snapshots whose checksum no longer matches', fu
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
 });
 
-
 test('catalog impact preview reports changed sections and historical data protection', function (): void {
     $businessType = BusinessType::query()->create([
         'slug' => 'impact-catalog-test',
@@ -186,7 +184,7 @@ test('catalog impact preview reports changed sections and historical data protec
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Impact baseline');
 
     $impact = $service->impactPreview($draft);
@@ -198,7 +196,6 @@ test('catalog impact preview reports changed sections and historical data protec
         ->and($impact['historical_data_policy']['issued_invoices_mutated'])->toBeFalse()
         ->and($draft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Draft);
 });
-
 
 test('catalog validation treats industry module price windows independently per module', function (): void {
     $this->seed(ModuleSeeder::class);
@@ -228,7 +225,7 @@ test('catalog validation treats industry module price windows independently per 
     }
 
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Two independent module prices');
 
     $report = $service->validateDraft($draft);
@@ -247,7 +244,7 @@ test('catalog validation rejects malformed snapshot collection shapes without cr
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Malformed collection validation');
 
     $snapshot = $draft->snapshot;
@@ -287,7 +284,7 @@ test('catalog validation rejects overlapping and malformed group-price rule wind
         'is_active' => true,
     ]);
     $actor = User::factory()->create();
-    $service = app(\App\Domain\Business\Services\CommercialCatalogVersionService::class);
+    $service = app(CommercialCatalogVersionService::class);
     $draft = $service->captureDraft($businessType, $actor, 'Group price window validation');
 
     $startsAt = now()->subDay()->toIso8601String();
