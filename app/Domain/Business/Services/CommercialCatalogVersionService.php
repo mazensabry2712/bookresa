@@ -1726,9 +1726,20 @@ final class CommercialCatalogVersionService
         }
 
         $moduleDefinitions = [];
+        $moduleDefinitionsByKey = [];
         foreach (($snapshot['modules'] ?? []) as $moduleEntry) {
             if (is_array($moduleEntry) && is_array($moduleEntry['module'] ?? null)) {
-                $moduleDefinitions[(int) ($moduleEntry['module']['id'] ?? 0)] = $moduleEntry['module'];
+                $moduleDefinition = $moduleEntry['module'];
+                $moduleId = (int) ($moduleDefinition['id'] ?? 0);
+                $moduleKey = trim((string) ($moduleDefinition['key'] ?? ''));
+
+                if ($moduleId > 0) {
+                    $moduleDefinitions[$moduleId] = $moduleDefinition;
+                }
+
+                if ($moduleKey !== '') {
+                    $moduleDefinitionsByKey[$moduleKey] = $moduleDefinition;
+                }
             }
         }
 
@@ -1742,7 +1753,7 @@ final class CommercialCatalogVersionService
 
         $defaultModuleKeys = $snapshot['business_type']['default_modules'] ?? [];
         $defaultModuleKeys = is_array($defaultModuleKeys) && array_is_list($defaultModuleKeys)
-            ? $defaultModuleKeys
+            ? array_values(array_filter($defaultModuleKeys, 'is_string'))
             : [];
 
         foreach ($modulePrices as $index => $entry) {
@@ -1798,7 +1809,15 @@ final class CommercialCatalogVersionService
             $addError('invalid_price_rules', 'price_rules', 'Group-price rules must be a list.');
             $priceRules = [];
         }
-        $this->validateGroupPriceRules($priceRules, $validPeriods, $validRuleTypes, $addError);
+        $this->validateGroupPriceRules(
+            $priceRules,
+            $validPeriods,
+            $validRuleTypes,
+            $addError,
+            $moduleDefinitionsByKey,
+            $availabilityByModuleId,
+            $defaultModuleKeys,
+        );
 
         $modules = $snapshot['modules'] ?? [];
         if (!is_array($modules) || !array_is_list($modules)) {
@@ -2008,6 +2027,9 @@ final class CommercialCatalogVersionService
         array $validPeriods,
         array $validRuleTypes,
         callable $addError,
+        array $moduleDefinitionsByKey,
+        array $availabilityByModuleId,
+        array $defaultModuleKeys,
     ): void {
         $windows = [];
 
@@ -2047,6 +2069,7 @@ final class CommercialCatalogVersionService
             }
 
             $moduleKeys = $rule['module_keys'] ?? null;
+            $normalizedKeys = [];
             if ($configurationKey === '*') {
                 if (is_array($moduleKeys) && $moduleKeys !== []) {
                     $addError('invalid_group_price_modules', "price_rules.{$index}.module_keys", 'An industry-wide rule cannot carry an exact module list.');
@@ -2092,6 +2115,33 @@ final class CommercialCatalogVersionService
 
             if (!(bool) ($rule['is_active'] ?? false)) {
                 continue;
+            }
+
+            foreach ($normalizedKeys as $moduleKey) {
+                $moduleDefinition = $moduleDefinitionsByKey[$moduleKey] ?? null;
+
+                if (
+                    !is_array($moduleDefinition)
+                    || !(bool) ($moduleDefinition['is_active'] ?? false)
+                    || (bool) ($moduleDefinition['is_core'] ?? false)
+                    || in_array($moduleKey, $defaultModuleKeys, true)
+                ) {
+                    $addError('invalid_group_price_module', "price_rules.{$index}.module_keys", 'An active group-price rule can only target active, non-core, non-default modules from this snapshot.');
+
+                    continue;
+                }
+
+                $moduleId = (int) ($moduleDefinition['id'] ?? 0);
+                $availability = $availabilityByModuleId[$moduleId] ?? match ((string) ($moduleDefinition['pricing_mode'] ?? 'included_only')) {
+                    'paid' => BusinessTypeModuleAvailability::OptionalPaid->value,
+                    'free' => BusinessTypeModuleAvailability::OptionalFree->value,
+                    'admin_only' => BusinessTypeModuleAvailability::AdminOnly->value,
+                    default => BusinessTypeModuleAvailability::Unavailable->value,
+                };
+
+                if ($availability !== BusinessTypeModuleAvailability::OptionalPaid->value) {
+                    $addError('group_price_requires_optional_paid', "price_rules.{$index}.module_keys", 'An active group-price rule requires every selected module to be optional paid in the same catalog snapshot.');
+                }
             }
 
             $start = trim((string) ($rule['starts_at'] ?? ''));
