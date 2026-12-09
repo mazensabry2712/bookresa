@@ -308,7 +308,19 @@ Migration: `2026_12_09_000002_create_commercial_catalog_versions`.
 
 The `commercial_catalog_versions` table stores one versioned JSON snapshot per industry/version, a SHA-256 checksum, lifecycle status, optional source version, change/validation summaries and maker/checker/publisher user references with timestamps. The `CommercialCatalogVersion` model exposes these relations and prevents snapshot/checksum mutation after a record reaches Published status. Status values are Draft, Validated, Pending Approval, Approved, Published, Superseded and Rejected.
 
-This is the persistence foundation only. Snapshot generation from live catalog rows, validation/impact calculation, transition authorization, separate approver enforcement, publish activation, superseding and rollback-as-new-version are not yet wired. Do not claim a complete draft/publish workflow or use these records to alter live pricing until those services and tests exist.
+This industry-scoped persistence is now backed by `CommercialCatalogVersionService`: source-linked Draft capture, canonical checksums, validation, read-only impact replay, independent Maker–Checker approval and audit records are implemented and CI-verified. It still does not publish or activate live pricing. Controlled publication, immutable publication events, superseding and rollback-as-new-version remain separate release work.
+
+## 2026-12-09 platform-wide global module pricing governance
+
+Migration: `2026_12_09_000003_create_global_module_pricing_versions`.
+
+The `global_module_pricing_versions` table stores a platform-wide sequential version with a detached candidate snapshot, an immutable `source_snapshot`, source/candidate SHA-256 checksums, validation report, lifecycle status and maker/checker identity/timestamps. The source snapshot captures the complete global `modules` plus global `module_prices` rows; industry-specific override prices and industry group rules remain in the separate `commercial_catalog_versions` aggregate.
+
+`GlobalModulePricingVersionService` supports baseline capture, Draft-only pricing-mode edits, global price add/effective-dated replace/reasoned deactivate, complete-catalog validation, immutable source price-history checks, effective-window and overlap checks, and independent reviewer preview/approve/reject. The source baseline is immutable from capture. Module identity, activation and industry restriction metadata cannot be changed through a price proposal. Historical global price IDs, currency, billing period, amount and start date are immutable; a replacement retains the old row and adds a new effective-dated row. A candidate cannot introduce forged references to unrelated live price IDs.
+
+The Global Pricing Governance screen is protected by `modules.manage`, records audit events, and has a separate Maker–Checker boundary. Approval records a review decision only; it does not project the approved snapshot into `modules` or `module_prices`. Direct global price create/deactivate routes are blocked, direct global pricing-mode changes through the legacy Global Modules screen are blocked, and the industry catalog validator rejects changes to its embedded global module/pricing snapshot.
+
+Controlled transactional publication, immutable publication events/history, monitored live activation, rollback-as-new-version and production migration verification are not implemented by this governance slice. Do not infer live price activation or production deployment from an Approved candidate or green CI.
 
 ## 2026-12-08 industry-based commercial catalog schema extension
 
@@ -426,7 +438,7 @@ The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industr
 
 ### Commercial catalog version capture
 
-`commercial_catalog_versions` stores versioned detached snapshots. `CommercialCatalogVersionService` captures industry base prices, module rules, industry overrides, group-price rules, module pricing modes, and global module prices into a canonical SHA-256 checked draft. Capture allocates sequential versions under a business-type row lock. Validation, impact analysis, approval, publication, and rollback are not yet wired.
+`commercial_catalog_versions` stores versioned industry-scoped detached snapshots. `CommercialCatalogVersionService` captures industry base prices, module rules, industry overrides, group-price rules and a read-only copy of the global module catalog into a canonical SHA-256 checked draft. Capture allocates sequential versions under a business-type row lock. Validation, read-only renewal impact replay and independent Maker–Checker approval are implemented. The embedded global module/pricing snapshot is read-only in industry candidates; global changes use `global_module_pricing_versions`. Publication and rollback are not yet wired.
 
 
 ### Commercial catalog validation
@@ -436,4 +448,4 @@ The version service verifies the canonical SHA-256 checksum, snapshot schema and
 
 ### Commercial catalog impact preview
 
-The version service can compare each draft snapshot section against its source published version and inventory the industry's non-deleted workspaces, subscriptions, feature billing accounts, selections and invoices. The report is read-only and explicitly preserves existing price snapshots and issued invoices. It is an exposure inventory only; it does not yet calculate per-workspace renewal deltas or revenue forecasts.
+The version service can replay candidate renewal quotes for individual eligible workspaces through the snapshot-isolated pricing engine, report currency-separated before/after/delta amounts, exclusion reason codes and bounded samples, and prove no mutation of billing accounts, selections or issued invoices. A separate exposure inventory remains available for reviewer context. This is read-only; it does not activate pricing.
