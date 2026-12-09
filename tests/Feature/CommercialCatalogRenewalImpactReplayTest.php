@@ -2,11 +2,12 @@
 
 use App\Domain\Billing\Enums\WorkspaceBaseSubscriptionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
-use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
+use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
@@ -16,13 +17,11 @@ use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Module\Models\Module;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
-use App\Domain\Business\Actions\CreateBusiness;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use LogicException;
 
 uses(RefreshDatabase::class);
 
@@ -45,7 +44,7 @@ function commercialCatalogReplayCanonicalize(array $value): array
         }
     }
 
-    if (! array_is_list($value)) {
+    if (!array_is_list($value)) {
         ksort($value);
     }
 
@@ -279,7 +278,7 @@ test('renewal impact replay rejects catalog snapshots whose checksum has been al
     $candidate->forceFill(['snapshot' => $tampered])->save();
 
     expect(fn () => app(CommercialCatalogRenewalImpactReplayService::class)->replay($candidate, $now))
-        ->toThrow(LogicException::class, 'checksum');
+        ->toThrow(\LogicException::class, 'checksum');
 });
 
 test('renewal impact replay does not reprice a billing account with an already issued open invoice', function (): void {
