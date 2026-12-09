@@ -280,6 +280,248 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Add a group-price rule to a detached draft without mutating live pricing tables.
+     *
+     * @param  array<int, string>  $moduleKeys
+     */
+    public function addDraftPriceRule(
+        CommercialCatalogVersion $version,
+        string $name,
+        array $moduleKeys,
+        BusinessTypePriceRuleType $ruleType,
+        ?int $valueMinor,
+        ?int $percentageBasisPoints,
+        string $currency,
+        PlanBillingPeriod|string $billingPeriod,
+        string $applicationScope,
+        int $priority,
+        CarbonInterface $startsAt,
+        ?string $reason = null,
+    ): CommercialCatalogVersion {
+        return DB::transaction(function () use (
+            $version,
+            $name,
+            $moduleKeys,
+            $ruleType,
+            $valueMinor,
+            $percentageBasisPoints,
+            $currency,
+            $billingPeriod,
+            $applicationScope,
+            $priority,
+            $startsAt,
+            $reason,
+        ): CommercialCatalogVersion {
+            $lockedVersion = CommercialCatalogVersion::query()
+                ->lockForUpdate()
+                ->findOrFail($version->getKey());
+
+            if ($lockedVersion->status !== CommercialCatalogVersionStatus::Draft) {
+                throw new LogicException('Only a draft catalog version can receive a group-price rule.');
+            }
+
+            $snapshot = $lockedVersion->snapshot;
+
+            if (!is_array($snapshot)) {
+                throw new LogicException('The draft catalog snapshot is invalid.');
+            }
+
+            $priceRules = $snapshot['price_rules'] ?? [];
+            $moduleSnapshots = $snapshot['modules'] ?? [];
+            $industryRules = $snapshot['module_rules'] ?? [];
+
+            if (
+                !is_array($priceRules)
+                || !array_is_list($priceRules)
+                || !is_array($moduleSnapshots)
+                || !array_is_list($moduleSnapshots)
+                || !is_array($industryRules)
+                || !array_is_list($industryRules)
+            ) {
+                throw new LogicException('The draft catalog pricing or module sections are invalid.');
+            }
+
+            $normalizedKeys = array_values(array_unique(array_map(
+                static fn (string $key): string => trim($key),
+                $moduleKeys,
+            )));
+            sort($normalizedKeys);
+
+            if ($normalizedKeys !== $moduleKeys) {
+                throw new LogicException('Draft group-price module keys must be unique, trimmed and sorted.');
+            }
+
+            $businessType = (array) ($snapshot['business_type'] ?? []);
+            $defaultModules = $businessType['default_modules'] ?? [];
+            $defaultModules = is_array($defaultModules) && array_is_list($defaultModules)
+                ? $defaultModules
+                : [];
+
+            foreach ($normalizedKeys as $moduleKey) {
+                if ($moduleKey === '') {
+                    throw new LogicException('A selected group-price module key cannot be empty.');
+                }
+
+                $moduleSnapshot = null;
+
+                foreach ($moduleSnapshots as $entry) {
+                    if (is_array($entry) && (string) data_get($entry, 'module.key') === $moduleKey) {
+                        $moduleSnapshot = (array) ($entry['module'] ?? []);
+                        break;
+                    }
+                }
+
+                if (
+                    $moduleSnapshot === null
+                    || !(bool) ($moduleSnapshot['is_active'] ?? false)
+                    || (bool) ($moduleSnapshot['is_core'] ?? false)
+                    || in_array($moduleKey, $defaultModules, true)
+                ) {
+                    throw new LogicException('Group-price rules can only include active, non-core optional paid modules from this catalog snapshot.');
+                }
+
+                $industryAvailability = null;
+
+                foreach ($industryRules as $industryRule) {
+                    if (
+                        is_array($industryRule)
+                        && (string) data_get($industryRule, 'module.key') === $moduleKey
+                    ) {
+                        $industryAvailability = (string) data_get($industryRule, 'rule.availability', '');
+                        break;
+                    }
+                }
+
+                if ($industryAvailability === null) {
+                    $industryAvailability = match ((string) ($moduleSnapshot['pricing_mode'] ?? 'included_only')) {
+                        'paid' => 'optional_paid',
+                        'free' => 'optional_free',
+                        'admin_only' => 'admin_only',
+                        default => 'unavailable',
+                    };
+                }
+
+                if ($industryAvailability !== 'optional_paid') {
+                    throw new LogicException('Every selected module must be optional paid in this exact catalog snapshot.');
+                }
+            }
+
+            $currency = strtoupper(trim($currency));
+            if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+                throw new LogicException('A valid three-letter currency code is required.');
+            }
+
+            $period = $billingPeriod instanceof PlanBillingPeriod
+                ? $billingPeriod
+                : PlanBillingPeriod::tryFrom(trim($billingPeriod));
+
+            if (!$period instanceof PlanBillingPeriod) {
+                throw new LogicException('The group-price rule billing period is not supported.');
+            }
+
+            if (!in_array($applicationScope, ['both', 'new_workspaces', 'renewals'], true)) {
+                throw new LogicException('The group-price rule application scope is not supported.');
+            }
+
+            if ($priority < 0 || $priority > 65535) {
+                throw new LogicException('The group-price rule priority must be between 0 and 65535.');
+            }
+
+            if ($ruleType === BusinessTypePriceRuleType::PercentageDiscount) {
+                if (
+                    $percentageBasisPoints === null
+                    || $percentageBasisPoints < 0
+                    || $percentageBasisPoints > 10000
+                    || $valueMinor !== null
+                ) {
+                    throw new LogicException('A percentage rule requires a percentage from 0 to 10000 basis points and no fixed amount.');
+                }
+            } elseif (
+                $valueMinor === null
+                || $valueMinor < 0
+                || $percentageBasisPoints !== null
+            ) {
+                throw new LogicException('A fixed group-price rule requires a non-negative fixed amount and no percentage value.');
+            }
+
+            $reason = trim((string) $reason);
+            if (
+                $ruleType === BusinessTypePriceRuleType::FixedFinalPrice
+                && $valueMinor === 0
+                && $reason === ''
+            ) {
+                throw new LogicException('A zero-price final offer requires an explicit administrative reason.');
+            }
+
+            $startsAt = CarbonImmutable::instance($startsAt)->utc();
+            $configurationKey = $normalizedKeys === []
+                ? '*'
+                : WorkspaceConfigurationPricingService::configurationKey($normalizedKeys);
+
+            $draftKey = hash('sha256', json_encode([
+                'version_id' => (int) $lockedVersion->getKey(),
+                'configuration_key' => $configurationKey,
+                'rule_type' => $ruleType->value,
+                'value_minor' => $valueMinor,
+                'percentage_basis_points' => $percentageBasisPoints,
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'application_scope' => $applicationScope,
+                'priority' => $priority,
+                'starts_at' => $startsAt->toIso8601String(),
+                'name' => trim($name),
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+            $priceRules[] = [
+                'id' => null,
+                'draft_key' => $draftKey,
+                'name' => trim($name),
+                'configuration_key' => $configurationKey,
+                'module_keys' => $normalizedKeys === [] ? null : $normalizedKeys,
+                'rule_type' => $ruleType->value,
+                'value_minor' => $valueMinor,
+                'percentage_basis_points' => $percentageBasisPoints,
+                'currency' => $currency,
+                'billing_period' => $period->value,
+                'application_scope' => $applicationScope,
+                'priority' => $priority,
+                'is_active' => true,
+                'starts_at' => $startsAt->toIso8601String(),
+                'ends_at' => null,
+                'metadata' => [
+                    'reason' => $reason !== '' ? $reason : null,
+                    'draft_only' => true,
+                ],
+            ];
+
+            $snapshot['price_rules'] = $priceRules;
+            $canonicalJson = json_encode(
+                $this->canonicalize($snapshot),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            );
+
+            $summary = trim((string) $lockedVersion->change_summary);
+            $changeLabel = sprintf(
+                'Draft group-price rule added for %s %s %s at priority %d effective %s.',
+                $configurationKey === '*' ? 'industry default' : implode('+', $normalizedKeys),
+                $currency,
+                $period->value,
+                $priority,
+                $startsAt->toIso8601String(),
+            );
+
+            $lockedVersion->forceFill([
+                'snapshot' => $snapshot,
+                'snapshot_checksum' => hash('sha256', $canonicalJson),
+                'validation_report' => null,
+                'change_summary' => mb_substr(trim($summary.' '.$changeLabel), 0, 500),
+            ])->save();
+
+            return $lockedVersion->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Produce a read-only exposure inventory for a validated or draft snapshot.
      *
      * Counts are operational exposure indicators, not a claim that existing
