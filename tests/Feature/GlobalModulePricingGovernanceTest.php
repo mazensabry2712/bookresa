@@ -2,6 +2,7 @@
 
 use App\Domain\Module\Enums\GlobalModulePricingVersionStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\GlobalModulePricingPublicationEvent;
 use App\Domain\Module\Models\GlobalModulePricingVersion;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
@@ -62,6 +63,24 @@ function globalPricingGovernanceDate(int $daysFromNow = 1): CarbonImmutable
 {
     return CarbonImmutable::now('UTC')->addDays($daysFromNow)->startOfMinute();
 }
+
+function globalPricingGovernanceApprove(
+    GlobalModulePricingVersionService $service,
+    GlobalModulePricingVersion $draft,
+    User $maker,
+    User $reviewer,
+): GlobalModulePricingVersion {
+    $report = $service->validateDraft($draft);
+    if (!($report['valid'] ?? false)) {
+        throw new LogicException('Test setup failed to create a valid global pricing candidate.');
+    }
+
+    $pending = $service->submitForApproval($draft->fresh(), $maker);
+    $service->reviewPreview($pending, $reviewer);
+
+    return $service->approveForReview($pending, $reviewer);
+}
+
 
 test('global pricing governance is isolated from industry catalog routes and requires a platform admin', function (): void {
     $admin = globalPricingGovernanceAdmin();
@@ -434,6 +453,228 @@ test('global pricing candidates reject forged live price IDs from another module
     expect($report['valid'])->toBeFalse()
         ->and(collect($report['errors'])->pluck('code')->all())->toContain('unknown_live_price_reference');
 });
+
+
+test('an approved global pricing candidate publishes atomically with immutable publication evidence', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $checker = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+    $module = globalPricingGovernanceModule();
+    $beforePrices = ModulePrice::query()->count();
+
+    $draft = $service->captureDraft($maker, 'Release first global inventory add-on price');
+    $draft = $service->setDraftPricingMode($draft, 'inventory', ModulePricingMode::Paid, 'Enable global inventory add-on pricing.');
+    $draft = $service->addDraftPrice(
+        $draft,
+        'inventory',
+        'EGP',
+        'monthly',
+        12900,
+        globalPricingGovernanceDate(),
+        null,
+        'Initial approved global inventory price.',
+    );
+    $approved = globalPricingGovernanceApprove($service, $draft, $maker, $checker);
+    $approvedCandidateChecksum = $approved->snapshot_checksum;
+
+    $published = $service->publishApproved(
+        $approved,
+        $checker,
+        'Approved global catalog release 2026-12-09.',
+    );
+
+    $price = ModulePrice::query()->where('module_id', $module->getKey())->firstOrFail();
+    $event = GlobalModulePricingPublicationEvent::query()->where('version_id', $published->getKey())->firstOrFail();
+    $publishedInventory = collect($published->snapshot['modules'])
+        ->first(fn (array $entry): bool => data_get($entry, 'module.key') === 'inventory');
+
+    expect($published->status)->toBe(GlobalModulePricingVersionStatus::Published)
+        ->and($published->published_by_user_id)->toBe($checker->getKey())
+        ->and($published->approved_by_user_id)->toBe($checker->getKey())
+        ->and($published->snapshot_checksum)->not->toBe($approvedCandidateChecksum)
+        ->and(data_get($published->metadata, 'publication.approved_candidate_checksum'))->toBe($approvedCandidateChecksum)
+        ->and(data_get($published->metadata, 'publication.published_snapshot_checksum'))->toBe($published->snapshot_checksum)
+        ->and(data_get($published->metadata, 'publication.event_type'))->toBe('publish')
+        ->and($event->approved_candidate_checksum)->toBe($approvedCandidateChecksum)
+        ->and($event->published_snapshot_checksum)->toBe($published->snapshot_checksum)
+        ->and($event->source_checksum)->toBe($published->source_checksum)
+        ->and($event->event_type)->toBe('publish')
+        ->and($module->fresh()->pricing_mode)->toBe(ModulePricingMode::Paid)
+        ->and($price->amount_minor)->toBe(12900)
+        ->and($price->currency)->toBe('EGP')
+        ->and($price->is_active)->toBeTrue()
+        ->and(data_get($publishedInventory, 'global_prices.0.id'))->toBe($price->getKey())
+        ->and(ModulePrice::query()->count())->toBe($beforePrices + 1)
+        ->and($published->publicationEvent->getKey())->toBe($event->getKey());
+});
+
+test('publication fails closed when the live global pricing baseline drifts after approval', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $checker = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+    $inventory = globalPricingGovernanceModule();
+    $beforePriceCount = ModulePrice::query()->count();
+
+    $draft = $service->captureDraft($maker, 'Candidate with stale live baseline');
+    $draft = $service->setDraftPricingMode($draft, 'inventory', ModulePricingMode::Paid, 'Enable inventory pricing.');
+    $draft = $service->addDraftPrice(
+        $draft,
+        'inventory',
+        'EGP',
+        'monthly',
+        12900,
+        globalPricingGovernanceDate(),
+    );
+    $approved = globalPricingGovernanceApprove($service, $draft, $maker, $checker);
+
+    globalPricingGovernanceModule('payments')->forceFill([
+        'pricing_mode' => ModulePricingMode::Free,
+    ])->save();
+
+    expect(fn () => $service->publishApproved($approved, $checker, 'Attempt to publish stale baseline.'))
+        ->toThrow(LogicException::class, 'live global module pricing baseline changed');
+
+    expect($approved->fresh()->status)->toBe(GlobalModulePricingVersionStatus::Approved)
+        ->and($inventory->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly)
+        ->and(ModulePrice::query()->count())->toBe($beforePriceCount)
+        ->and(GlobalModulePricingPublicationEvent::query()->count())->toBe(0);
+});
+
+test('global pricing rollback creates a new reviewed version and never reactivates historical price rows', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $checker = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+    $module = globalPricingGovernanceModule();
+
+    $firstDraft = $service->captureDraft($maker, 'Initial published global module price');
+    $firstDraft = $service->setDraftPricingMode($firstDraft, 'inventory', ModulePricingMode::Paid, 'Enable inventory add-on.');
+    $firstDraft = $service->addDraftPrice(
+        $firstDraft,
+        'inventory',
+        'EGP',
+        'monthly',
+        12900,
+        globalPricingGovernanceDate(),
+    );
+    $firstPublished = $service->publishApproved(
+        globalPricingGovernanceApprove($service, $firstDraft, $maker, $checker),
+        $checker,
+        'Publish original global inventory price.',
+    );
+
+    $firstLivePrice = ModulePrice::query()->where('module_id', $module->getKey())->firstOrFail();
+
+    $secondDraft = $service->captureDraft($maker, 'Increase the global inventory add-on price');
+    $secondDraft = $service->replaceDraftPrice(
+        $secondDraft,
+        'inventory',
+        'id:'.$firstLivePrice->getKey(),
+        15900,
+        globalPricingGovernanceDate(2),
+        null,
+        'Approved price increase after cost review.',
+    );
+    $secondPublished = $service->publishApproved(
+        globalPricingGovernanceApprove($service, $secondDraft, $maker, $checker),
+        $checker,
+        'Publish revised global inventory price.',
+    );
+
+    expect($firstPublished->fresh()->status)->toBe(GlobalModulePricingVersionStatus::Superseded)
+        ->and($secondPublished->status)->toBe(GlobalModulePricingVersionStatus::Published)
+        ->and(ModulePrice::query()->where('module_id', $module->getKey())->count())->toBe(2);
+
+    $rollbackDraft = $service->captureRollbackDraft(
+        $firstPublished->fresh(),
+        $maker,
+        'Restore the previously approved global inventory price.',
+    );
+
+    expect($rollbackDraft->status)->toBe(GlobalModulePricingVersionStatus::Draft)
+        ->and($rollbackDraft->version)->toBe($secondPublished->version + 1)
+        ->and(data_get($rollbackDraft->metadata, 'rollback.target_version_id'))->toBe($firstPublished->getKey())
+        ->and(ModulePrice::query()->where('module_id', $module->getKey())->count())->toBe(2)
+        ->and(ModulePrice::query()->where('module_id', $module->getKey())->where('is_active', true)->count())->toBe(2);
+
+    $rollbackPublished = $service->publishApproved(
+        globalPricingGovernanceApprove($service, $rollbackDraft, $maker, $checker),
+        $checker,
+        'Publish rollback to the previously approved global inventory price.',
+    );
+
+    $allPrices = ModulePrice::query()->where('module_id', $module->getKey())->orderBy('id')->get();
+    $activePrices = $allPrices->where('is_active', true);
+    $rollbackEvent = GlobalModulePricingPublicationEvent::query()
+        ->where('version_id', $rollbackPublished->getKey())
+        ->firstOrFail();
+
+    expect($rollbackPublished->version)->toBe($secondPublished->version + 1)
+        ->and($rollbackPublished->status)->toBe(GlobalModulePricingVersionStatus::Published)
+        ->and($secondPublished->fresh()->status)->toBe(GlobalModulePricingVersionStatus::Superseded)
+        ->and($firstPublished->fresh()->status)->toBe(GlobalModulePricingVersionStatus::Superseded)
+        ->and($allPrices)->toHaveCount(3)
+        ->and($activePrices)->toHaveCount(1)
+        ->and($activePrices->first()->amount_minor)->toBe(12900)
+        ->and($allPrices->every(fn (ModulePrice $price): bool => (int) $price->getKey() === (int) $activePrices->first()->getKey() || !$price->is_active))->toBeTrue()
+        ->and($rollbackEvent->event_type)->toBe('rollback')
+        ->and($rollbackEvent->previous_published_version_id)->toBe($secondPublished->getKey())
+        ->and(data_get($rollbackPublished->metadata, 'publication.rollback_target_version_id'))->toBe($firstPublished->getKey());
+});
+
+test('global pricing publication events are append-only', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $checker = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+
+    $draft = $service->captureDraft($maker, 'Append-only publication event test');
+    $draft = $service->setDraftPricingMode($draft, 'inventory', ModulePricingMode::Paid);
+    $draft = $service->addDraftPrice(
+        $draft,
+        'inventory',
+        'EGP',
+        'monthly',
+        12900,
+        globalPricingGovernanceDate(),
+    );
+    $published = $service->publishApproved(
+        globalPricingGovernanceApprove($service, $draft, $maker, $checker),
+        $checker,
+        'Publish for append-only event regression.',
+    );
+    $event = $published->publicationEvent;
+
+    expect(fn () => $event->forceFill(['reason' => 'Changed after publish'])->save())
+        ->toThrow(LogicException::class, 'publication events are immutable');
+
+    expect(fn () => $event->delete())
+        ->toThrow(LogicException::class, 'cannot be deleted');
+});
+
+test('global pricing publication rejects a maker attempting to publish their own approved candidate', function (): void {
+    $maker = globalPricingGovernanceAdmin();
+    $reviewer = globalPricingGovernanceAdmin();
+    $service = app(GlobalModulePricingVersionService::class);
+
+    $draft = $service->captureDraft($maker, 'Maker publish boundary');
+    $draft = $service->setDraftPricingMode($draft, 'inventory', ModulePricingMode::Paid);
+    $draft = $service->addDraftPrice(
+        $draft,
+        'inventory',
+        'EGP',
+        'monthly',
+        12900,
+        globalPricingGovernanceDate(),
+    );
+    $approved = globalPricingGovernanceApprove($service, $draft, $maker, $reviewer);
+
+    expect(fn () => $service->publishApproved($approved, $maker, 'Try to publish my own candidate.'))
+        ->toThrow(LogicException::class, 'maker cannot publish');
+
+    expect($approved->fresh()->status)->toBe(GlobalModulePricingVersionStatus::Approved)
+        ->and(ModulePrice::query()->count())->toBe(0)
+        ->and(GlobalModulePricingPublicationEvent::query()->count())->toBe(0);
+});
+
 
 test('legacy global module screen links to governed pricing and no longer renders direct price mutation forms', function (): void {
     $admin = globalPricingGovernanceAdmin();
