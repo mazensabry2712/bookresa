@@ -298,7 +298,7 @@ final class GlobalModulePricingVersionService
                 [
                     'draft_only' => true,
                     'replacement_effective_at' => $start->toIso8601String(),
-                    'change_reason' => $normalizedReason,
+                    'replacement_reason' => $normalizedReason,
                 ],
             );
 
@@ -378,7 +378,7 @@ final class GlobalModulePricingVersionService
                 is_array($prices[$priceIndex]['metadata'] ?? null) ? $prices[$priceIndex]['metadata'] : [],
                 [
                     'draft_only' => true,
-                    'deactivation_reason' => $normalizedReason,
+                    'draft_deactivation_reason' => $normalizedReason,
                 ],
             );
             $snapshot['modules'][$moduleIndex]['global_prices'] = $prices;
@@ -640,7 +640,7 @@ final class GlobalModulePricingVersionService
 
                     $sourceMetadata = is_array($sourcePrice['metadata'] ?? null) ? $sourcePrice['metadata'] : [];
                     $candidateMetadata = is_array($candidatePrice['metadata'] ?? null) ? $candidatePrice['metadata'] : [];
-                    foreach (['draft_only', 'replacement_effective_at', 'change_reason', 'deactivation_reason', 'rollback_target_version_id'] as $governedMetadataKey) {
+                    foreach (['draft_only', 'replacement_effective_at', 'replacement_reason', 'draft_deactivation_reason', 'rollback_target_version_id'] as $governedMetadataKey) {
                         if (!array_key_exists($governedMetadataKey, $sourceMetadata)) {
                             unset($candidateMetadata[$governedMetadataKey]);
                         }
@@ -661,7 +661,7 @@ final class GlobalModulePricingVersionService
                     if (
                         (bool) ($sourcePrice['is_active'] ?? false)
                         && !(bool) ($candidatePrice['is_active'] ?? false)
-                        && mb_strlen(trim((string) data_get($candidatePrice, 'metadata.deactivation_reason', ''))) < 8
+                        && mb_strlen(trim((string) data_get($candidatePrice, 'metadata.draft_deactivation_reason', ''))) < 8
                     ) {
                         $addError('missing_global_price_deactivation_reason', "modules.{$moduleIndex}.global_prices", 'Deactivating a captured global price requires a documented reason of at least eight characters.');
                     }
@@ -675,7 +675,7 @@ final class GlobalModulePricingVersionService
                         ) {
                             $addError('global_price_window_extended', "modules.{$moduleIndex}.global_prices", 'An existing price end date may only be shortened to a valid earlier date.');
                         } elseif (
-                            mb_strlen(trim((string) data_get($candidatePrice, 'metadata.change_reason', ''))) < 8
+                            mb_strlen(trim((string) data_get($candidatePrice, 'metadata.replacement_reason', ''))) < 8
                             || $this->dateValue(data_get($candidatePrice, 'metadata.replacement_effective_at')) === null
                         ) {
                             $addError('missing_global_price_replacement_reason', "modules.{$moduleIndex}.global_prices", 'Shortening a global price window requires an effective-dated replacement and a documented reason.');
@@ -1293,7 +1293,7 @@ final class GlobalModulePricingVersionService
                         is_array($currentPrice['metadata'] ?? null) ? $currentPrice['metadata'] : [],
                         [
                             'draft_only' => true,
-                            'deactivation_reason' => $normalizedReason,
+                            'draft_deactivation_reason' => $normalizedReason,
                             'rollback_target_version_id' => (int) $target->getKey(),
                         ],
                     );
