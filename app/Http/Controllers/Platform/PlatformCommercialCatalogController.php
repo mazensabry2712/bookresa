@@ -103,7 +103,7 @@ final class PlatformCommercialCatalogController
 
         if (
             ($isComplimentary && ($amountMinor !== 0 || $reason === ''))
-            || (! $isComplimentary && $amountMinor < 1)
+            || (!$isComplimentary && $amountMinor < 1)
         ) {
             throw ValidationException::withMessages([
                 'amount' => $isComplimentary
@@ -254,7 +254,7 @@ final class PlatformCommercialCatalogController
         Module $module,
         AuditLogger $audit,
     ): RedirectResponse {
-        abort_unless($module->is_active && ! $module->is_core, 404);
+        abort_unless($module->is_active && !$module->is_core, 404);
 
         $validated = $request->validate([
             'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
@@ -542,7 +542,7 @@ final class PlatformCommercialCatalogController
         AuditLogger $audit,
         string $event,
     ): RedirectResponse {
-        if (! $record->is_active) {
+        if (!$record->is_active) {
             return back()->with('status', 'Catalog record is already inactive.');
         }
 
@@ -599,7 +599,7 @@ final class PlatformCommercialCatalogController
     }
 
     private function assertNoOverlappingWindow(
-        \Illuminate\Database\Eloquent\Builder $query,
+        Builder $query,
         CarbonImmutable $startsAt,
         ?CarbonImmutable $endsAt,
         string $message,
