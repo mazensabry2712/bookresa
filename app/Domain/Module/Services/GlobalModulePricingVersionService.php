@@ -387,7 +387,7 @@ final class GlobalModulePricingVersionService
                 'Global price %s deactivated for %s. %s',
                 $sourcePriceKey,
                 $moduleKey,
-                $this->reasonSuffix($reason),
+                $this->reasonSuffix($normalizedReason),
             ));
 
             return $locked->refresh();
