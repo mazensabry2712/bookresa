@@ -115,4 +115,4 @@ Keep runtime dependencies focused. Use Laravel/Blade/Alpine/Tailwind for the cur
 
 ## Source-of-truth rule
 
-Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for general product requirements, DOC/23 for the modular entitlement foundation and master module catalog, DOC/30 as the authoritative commercial pricing model, and DOC/31 for the premium admin/customer experience and commercial growth roadmap. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
+Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for general product requirements, DOC/23 for the modular entitlement foundation and master module catalog, DOC/30 as the authoritative commercial pricing model, DOC/31 for the premium admin/customer experience and commercial growth roadmap, and DOC/32 for consolidated delivery status and documentation governance. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
