@@ -219,7 +219,7 @@
                                             @if($versionStatus === 'draft')
                                                 @php
                                                     $replaceableBasePrices = collect($catalogVersion->snapshot['base_prices'] ?? [])
-                                                        ->filter(fn ($price) => is_array($price) && (bool) ($price['is_active'] ?? false) && blank($price['ends_at'] ?? null))
+                                                        ->filter(fn ($price) => is_array($price) && (bool) ($price['is_active'] ?? false) && blank($price['ends_at'] ?? null) && (filled($price['draft_key'] ?? null) || (int) ($price['id'] ?? 0) > 0))
                                                         ->values();
                                                 @endphp
                                                 @if($replaceableBasePrices->isNotEmpty())
@@ -231,9 +231,9 @@
                                                             @csrf
                                                             <label class="text-[11px] font-medium">
                                                                 <span class="mb-1 block">{{ $isArabic ? 'السعر الذي سيتم استبداله' : 'Price row to replace' }}</span>
-                                                                <select name="source_price_id" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
+                                                                <select name="source_price_key" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
                                                                     @foreach($replaceableBasePrices as $basePrice)
-                                                                        <option value="{{ $basePrice['id'] }}">
+                                                                        <option value="{{ filled($basePrice['draft_key'] ?? null) ? 'draft:'.$basePrice['draft_key'] : 'id:'.$basePrice['id'] }}">
                                                                             {{ $basePrice['currency'] }} · {{ $labels[$basePrice['billing_period']] ?? $basePrice['billing_period'] }} · {{ number_format(((int) $basePrice['amount_minor']) / 100, 2) }}
                                                                         </option>
                                                                     @endforeach
