@@ -748,7 +748,12 @@ test('platform admin can replace a base price inside a draft snapshot without ch
 
     $report = $catalogs->validateDraft($finalDraft);
 
-    expect($report['valid'])->toBeTrue()
+    expectCommercialCatalogValidationToPass($report, 'two-step base-price replacement validation');
+    $persistedSource = collect($finalPrices)->first(
+        fn ($price) => (int) ($price['id'] ?? 0) === (int) $draft->source_snapshot['base_prices'][0]['id'],
+    );
+
+    expect($persistedSource['amount_minor'])->toBe($draft->source_snapshot['base_prices'][0]['amount_minor'])
         ->and($finalDraft->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated);
 });
 
@@ -1720,7 +1725,7 @@ test('industry catalog publication fails closed if live source changes after app
         $publisher,
         'Attempt publication after live source drift.',
         $replay,
-    ))->toThrow(LogicException::class, 'live industry catalog changed');
+    ))->toThrow(LogicException::class, 'live industry catalog changed after review');
 
     expect($approved->fresh()->status)->toBe(CommercialCatalogVersionStatus::Approved)
         ->and($livePrice->fresh()->amount_minor)->toBe(99000)
