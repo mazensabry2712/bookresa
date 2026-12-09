@@ -50,12 +50,17 @@ This checklist tracks code in the repository. It does not claim that code is dep
 - [ ] Verify the Hostinger/hPanel scheduler actually executes invoice generation and cancellation finalization.
 
 
-## Industry-based modular commercial catalog — implementation checkpoint (2026-12-08)
+## Industry-based modular commercial catalog — implementation checkpoint (2026-12-09)
 
-The approved commercial model is defined in DOC/30. The initial engineering slice is implemented on GitHub main and CI-verified. It is not deployed to production and does not yet constitute a live commercial billing release. The production audit remains the 2026-12-08 read-only audit documented in DOC/17: no industry base prices are configured, no module add-on prices or entitlements were found, and all four workspace feature-billing tables were empty at audit time.
+The approved commercial model is defined in DOC/30. The industry catalog, pricing engine, runtime eligibility, read-only workspace quote preview and mandatory industry-base invoice lifecycle are implemented in GitHub main with focused automated regression coverage. This is source-code status only, not production deployment or a live commercial billing release. The 2026-12-08 read-only production audit in DOC/17 remains the production evidence: no industry base prices or module add-on prices were configured, no live entitlements were found, and the four workspace feature-billing tables were empty at audit time.
 
 ### Implemented in source on main
 
+- [x] Capture the effective industry base-price quote, included-module snapshot and 14-day trial boundary on workspace trial initialization when an effective industry price exists; create the billing account even when no paid add-ons are selected.
+- [x] Issue an idempotent mandatory industry-base invoice after the applicable trial/complimentary period, including base-only invoices with zero selected add-ons; resolve renewal pricing independently from temporary new-workspace offers.
+- [x] Compose the base subscription, eligible paid add-ons and group-price adjustment in one immutable invoice with consistent currency/billing-period validation and stable line keys.
+- [x] Grant included-module base access with the configured invoice grace state, upgrade it only after verified settlement, and suspend/revoke base access on overdue/full-refund paths as applicable.
+- [x] Cover base-only post-trial invoices, complimentary renewal boundaries, group final-price calculation, invoice idempotency, verified payment, included-module fulfillment, grace/overdue suspension and full-refund reversal in automated tests.
 - [x] Add versioned per-industry mandatory base-price records with currency, billing period, effective windows, new-workspace/renewal scope, explicit complimentary flag and administrative reason.
 - [x] Add per-industry module availability rules: Included, Optional Paid, Optional Free, Admin Only and Unavailable.
 - [x] Add versioned per-industry module price overrides with global module price fallback for unmatched currency/period combinations.
@@ -75,12 +80,13 @@ The approved commercial model is defined in DOC/30. The initial engineering slic
 ### Still required before a complete commercial release
 
 - [ ] Configure and approve real base prices, currencies and billing periods for every industry that may accept new paid workspaces; no production prices have been seeded or approved.
-- [ ] Redesign/retire the legacy public Plan-card pricing path and replace it with the industry-led onboarding journey.
-- [ ] Make the 14-day onboarding trial capture the approved industry base-price snapshot and ensure every applicable workspace has a billing account even when it has zero add-ons.
-- [ ] Extend the consolidated invoice schema and payment reconciliation to support a mandatory base-subscription line independently of add-on selections.
-- [ ] Issue the first base invoice after trial expiry even when there are no add-ons; define grace period, overdue/suspension, recovery and reactivation behavior.
-- [ ] Grant/retain essential industry module entitlements based on verified base-invoice settlement; integrate the base billing state with EnsureTenantSubscriptionUsable and every protected workspace route so access cannot lapse incorrectly after the legacy trial.
-- [ ] Preserve base and add-on price snapshots, group pricing, tax and total on the same immutable invoice; verify invoice idempotency, payment amount/currency reconciliation, refunds and reversals.
+- [x] Retire legacy public Plan cards in source: the pricing route no longer receives legacy Plan records, remains noindex until a real industry catalog is published, and is excluded from the sitemap; bilingual copy explains the approved industry model without inventing prices.
+- [x] Make trial initialization capture the effective industry base-price snapshot and create a billing account even when the workspace has no add-ons.
+- [x] Extend the consolidated invoice schema and payment reconciliation with a mandatory industry_base line independent of add-on selections.
+- [x] Issue base-only invoices after the trial/complimentary window; apply invoice due dates, grace-state access and overdue suspension/recovery behavior in source.
+- [x] Fulfill included industry modules from the base snapshot and integrate base subscription state with EnsureTenantSubscriptionUsable; only verified invoice settlement activates the paid billing period.
+- [x] Preserve base/add-on snapshots, group pricing adjustment and invoice totals; automated tests cover idempotency, payment amount/currency reconciliation and full-refund reversal. Tax/VAT and partial-refund policy remain open.
+- [ ] Wire the industry catalog and final server quote into the public signup/onboarding journey so customers can configure their business before creating a workspace; the current customer quote preview is read-only and is not onboarding checkout.
 - [ ] Decide mid-cycle add-on billing/proration, cancellation timing, price-change renewal policy, tax/VAT, dunning and customer-notice requirements before activation.
 - [ ] Decide how already-existing production trial subscriptions are migrated to the industry base model without retroactive or undisclosed charges.
 - [ ] Complete catalog Draft → Validation → Preview → Approval → Publish → Rollback versioning. The current Catalog Studio writes audited effective-dated catalog rows; it does not yet provide immutable published catalog versions or safe version rollback.
