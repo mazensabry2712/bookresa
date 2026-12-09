@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Platform;
 
-use App\Domain\Billing\Enums\PlanBillingPeriod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Models\BusinessType;
@@ -14,7 +13,6 @@ use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Support\AuditLogger;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -238,137 +236,21 @@ final class PlatformGlobalModuleController
 
     public function storePrice(Request $request, Module $module, AuditLogger $audit): RedirectResponse
     {
+        abort_if($module->is_core, 404);
+
         throw ValidationException::withMessages([
             'amount' => __('Direct global price writes are disabled. Create a detached proposal in Global Pricing Governance.'),
         ]);
-
-        abort_if($module->is_core, 404);
-
-        $validated = $request->validate([
-            'amount' => ['required', 'regex:/^\d{1,7}(?:\.\d{1,2})?$/'],
-            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
-            'billing_period' => ['required', Rule::in(array_map(
-                static fn (PlanBillingPeriod $period): string => $period->value,
-                PlanBillingPeriod::cases(),
-            ))],
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date'],
-        ]);
-
-        $amountMinor = $this->moneyToMinor((string) $validated['amount']);
-
-        if ($amountMinor < 1) {
-            throw ValidationException::withMessages([
-                'amount' => __('The module price must be greater than zero.'),
-            ]);
-        }
-
-        $startsAt = isset($validated['starts_at']) && $validated['starts_at'] !== ''
-            ? CarbonImmutable::parse($validated['starts_at'])
-            : now()->toImmutable();
-        $endsAt = isset($validated['ends_at']) && $validated['ends_at'] !== ''
-            ? CarbonImmutable::parse($validated['ends_at'])
-            : null;
-
-        if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
-            throw ValidationException::withMessages([
-                'ends_at' => __('The price end date must be later than its start date.'),
-            ]);
-        }
-
-        $currency = strtoupper($validated['currency']);
-
-        $price = DB::transaction(function () use (
-            $module,
-            $currency,
-            $validated,
-            $amountMinor,
-            $startsAt,
-            $endsAt,
-        ): ModulePrice {
-            Module::query()->whereKey($module->getKey())->lockForUpdate()->firstOrFail();
-
-            $overlappingPrice = ModulePrice::query()
-                ->where('module_id', $module->getKey())
-                ->where('currency', $currency)
-                ->where('billing_period', $validated['billing_period'])
-                ->where('is_active', true)
-                ->when(
-                    $endsAt !== null,
-                    fn ($query) => $query->where('starts_at', '<', $endsAt),
-                )
-                ->where(function ($query) use ($startsAt): void {
-                    $query->whereNull('ends_at')
-                        ->orWhere('ends_at', '>', $startsAt);
-                })
-                ->exists();
-
-            if ($overlappingPrice) {
-                throw ValidationException::withMessages([
-                    'amount' => __('An active price already overlaps this currency and billing period. Deactivate it or choose a non-overlapping date range.'),
-                ]);
-            }
-
-            return ModulePrice::query()->create([
-                'module_id' => $module->getKey(),
-                'currency' => $currency,
-                'billing_period' => $validated['billing_period'],
-                'amount_minor' => $amountMinor,
-                'is_active' => true,
-                'starts_at' => $startsAt,
-                'ends_at' => $endsAt,
-            ]);
-        });
-
-        $audit->log(
-            'platform.module_price_created',
-            $price,
-            [
-                'module_id' => (int) $module->getKey(),
-                'module_key' => $module->key,
-                'module_price_id' => (int) $price->getKey(),
-                'amount_minor' => $amountMinor,
-                'currency' => $currency,
-                'billing_period' => $validated['billing_period'],
-                'starts_at' => $startsAt->toIso8601String(),
-                'ends_at' => $endsAt?->toIso8601String(),
-            ],
-        );
-
-        return back()->with('status', __('Module price added successfully.'));
     }
 
     public function destroyPrice(Module $module, ModulePrice $price, AuditLogger $audit): RedirectResponse
     {
         abort_unless((int) $price->module_id === (int) $module->getKey(), 404);
+        abort_if($module->is_core, 404);
 
         throw ValidationException::withMessages([
             'amount' => __('Direct global price deactivation is disabled. Deactivate the row inside a detached Global Pricing Governance draft.'),
         ]);
-
-        abort_unless((int) $price->module_id === (int) $module->getKey(), 404);
-        abort_if($module->is_core, 404);
-
-        if (!$price->is_active) {
-            return back()->with('status', __('Module price is already inactive.'));
-        }
-
-        $price->forceFill(['is_active' => false])->save();
-
-        $audit->log(
-            'platform.module_price_deactivated',
-            $price,
-            [
-                'module_id' => (int) $module->getKey(),
-                'module_key' => $module->key,
-                'module_price_id' => (int) $price->getKey(),
-                'amount_minor' => (int) $price->amount_minor,
-                'currency' => $price->currency,
-                'billing_period' => $price->billing_period,
-            ],
-        );
-
-        return back()->with('status', __('Module price deactivated successfully.'));
     }
 
     private function hasCurrentSubscriptionInclusion(Module $module): bool
@@ -420,10 +302,5 @@ final class PlatformGlobalModuleController
             ->exists();
     }
 
-    private function moneyToMinor(string $value): int
-    {
-        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '0');
-
-        return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
-    }
+}
 }
