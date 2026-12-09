@@ -297,7 +297,13 @@ final class CommercialCatalogVersionService
             }
         }
         $this->validatePriceRows(
-            array_map(static fn ($entry): array => (array) ($entry['price'] ?? []), is_array($modulePrices) ? $modulePrices : []),
+            array_map(
+                static fn ($entry): array => [
+                    ...(array) ($entry['price'] ?? []),
+                    'module_id' => (int) data_get($entry, 'module.id'),
+                ],
+                is_array($modulePrices) ? $modulePrices : [],
+            ),
             'module_prices',
             true,
             $validPeriods,
@@ -420,7 +426,14 @@ final class CommercialCatalogVersionService
                 continue;
             }
 
-            $key = implode('|', [$currency, $period]);
+            // Industry module prices are independent per module. Keeping the
+            // module ID in the overlap key prevents valid prices for two
+            // different add-ons from blocking each other.
+            $key = implode('|', [
+                (int) ($row['module_id'] ?? 0),
+                $currency,
+                $period,
+            ]);
             $start = (string) ($row['starts_at'] ?? '');
             $end = $row['ends_at'] ?? null;
             if ($start === '') {
