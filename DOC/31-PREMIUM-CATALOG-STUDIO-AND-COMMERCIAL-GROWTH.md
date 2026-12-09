@@ -816,9 +816,9 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Renewal-impact evidence is stored with candidate/source checksums, a deterministic impact fingerprint, currency-separated totals, exclusion counts, and bounded workspace/exclusion samples.
 - Reviewer approval replays the impact against current data. If the workspace billing population or monetary exposure changes after the reviewer last opened the report, approval is stopped and the refreshed evidence is saved for a new review.
 - Renewal replay now refuses to compare a published source against live base/group pricing when the live pricing baseline has drifted from that published snapshot.
-- The current governed editor changes the mandatory base price in a detached draft. Module availability, module price overrides, group-price rules and global module prices are still managed through the existing live catalog controls; these have not yet been converted to draft-only editing.
+- The governed editor now changes mandatory base prices, module availability, industry module-price overrides and group-price rules inside detached Draft snapshots. Legacy live-write forms remain available as separate administrative paths and should be treated as direct live changes, not as approved candidate publication. Global module prices remain outside this industry-specific workflow.
 - Last fully successful CI before the latest group-price validator hardening: run 3454, 824 passed, 1 skipped, 4,987 assertions; PHPStan, syntax scan, Pint, npm audit and Vite production build all passed.
-- The latest validator hardening adds group-price configuration-hash, module-key, scope, priority, effective-window and overlap checks. CI run 3458 is pending and must pass before this checkpoint is considered fully verified.
+- The validator hardening adds group-price configuration-hash, module-key, scope, priority, effective-window and overlap checks. These changes and the subsequent draft pricing controls have since passed full CI (run 3508).
 - No publish/rollback action, production price activation, production migration execution, deployment or Kashier live collection verification is included in this checkpoint.
 
 ### Remaining commercial release gates
@@ -836,7 +836,7 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Each draft edit updates the snapshot checksum, clears the previous validation report, preserves the previous rule identity where one exists, and stores a draft-only marker and change reason. New rows receive a stable draft key.
 - The draft review panel now lists saved group-price rules by name, configuration, currency, period, scope and value so reviewers can inspect the actual candidate rather than only seeing the rule composer.
 - Automated regression coverage checks existing-rule replacement, detached row creation, essential-module protection, trial-access constraints, draft UI rendering and unchanged live rules.
-- The legacy live module availability and industry module-price controls remain available as separate live-writing forms. Draft-only module-price overrides and global module-price governance are still open.
+- Legacy live module availability and industry module-price forms remain separate direct-write paths; the new version editor provides draft-only alternatives. Global module price governance still requires its own platform-wide version and approval scope.
 - No publication, rollback, migration execution, deployment, live entitlement activation or payment collection is part of this checkpoint.
 
 ## 2026-12-09 — Industry-specific module price editor checkpoint
@@ -857,7 +857,7 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Group-price rules can be added, replaced with a new effective window, and deactivated with a required reason. Historical draft rows remain visible and are not deleted.
 - The Platform Catalog Studio displays saved group rules and module prices and provides draft-only controls. Controller actions are audit logged, and route permissions are tied to modules.manage.
 - Snapshot validation rejects industry module prices unless their module is active, non-core, non-default, and Optional Paid in the same snapshot. It also validates group rule configuration hashes, scope, priority, effective windows and overlap.
-- CI run 3491 passed: 830 tests passed, 1 skipped, 5,074 assertions. PHPStan, PHP syntax, Pint, npm audit and Vite production build all passed.
+- CI run 3508 passed: 833 tests passed, 1 skipped, 5,110 assertions. PHPStan, PHP syntax, Pint, npm audit and Vite production build all passed.
 - Global module prices remain outside the industry-scoped Draft workflow because they affect multiple industries. They require a separate platform-wide version and approval boundary.
 - Controlled publication and rollback remain intentionally unavailable. Approved versions still do not change live prices; no production migrations, deployment, live entitlement activation or Kashier collection validation were performed.
 
@@ -867,3 +867,9 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - Implement a controlled publication transaction and rollback only after all supported pricing domains have approved snapshots and projection tests.
 - Review representative production billing records and confirm effective-date/period semantics with finance.
 - Complete production migration review and Kashier end-to-end validation before any live activation.
+
+## 2026-12-09 — Final verification update
+
+- CI run 3508 on the latest pricing-governance code passed: 833 tests passed, 1 skipped, 5,110 assertions.
+- The run includes draft-only module availability, industry-specific module price add/replace, group-price add/replace/deactivate and cross-section validation that group rules only target optional-paid modules in the same snapshot.
+- Live pricing tables remain unchanged by Draft editing. Approval remains a review decision only; controlled publication/rollback and global module-price governance are not implemented.
