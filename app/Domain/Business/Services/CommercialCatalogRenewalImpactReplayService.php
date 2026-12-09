@@ -132,6 +132,7 @@ final class CommercialCatalogRenewalImpactReplayService
                                 'reason_code' => 'pricing_configuration_error',
                                 'reason' => $exception->getMessage(),
                             ];
+                        }
 
                         if (($result['excluded'] ?? false) === true) {
                             $excludedAccounts++;
