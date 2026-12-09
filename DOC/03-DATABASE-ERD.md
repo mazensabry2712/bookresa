@@ -427,3 +427,8 @@ The immutable \`price_snapshot.price.source\` is \`global_default\` or \`industr
 ### Commercial catalog version capture
 
 `commercial_catalog_versions` stores versioned detached snapshots. `CommercialCatalogVersionService` captures industry base prices, module rules, industry overrides, group-price rules, module pricing modes, and global module prices into a canonical SHA-256 checked draft. Capture allocates sequential versions under a business-type row lock. Validation, impact analysis, approval, publication, and rollback are not yet wired.
+
+
+### Commercial catalog validation
+
+The version service verifies the canonical SHA-256 checksum, snapshot schema and industry ownership, then validates billing periods, currency formats, base/add-on price amounts, complimentary base-price reasons, effective-date overlap including intersecting `both` scopes, module availability rules, group-price rule values and global module price structure. Structured validation reports are stored on the version. A valid draft becomes `validated`; an invalid one remains `draft`. This is not publication.
