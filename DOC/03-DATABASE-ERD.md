@@ -308,7 +308,17 @@ Migration: `2026_12_09_000002_create_commercial_catalog_versions`.
 
 The `commercial_catalog_versions` table stores one versioned JSON snapshot per industry/version, a SHA-256 checksum, lifecycle status, optional source version, change/validation summaries and maker/checker/publisher user references with timestamps. The `CommercialCatalogVersion` model exposes these relations and prevents snapshot/checksum mutation after a record reaches Published status. Status values are Draft, Validated, Pending Approval, Approved, Published, Superseded and Rejected.
 
-This industry-scoped persistence is now backed by `CommercialCatalogVersionService`: source-linked Draft capture, canonical checksums, validation, read-only impact replay, independent Maker–Checker approval and audit records are implemented and CI-verified. It still does not publish or activate live pricing. Controlled publication, immutable publication events, superseding and rollback-as-new-version remain separate release work.
+This industry-scoped persistence is backed by `CommercialCatalogVersionService`: source-linked Draft capture, immutable source checksums, provenance validation, read-only renewal impact replay and independent Maker–Checker approval are implemented and CI-verified. Controlled industry publication is also implemented: after approval and a separate publisher, it rechecks source and financial impact under locks, projects base prices, module availability, industry module prices and group-price rules in one transaction, records an immutable publication event and supersedes the prior Published version. Industry rollback-as-new-version and production verification remain open.
+
+## 2026-12-09 industry commercial catalog publication history
+
+Migration: `2026_12_09_000005_add_commercial_catalog_publication_history`.
+
+This migration adds immutable-source fields `source_snapshot` and `source_checksum` to `commercial_catalog_versions`, and creates `commercial_catalog_publication_events`. The event table records the business type, unique published version, prior Published version, publisher, event type, approved-candidate checksum, published-snapshot checksum, source checksum, reason and occurrence timestamp. Version/event deletion is restricted at the persistence/model boundary; the model allows only the reviewed Published → Superseded lifecycle transition after a later publication.
+
+`CommercialCatalogVersionService::bootstrapPublishedBaseline` records the initial current live state as a Published baseline without changing any live pricing rows. `publishApproved` is the controlled industry publisher. It locks the business type, global module catalogue/read-only global prices and the four industry pricing tables; revalidates approval evidence, candidate/source checksums and source alignment; reruns the financial renewal-impact replay; then projects mandatory base prices, industry module availability, industry module prices and configuration/group price rules in one DB transaction. The previous Published version becomes Superseded and a publication event is appended.
+
+Automated coverage verifies the baseline is attested without changing live prices, all four industry sections publish atomically, the prior version is superseded, the event checksums and identities match, and live source drift/self-publication are rejected. CI run 3639 passed these tests. Industry rollback-as-new-version is not implemented yet. Production application of migrations 000002/000005 and live schema alignment have not been verified.
 
 ## 2026-12-09 platform-wide global module pricing governance
 
@@ -322,7 +332,7 @@ The Global Pricing Governance screen is protected by `modules.manage`, records a
 
 Rollback selects a previously published/superseded version with matching publication evidence, captures a new Draft, deactivates current rows in that Draft only and restores the target pricing policy with new effective-dated price rows. The new Draft must pass the full validation and independent Maker–Checker workflow before publication; historical rows are never reactivated. Model-level lifecycle transitions prevent direct status jumps, and Published/Superseded records and publication events are immutable except for the Published-to-Superseded transition.
 
-This publisher applies only to platform-wide global module pricing (`modules.pricing_mode` and global `module_prices`). Industry-scoped `commercial_catalog_versions` publication and rollback remain unimplemented. Production migration verification and deployment are also outstanding. Do not infer live activation or production deployment from CI alone.
+This publisher applies only to platform-wide global module pricing (`modules.pricing_mode` and global `module_prices`). Industry-scoped `commercial_catalog_versions` has its own separate atomic publisher and publication-event table; industry rollback-as-new-version remains unimplemented. Production migration verification and deployment for both publishers are outstanding. Do not infer live activation or production deployment from CI alone.
 
 ## 2026-12-09 global module pricing publication history
 
@@ -330,7 +340,7 @@ Migration: `2026_12_09_000004_add_global_module_pricing_publication_history`.
 
 This migration adds `published_by_user_id` and `published_at` to `global_module_pricing_versions`, and creates `global_module_pricing_publication_events`. A publication event records one unique published version, its previous published version, publisher, event type (`publish` or `rollback`), approved candidate checksum, final published snapshot checksum, source checksum, reason and occurrence timestamp. The version FK is restrictive on delete; the event model is append-only.
 
-Global publication and rollback source implementation is CI-verified by run 3590. It has not been verified as applied to Hostinger production. The industry-scoped Catalog Version publisher is still a separate future implementation and is not covered by this global publication event table.
+Global publication and rollback source implementation is CI-verified by run 3639. It has not been verified as applied to Hostinger production. The industry-scoped publisher is implemented separately and is recorded only in `commercial_catalog_publication_events`; it is not covered by this global publication event table.
 
 ## 2026-12-08 industry-based commercial catalog schema extension
 
