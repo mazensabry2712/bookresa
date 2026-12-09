@@ -20,7 +20,6 @@ use Throwable;
 
 final class CommercialCatalogVersionService
 {
-
     /**
      * Capture the current commercial catalog as a detached, checksummed draft.
      *
