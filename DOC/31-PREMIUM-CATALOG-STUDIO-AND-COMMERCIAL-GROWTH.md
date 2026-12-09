@@ -781,3 +781,12 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 - CI run 3372 reached PHPStan and reported one redundant `is_array()` guard after list-shape normalization; the guard was removed in commit `4216219`. A successful run for that correction is still pending.
 
 - Renewal replay remains intentionally blocked until the snapshot can be supplied as an isolated catalog input to the authoritative pricing engine; replaying against live mutable price tables would produce misleading historical impact.
+
+## 2026-12-09 — Snapshot-isolated pricing input checkpoint
+
+- Corrected the published-catalog immutability guard to compare the raw stored status value; the previous Eloquent enum-cast comparison allowed the published-snapshot regression test to fail.
+- Extended WorkspaceConfigurationPricingService::quoteFromSnapshots() with an optional detached priceRuleSnapshots input. When supplied, including an explicit empty list, group-price matching uses only those captured rules and never queries mutable live rule rows.
+- Existing invoice generation omits this optional argument and retains its established live-rule behavior; the change is additive and does not alter invoice issuance.
+- Added regression coverage proving that candidate snapshot rules override live rules and that an empty candidate rule list does not fall back to live pricing.
+- CI run 3374 completed with PHPStan, PHP syntax, Pint, npm audit and Vite build successful; tests reported 808 passed, 1 skipped and 1 failed because of the published-snapshot guard. The correction and new regression test require a fresh CI run.
+- This is the pricing-engine isolation prerequisite only. Per-workspace renewal replay, monetary aggregation, Maker–Checker and publication remain incomplete.
