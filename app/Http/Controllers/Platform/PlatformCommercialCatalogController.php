@@ -435,6 +435,151 @@ final class PlatformCommercialCatalogController
         return back()->with('status', 'Group-price rule added to the draft snapshot only. Validate the draft again before previewing renewal impact.');
     }
 
+    public function replaceDraftPriceRule(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'source_rule_key' => ['required', 'string', 'max:80', 'regex:/^(?:id:[1-9][0-9]*|draft:[a-f0-9]{64})$/D'],
+            'amount' => ['nullable', 'regex:/^\\d{1,7}(?:\\.\\d{1,2})?$/'],
+            'percentage' => ['nullable', 'regex:/^\\d{1,3}(?:\\.\\d{1,2})?$/'],
+            'starts_at' => ['required', 'date'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $sourceRuleKey = (string) $validated['source_rule_key'];
+        $sourceRule = collect(data_get($version->snapshot, 'price_rules', []))->first(
+            static function ($rule) use ($sourceRuleKey): bool {
+                if (!is_array($rule)) {
+                    return false;
+                }
+
+                if (str_starts_with($sourceRuleKey, 'id:')) {
+                    return (int) ($rule['id'] ?? 0) === (int) substr($sourceRuleKey, 3);
+                }
+
+                return (string) ($rule['draft_key'] ?? '') === substr($sourceRuleKey, 6);
+            },
+        );
+
+        if (!is_array($sourceRule)) {
+            throw ValidationException::withMessages([
+                'source_rule_key' => 'The selected group-price rule does not belong to this draft.',
+            ]);
+        }
+
+        $ruleType = BusinessTypePriceRuleType::tryFrom((string) ($sourceRule['rule_type'] ?? ''));
+        if (!$ruleType instanceof BusinessTypePriceRuleType) {
+            throw ValidationException::withMessages([
+                'source_rule_key' => 'The selected group-price rule has an unsupported type.',
+            ]);
+        }
+
+        if ($ruleType === BusinessTypePriceRuleType::PercentageDiscount) {
+            if (blank($validated['percentage'] ?? null) || filled($validated['amount'] ?? null)) {
+                throw ValidationException::withMessages([
+                    'percentage' => 'Enter a replacement percentage only for this rule.',
+                ]);
+            }
+
+            $valueMinor = null;
+            $percentageBasisPoints = $this->percentageToBasisPoints((string) $validated['percentage']);
+
+            if ($percentageBasisPoints > 10000) {
+                throw ValidationException::withMessages([
+                    'percentage' => 'The percentage discount cannot exceed 100%.',
+                ]);
+            }
+        } else {
+            if (blank($validated['amount'] ?? null) || filled($validated['percentage'] ?? null)) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Enter a replacement amount only for this rule.',
+                ]);
+            }
+
+            $valueMinor = $this->moneyToMinor((string) $validated['amount']);
+            $percentageBasisPoints = null;
+        }
+
+        $startsAt = CarbonImmutable::parse((string) $validated['starts_at'])->utc();
+
+        try {
+            $updatedVersion = $catalogs->replaceDraftPriceRule(
+                $version,
+                $sourceRuleKey,
+                $valueMinor,
+                $percentageBasisPoints,
+                $startsAt,
+                isset($validated['reason']) ? (string) $validated['reason'] : null,
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_price_rule' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_price_rule_replaced', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'source_rule_key' => $sourceRuleKey,
+            'rule_type' => $ruleType->value,
+            'replacement_value_minor' => $valueMinor,
+            'replacement_percentage_basis_points' => $percentageBasisPoints,
+            'starts_at' => $startsAt->toIso8601String(),
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Group-price rule replacement added to the draft only. Validate the draft again before renewal preview.');
+    }
+
+    public function deactivateDraftPriceRule(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'source_rule_key' => ['required', 'string', 'max:80', 'regex:/^(?:id:[1-9][0-9]*|draft:[a-f0-9]{64})$/D'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $sourceRuleKey = (string) $validated['source_rule_key'];
+
+        try {
+            $updatedVersion = $catalogs->deactivateDraftPriceRule(
+                $version,
+                $sourceRuleKey,
+                (string) $validated['reason'],
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'draft_price_rule' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.draft_price_rule_deactivated', $updatedVersion, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $updatedVersion->getKey(),
+            'version_number' => (int) $updatedVersion->version,
+            'source_rule_key' => $sourceRuleKey,
+            'reason' => (string) $validated['reason'],
+            'snapshot_checksum' => $updatedVersion->snapshot_checksum,
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'Group-price rule deactivated in the draft only. Its historical row was retained.');
+    }
+
     public function validateVersion(
         BusinessType $businessType,
         CommercialCatalogVersion $version,
