@@ -379,6 +379,39 @@
                                                             @endforeach
                                                         </div>
                                                     @endif
+                                                    @php
+                                                        $draftPriceRuleRows = collect($catalogVersion->snapshot['price_rules'] ?? []);
+                                                    @endphp
+                                                    @if($draftPriceRuleRows->isNotEmpty())
+                                                        <div class="mt-3 space-y-2 rounded-lg border border-cyan-200 bg-white/70 p-3 dark:border-cyan-900 dark:bg-slate-950/50">
+                                                            <p class="text-[11px] font-semibold">{{ $isArabic ? 'قواعد الأسعار المحفوظة داخل هذه النسخة' : 'Pricing rules saved in this draft' }}</p>
+                                                            @foreach($draftPriceRuleRows as $draftPriceRule)
+                                                                @php
+                                                                    $draftRuleType = (string) ($draftPriceRule['rule_type'] ?? '');
+                                                                    $draftRuleModules = (array) ($draftPriceRule['module_keys'] ?? []);
+                                                                    $draftRuleScope = (string) ($draftPriceRule['application_scope'] ?? 'both');
+                                                                @endphp
+                                                                <div class="flex flex-col gap-2 rounded-lg bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900">
+                                                                    <div class="min-w-0">
+                                                                        <p class="truncate text-xs font-semibold">{{ $draftPriceRule['name'] ?? ($isArabic ? 'قاعدة بدون اسم' : 'Unnamed pricing rule') }}</p>
+                                                                        <p class="mt-0.5 text-[10px] text-slate-500">
+                                                                            {{ empty($draftRuleModules) ? ($isArabic ? 'المجال بالكامل' : 'Industry-wide') : implode(' + ', $draftRuleModules) }}
+                                                                            · {{ $draftPriceRule['currency'] ?? '—' }} / {{ $labels[$draftPriceRule['billing_period'] ?? ''] ?? ($draftPriceRule['billing_period'] ?? '—') }}
+                                                                            · {{ $labels[$draftRuleScope] ?? $draftRuleScope }}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span class="shrink-0 rounded-md bg-white px-2.5 py-1.5 text-[10px] font-semibold tabular-nums dark:bg-slate-950">
+                                                                        @if($draftRuleType === 'percentage_discount')
+                                                                            {{ number_format(((int) ($draftPriceRule['percentage_basis_points'] ?? 0)) / 100, 2) }}%
+                                                                        @else
+                                                                            {{ $draftPriceRule['currency'] ?? '—' }} {{ number_format(((int) ($draftPriceRule['value_minor'] ?? 0)) / 100, 2) }}
+                                                                        @endif
+                                                                        · {{ str_replace('_', ' ', $draftRuleType) }}
+                                                                    </span>
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
                                                     <form method="POST" action="{{ route('admin.commercial-catalog.versions.price-rules.store', [$businessType, $catalogVersion]) }}" class="mt-3 space-y-3">
                                                         @csrf
                                                         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -478,6 +511,90 @@
                                                             {{ $isArabic ? 'بعد الحفظ يلزم Validate جديد ثم Renewal Preview جديد؛ القواعد الحية لن تتغير.' : 'After saving, run validation and a fresh renewal preview. Live pricing rules remain unchanged.' }}
                                                         </p>
                                                     </form>
+                                                </details>
+                                                <details class="mt-3 rounded-lg border border-dashed border-violet-200 bg-violet-50/40 p-3 dark:border-violet-900 dark:bg-violet-950/20">
+                                                    <summary class="cursor-pointer text-xs font-semibold text-violet-800 dark:text-violet-200">
+                                                        {{ $isArabic ? 'تعديل إتاحة الموديولات داخل الـ Draft' : 'Change module availability in this draft' }}
+                                                    </summary>
+                                                    <p class="mt-2 text-[10px] leading-5 text-slate-500">
+                                                        {{ $isArabic ? 'هذه التغييرات تخص النسخة المحددة فقط. الموديولات الأساسية تظل إلزامية، ولا تتغير قواعد الإتاحة الحية قبل النشر.' : 'Changes apply to this version only. Essential modules stay mandatory, and live availability rules remain untouched before publication.' }}
+                                                    </p>
+                                                    @php
+                                                        $draftAvailabilityRows = collect($catalogVersion->snapshot['module_rules'] ?? []);
+                                                        $draftEssentialModuleKeys = (array) data_get($catalogVersion->snapshot, 'business_type.default_modules', []);
+                                                    @endphp
+                                                    <div class="mt-3 space-y-2">
+                                                        @foreach(($catalogVersion->snapshot['modules'] ?? []) as $draftModuleEntry)
+                                                            @php
+                                                                $draftModuleSnapshot = is_array($draftModuleEntry) ? (array) ($draftModuleEntry['module'] ?? []) : [];
+                                                                $draftModuleId = (int) ($draftModuleSnapshot['id'] ?? 0);
+                                                                $draftModuleKey = trim((string) ($draftModuleSnapshot['key'] ?? ''));
+                                                                $draftAvailabilityEntry = $draftAvailabilityRows->first(
+                                                                    fn ($entry) => (int) data_get($entry, 'module.id') === $draftModuleId,
+                                                                );
+                                                                $draftModuleRule = (array) data_get($draftAvailabilityEntry, 'rule', []);
+                                                                $draftModuleIsEssential = (bool) ($draftModuleSnapshot['is_core'] ?? false)
+                                                                    || in_array($draftModuleKey, $draftEssentialModuleKeys, true);
+                                                                $draftModuleAvailability = $draftModuleIsEssential
+                                                                    ? 'included'
+                                                                    : ($draftAvailabilityEntry !== null
+                                                                        ? (string) ($draftModuleRule['availability'] ?? 'unavailable')
+                                                                        : match ((string) ($draftModuleSnapshot['pricing_mode'] ?? 'included_only')) {
+                                                                            'paid' => 'optional_paid',
+                                                                            'free' => 'optional_free',
+                                                                            'admin_only' => 'admin_only',
+                                                                            default => 'unavailable',
+                                                                        });
+                                                            @endphp
+                                                            @if($draftModuleId > 0 && $draftModuleKey !== '' && (bool) ($draftModuleSnapshot['is_active'] ?? false))
+                                                                <div class="rounded-lg border border-slate-200 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+                                                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                                                        <div class="min-w-0">
+                                                                            <p class="truncate text-xs font-semibold">{{ data_get($draftModuleSnapshot, 'name.'.app()->getLocale()) ?? data_get($draftModuleSnapshot, 'name.en') ?? $draftModuleKey }}</p>
+                                                                            <p class="mt-0.5 font-mono text-[10px] text-slate-400">{{ $draftModuleKey }}</p>
+                                                                        </div>
+                                                                        @if($draftModuleIsEssential)
+                                                                            <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
+                                                                                {{ $isArabic ? 'أساسي · Included' : 'Essential · Included' }}
+                                                                            </span>
+                                                                        @else
+                                                                            <form method="POST" action="{{ route('admin.commercial-catalog.versions.modules.rule', [$businessType, $catalogVersion, $draftModuleId]) }}" class="grid w-full gap-2 sm:w-auto sm:min-w-[min(100%,28rem)] sm:grid-cols-2">
+                                                                                @csrf
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'الإتاحة في هذا المجال' : 'Industry availability' }}</span>
+                                                                                    <select name="availability" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                        @foreach($availabilityOptions as $option)
+                                                                                            <option value="{{ $option->value }}" @selected($draftModuleAvailability === $option->value)>{{ $labels[$option->value] ?? $option->value }}</option>
+                                                                                        @endforeach
+                                                                                    </select>
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'ترتيب العرض' : 'Display order' }}</span>
+                                                                                    <input type="number" name="display_order" min="0" max="65535" value="{{ (int) ($draftModuleRule['display_order'] ?? 0) }}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <label class="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-[10px] dark:bg-slate-900">
+                                                                                    <input type="checkbox" name="trial_access_enabled" value="1" @checked((bool) ($draftModuleRule['trial_access_enabled'] ?? false)) class="h-4 w-4 rounded border-slate-300">
+                                                                                    <span>{{ $isArabic ? 'السماح أثناء التجربة (للموديولات المدفوعة فقط)' : 'Allow during trial (optional paid only)' }}</span>
+                                                                                </label>
+                                                                                <label class="text-[10px] font-medium">
+                                                                                    <span class="mb-1 block">{{ $isArabic ? 'سبب التغيير' : 'Change reason' }}</span>
+                                                                                    <input name="reason" maxlength="500" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                                                                                </label>
+                                                                                <div class="sm:col-span-2">
+                                                                                    <button class="rounded-lg bg-violet-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-violet-600 dark:bg-violet-600 dark:hover:bg-violet-500">
+                                                                                        {{ $isArabic ? 'حفظ داخل المسودة فقط' : 'Save to draft only' }}
+                                                                                    </button>
+                                                                                </div>
+                                                                            </form>
+                                                                        @endif
+                                                                    </div>
+                                                                </div>
+                                                            @endif
+                                                        @endforeach
+                                                    </div>
+                                                    <p class="mt-2 text-[10px] leading-5 text-slate-500">
+                                                        {{ $isArabic ? 'بعد التعديل، أعد Validate ثم Renewal Preview. لا يتم تعديل قواعد الصلاحيات الحية أو تفعيل أي موديول بهذا الإجراء.' : 'After editing, validate again and refresh the renewal preview. This action does not change live access rules or activate a module.' }}
+                                                    </p>
                                                 </details>
                                             @endif
                                         </div>
