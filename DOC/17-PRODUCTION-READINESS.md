@@ -1,13 +1,24 @@
 # BookResa — Production Readiness Runbook
 
-**Snapshot date:** 2026-12-08 (updated after production Customer Portal E2E)  
-**Latest application-code commit:** ed3e6826eb428197ed4a522cced17a98b81f3f06  
-**Latest verified production release commit at the 2026-12-08 read-only audit:** 59a43cc95fdc9e421a4a485904842283d6b8d8a8 (documentation-only descendant of application-code commit ed3e6826eb428197ed4a522cced17a98b81f3f06)  
-**Application CI:** 48084802999 — 743 passed, 1 skipped, 4,411 assertions  
-**Documentation follow-up CI:** 48085539595 passed  
-**Production evidence last checked:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)
+**Production evidence snapshot:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)  
+**Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
+**Latest application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
+**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`).  
+**Production evidence last checked:** 2026-12-08. No 2026-12-09 commercial-governance deployment or production migration audit is claimed.
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
+
+## Source-code checkpoint after the production audit — 2026-12-09
+
+The repository advanced after the last verified Hostinger checkpoint. Application-code commit `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1` passed CI run 3508 (833 passed, 1 skipped, 5,110 assertions). The changes after that application-code commit through the previously inspected `main` head were documentation-only; the source-to-main comparison listed only DOC/15 and DOC/31.
+
+The 2026-12-09 source includes versioned catalog snapshots, canonical checksums, snapshot validation, Draft-only industry base/module/group pricing edits, read-only renewal impact replay and independent Maker–Checker approval. **These are source/CI results, not a production release.** No controlled catalog publication, rollback, global module-price governance, new production migration application, live prices, live entitlement activation or Kashier collection is claimed.
+
+Before any release of this source:
+- Review the exact new migration set against the current Hostinger checkout and production schema.
+- Re-run a read-only `migrate:status` and schema audit against the exact candidate commit; the 2026-12-08 77/77 result covers the files present at that earlier audit, not later migrations.
+- Verify backups and restore capability, review the release diff, and use a separately approved deployment/rollback plan.
+- Keep live catalog prices, public signup checkout and paid-feature activation disabled until publishing, Finance/legal, payment-provider and production acceptance gates are complete.
 
 ## Current production verification checkpoint — 2026-12-08
 
