@@ -11,7 +11,6 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\CommercialCatalogVersionStatus;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePrice;
-use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Business\Services\CommercialCatalogVersionService;
 use App\Domain\Module\Models\Module;
