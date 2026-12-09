@@ -11,6 +11,7 @@ use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
 use App\Domain\Business\Models\CommercialCatalogVersion;
 use App\Domain\Business\Services\CommercialCatalogVersionService;
+use App\Domain\Business\Services\CommercialCatalogRenewalImpactReplayService;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Platform\Models\PlatformAdmin;
@@ -884,3 +885,109 @@ test('a validated catalog version cannot be submitted without a matching live-al
     expect($candidate->fresh()->status)->toBe(CommercialCatalogVersionStatus::Validated)
         ->and($candidate->fresh()->submitted_by_user_id)->toBeNull();
 });
+
+test('checker approval stops and refreshes evidence when renewal impact changed after review preview', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.base-prices.store', $businessType), commercialCatalogPricePayload())
+        ->assertRedirect();
+
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $baseline = $catalogs->captureDraft($businessType, $maker, 'Published source baseline');
+    $baseline->forceFill([
+        'status' => CommercialCatalogVersionStatus::Published,
+        'published_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    $candidate = $catalogs->captureDraft($businessType, $maker, 'Candidate subject to independent review');
+    $snapshot = $candidate->snapshot;
+    $snapshot['base_prices'][0]['amount_minor'] = 69000;
+    $candidate->forceFill([
+        'snapshot' => $snapshot,
+        'snapshot_checksum' => platformCommercialCatalogChecksum($snapshot),
+    ])->save();
+
+    expect($catalogs->validateDraft($candidate)['valid'])->toBeTrue();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.renewal-preview', [$businessType, $candidate]))
+        ->assertRedirect();
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.submit', [$businessType, $candidate]))
+        ->assertRedirect();
+
+    $pending = $candidate->fresh();
+    $previousFingerprint = data_get($pending->metadata, 'renewal_impact_preview.impact_fingerprint');
+
+    $changedReplay = [
+        'source_catalog' => [
+            'checksum' => $baseline->snapshot_checksum,
+        ],
+        'source_live_alignment' => [
+            'verified' => true,
+        ],
+        'generated_at' => CarbonImmutable::now('UTC')->toIso8601String(),
+        'summary' => [
+            'accounts_scanned' => 1,
+            'evaluated_accounts' => 1,
+            'excluded_accounts' => 0,
+            'increased_accounts' => 1,
+            'decreased_accounts' => 0,
+            'unchanged_accounts' => 0,
+        ],
+        'currency_totals' => [
+            'EGP' => [
+                'accounts' => 1,
+                'before_total_minor' => 50000,
+                'after_total_minor' => 69000,
+                'delta_minor' => 19000,
+                'increased_accounts' => 1,
+                'decreased_accounts' => 0,
+                'unchanged_accounts' => 0,
+            ],
+        ],
+        'exclusions' => [
+            'counts_by_reason' => [],
+            'samples' => [],
+            'samples_truncated' => false,
+        ],
+        'workspace_samples' => [[
+            'tenant_id' => 901,
+            'currency' => 'EGP',
+            'before_total_minor' => 50000,
+            'after_total_minor' => 69000,
+            'delta_minor' => 19000,
+        ]],
+        'workspace_samples_truncated' => false,
+        'pricing_policy' => [
+            'existing_addons' => 'locked_selection_price_snapshots',
+            'base_subscription' => 'effective_renewal_price_from_catalog_snapshot',
+            'group_price_rules' => 'matched_only_from_catalog_snapshot',
+            'module_catalog_price_changes_reprice_existing_selections' => false,
+            'issued_invoices_mutated' => false,
+        ],
+    ];
+
+    $replay = \Mockery::mock(CommercialCatalogRenewalImpactReplayService::class);
+    $replay->shouldReceive('replay')
+        ->once()
+        ->andReturn($changedReplay);
+
+    expect(fn () => $catalogs->approveForReview($pending, $reviewer, $replay))
+        ->toThrow(LogicException::class, 'renewal impact changed since the reviewer last opened it');
+
+    $refreshed = $candidate->fresh();
+
+    expect($refreshed->status)->toBe(CommercialCatalogVersionStatus::PendingApproval)
+        ->and($refreshed->approved_by_user_id)->toBeNull()
+        ->and(data_get($refreshed->metadata, 'review_refresh_required_by'))->toBe($reviewer->getKey())
+        ->and(data_get($refreshed->metadata, 'review_refresh_required_at'))->not->toBeNull()
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.impact_fingerprint'))->not->toBe($previousFingerprint)
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.currency_totals.EGP.delta_minor'))->toBe(19000)
+        ->and(data_get($refreshed->metadata, 'renewal_impact_preview.evidence_checksum'))->not->toBeNull();
+});
+
