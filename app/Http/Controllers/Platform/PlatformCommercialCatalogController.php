@@ -38,7 +38,7 @@ final class PlatformCommercialCatalogController
                     'modulePrices.module' => fn ($query) => $query->orderBy('modules.id'),
                     'priceRules' => fn ($query) => $query->orderBy('priority')->orderByDesc('starts_at'),
                     'commercialCatalogVersions' => fn ($query) => $query
-                        ->with(['sourceVersion', 'createdBy', 'submittedBy', 'approvedBy'])
+                        ->with(['sourceVersion', 'createdBy', 'submittedBy', 'approvedBy', 'publishedBy', 'publicationEvent'])
                         ->orderByDesc('version'),
                 ])
                 ->orderBy('id')
@@ -83,6 +83,93 @@ final class PlatformCommercialCatalogController
         ]);
 
         return back()->with('status', 'Commercial catalog draft captured successfully.');
+    }
+
+    public function bootstrapBaseline(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $baseline = $catalogs->bootstrapPublishedBaseline(
+                $businessType,
+                $actor,
+                (string) $validated['reason'],
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_baseline' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.baseline_published', $baseline, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $baseline->getKey(),
+            'version_number' => (int) $baseline->version,
+            'published_by_user_id' => (int) $actor->getKey(),
+            'snapshot_checksum' => $baseline->snapshot_checksum,
+            'publication_event_id' => (int) $baseline->publicationEvent?->getKey(),
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', 'The initial live catalog baseline was recorded without changing pricing rows.');
+    }
+
+    public function publishVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        CommercialCatalogRenewalImpactReplayService $replay,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $published = $catalogs->publishApproved(
+                $version,
+                $actor,
+                (string) $validated['reason'],
+                $replay,
+            );
+        } catch (\\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_publication' => $exception->getMessage(),
+            ]);
+        }
+
+        $event = $published->publicationEvent;
+
+        $audit->log('platform.commercial_catalog.version_published', $published, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'version_id' => (int) $published->getKey(),
+            'version_number' => (int) $published->version,
+            'source_version_id' => $published->source_version_id,
+            'approved_by_user_id' => (int) $published->approved_by_user_id,
+            'published_by_user_id' => (int) $actor->getKey(),
+            'publication_event_id' => (int) $event?->getKey(),
+            'approved_candidate_checksum' => data_get($published->metadata, 'publication.approved_candidate_checksum'),
+            'published_snapshot_checksum' => $published->snapshot_checksum,
+            'source_checksum' => $published->source_checksum,
+            'currency_totals' => data_get($published->metadata, 'renewal_impact_preview.currency_totals', []),
+        ]);
+
+        return back()->with('status', 'The approved industry catalog was published atomically. Existing invoices and price snapshots were preserved.');
     }
 
     public function storeDraftBasePrice(
