@@ -1685,6 +1685,40 @@ final class CommercialCatalogVersionService
             $addError('industry_mismatch', 'business_type.id', 'The snapshot industry does not match the version owner.');
         }
 
+        $businessType = BusinessType::query()->find($version->business_type_id);
+        if (!$businessType instanceof BusinessType) {
+            $addError('missing_industry', 'business_type.id', 'The industry no longer exists.');
+        } else {
+            $candidateGlobalModules = $snapshot['modules'] ?? null;
+            $liveGlobalModules = $this->snapshot($businessType)['modules'] ?? null;
+
+            if (
+                !is_array($candidateGlobalModules)
+                || !array_is_list($candidateGlobalModules)
+                || !is_array($liveGlobalModules)
+                || !array_is_list($liveGlobalModules)
+            ) {
+                $addError('invalid_global_module_catalog', 'modules', 'Global module pricing must remain a complete read-only snapshot inside an industry catalog.');
+            } else {
+                $candidateGlobalChecksum = hash('sha256', json_encode(
+                    $this->canonicalize($candidateGlobalModules),
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                ));
+                $liveGlobalChecksum = hash('sha256', json_encode(
+                    $this->canonicalize($liveGlobalModules),
+                    JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                ));
+
+                if (!hash_equals($liveGlobalChecksum, $candidateGlobalChecksum)) {
+                    $addError(
+                        'global_module_catalog_scope_changed',
+                        'modules',
+                        'Global module pricing and module identity are read-only in an industry candidate. Capture and review those changes through Global Pricing Governance.',
+                    );
+                }
+            }
+        }
+
         $validPeriods = array_column(PlanBillingPeriod::cases(), 'value');
         $validAvailability = array_column(BusinessTypeModuleAvailability::cases(), 'value');
         $validRuleTypes = array_column(BusinessTypePriceRuleType::cases(), 'value');
