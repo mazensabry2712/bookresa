@@ -776,11 +776,6 @@ final class CommercialCatalogVersionService
     }
 
     /**
-     * @param  array<int, array<string, mixed>>  $rows
-     * @param  array<int, string>  $validPeriods
-     * @param  callable(string, string, string): void  $addError
-     */
-    /**
      * @param  array<string, mixed>  $replayReport
      */
     private function recordRenewalImpactEvidence(
