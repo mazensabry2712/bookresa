@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/commercial-release-closure-2026-12-10
   pull_request:
     branches:
       - main
