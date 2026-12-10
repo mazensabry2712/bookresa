@@ -156,7 +156,7 @@ final class SendBookingReminders extends Command
 
         $this->info("Staged {$staged} durable booking reminder(s); {$failed} failed reminder staging attempt(s).");
 
-        return self::SUCCESS;
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 
     private function releaseClaim(Booking $booking, Tenant $tenant, \DateTimeInterface $claimedAt): void

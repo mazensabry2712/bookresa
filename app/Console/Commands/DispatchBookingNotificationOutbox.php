@@ -135,6 +135,6 @@ final class DispatchBookingNotificationOutbox extends Command
 
         $this->info("Dispatched {$dispatched} booking notification job(s); {$failed} dispatch failure(s) returned to the outbox; {$exhausted} delivery row(s) reached the retry limit.");
 
-        return self::SUCCESS;
+        return $failed === 0 && $exhausted === 0 ? self::SUCCESS : self::FAILURE;
     }
 }
