@@ -732,6 +732,10 @@ Route::middleware(['auth', 'verified', 'platform'])
             ->whereNumber('version')
             ->middleware('throttle:3,1')
             ->name('commercial-catalog.versions.publish');
+        Route::post('/commercial-catalog/{businessType}/versions/{version}/rollback', [PlatformCommercialCatalogController::class, 'rollbackVersion'])
+            ->whereNumber('version')
+            ->middleware('throttle:3,1')
+            ->name('commercial-catalog.versions.rollback');
         Route::post('/commercial-catalog/{businessType}/versions/{version}/reject', [PlatformCommercialCatalogController::class, 'rejectVersion'])
             ->whereNumber('version')
             ->middleware('throttle:5,1')

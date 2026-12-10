@@ -1497,6 +1497,135 @@ test('approved industry catalog publishes all four industry pricing sections ato
         ->assertSee('Publish the finance-reviewed salon catalog as one atomic release.');
 });
 
+test('industry catalog rollback creates a new reviewed version and never reactivates historical price rows', function (): void {
+    $maker = commercialCatalogAdmin();
+    $reviewer = commercialCatalogAdmin();
+    $publisher = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    $initialPrice = commercialCatalogSeedBasePrice($businessType);
+
+    $baseline = commercialCatalogPublishedBaseline(
+        $businessType,
+        $maker,
+        'Original published salon price before rollback regression.',
+    );
+    $catalogs = app(CommercialCatalogVersionService::class);
+    $replay = app(CommercialCatalogRenewalImpactReplayService::class);
+
+    $draft = $catalogs->captureDraft($businessType, $maker, 'Increase salon base price before rollback.');
+    $draft = commercialCatalogDraftWithBasePriceChange(
+        $catalogs,
+        $draft,
+        65000,
+        'Increase the mandatory salon base price before testing rollback.',
+    );
+    $validation = $catalogs->validateDraft($draft);
+    expectCommercialCatalogValidationToPass($validation, 'pre-rollback catalog validation');
+
+    $catalogs->renewalImpactPreview($draft, $replay);
+    $pending = $catalogs->submitForApproval($draft->fresh(), $maker);
+    $approved = $catalogs->approveForReview($pending, $reviewer, $replay);
+    $published = $catalogs->publishApproved(
+        $approved,
+        $publisher,
+        'Publish the revised salon base price for rollback coverage.',
+        $replay,
+    );
+
+    $revisedPrice = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('amount_minor', 65000)
+        ->firstOrFail();
+
+    expect($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Superseded)
+        ->and($published->status)->toBe(CommercialCatalogVersionStatus::Published)
+        ->and($initialPrice->fresh()->is_active)->toBeTrue()
+        ->and($revisedPrice->is_active)->toBeTrue();
+
+    $this->actingAs($publisher)
+        ->get(route('admin.commercial-catalog.index'))
+        ->assertOk()
+        ->assertSee('Restore as new Draft');
+
+    $this->actingAs($maker)
+        ->post(route('admin.commercial-catalog.versions.rollback', [$businessType, $baseline]), [
+            'reason' => 'Restore the previous finance-reviewed salon catalog.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status');
+
+    $rollbackDraft = CommercialCatalogVersion::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->orderByDesc('version')
+        ->firstOrFail();
+    $restoredBasePrice = collect($rollbackDraft->snapshot['base_prices'])
+        ->first(fn (array $row): bool => (int) ($row['id'] ?? 0) === 0
+            && (int) ($row['amount_minor'] ?? 0) === 50000
+            && (bool) ($row['is_active'] ?? false));
+
+    expect($rollbackDraft->status)->toBe(CommercialCatalogVersionStatus::Draft)
+        ->and(data_get($rollbackDraft->metadata, 'rollback.target_version_id'))->toBe($baseline->getKey())
+        ->and(data_get($rollbackDraft->metadata, 'rollback.source_version_id'))->toBe($published->getKey())
+        ->and(data_get($rollbackDraft->metadata, 'rollback.restored_rows.base_prices'))->toBe(1)
+        ->and($initialPrice->fresh()->is_active)->toBeTrue()
+        ->and($revisedPrice->fresh()->is_active)->toBeTrue()
+        ->and($restoredBasePrice)->toBeArray()
+        ->and($restoredBasePrice['id'])->toBeNull();
+
+    $rollbackValidation = $catalogs->validateDraft($rollbackDraft);
+    expectCommercialCatalogValidationToPass($rollbackValidation, 'industry rollback Draft validation');
+    $catalogs->renewalImpactPreview($rollbackDraft->fresh(), $replay);
+    $rollbackPending = $catalogs->submitForApproval($rollbackDraft->fresh(), $maker);
+    $rollbackApproved = $catalogs->approveForReview($rollbackPending, $reviewer, $replay);
+    $rollbackPublished = $catalogs->publishApproved(
+        $rollbackApproved,
+        $publisher,
+        'Publish rollback to the previous finance-reviewed salon catalog.',
+        $replay,
+    );
+
+    $rollbackEvent = CommercialCatalogPublicationEvent::query()
+        ->where('version_id', $rollbackPublished->getKey())
+        ->firstOrFail();
+    $activeBasePrices = BusinessTypePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('is_active', true)
+        ->get();
+
+    expect($rollbackPublished->status)->toBe(CommercialCatalogVersionStatus::Published)
+        ->and($published->fresh()->status)->toBe(CommercialCatalogVersionStatus::Superseded)
+        ->and($baseline->fresh()->status)->toBe(CommercialCatalogVersionStatus::Superseded)
+        ->and($rollbackEvent->event_type)->toBe('rollback')
+        ->and($rollbackEvent->previous_published_version_id)->toBe($published->getKey())
+        ->and(data_get($rollbackPublished->metadata, 'publication.rollback_target_version_id'))->toBe($baseline->getKey())
+        ->and($initialPrice->fresh()->is_active)->toBeFalse()
+        ->and($revisedPrice->fresh()->is_active)->toBeFalse()
+        ->and($activeBasePrices)->toHaveCount(1)
+        ->and($activeBasePrices->first()->amount_minor)->toBe(50000)
+        ->and((int) $activeBasePrices->first()->getKey())->not->toBe((int) $initialPrice->getKey());
+});
+
+test('industry catalog rollback cannot target the current published version', function (): void {
+    $admin = commercialCatalogAdmin();
+    $businessType = commercialCatalogType();
+    commercialCatalogSeedBasePrice($businessType);
+    $baseline = commercialCatalogPublishedBaseline(
+        $businessType,
+        $admin,
+        'Initial current published salon baseline for rollback guard.',
+    );
+
+    expect(fn () => app(CommercialCatalogVersionService::class)->captureRollbackDraft(
+        $baseline,
+        $admin,
+        'Try to roll back the already current catalog.',
+    ))->toThrow(LogicException::class, 'already the current published catalog');
+
+    expect(CommercialCatalogVersion::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->count())->toBe(1);
+});
+
 test('industry catalog publication fails closed if live source changes after approval', function (): void {
     $maker = commercialCatalogAdmin();
     $reviewer = commercialCatalogAdmin();

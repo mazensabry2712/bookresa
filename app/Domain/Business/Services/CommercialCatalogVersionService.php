@@ -169,6 +169,452 @@ final class CommercialCatalogVersionService
     }
 
     /**
+     * Capture a historical industry catalog as a new rollback Draft.
+     *
+     * Historical price rows are never reactivated. Current effective and scheduled
+     * rows are disabled in the candidate, and restored rows receive new identities.
+     */
+    public function captureRollbackDraft(
+        CommercialCatalogVersion $targetVersion,
+        User $actor,
+        string $reason,
+    ): CommercialCatalogVersion {
+        $normalizedReason = trim($reason);
+        if (mb_strlen($normalizedReason) < 8) {
+            throw new LogicException('An industry catalog rollback requires a reason of at least eight characters.');
+        }
+
+        return DB::transaction(function () use ($targetVersion, $actor, $normalizedReason): CommercialCatalogVersion {
+            $businessType = BusinessType::query()
+                ->whereKey($targetVersion->business_type_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Module::query()->orderBy('id')->lockForUpdate()->get();
+            ModulePrice::query()->orderBy('module_id')->orderBy('id')->lockForUpdate()->get();
+            BusinessTypePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            BusinessTypeModuleRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            BusinessTypeModulePrice::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            BusinessTypePriceRule::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $target = CommercialCatalogVersion::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->lockForUpdate()
+                ->findOrFail($targetVersion->getKey());
+
+            if (!in_array($target->status, [
+                CommercialCatalogVersionStatus::Published,
+                CommercialCatalogVersionStatus::Superseded,
+            ], true)) {
+                throw new LogicException('The industry rollback target must have been published previously.');
+            }
+
+            $targetSnapshot = $target->snapshot;
+            if (
+                !is_array($targetSnapshot)
+                || !hash_equals((string) $target->snapshot_checksum, $this->snapshotChecksum($targetSnapshot))
+            ) {
+                throw new LogicException('The selected industry rollback target failed its snapshot integrity check.');
+            }
+
+            $publication = CommercialCatalogPublicationEvent::query()
+                ->where('version_id', $target->getKey())
+                ->first();
+
+            if (
+                !$publication instanceof CommercialCatalogPublicationEvent
+                || !in_array($publication->event_type, ['baseline', 'publish', 'rollback'], true)
+                || !hash_equals((string) $publication->published_snapshot_checksum, (string) $target->snapshot_checksum)
+            ) {
+                throw new LogicException('The selected industry rollback target has no matching immutable publication evidence.');
+            }
+
+            $latestPublished = CommercialCatalogVersion::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->where('status', CommercialCatalogVersionStatus::Published->value)
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
+
+            if (
+                !$latestPublished instanceof CommercialCatalogVersion
+                || (int) $latestPublished->getKey() === (int) $target->getKey()
+            ) {
+                throw new LogicException('The selected rollback target is already the current published catalog.');
+            }
+
+            $draft = $this->captureDraft(
+                $businessType,
+                $actor,
+                sprintf('Rollback proposal to INDUSTRY V%03d. %s', $target->version, $normalizedReason),
+            );
+            $locked = CommercialCatalogVersion::query()
+                ->where('business_type_id', $businessType->getKey())
+                ->lockForUpdate()
+                ->findOrFail($draft->getKey());
+            $candidate = $locked->snapshot;
+            if (!is_array($candidate)) {
+                throw new LogicException('The current industry catalog snapshot is malformed.');
+            }
+
+            $now = CarbonImmutable::now('UTC');
+            $rowWindow = static function (array $row, string $path) use ($now): ?array {
+                if (!(bool) ($row['is_active'] ?? false)) {
+                    return null;
+                }
+
+                try {
+                    $startsAt = CarbonImmutable::parse((string) ($row['starts_at'] ?? ''))->utc();
+                    $endsAt = blank($row['ends_at'] ?? null)
+                        ? null
+                        : CarbonImmutable::parse((string) $row['ends_at'])->utc();
+                } catch (Throwable) {
+                    throw new LogicException(sprintf('The %s row has an invalid effective window.', $path));
+                }
+
+                if ($endsAt !== null && !$endsAt->greaterThan($now)) {
+                    return null;
+                }
+
+                if ($endsAt !== null && !$endsAt->greaterThan($startsAt)) {
+                    throw new LogicException(sprintf('The %s row has an invalid effective window.', $path));
+                }
+
+                return ['starts_at' => $startsAt, 'ends_at' => $endsAt];
+            };
+            $newStart = static fn (CarbonImmutable $startsAt): CarbonImmutable => $startsAt->greaterThan($now)
+                ? $startsAt
+                : $now;
+
+            $restoredCounts = [
+                'base_prices' => 0,
+                'module_prices' => 0,
+                'price_rules' => 0,
+                'module_rules' => 0,
+            ];
+
+            // Close currently effective/scheduled base prices in this Draft only.
+            foreach (($candidate['base_prices'] ?? []) as $index => $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The current industry base-price section is malformed.');
+                }
+
+                if ($rowWindow($row, 'current base-price') === null) {
+                    continue;
+                }
+
+                $metadata = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
+                $candidate['base_prices'][$index]['is_active'] = false;
+                $candidate['base_prices'][$index]['metadata'] = array_merge($metadata, [
+                    'draft_only' => true,
+                    'deactivation_reason' => $normalizedReason,
+                    'deactivated_at' => $now->toIso8601String(),
+                    'rollback_target_version_id' => (int) $target->getKey(),
+                    'rollback_reason' => $normalizedReason,
+                ]);
+            }
+
+            foreach (($targetSnapshot['base_prices'] ?? []) as $index => $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The selected rollback target base-price section is malformed.');
+                }
+
+                $window = $rowWindow($row, 'rollback target base-price');
+                if ($window === null) {
+                    continue;
+                }
+
+                $startsAt = $newStart($window['starts_at']);
+                $candidate['base_prices'][] = [
+                    'id' => null,
+                    'draft_key' => hash('sha256', implode('|', [
+                        (string) $locked->getKey(),
+                        (string) $target->getKey(),
+                        'base_prices',
+                        (string) ($row['id'] ?? $index),
+                        $startsAt->toIso8601String(),
+                    ])),
+                    'currency' => strtoupper((string) ($row['currency'] ?? '')),
+                    'billing_period' => (string) ($row['billing_period'] ?? ''),
+                    'amount_minor' => (int) ($row['amount_minor'] ?? 0),
+                    'is_complimentary' => (bool) ($row['is_complimentary'] ?? false),
+                    'reason' => $row['reason'] ?? null,
+                    'application_scope' => (string) ($row['application_scope'] ?? 'both'),
+                    'is_active' => true,
+                    'starts_at' => $startsAt->toIso8601String(),
+                    'ends_at' => $window['ends_at']?->toIso8601String(),
+                    'metadata' => [
+                        'draft_only' => true,
+                        'rollback_target_version_id' => (int) $target->getKey(),
+                        'rollback_target_row_id' => (int) ($row['id'] ?? 0),
+                        'rollback_reason' => $normalizedReason,
+                    ],
+                ];
+                $restoredCounts['base_prices']++;
+            }
+
+            // Keep platform-wide module identity/pricing outside this industry rollback.
+            $currentModulesByKey = [];
+            foreach (($candidate['modules'] ?? []) as $moduleEntry) {
+                if (is_array($moduleEntry) && is_array($moduleEntry['module'] ?? null)) {
+                    $module = $moduleEntry['module'];
+                    $currentModulesByKey[(string) ($module['key'] ?? '')] = $module;
+                }
+            }
+
+            // Restore the target industry's module availability while retaining current
+            // source row IDs; new rules receive detached IDs and are created only on publish.
+            $targetRulesByKey = [];
+            foreach (($targetSnapshot['module_rules'] ?? []) as $entry) {
+                if (!is_array($entry) || !is_array($entry['rule'] ?? null) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The selected rollback target module-rule section is malformed.');
+                }
+                $targetRulesByKey[(string) ($entry['module']['key'] ?? '')] = $entry['rule'];
+            }
+
+            $defaultModuleKeys = array_values(array_filter(
+                (array) data_get($candidate, 'business_type.default_modules', []),
+                'is_string',
+            ));
+            $resolvedRuleKeys = [];
+            foreach (($candidate['module_rules'] ?? []) as $index => $entry) {
+                if (!is_array($entry) || !is_array($entry['rule'] ?? null) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The current industry module-rule section is malformed.');
+                }
+
+                $moduleKey = (string) ($entry['module']['key'] ?? '');
+                $module = $currentModulesByKey[$moduleKey] ?? null;
+                if (!is_array($module) || $moduleKey === '') {
+                    throw new LogicException('A current industry module rule no longer matches the platform module catalog.');
+                }
+
+                $resolvedRuleKeys[$moduleKey] = true;
+                $targetRule = $targetRulesByKey[$moduleKey] ?? null;
+                if (is_array($targetRule)) {
+                    $availability = (string) ($targetRule['availability'] ?? '');
+                    $displayOrder = (int) ($targetRule['display_order'] ?? 0);
+                    $trialAccess = (bool) ($targetRule['trial_access_enabled'] ?? false);
+                } else {
+                    $availability = ((bool) ($module['is_core'] ?? false) || in_array($moduleKey, $defaultModuleKeys, true))
+                        ? BusinessTypeModuleAvailability::Included->value
+                        : match ((string) ($module['pricing_mode'] ?? 'included_only')) {
+                            'paid' => BusinessTypeModuleAvailability::OptionalPaid->value,
+                            'free' => BusinessTypeModuleAvailability::OptionalFree->value,
+                            'admin_only' => BusinessTypeModuleAvailability::AdminOnly->value,
+                            default => BusinessTypeModuleAvailability::Unavailable->value,
+                        };
+                    $displayOrder = 0;
+                    $trialAccess = false;
+                }
+
+                $metadata = is_array($entry['rule']['metadata'] ?? null) ? $entry['rule']['metadata'] : [];
+                $candidate['module_rules'][$index]['rule'] = array_merge($entry['rule'], [
+                    'availability' => $availability,
+                    'display_order' => $displayOrder,
+                    'trial_access_enabled' => $trialAccess,
+                    'metadata' => array_merge($metadata, [
+                        'draft_only' => true,
+                        'change_reason' => 'Industry catalog rollback to version '.$target->version.': '.$normalizedReason,
+                    ]),
+                ]);
+                $restoredCounts['module_rules']++;
+            }
+
+            foreach ($targetRulesByKey as $moduleKey => $targetRule) {
+                if (isset($resolvedRuleKeys[$moduleKey])) {
+                    continue;
+                }
+
+                $module = $currentModulesByKey[$moduleKey] ?? null;
+                if (!is_array($module)) {
+                    throw new LogicException('The rollback target contains a module that is no longer in the platform catalog.');
+                }
+
+                $candidate['module_rules'][] = [
+                    'draft_key' => hash('sha256', implode('|', [
+                        (string) $locked->getKey(),
+                        (string) $target->getKey(),
+                        'module_rules',
+                        $moduleKey,
+                    ])),
+                    'rule' => [
+                        'id' => null,
+                        'availability' => (string) ($targetRule['availability'] ?? ''),
+                        'display_order' => (int) ($targetRule['display_order'] ?? 0),
+                        'trial_access_enabled' => (bool) ($targetRule['trial_access_enabled'] ?? false),
+                        'metadata' => [
+                            'draft_only' => true,
+                            'change_reason' => 'Industry catalog rollback to version '.$target->version.': '.$normalizedReason,
+                        ],
+                    ],
+                    'module' => ['id' => (int) $module['id'], 'key' => $moduleKey],
+                ];
+                $restoredCounts['module_rules']++;
+            }
+
+            // Close current industry module prices, then append fresh rows from the target.
+            foreach (($candidate['module_prices'] ?? []) as $index => $entry) {
+                if (!is_array($entry) || !is_array($entry['price'] ?? null)) {
+                    throw new LogicException('The current industry module-price section is malformed.');
+                }
+                if ($rowWindow($entry['price'], 'current module-price') === null) {
+                    continue;
+                }
+
+                $metadata = is_array($entry['price']['metadata'] ?? null) ? $entry['price']['metadata'] : [];
+                $candidate['module_prices'][$index]['price']['is_active'] = false;
+                $candidate['module_prices'][$index]['price']['metadata'] = array_merge($metadata, [
+                    'draft_only' => true,
+                    'deactivation_reason' => $normalizedReason,
+                    'deactivated_at' => $now->toIso8601String(),
+                    'rollback_target_version_id' => (int) $target->getKey(),
+                    'rollback_reason' => $normalizedReason,
+                ]);
+            }
+
+            foreach (($targetSnapshot['module_prices'] ?? []) as $index => $entry) {
+                if (!is_array($entry) || !is_array($entry['price'] ?? null) || !is_array($entry['module'] ?? null)) {
+                    throw new LogicException('The selected rollback target module-price section is malformed.');
+                }
+                $moduleKey = (string) ($entry['module']['key'] ?? '');
+                $module = $currentModulesByKey[$moduleKey] ?? null;
+                if (!is_array($module)) {
+                    throw new LogicException('The rollback target module price references a module that is no longer available.');
+                }
+
+                $window = $rowWindow($entry['price'], 'rollback target module-price');
+                if ($window === null) {
+                    continue;
+                }
+
+                $startsAt = $newStart($window['starts_at']);
+                $row = $entry['price'];
+                $candidate['module_prices'][] = [
+                    'price' => [
+                        'id' => null,
+                        'draft_key' => hash('sha256', implode('|', [
+                            (string) $locked->getKey(),
+                            (string) $target->getKey(),
+                            'module_prices',
+                            $moduleKey,
+                            (string) ($row['id'] ?? $index),
+                            $startsAt->toIso8601String(),
+                        ])),
+                        'currency' => strtoupper((string) ($row['currency'] ?? '')),
+                        'billing_period' => (string) ($row['billing_period'] ?? ''),
+                        'amount_minor' => (int) ($row['amount_minor'] ?? 0),
+                        'application_scope' => (string) ($row['application_scope'] ?? 'both'),
+                        'is_active' => true,
+                        'starts_at' => $startsAt->toIso8601String(),
+                        'ends_at' => $window['ends_at']?->toIso8601String(),
+                        'metadata' => [
+                            'draft_only' => true,
+                            'rollback_target_version_id' => (int) $target->getKey(),
+                            'rollback_target_row_id' => (int) ($row['id'] ?? 0),
+                            'rollback_reason' => $normalizedReason,
+                        ],
+                    ],
+                    'module' => ['id' => (int) $module['id'], 'key' => $moduleKey],
+                ];
+                $restoredCounts['module_prices']++;
+            }
+
+            // Restore group-price rules with new rows; never reactivate historical rows.
+            foreach (($candidate['price_rules'] ?? []) as $index => $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The current industry group-price section is malformed.');
+                }
+                if ($rowWindow($row, 'current group-price rule') === null) {
+                    continue;
+                }
+
+                $metadata = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
+                $candidate['price_rules'][$index]['is_active'] = false;
+                $candidate['price_rules'][$index]['metadata'] = array_merge($metadata, [
+                    'draft_only' => true,
+                    'deactivation_reason' => $normalizedReason,
+                    'deactivated_at' => $now->toIso8601String(),
+                    'rollback_target_version_id' => (int) $target->getKey(),
+                    'rollback_reason' => $normalizedReason,
+                ]);
+            }
+
+            foreach (($targetSnapshot['price_rules'] ?? []) as $index => $row) {
+                if (!is_array($row)) {
+                    throw new LogicException('The selected rollback target group-price section is malformed.');
+                }
+                $window = $rowWindow($row, 'rollback target group-price rule');
+                if ($window === null) {
+                    continue;
+                }
+
+                $startsAt = $newStart($window['starts_at']);
+                $candidate['price_rules'][] = array_merge($row, [
+                    'id' => null,
+                    'draft_key' => hash('sha256', implode('|', [
+                        (string) $locked->getKey(),
+                        (string) $target->getKey(),
+                        'price_rules',
+                        (string) ($row['id'] ?? $index),
+                        $startsAt->toIso8601String(),
+                    ])),
+                    'is_active' => true,
+                    'starts_at' => $startsAt->toIso8601String(),
+                    'ends_at' => $window['ends_at']?->toIso8601String(),
+                    'metadata' => [
+                        'draft_only' => true,
+                        'rollback_target_version_id' => (int) $target->getKey(),
+                        'rollback_target_row_id' => (int) ($row['id'] ?? 0),
+                        'rollback_reason' => $normalizedReason,
+                    ],
+                ]);
+                $restoredCounts['price_rules']++;
+            }
+
+            $rollback = [
+                'capture_method' => 'industry_catalog_rollback_service',
+                'draft_version_id' => (int) $locked->getKey(),
+                'source_version_id' => (int) $latestPublished->getKey(),
+                'source_checksum' => (string) $locked->source_checksum,
+                'target_version_id' => (int) $target->getKey(),
+                'target_version_number' => (int) $target->version,
+                'target_snapshot_checksum' => (string) $target->snapshot_checksum,
+                'reason' => $normalizedReason,
+                'captured_at' => $now->toIso8601String(),
+                'restored_rows' => $restoredCounts,
+            ];
+            $metadata = $locked->metadata ?? [];
+            $metadata['rollback'] = $rollback;
+
+            $locked->forceFill([
+                'snapshot' => $candidate,
+                'snapshot_checksum' => $this->snapshotChecksum($candidate),
+                'change_summary' => sprintf('Rollback proposal to INDUSTRY V%03d. %s', $target->version, $normalizedReason),
+                'validation_report' => null,
+                'metadata' => $metadata,
+            ])->save();
+
+            return $locked->refresh();
+        }, attempts: 3);
+    }
+
+    /**
      * Atomically project an approved industry catalog into its four industry
      * pricing tables. Global module pricing and existing billing snapshots are
      * deliberately outside this publication boundary.
@@ -339,6 +785,7 @@ final class CommercialCatalogVersionService
 
                     $model->forceFill([
                         'ends_at' => $this->nullableDate($row['ends_at'] ?? null),
+                        'is_active' => (bool) ($row['is_active'] ?? $model->is_active),
                         'metadata' => $metadata,
                     ])->save();
 
@@ -435,6 +882,7 @@ final class CommercialCatalogVersionService
 
                     $model->forceFill([
                         'ends_at' => $this->nullableDate($price['ends_at'] ?? null),
+                        'is_active' => (bool) ($price['is_active'] ?? $model->is_active),
                         'metadata' => $metadata,
                     ])->save();
 
@@ -515,8 +963,11 @@ final class CommercialCatalogVersionService
             $publishedAt = now()->toImmutable();
 
             $metadata = $locked->metadata ?? [];
+            $publicationEventType = filled(data_get($metadata, 'rollback.target_version_id'))
+                ? 'rollback'
+                : 'publish';
             $metadata['publication'] = [
-                'event_type' => 'publish',
+                'event_type' => $publicationEventType,
                 'reason' => $reason,
                 'publisher_id' => (int) $publisher->getKey(),
                 'published_at' => $publishedAt->toIso8601String(),
@@ -547,7 +998,7 @@ final class CommercialCatalogVersionService
                 'version_id' => (int) $locked->getKey(),
                 'previous_published_version_id' => $previousVersionId,
                 'actor_user_id' => (int) $publisher->getKey(),
-                'event_type' => 'publish',
+                'event_type' => $publicationEventType,
                 'approved_candidate_checksum' => $approvedCandidateChecksum,
                 'published_snapshot_checksum' => $publishedChecksum,
                 'source_checksum' => (string) $locked->source_checksum,
@@ -2224,7 +2675,12 @@ final class CommercialCatalogVersionService
                 $addError('invalid_published_source', 'source_version_id', 'A matching published source baseline for this industry is required.');
             }
 
-            $this->validateSnapshotProvenance($sourceSnapshot, $snapshot, $addError);
+            $rollbackDeactivationAllowed = $this->isVerifiedRollbackDraft(
+                $version,
+                $sourceVersion instanceof CommercialCatalogVersion ? $sourceVersion : null,
+                $addError,
+            );
+            $this->validateSnapshotProvenance($sourceSnapshot, $snapshot, $rollbackDeactivationAllowed, $addError);
         }
 
         $businessType = BusinessType::query()->find($version->business_type_id);
@@ -2488,6 +2944,7 @@ final class CommercialCatalogVersionService
     private function validateSnapshotProvenance(
         array $source,
         array $candidate,
+        bool $allowRollbackDeactivation,
         callable $addError,
     ): void {
         foreach (['business_type', 'modules'] as $section) {
@@ -2507,9 +2964,14 @@ final class CommercialCatalogVersionService
             is_array($source['base_prices'] ?? null) ? $source['base_prices'] : [],
             is_array($candidate['base_prices'] ?? null) ? $candidate['base_prices'] : [],
             'base_prices',
-            ['ends_at'],
-            ['draft_only', 'replaces_source_price_key', 'change_reason'],
-            false,
+            $allowRollbackDeactivation ? ['ends_at', 'is_active'] : ['ends_at'],
+            array_merge(
+                ['draft_only', 'replaces_source_price_key', 'change_reason'],
+                $allowRollbackDeactivation ? [
+                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_reason',
+                ] : [],
+            ),
+            $allowRollbackDeactivation,
             true,
             $addError,
         );
@@ -2529,9 +2991,14 @@ final class CommercialCatalogVersionService
             $this->flattenModulePrices(is_array($source['module_prices'] ?? null) ? $source['module_prices'] : []),
             $this->flattenModulePrices(is_array($candidate['module_prices'] ?? null) ? $candidate['module_prices'] : []),
             'module_prices',
-            ['ends_at'],
-            ['draft_only', 'replaces_source_price_key', 'change_reason'],
-            false,
+            $allowRollbackDeactivation ? ['ends_at', 'is_active'] : ['ends_at'],
+            array_merge(
+                ['draft_only', 'replaces_source_price_key', 'change_reason'],
+                $allowRollbackDeactivation ? [
+                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_reason',
+                ] : [],
+            ),
+            $allowRollbackDeactivation,
             true,
             $addError,
         );
@@ -2541,7 +3008,10 @@ final class CommercialCatalogVersionService
             is_array($candidate['price_rules'] ?? null) ? $candidate['price_rules'] : [],
             'price_rules',
             ['ends_at', 'is_active'],
-            ['draft_only', 'replacement_draft_key', 'replacement_effective_at', 'replacement_reason', 'reason', 'replacement_of', 'deactivated_at', 'deactivation_reason'],
+            array_merge(
+                ['draft_only', 'replacement_draft_key', 'replacement_effective_at', 'replacement_reason', 'reason', 'replacement_of', 'deactivated_at', 'deactivation_reason'],
+                $allowRollbackDeactivation ? ['rollback_target_version_id', 'rollback_target_row_id', 'rollback_reason'] : [],
+            ),
             true,
             true,
             $addError,
@@ -2964,6 +3434,84 @@ final class CommercialCatalogVersionService
         if ($evidenceChecksum === '' || !hash_equals($evidenceChecksum, $actualEvidenceChecksum)) {
             throw new LogicException('The stored renewal impact evidence checksum is invalid.');
         }
+    }
+
+    /**
+     * Authorize rollback-only price deactivation only for a new Draft tied to
+     * the current published source and an immutable historical publication event.
+     *
+     * @param  callable(string, string, string): void  $addError
+     */
+    private function isVerifiedRollbackDraft(
+        CommercialCatalogVersion $version,
+        ?CommercialCatalogVersion $sourceVersion,
+        callable $addError,
+    ): bool {
+        $rollback = data_get($version->metadata, 'rollback');
+        if ($rollback === null) {
+            return false;
+        }
+
+        $targetId = filter_var(data_get($rollback, 'target_version_id'), FILTER_VALIDATE_INT);
+        $reason = trim((string) data_get($rollback, 'reason', ''));
+        if (
+            !is_array($rollback)
+            || $targetId === false
+            || $targetId < 1
+            || mb_strlen($reason) < 8
+            || (string) data_get($rollback, 'capture_method', '') !== 'industry_catalog_rollback_service'
+            || (int) data_get($rollback, 'draft_version_id', 0) !== (int) $version->getKey()
+            || $sourceVersion === null
+            || (int) data_get($rollback, 'source_version_id', 0) !== (int) $sourceVersion->getKey()
+            || !hash_equals((string) $version->source_checksum, (string) data_get($rollback, 'source_checksum', ''))
+        ) {
+            $addError('invalid_rollback_context', 'rollback', 'The rollback request is missing its verified source, target, or audit reason.');
+
+            return false;
+        }
+
+        $latestPublished = CommercialCatalogVersion::query()
+            ->where('business_type_id', $version->business_type_id)
+            ->where('status', CommercialCatalogVersionStatus::Published->value)
+            ->orderByDesc('version')
+            ->first();
+        $target = CommercialCatalogVersion::query()->find($targetId);
+
+        if (
+            !$latestPublished instanceof CommercialCatalogVersion
+            || (int) $latestPublished->getKey() !== (int) $sourceVersion->getKey()
+            || $sourceVersion->status !== CommercialCatalogVersionStatus::Published
+            || !$target instanceof CommercialCatalogVersion
+            || (int) $target->business_type_id !== (int) $version->business_type_id
+            || !in_array($target->status, [
+                CommercialCatalogVersionStatus::Published,
+                CommercialCatalogVersionStatus::Superseded,
+            ], true)
+            || (int) $target->getKey() === (int) $sourceVersion->getKey()
+            || !is_array($target->snapshot)
+        ) {
+            $addError('invalid_rollback_target', 'rollback.target_version_id', 'The rollback target must be a different previously published catalog in the same industry.');
+
+            return false;
+        }
+
+        $targetChecksum = $this->snapshotChecksum($target->snapshot);
+        $publication = CommercialCatalogPublicationEvent::query()
+            ->where('version_id', $target->getKey())
+            ->first();
+
+        if (
+            !hash_equals((string) $target->snapshot_checksum, $targetChecksum)
+            || !hash_equals((string) $target->snapshot_checksum, (string) data_get($rollback, 'target_snapshot_checksum', ''))
+            || !$publication instanceof CommercialCatalogPublicationEvent
+            || !hash_equals((string) $publication->published_snapshot_checksum, $targetChecksum)
+        ) {
+            $addError('invalid_rollback_publication_evidence', 'rollback.target_snapshot_checksum', 'The rollback target does not match its immutable published snapshot and publication event.');
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

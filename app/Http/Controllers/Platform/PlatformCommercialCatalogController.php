@@ -154,7 +154,13 @@ final class PlatformCommercialCatalogController
 
         $event = $published->publicationEvent;
 
-        $audit->log('platform.commercial_catalog.version_published', $published, [
+        $rollbackTargetVersionId = data_get($published->metadata, 'rollback.target_version_id');
+        $audit->log(
+            filled($rollbackTargetVersionId)
+                ? 'platform.commercial_catalog.version_rollback_published'
+                : 'platform.commercial_catalog.version_published',
+            $published,
+            [
             'business_type_id' => (int) $businessType->getKey(),
             'version_id' => (int) $published->getKey(),
             'version_number' => (int) $published->version,
@@ -169,6 +175,56 @@ final class PlatformCommercialCatalogController
         ]);
 
         return back()->with('status', 'The approved industry catalog was published atomically. Existing invoices and price snapshots were preserved.');
+    }
+
+    public function rollbackVersion(
+        Request $request,
+        BusinessType $businessType,
+        CommercialCatalogVersion $version,
+        CommercialCatalogVersionService $catalogs,
+        AuditLogger $audit,
+    ): RedirectResponse {
+        abort_unless((int) $version->business_type_id === (int) $businessType->getKey(), 404);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $draft = $catalogs->captureRollbackDraft(
+                $version,
+                $actor,
+                (string) $validated['reason'],
+            );
+        } catch (\LogicException $exception) {
+            throw ValidationException::withMessages([
+                'catalog_rollback' => $exception->getMessage(),
+            ]);
+        }
+
+        $audit->log('platform.commercial_catalog.rollback_draft_captured', $draft, [
+            'business_type_id' => (int) $businessType->getKey(),
+            'target_version_id' => (int) $version->getKey(),
+            'target_version_number' => (int) $version->version,
+            'draft_version_id' => (int) $draft->getKey(),
+            'draft_version_number' => (int) $draft->version,
+            'source_version_id' => (int) $draft->source_version_id,
+            'target_snapshot_checksum' => data_get($draft->metadata, 'rollback.target_snapshot_checksum'),
+            'source_checksum' => $draft->source_checksum,
+            'snapshot_checksum' => $draft->snapshot_checksum,
+            'restored_rows' => data_get($draft->metadata, 'rollback.restored_rows', []),
+            'reason' => (string) $validated['reason'],
+            'publication_status' => 'draft_only',
+            'live_pricing_mutated' => false,
+        ]);
+
+        return back()->with('status', $this->message(
+            'A rollback Draft was captured. Validate it, review the renewal impact, obtain independent approval, then publish it through the normal controlled process.',
+            'تم إنشاء مسودة استعادة جديدة. تحقق منها وراجع أثر التجديد، ثم اطلب موافقة مستقلة وانشرها عبر المسار المعتاد.',
+        ));
     }
 
     public function storeDraftBasePrice(

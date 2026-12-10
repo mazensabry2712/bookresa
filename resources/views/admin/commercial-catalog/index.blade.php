@@ -332,6 +332,21 @@
                                                         <span class="rounded-lg bg-slate-100 px-3 py-2 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                                             {{ $isArabic ? 'إصدار تاريخي — مستبدل' : 'Historical · superseded' }}
                                                         </span>
+                                                        @if($catalogVersion->publicationEvent && hash_equals((string) $catalogVersion->snapshot_checksum, (string) $catalogVersion->publicationEvent->published_snapshot_checksum))
+                                                            <details class="mt-2 w-full rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/20 sm:w-auto">
+                                                                <summary class="cursor-pointer text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                                                                    {{ $isArabic ? 'استعادة هذا الإصدار كمسودة' : 'Restore as new Draft' }}
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('admin.commercial-catalog.versions.rollback', [$businessType, $catalogVersion]) }}" class="mt-2 flex min-w-56 flex-col gap-2">
+                                                                    @csrf
+                                                                    <p class="text-[10px] leading-5 text-slate-500">
+                                                                        {{ $isArabic ? 'لن تتغير الأسعار الحية الآن. سيتم إنشاء مسودة جديدة تمر بالتحقق ومراجعة الأثر والموافقة المستقلة قبل النشر.' : 'Live prices will not change now. A new Draft must pass validation, renewal-impact review and independent approval before publication.' }}
+                                                                    </p>
+                                                                    <input name="reason" required minlength="8" maxlength="1000" placeholder="{{ $isArabic ? 'سبب الاستعادة (مطلوب)' : 'Rollback reason (required)' }}" class="rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-[11px] dark:border-amber-900 dark:bg-slate-950">
+                                                                    <button class="rounded-lg bg-amber-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-amber-600">{{ $isArabic ? 'إنشاء مسودة الاستعادة' : 'Create rollback Draft' }}</button>
+                                                                </form>
+                                                            </details>
+                                                        @endif
                                                     @endif
                                                 </div>
                                             </div>
