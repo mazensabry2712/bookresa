@@ -208,6 +208,7 @@ final class BusinessOnboardingController
             $businessType,
             $validated,
             $quote,
+            $renewalQuote,
             $freshFingerprint,
             $acceptedAt,
             $createBusiness,
@@ -224,6 +225,7 @@ final class BusinessOnboardingController
                 $owner,
                 $businessType,
                 $quote,
+                $renewalQuote,
                 $freshFingerprint,
                 $acceptedAt,
                 $trials,
@@ -469,6 +471,8 @@ final class BusinessOnboardingController
 
     private function canonicalize(array $value): array
     {
+        unset($value['quoted_at']);
+
         foreach ($value as $key => $item) {
             if (is_array($item)) {
                 $value[$key] = $this->canonicalize($item);
