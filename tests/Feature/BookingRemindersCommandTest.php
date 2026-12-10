@@ -217,11 +217,9 @@ test('notification channel failure immediately releases only that outbox channel
         'dispatched_at' => now('UTC'),
     ])->save();
 
-    $dispatcher = Mockery::mock(Dispatcher::class);
-    $dispatcher->shouldReceive('sendNow')
+    Notification::shouldReceive('sendNow')
         ->once()
         ->andThrow(new RuntimeException('Database notification storage unavailable.'));
-    $this->app->instance(Dispatcher::class, $dispatcher);
 
     $job = app(DeliverBookingNotification::class, [
         'deliveryId' => (int) $delivery->getKey(),
