@@ -77,7 +77,7 @@ test('platform admin can review the module catalog and supported business types'
         ->assertOk()
         ->assertSee('Platform module catalog')
         ->assertSee('inventory')
-        ->assertSee('Clinic')
+        ->assertViewHas('businessTypes', fn ($types): bool => $types->contains('slug', 'clinic'))
         ->assertSee('Pricing mode')
         ->assertSee('Global price history')
         ->assertSee('Global Pricing Governance');
