@@ -3,16 +3,11 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Domain\Billing\Enums\PlanBillingPeriod;
-use App\Domain\Billing\Enums\SubscriptionStatus;
-use App\Domain\Billing\Models\Subscription;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Module\Enums\ModuleEntitlementStatus;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
-use App\Domain\Module\Models\ModulePurchase;
 use App\Domain\Module\Models\TenantModule;
-use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -114,53 +109,5 @@ final class PlatformGlobalModuleController
         ]);
     }
 
-    private function hasCurrentSubscriptionInclusion(Module $module): bool
-    {
-        return Subscription::withoutGlobalScopes()
-            ->whereIn('status', [
-                SubscriptionStatus::Trial->value,
-                SubscriptionStatus::Active->value,
-            ])
-            ->with('plan.modules')
-            ->get()
-            ->contains(function (Subscription $subscription) use ($module): bool {
-                if (!$subscription->isUsable()) {
-                    return false;
-                }
-
-                if ($subscription->pricing_snapshot !== null) {
-                    return collect(data_get($subscription->pricing_snapshot, 'modules', []))
-                        ->contains(
-                            static fn ($item): bool => is_array($item)
-                                && ($item['key'] ?? null) === $module->key,
-                        );
-                }
-
-                return $subscription->plan?->modules
-                    ->contains(static fn (Module $planModule): bool => $planModule->is($module)) ?? false;
-            });
-    }
-
-    private function hasCurrentEntitlements(Module $module): bool
-    {
-        return TenantModuleEntitlement::withoutGlobalScopes()
-            ->where('module_id', $module->getKey())
-            ->where('status', ModuleEntitlementStatus::Active->value)
-            ->whereNull('revoked_at')
-            ->where('starts_at', '<=', now())
-            ->where(function ($query): void {
-                $query->whereNull('ends_at')
-                    ->orWhere('ends_at', '>', now());
-            })
-            ->exists();
-    }
-
-    private function hasPendingPurchases(Module $module): bool
-    {
-        return ModulePurchase::withoutGlobalScopes()
-            ->where('module_id', $module->getKey())
-            ->where('status', 'pending')
-            ->exists();
-    }
 
 }
