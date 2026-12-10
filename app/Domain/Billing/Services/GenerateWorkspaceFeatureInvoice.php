@@ -223,51 +223,173 @@ final class GenerateWorkspaceFeatureInvoice
 
         $businessType = $baseSnapshot === null
             ? null
-            : BusinessType::query()->find((int) data_get($baseSnapshot, 'business_type.id'));
+            : BusinessType::query()->whereKey((int) data_get($baseSnapshot, 'business_type.id'))
+                ->lockForUpdate()
+                ->first();
 
         if ($baseSnapshot !== null && !$businessType instanceof BusinessType) {
             throw new LogicException('The industry base price snapshot is missing its business type.');
         }
 
-        if ($baseDue && $businessType instanceof BusinessType) {
-            // A trial/new-workspace price is not automatically the renewal price.
-            // Resolve the effective renewal record at invoice time so a temporary
-            // complimentary offer cannot silently become a permanent free tier.
+        if ($businessType instanceof BusinessType) {
+            // Serialize invoice pricing against industry catalog publication. The
+            // catalog publisher locks this same industry row before projecting prices.
+            $moduleIds = $selections->pluck('module_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($moduleIds !== []) {
+                Module::query()
+                    ->whereIn('id', $moduleIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+            }
+
+            // Re-resolve the entire configuration for the renewal date. This keeps
+            // base pricing, industry add-on overrides and group-price rules on the
+            // same effective-dated renewal policy instead of silently renewing
+            // add-ons at stale first-selection prices.
             $renewalQuote = $this->pricing->quote(
                 $businessType,
-                [],
+                $moduleIds,
                 strtoupper((string) $account->currency),
                 $period,
                 $now,
                 true,
             );
 
+            $renewalModules = collect($renewalQuote['selected_modules'])->keyBy('id');
+
+            if ($renewalModules->count() !== $selections->count()) {
+                throw new LogicException('The current renewal catalog no longer resolves every selected paid feature.');
+            }
+
+            foreach ($selections as $selection) {
+                $moduleQuote = $renewalModules->get((int) $selection->module_id);
+
+                if (
+                    !is_array($moduleQuote)
+                    || (string) ($moduleQuote['availability'] ?? '') !== 'optional_paid'
+                    || (int) ($moduleQuote['amount_minor'] ?? 0) < 1
+                ) {
+                    throw new LogicException('A selected paid feature is not eligible for a positive-price renewal.');
+                }
+
+                $priceSource = (string) ($moduleQuote['price_source'] ?? '');
+                $priceId = (int) ($moduleQuote['price_id'] ?? 0);
+
+                $priceRecord = match ($priceSource) {
+                    'industry_override' => BusinessTypeModulePrice::query()
+                        ->where('business_type_id', $businessType->getKey())
+                        ->where('module_id', $selection->module_id)
+                        ->whereKey($priceId)
+                        ->firstOrFail(),
+                    'global_default' => \App\Domain\Module\Models\ModulePrice::query()
+                        ->where('module_id', $selection->module_id)
+                        ->whereKey($priceId)
+                        ->firstOrFail(),
+                    default => throw new LogicException('A renewal quote contains an unsupported module price source.'),
+                };
+
+                $previousPrice = [
+                    'amount_minor' => (int) $selection->amount_minor,
+                    'currency' => strtoupper((string) $selection->currency),
+                    'source' => (string) data_get($selection->price_snapshot, 'price.source'),
+                    'id' => (int) data_get($selection->price_snapshot, 'price.id'),
+                ];
+                $nextPrice = [
+                    'amount_minor' => (int) $moduleQuote['amount_minor'],
+                    'currency' => strtoupper((string) $moduleQuote['currency']),
+                    'source' => $priceSource,
+                    'id' => $priceId,
+                ];
+
+                $snapshot = $selection->price_snapshot;
+                $snapshot['price'] = [
+                    'id' => $priceId,
+                    'source' => $priceSource,
+                    'amount_minor' => (int) $moduleQuote['amount_minor'],
+                    'currency' => strtoupper((string) $moduleQuote['currency']),
+                    'billing_period' => (string) $moduleQuote['billing_period'],
+                    'starts_at' => $priceRecord->starts_at?->toIso8601String(),
+                    'ends_at' => $priceRecord->ends_at?->toIso8601String(),
+                ];
+                $snapshot['renewal_pricing'] = [
+                    'priced_at' => $now->toIso8601String(),
+                    'catalog_price_source' => $priceSource,
+                    'catalog_price_id' => $priceId,
+                ];
+
+                $metadata = $selection->metadata ?? [];
+
+                if ($previousPrice !== $nextPrice) {
+                    $history = (array) ($metadata['renewal_price_history'] ?? []);
+                    $history[] = [
+                        'priced_at' => $now->toIso8601String(),
+                        'previous' => $previousPrice,
+                        'current' => $nextPrice,
+                    ];
+                    $metadata['renewal_price_history'] = array_slice($history, -20);
+                }
+
+                $selection->forceFill([
+                    'amount_minor' => (int) $moduleQuote['amount_minor'],
+                    'currency' => strtoupper((string) $moduleQuote['currency']),
+                    'module_price_id' => $priceSource === 'global_default' ? $priceId : null,
+                    'business_type_module_price_id' => $priceSource === 'industry_override' ? $priceId : null,
+                    'price_snapshot' => $snapshot,
+                    'metadata' => $metadata,
+                ])->save();
+
+                if ($previousPrice !== $nextPrice) {
+                    $this->audit->log('workspace.feature_selection_renewal_repriced', $selection, [
+                        'tenant_id' => (int) $selection->tenant_id,
+                        'selection_id' => (int) $selection->getKey(),
+                        'module_id' => (int) $selection->module_id,
+                        'previous_price' => $previousPrice,
+                        'renewal_price' => $nextPrice,
+                        'billing_period' => (string) $selection->billing_period,
+                    ]);
+                }
+            }
+
             $baseSnapshot = $renewalQuote;
             $baseAmountMinor = (int) $renewalQuote['base_price']['amount_minor'];
             $renewalBasePriceId = (int) $renewalQuote['base_price']['id'];
+            $baseComplimentary = $baseAmountMinor === 0
+                && (bool) ($renewalQuote['base_price']['is_complimentary'] ?? false);
+            $baseDue = !$baseComplimentary;
+            $baseStatus = $baseComplimentary
+                ? WorkspaceBaseSubscriptionStatus::Complimentary
+                : WorkspaceBaseSubscriptionStatus::PastDue;
 
-            if ($baseAmountMinor === 0 && (bool) $renewalQuote['base_price']['is_complimentary']) {
-                // A complimentary renewal price is a zero-cost billing period,
-                // not an automatic lifetime exemption. Re-evaluate the catalog
-                // again at the next renewal date.
-                $baseDue = false;
-                $baseStatus = WorkspaceBaseSubscriptionStatus::Active;
+            $account->forceFill([
+                'business_type_price_id' => $renewalBasePriceId,
+                'base_subscription_status' => $baseComplimentary
+                    ? WorkspaceBaseSubscriptionStatus::Active
+                    : WorkspaceBaseSubscriptionStatus::PastDue,
+                'billing_period' => $period->value,
+                'base_price_snapshot' => $baseSnapshot,
+                'base_grace_ends_at' => $baseComplimentary ? null : $account->base_grace_ends_at,
+                'metadata' => array_merge($account->metadata ?? [], [
+                    'last_renewal_priced_at' => $now->toIso8601String(),
+                    'last_renewal_quote_fingerprint' => hash('sha256', json_encode(
+                        $this->canonicalizeSnapshot($renewalQuote),
+                        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+                    )),
+                ]),
+            ])->save();
 
+            if ($baseComplimentary) {
                 $account->forceFill([
-                    'business_type_price_id' => $renewalBasePriceId,
-                    'base_subscription_status' => $baseStatus,
-                    'billing_period' => $period->value,
-                    'base_price_snapshot' => $baseSnapshot,
-                    'base_grace_ends_at' => null,
                     'current_period_start' => $periodStart,
                     'current_period_end' => $periodEnd,
                     'next_invoice_at' => $periodEnd,
                     'status' => WorkspaceFeatureBillingAccountStatus::Active,
-                    'metadata' => array_merge($account->metadata ?? [], [
-                        'last_complimentary_renewal_price_id' => $renewalBasePriceId,
-                        'last_complimentary_renewal_at' => $now->toIso8601String(),
-                        'complimentary_renewal_period_end' => $periodEnd->toIso8601String(),
-                    ]),
                 ])->save();
 
                 $this->grantComplimentaryRenewalModules(
@@ -279,43 +401,25 @@ final class GenerateWorkspaceFeatureInvoice
                     $periodEnd,
                 );
 
-                $this->audit->log(
-                    'workspace.industry_base_complimentary_renewal',
-                    $account,
-                    [
-                        'tenant_id' => (int) $account->tenant_id,
-                        'business_type_id' => (int) $businessType->getKey(),
-                        'business_type_price_id' => $renewalBasePriceId,
-                        'period_start' => $periodStart->toIso8601String(),
-                        'period_end' => $periodEnd->toIso8601String(),
-                        'included_module_keys' => $baseSnapshot['included_module_keys'] ?? [],
-                    ],
-                );
+                $this->audit->log('workspace.industry_base_complimentary_renewal', $account, [
+                    'tenant_id' => (int) $account->tenant_id,
+                    'business_type_id' => (int) $businessType->getKey(),
+                    'business_type_price_id' => $renewalBasePriceId,
+                    'period_start' => $periodStart->toIso8601String(),
+                    'period_end' => $periodEnd->toIso8601String(),
+                    'included_module_keys' => $baseSnapshot['included_module_keys'] ?? [],
+                ]);
 
                 if ($selections->isEmpty()) {
                     return null;
                 }
-            } else {
-                $account->forceFill([
-                    'business_type_price_id' => $renewalBasePriceId,
-                    'base_subscription_status' => $baseStatus,
-                    'billing_period' => $period->value,
-                    'base_price_snapshot' => $baseSnapshot,
-                ])->save();
             }
-        }
 
-        if ($businessType instanceof BusinessType) {
-            $pricingSnapshot = $this->pricing->quoteFromSnapshots(
-                $businessType,
-                $baseDue ? $baseAmountMinor : 0,
-                $selectedModuleSnapshots,
-                strtoupper((string) $account->currency),
-                $period,
-                $now,
-                true,
-            );
+            $pricingSnapshot = $renewalQuote;
         } else {
+            // Legacy feature-only accounts predate the mandatory industry base.
+            // Preserve their immutable add-on prices; do not invent a replacement
+            // industry price or apply a catalog that was never accepted by them.
             $addonTotalMinor = array_sum(array_column($selectedModuleSnapshots, 'amount_minor'));
             $pricingSnapshot = [
                 'schema_version' => 1,
@@ -412,7 +516,26 @@ final class GenerateWorkspaceFeatureInvoice
                 'invoice_id' => $invoice->getKey(),
                 'selection_id' => null,
                 'line_type' => WorkspaceFeatureInvoiceLineType::IndustryBase,
-                'line_key' => sprintf(
+                'li    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private function canonicalizeSnapshot(array $snapshot): array
+    {
+        foreach ($snapshot as $key => $value) {
+            if (is_array($value)) {
+                $snapshot[$key] = $this->canonicalizeSnapshot($value);
+            }
+        }
+
+        if (!array_is_list($snapshot)) {
+            ksort($snapshot);
+        }
+
+        return $snapshot;
+    }
+
+ne_key' => sprintf(
                     'industry-base:%d:%s',
                     (int) $account->business_type_price_id,
                     $periodStart->format('YmdHis'),
