@@ -1,8 +1,8 @@
-# Commercial Release Closure — 2026-12-10
+# Commercial Release Closure — 2026-12-11
 
 **Release candidate:** \`codex/commercial-release-closure-2026-12-10\`  
 **Base main:** \`1f562bdfc91c6a0c062a58dc56eecf64a92b823b\`  
-**CI status:** GitHub Actions passed on implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1` (run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286)): 856 passed, 1 skipped, 5,385 assertions. PHPStan, PHP lint, Pint, npm audit and the Vite production build all passed. This is CI evidence only; the branch has not been merged or deployed.
+**CI status:** GitHub Actions run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) on application-code revision `b6d83557f3392162e1930c9ef9afd1902e7e329f` passed: **858 passed, 1 skipped, 5,429 assertions** (41.31 seconds). PHPStan, PHP syntax scan, Pint, npm audit and the Vite production build all passed. The skipped test is the opt-in real Kashier Sandbox smoke test; no live provider request or transaction is claimed. This is CI evidence only; the branch has not been merged or deployed.
 
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
@@ -11,7 +11,7 @@ This document separates implemented code from commercial decisions, provider tes
 | Area | Source status | Acceptance still required |
 |---|---|---|
 | Public commercial onboarding | Server-side quote and renewal estimate, 30-minute session fingerprint, revalidation under industry/module locks, explicit terms acceptance, 14-day trial and immutable snapshots | CI passed; production schema review, approved prices, hosted browser journey and Finance/legal approval remain |
-| Industry Price Book | Versioned base prices, module rules, industry add-on prices and group rules with validation, Maker–Checker review, renewal-impact replay and publication | CI passed; Finance/product must still approve actual amounts, currency, period, effective dates, complimentary reasons, discounts and renewal treatment. No prices are invented |
+| Industry Price Book | Versioned base prices, module rules, industry add-on prices and group rules with validation, Maker–Checker review, renewal-impact replay and publication; rollback-as-new-version captures a new Draft from a checksummed historical publication, restores price rows with new identities, and never reactivates history | Source/CI verified on run 48676566614; Finance/Product must still approve actual amounts, currency, period, effective dates, complimentary reasons, discounts and renewal treatment. No prices are invented; rollback monitoring and production verification remain |
 | Legacy pricing writes | Direct legacy industry-price writes reject; old Plan edits redirect to governance; global module metadata editor cannot alter commercial state; direct global-price writes reject | CI route checks passed; deployed UI smoke test remains |
 | Feature Invoice commission | Observer skips Feature Invoice payables; invoice settlement records commission only after confirming that exact payment owns the invoice; commission service independently verifies ownership | CI passed; signed global and representative commission policy approval remains |
 | Duplicate settlement | Second successful payment is preserved and flagged on Payment/invoice, audit logged and shown in platform Payments; no duplicate entitlement or commission | CI passed; Finance/provider reconciliation and manual refund/correction decision remain; no automatic refund |
@@ -44,11 +44,11 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 
 ## 5. Required production acceptance sequence
 
-1. Freeze the candidate SHA and compare it with the deployed Hostinger checkout.
+1. Freeze the candidate SHA and compare it with the deployed Hostinger checkout. The latest source/CI-verified candidate revision is `b6d83557f3392162e1930c9ef9afd1902e7e329f`; re-run CI whenever the candidate changes.
 2. Take and verify a current database backup; include private uploads/storage.
 3. Run a fresh read-only migration/status and schema audit for the exact candidate; confirm no partial DDL.
 4. Restore the database and private files to an isolated target; verify integrity, application boot and tenant files.
-5. Preserve the successful CI evidence for implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1` (run 48673357286). Re-run CI whenever candidate source changes before merge or deployment.
+5. Preserve successful CI evidence for implementation revision `b6d83557f3392162e1930c9ef9afd1902e7e329f` (run 48676566614: 858 passed, 1 skipped, 5,429 assertions). Re-run CI whenever candidate source changes before merge or deployment.
 6. Complete Kashier sandbox and funds-flow reconciliation with the provider and Finance.
 7. Configure only Finance-approved price-book versions; independently approve, publish and verify publication events.
 8. Approve the commission agreement and payout controls.
@@ -59,9 +59,9 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 
 ## 6. Truth boundary
 
-- **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch.
-- **CI verified:** yes for implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1`; run 48673357286 passed with 856 tests, 1 skipped and 5,385 assertions. The one skipped test is the opt-in real Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
-- **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, restore drill or live provider transaction was performed by this work.
+- **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch, including industry catalog rollback-as-new-version.
+- **CI verified:** yes for implementation revision `b6d83557f3392162e1930c9ef9afd1902e7e329f`; run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) passed with 858 tests, 1 skipped and 5,429 assertions. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. The one skipped test is the opt-in real Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
+- **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, rollback publication on production, restore drill or live provider transaction was performed by this work.
 - **Commercial/legal approval:** actual price book, commission policy and tax treatment remain pending.
 - **Recovery evidence:** no database/private-file restore drill is claimed.
 
