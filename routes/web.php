@@ -151,7 +151,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/onboarding/business', [BusinessOnboardingController::class, 'create'])
         ->name('onboarding.business.create');
 
+    Route::post('/onboarding/business/quote', [BusinessOnboardingController::class, 'quote'])
+        ->middleware('throttle:10,1')
+        ->name('onboarding.business.quote');
+
     Route::post('/onboarding/business', [BusinessOnboardingController::class, 'store'])
+        ->middleware('throttle:5,1')
         ->name('onboarding.business.store');
 
     Route::get('/sales/portal', [SalesRepresentativePortalController::class, 'index'])

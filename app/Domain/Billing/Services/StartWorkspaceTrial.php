@@ -26,11 +26,11 @@ final class StartWorkspaceTrial
     ) {
     }
 
-    public function handle(?CarbonImmutable $startAt = null): ?Subscription
+    public function handle(?CarbonImmutable $startAt = null, bool $allowIncompleteOnboarding = false): ?Subscription
     {
         $tenant = $this->currentTenant->get();
 
-        if ($tenant === null || !(bool) data_get($tenant->settings, 'onboarding.completed', false)) {
+        if ($tenant === null || (!(bool) data_get($tenant->settings, 'onboarding.completed', false) && !$allowIncompleteOnboarding)) {
             return null;
         }
 

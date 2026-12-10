@@ -5,7 +5,7 @@ namespace App\Http\Requests\Onboarding;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class StoreBusinessRequest extends FormRequest
+final class StoreBusinessRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -29,6 +29,13 @@ class StoreBusinessRequest extends FormRequest
                 'integer',
                 Rule::exists('business_types', 'id')->where('is_active', true),
             ],
+            'module_ids' => ['nullable', 'array', 'max:50'],
+            'module_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('modules', 'id')->where('is_active', true),
+            ],
             'name_en' => ['nullable', 'string', 'max:120'],
             'name_ar' => ['nullable', 'string', 'max:120'],
             'description_en' => ['nullable', 'string', 'max:5000'],
@@ -37,6 +44,8 @@ class StoreBusinessRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:255'],
             'timezone' => ['nullable', 'timezone:all'],
             'locale' => ['nullable', Rule::in(config('bookresa.locales', ['en', 'ar']))],
+            'quote_fingerprint' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/'],
+            'terms_accepted' => ['required', 'accepted'],
         ];
     }
 }

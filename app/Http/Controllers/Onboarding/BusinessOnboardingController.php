@@ -2,33 +2,100 @@
 
 namespace App\Http\Controllers\Onboarding;
 
+use App\Domain\Billing\Models\Plan;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Services\StartWorkspaceTrial;
+use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
+use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Business\Actions\CreateBusiness;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Module\Enums\ModuleEntitlementSource;
+use App\Domain\Module\Enums\ModulePricingMode;
+use App\Domain\Module\Models\Module;
+use App\Domain\Module\Models\ModulePrice;
+use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Sales\Services\CaptureSalesReferral;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Http\Requests\Onboarding\QuoteBusinessRequest;
 use App\Http\Requests\Onboarding\StoreBusinessRequest;
+use App\Models\User;
+use App\Support\AuditLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
+use LogicException;
 
-class BusinessOnboardingController
+final class BusinessOnboardingController
 {
+    public const TERMS_VERSION = 'industry-commercial-onboarding-v1-2026-12-10';
+
     public function create(): View
     {
         return view('onboarding.business.create', [
-            'businessTypes' => Cache::remember(
-                'bookresa:business-types:active:v2',
-                now()->addMinutes(10),
-                fn (): array => BusinessType::query()
-                    ->where('is_active', true)
-                    ->orderBy('id')
-                    ->get(['id', 'slug', 'name'])
-                    ->map(static fn (BusinessType $type): array => [
-                        'id' => $type->getKey(),
-                        'slug' => $type->slug,
-                        'name' => $type->name,
-                    ])
-                    ->all(),
-            ),
+            'businessTypes' => $this->commercialCatalogOptions(),
+            'billingCurrency' => strtoupper((string) ($this->trialPlan()?->currency ?? 'EGP')),
+            'billingPeriod' => $this->trialPlan()?->billing_period?->value,
+            'termsVersion' => self::TERMS_VERSION,
+        ]);
+    }
+
+    public function quote(
+        QuoteBusinessRequest $request,
+        WorkspaceConfigurationPricingService $pricing,
+    ): View|RedirectResponse {
+        $validated = $request->validated();
+        $businessType = BusinessType::query()
+            ->where('is_active', true)
+            ->findOrFail((int) $validated['business_type_id']);
+        $plan = $this->trialPlan();
+
+        if (!$plan instanceof Plan) {
+            throw ValidationException::withMessages([
+                'business_type_id' => 'Commercial onboarding is temporarily unavailable because the system trial is not configured.',
+            ]);
+        }
+
+        $moduleIds = collect($validated['module_ids'] ?? [])
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+        $quotedAt = CarbonImmutable::now('UTC')->startOfSecond();
+
+        try {
+            $quote = $pricing->quote(
+                $businessType,
+                $moduleIds,
+                strtoupper((string) $plan->currency),
+                $plan->billing_period,
+                $quotedAt,
+            );
+        } catch (LogicException $exception) {
+            throw ValidationException::withMessages([
+                'business_type_id' => $exception->getMessage(),
+            ]);
+        }
+
+        $fingerprint = $this->quoteFingerprint($quote);
+        $request->session()->put('commercial_onboarding.quote', [
+            'business_type_id' => (int) $businessType->getKey(),
+            'module_ids' => $moduleIds,
+            'fingerprint' => $fingerprint,
+            'terms_version' => self::TERMS_VERSION,
+            'quoted_at' => $quotedAt->toIso8601String(),
+            'expires_at' => $quotedAt->addMinutes(30)->toIso8601String(),
+        ]);
+
+        return response()->view('onboarding.business.review', [
+            'details' => $validated,
+            'quote' => $quote,
+            'quoteFingerprint' => $fingerprint,
+            'termsVersion' => self::TERMS_VERSION,
         ]);
     }
 
@@ -36,26 +103,349 @@ class BusinessOnboardingController
         StoreBusinessRequest $request,
         CreateBusiness $createBusiness,
         CaptureSalesReferral $captureSalesReferral,
+        WorkspaceConfigurationPricingService $pricing,
+        StartWorkspaceTrial $trials,
+        WorkspaceFeatureSelectionService $selections,
+        ModuleEntitlementService $entitlements,
+        CurrentTenant $currentTenant,
+        AuditLogger $audit,
     ): RedirectResponse {
+        $validated = $request->validated();
+        $storedQuote = $request->session()->get('commercial_onboarding.quote');
+        $plan = $this->trialPlan();
+
+        if (!$plan instanceof Plan || !is_array($storedQuote)) {
+            throw ValidationException::withMessages([
+                'quote_fingerprint' => 'Your pricing review expired. Review the current commercial offer again.',
+            ]);
+        }
+
+        $moduleIds = collect($validated['module_ids'] ?? [])
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $expiresAt = CarbonImmutable::parse((string) ($storedQuote['expires_at'] ?? '1970-01-01T00:00:00Z'));
+        $quotedBusinessTypeId = (int) ($storedQuote['business_type_id'] ?? 0);
+        $storedModuleIds = array_map('intval', (array) ($storedQuote['module_ids'] ?? []));
+
+        if (
+            !$expiresAt->isFuture()
+            || $quotedBusinessTypeId !== (int) $validated['business_type_id']
+            || $storedModuleIds !== $moduleIds
+            || !hash_equals((string) ($storedQuote['terms_version'] ?? ''), self::TERMS_VERSION)
+            || !hash_equals((string) ($storedQuote['fingerprint'] ?? ''), (string) $validated['quote_fingerprint'])
+        ) {
+            throw ValidationException::withMessages([
+                'quote_fingerprint' => 'Your pricing review changed or expired. Review the current commercial offer again.',
+            ]);
+        }
+
         $businessType = BusinessType::query()
             ->where('is_active', true)
-            ->findOrFail($request->integer('business_type_id'));
-
-        $tenant = $createBusiness->handle(
-            $request->user(),
-            $businessType,
-            $request->validated(),
-        );
+            ->findOrFail($quotedBusinessTypeId);
+        $acceptedAt = CarbonImmutable::now('UTC')->startOfSecond();
 
         try {
-            $captureSalesReferral->captureFromSession($request, $tenant, $request->user());
+            $quote = $pricing->quote(
+                $businessType,
+                $moduleIds,
+                strtoupper((string) $plan->currency),
+                $plan->billing_period,
+                $acceptedAt,
+            );
+        } catch (LogicException $exception) {
+            throw ValidationException::withMessages([
+                'quote_fingerprint' => 'The commercial offer is no longer available. Review the current offer again.',
+            ]);
+        }
+
+        $freshFingerprint = $this->quoteFingerprint($quote);
+
+        if (!hash_equals((string) $storedQuote['fingerprint'], $freshFingerprint)) {
+            throw ValidationException::withMessages([
+                'quote_fingerprint' => 'The industry catalog or an applicable price changed after your review. Review the updated offer before continuing.',
+            ]);
+        }
+
+        $owner = $request->user();
+        abort_unless($owner instanceof User, 403);
+
+        $tenant = DB::transaction(function () use (
+            $owner,
+            $businessType,
+            $validated,
+            $quote,
+            $freshFingerprint,
+            $acceptedAt,
+            $createBusiness,
+            $trials,
+            $selections,
+            $entitlements,
+            $currentTenant,
+            $audit,
+        ) {
+            $tenant = $createBusiness->handle($owner, $businessType, $validated);
+
+            $currentTenant->run($tenant, function () use (
+                $tenant,
+                $owner,
+                $businessType,
+                $quote,
+                $freshFingerprint,
+                $acceptedAt,
+                $trials,
+                $selections,
+                $entitlements,
+                $audit,
+            ): void {
+                $trial = $trials->handle($acceptedAt, true);
+
+                if ($trial === null) {
+                    throw new LogicException('The workspace trial could not be initialized. No workspace was created.');
+                }
+
+                $billingAccount = WorkspaceFeatureBillingAccount::withoutGlobalScopes()
+                    ->where('tenant_id', $tenant->getKey())
+                    ->firstOrFail();
+
+                $capturedBase = $billingAccount->base_price_snapshot['base_price'] ?? [];
+                if (
+                    (int) ($capturedBase['id'] ?? 0) !== (int) $quote['base_price']['id']
+                    || (int) ($capturedBase['amount_minor'] ?? -1) !== (int) $quote['base_price']['amount_minor']
+                    || strtoupper((string) ($capturedBase['currency'] ?? '')) !== strtoupper((string) $quote['currency'])
+                    || (string) ($capturedBase['billing_period'] ?? '') !== (string) $quote['billing_period']
+                ) {
+                    throw new LogicException('The workspace trial did not capture the exact industry base price that the customer accepted.');
+                }
+
+                foreach ($quote['selected_modules'] as $selected) {
+                    $module = Module::query()
+                        ->where('is_active', true)
+                        ->whereKey((int) $selected['id'])
+                        ->firstOrFail();
+
+                    if ($selected['availability'] === BusinessTypeModuleAvailability::OptionalFree->value) {
+                        $entitlements->activateFreeCatalog($tenant, $module);
+                        continue;
+                    }
+
+                    if ($selected['availability'] !== BusinessTypeModuleAvailability::OptionalPaid->value) {
+                        throw new LogicException('The accepted quote contains a module that cannot be activated during onboarding.');
+                    }
+
+                    $price = match ((string) $selected['price_source']) {
+                        'industry_override' => BusinessTypeModulePrice::query()
+                            ->where('business_type_id', $businessType->getKey())
+                            ->where('module_id', $module->getKey())
+                            ->whereKey((int) $selected['price_id'])
+                            ->firstOrFail(),
+                        'global_default' => ModulePrice::query()
+                            ->where('module_id', $module->getKey())
+                            ->whereKey((int) $selected['price_id'])
+                            ->firstOrFail(),
+                        default => throw new LogicException('The accepted quote references an unknown module price source.'),
+                    };
+
+                    $selections->select($tenant, $module, $price, $owner);
+                }
+
+                $settings = $tenant->settings ?? [];
+                $settings['commercial_onboarding'] = [
+                    'terms_version' => self::TERMS_VERSION,
+                    'terms_accepted_at' => $acceptedAt->toIso8601String(),
+                    'quote_fingerprint' => $freshFingerprint,
+                    'quote_snapshot' => $quote,
+                    'trial_subscription_id' => (int) $trial->getKey(),
+                ];
+                $tenant->forceFill(['settings' => $settings])->save();
+
+                $audit->log('commercial_onboarding.accepted', $tenant, [
+                    'tenant_id' => (int) $tenant->getKey(),
+                    'business_type_id' => (int) $businessType->getKey(),
+                    'terms_version' => self::TERMS_VERSION,
+                    'terms_accepted_at' => $acceptedAt->toIso8601String(),
+                    'quote_fingerprint' => $freshFingerprint,
+                    'base_price_id' => (int) $quote['base_price']['id'],
+                    'base_amount_minor' => (int) $quote['base_price']['amount_minor'],
+                    'currency' => (string) $quote['currency'],
+                    'billing_period' => (string) $quote['billing_period'],
+                    'selected_module_keys' => $quote['selected_module_keys'],
+                    'final_total_minor' => (int) $quote['final_total_minor'],
+                    'trial_ends_at' => $trial->end_at?->toIso8601String(),
+                ], $owner);
+            });
+
+            return $tenant->fresh();
+        }, 3);
+
+        try {
+            $captureSalesReferral->captureFromSession($request, $tenant, $owner);
         } catch (\Throwable $exception) {
             report($exception);
             $captureSalesReferral->forgetFirstTouch($request);
         }
 
+        $request->session()->forget('commercial_onboarding.quote');
         $request->session()->put('tenant_id', $tenant->getKey());
 
-        return to_route('dashboard', ['tenant' => $tenant->slug]);
+        return to_route('dashboard', ['tenant' => $tenant->slug])
+            ->with('status', 'Your workspace and 14-day trial are ready. Your accepted industry pricing will be invoiced after the trial period.');
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function commercialCatalogOptions(): array
+    {
+        $plan = $this->trialPlan();
+        $at = CarbonImmutable::now('UTC');
+        $currency = strtoupper((string) ($plan?->currency ?? 'EGP'));
+        $period = $plan?->billing_period?->value;
+
+        $types = BusinessType::query()
+            ->where('is_active', true)
+            ->with(['modules', 'moduleRules', 'prices'])
+            ->orderBy('id')
+            ->get();
+        $modules = Module::query()
+            ->where('is_active', true)
+            ->where('is_core', false)
+            ->with(['businessTypes', 'businessTypeRules', 'prices', 'businessTypePrices'])
+            ->orderBy('id')
+            ->get();
+
+        return $types->map(function (BusinessType $type) use ($modules, $at, $currency, $period, $plan): array {
+            $basePrices = $plan === null
+                ? collect()
+                : $type->prices->filter(static fn ($price): bool => (
+                    strtoupper((string) $price->currency) === $currency
+                    && $price->billing_period === $period
+                    && $price->isEffectiveAt($at)
+                ))->values();
+
+            $availableModules = $modules->map(function (Module $module) use ($type, $at, $currency, $period): ?array {
+                $rule = $module->businessTypeRules->firstWhere('business_type_id', $type->getKey());
+                $availability = $rule?->availability;
+
+                if (!$rule instanceof \App\Domain\Business\Models\BusinessTypeModuleRule) {
+                    if (in_array($module->key, $type->default_modules ?? [], true)) {
+                        return null;
+                    }
+
+                    if ($module->business_type_restricted && !$module->businessTypes->contains('id', (int) $type->getKey())) {
+                        return null;
+                    }
+
+                    $availability = match ($module->pricing_mode) {
+                        ModulePricingMode::Free => BusinessTypeModuleAvailability::OptionalFree,
+                        ModulePricingMode::Paid => BusinessTypeModuleAvailability::OptionalPaid,
+                        default => null,
+                    };
+                }
+
+                if (!in_array($availability, [
+                    BusinessTypeModuleAvailability::OptionalFree,
+                    BusinessTypeModuleAvailability::OptionalPaid,
+                ], true)) {
+                    return null;
+                }
+
+                $price = null;
+                $priceSource = null;
+
+                if ($availability === BusinessTypeModuleAvailability::OptionalPaid) {
+                    $industryPrices = $module->businessTypePrices
+                        ->where('business_type_id', $type->getKey())
+                        ->filter(static fn ($item): bool => (
+                            strtoupper((string) $item->currency) === $currency
+                            && $item->billing_period === $period
+                            && $item->isEffectiveAt($at)
+                        ))
+                        ->values();
+
+                    if ($industryPrices->isNotEmpty()) {
+                        if ($industryPrices->count() !== 1) {
+                            return null;
+                        }
+
+                        $price = $industryPrices->first();
+                        $priceSource = 'industry_override';
+                    } else {
+                        $globalPrices = $module->prices
+                            ->filter(static fn ($item): bool => (
+                                strtoupper((string) $item->currency) === $currency
+                                && $item->billing_period === $period
+                                && $item->isEffectiveAt($at)
+                            ))
+                            ->values();
+
+                        if ($globalPrices->count() !== 1) {
+                            return null;
+                        }
+
+                        $price = $globalPrices->first();
+                        $priceSource = 'global_default';
+                    }
+                }
+
+                return [
+                    'id' => (int) $module->getKey(),
+                    'key' => $module->key,
+                    'name' => $module->name,
+                    'availability' => $availability->value,
+                    'price_source' => $priceSource,
+                    'amount_minor' => $price === null ? 0 : (int) $price->amount_minor,
+                ];
+            })->filter()->values()->all();
+
+            return [
+                'id' => (int) $type->getKey(),
+                'slug' => $type->slug,
+                'name' => $type->name,
+                'base_price_available' => $basePrices->count() === 1,
+                'base_price_amount_minor' => $basePrices->count() === 1 ? (int) $basePrices->first()->amount_minor : null,
+                'base_price_complimentary' => $basePrices->count() === 1 && (bool) $basePrices->first()->is_complimentary,
+                'modules' => $availableModules,
+            ];
+        })->all();
+    }
+
+    private function trialPlan(): ?Plan
+    {
+        return Plan::query()
+            ->where('metadata->system_key', Plan::SYSTEM_TRIAL_KEY)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $quote
+     */
+    private function quoteFingerprint(array $quote): string
+    {
+        unset($quote['quoted_at']);
+
+        return hash('sha256', json_encode(
+            $this->canonicalize($quote),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ));
+    }
+
+    private function canonicalize(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->canonicalize($item);
+            }
+        }
+
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 }
