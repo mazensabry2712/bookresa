@@ -151,6 +151,46 @@ test('booking notification outbox keeps channel successes separate when dispatch
     Notification::assertNothingSent();
 });
 
+
+test('notification channel failure immediately releases only that outbox channel for retry', function (): void {
+    $booking = reminderTestBooking('reminder-command-channel-send-failure');
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    $delivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+    $token = (string) \Illuminate\Support\Str::uuid();
+
+    $delivery->forceFill([
+        'status' => 'queued',
+        'dispatch_token' => $token,
+        'dispatched_at' => now('UTC'),
+    ])->save();
+
+    $dispatcher = Mockery::mock(Dispatcher::class);
+    $dispatcher->shouldReceive('sendNow')
+        ->once()
+        ->andThrow(new RuntimeException('Database notification storage unavailable.'));
+    $this->app->instance(Dispatcher::class, $dispatcher);
+
+    $job = app(DeliverBookingNotification::class, [
+        'deliveryId' => (int) $delivery->getKey(),
+        'dispatchToken' => $token,
+    ]);
+
+    expect(fn () => $job->handle(app(CurrentTenant::class)))
+        ->toThrow(RuntimeException::class);
+
+    expect($delivery->fresh()->status)->toBe('pending')
+        ->and($delivery->fresh()->dispatch_token)->toBeNull()
+        ->and($delivery->fresh()->last_error)->toContain('Database notification storage unavailable.')
+        ->and($delivery->fresh()->available_at->greaterThan(now('UTC')))->toBeTrue()
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+});
+
 test('stale booking reminder delivery is skipped after the booking time changes', function (): void {
     Notification::fake();
 

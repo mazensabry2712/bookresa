@@ -103,24 +103,41 @@ final class DeliverBookingNotification implements ShouldQueue
                 return;
             }
 
-            Notification::sendNow(
-                $customer,
-                new BookingNotification($booking, $delivery->kind),
-                [$delivery->channel],
-            );
+            try {
+                Notification::sendNow(
+                    $customer,
+                    new BookingNotification($booking, $delivery->kind),
+                    [$delivery->channel],
+                );
 
-            BookingNotificationDelivery::query()
-                ->whereKey($delivery->getKey())
-                ->where('status', 'processing')
-                ->where('dispatch_token', $this->dispatchToken)
-                ->update([
-                    'status' => 'sent',
-                    'sent_at' => now('UTC'),
-                    'claimed_at' => null,
-                    'dispatch_token' => null,
-                    'last_error' => null,
-                    'updated_at' => now('UTC'),
-                ]);
+                BookingNotificationDelivery::query()
+                    ->whereKey($delivery->getKey())
+                    ->where('status', 'processing')
+                    ->where('dispatch_token', $this->dispatchToken)
+                    ->update([
+                        'status' => 'sent',
+                        'sent_at' => now('UTC'),
+                        'claimed_at' => null,
+                        'dispatch_token' => null,
+                        'last_error' => null,
+                        'updated_at' => now('UTC'),
+                    ]);
+            } catch (Throwable $exception) {
+                BookingNotificationDelivery::query()
+                    ->whereKey($delivery->getKey())
+                    ->where('status', 'processing')
+                    ->where('dispatch_token', $this->dispatchToken)
+                    ->update([
+                        'status' => 'pending',
+                        'available_at' => now('UTC')->addMinutes(2),
+                        'claimed_at' => null,
+                        'dispatch_token' => null,
+                        'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+                        'updated_at' => now('UTC'),
+                    ]);
+
+                throw $exception;
+            }
         });
     }
 
