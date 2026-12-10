@@ -50,6 +50,7 @@ test('legacy plan pricing writes are retired without changing historical records
     ]);
     $plan->modules()->sync([$module->getKey()]);
     $before = $plan->fresh(['modules'])->getAttributes();
+    $planCountBeforeLegacyWrites = Plan::query()->count();
 
     $this->actingAs($user)
         ->get(route('admin.plans.create'))
@@ -87,7 +88,7 @@ test('legacy plan pricing writes are retired without changing historical records
         ->patch(route('admin.plans.toggle', $plan))
         ->assertRedirect(route('admin.commercial-catalog.index'));
 
-    expect(Plan::query()->count())->toBe(1)
+    expect(Plan::query()->count())->toBe($planCountBeforeLegacyWrites)
         ->and($plan->fresh()->getAttributes())->toBe($before)
         ->and($plan->fresh()->modules->modelKeys())->toBe([$module->getKey()]);
 });
