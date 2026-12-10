@@ -3,6 +3,7 @@
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
 use App\Domain\Booking\Models\BookingNotificationDelivery;
+use App\Domain\Booking\Models\BookingStatusHistory;
 use App\Jobs\DeliverBookingNotification;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
@@ -72,6 +73,50 @@ function reminderTestBooking(string $slug): Booking
         'booking_reference' => 'BR-REMINDER-'.strtoupper(substr(sha1($slug), 0, 8)),
     ]);
 }
+
+
+test('booking reminders include previously confirmed reschedules and exclude unconfirmed reschedules', function (): void {
+    Notification::fake();
+
+    $confirmedReschedule = reminderTestBooking('reminder-rescheduled-confirmed');
+    $unconfirmedReschedule = reminderTestBooking('reminder-rescheduled-unconfirmed');
+
+    Booking::withoutGlobalScopes()->whereKey($confirmedReschedule->getKey())
+        ->update(['status' => BookingStatus::Rescheduled->value]);
+    Booking::withoutGlobalScopes()->whereKey($unconfirmedReschedule->getKey())
+        ->update(['status' => BookingStatus::Rescheduled->value]);
+
+    app(CurrentTenant::class)->run(
+        $confirmedReschedule->tenant,
+        fn () => BookingStatusHistory::query()->create([
+            'tenant_id' => $confirmedReschedule->tenant_id,
+            'booking_id' => $confirmedReschedule->getKey(),
+            'from_status' => BookingStatus::Pending->value,
+            'to_status' => BookingStatus::Confirmed->value,
+            'reason' => 'Confirmed before a later reschedule.',
+            'created_at' => now('UTC')->subHour(),
+        ]),
+    );
+
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')
+        ->assertExitCode(0);
+
+    $eligibleDeliveries = BookingNotificationDelivery::query()
+        ->where('booking_id', $confirmedReschedule->getKey())
+        ->where('kind', 'reminder')
+        ->count();
+    $ineligibleDeliveries = BookingNotificationDelivery::query()
+        ->where('booking_id', $unconfirmedReschedule->getKey())
+        ->where('kind', 'reminder')
+        ->count();
+
+    expect($eligibleDeliveries)->toBe(2)
+        ->and($ineligibleDeliveries)->toBe(0)
+        ->and(Booking::withoutGlobalScopes()->findOrFail($confirmedReschedule->getKey())->reminder_sent_at)->not->toBeNull()
+        ->and(Booking::withoutGlobalScopes()->findOrFail($unconfirmedReschedule->getKey())->reminder_sent_at)->toBeNull();
+});
 
 test('booking reminders create one durable row per channel and dispatch idempotently', function (): void {
     Notification::fake();
