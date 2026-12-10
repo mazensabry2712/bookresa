@@ -348,6 +348,39 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
 });
 
+test('outbox dispatch retry exhaustion does not automatically reopen the reminder claim', function (): void {
+    $booking = reminderTestBooking('reminder-command-outbox-exhausted');
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    $delivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+    $delivery->forceFill([
+        'status' => 'queued',
+        'attempts' => 10,
+        'dispatch_token' => (string) \Illuminate\Support\Str::uuid(),
+        'dispatched_at' => now('UTC')->subMinutes(20),
+    ])->save();
+
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(1);
+
+    expect($delivery->fresh()->status)->toBe('failed')
+        ->and($delivery->fresh()->attempts)->toBe(10)
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    expect($delivery->fresh()->status)->toBe('failed')
+        ->and(BookingNotificationDelivery::query()
+            ->where('booking_id', $booking->getKey())
+            ->where('channel', 'database')
+            ->count())->toBe(1);
+});
+
 test('failed reminder job remains terminal until an audited manual retry', function (): void {
     $booking = reminderTestBooking('reminder-command-failure');
     app(CurrentTenant::class)->clear();
