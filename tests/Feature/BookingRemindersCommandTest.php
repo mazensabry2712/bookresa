@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -121,7 +122,7 @@ test('booking reminders include previously confirmed reschedules and exclude unc
 
 test('booking reminders create one durable row per channel and dispatch idempotently', function (): void {
     Notification::fake();
-    config(['queue.default' => 'sync']);
+    Queue::fake();
 
     $booking = reminderTestBooking('reminder-command-success');
     $customer = $booking->customer;
@@ -139,6 +140,18 @@ test('booking reminders create one durable row per channel and dispatch idempote
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
         ->assertExitCode(0);
+
+    Queue::assertPushed(DeliverBookingNotification::class, 2);
+
+    foreach (BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('status', 'queued')
+        ->get() as $delivery) {
+        (new DeliverBookingNotification(
+            (int) $delivery->getKey(),
+            (string) $delivery->dispatch_token,
+        ))->handle(app(CurrentTenant::class));
+    }
 
     expect(BookingNotificationDelivery::query()->where('booking_id', $booking->getKey())->where('status', 'sent')->count())->toBe(2);
 
