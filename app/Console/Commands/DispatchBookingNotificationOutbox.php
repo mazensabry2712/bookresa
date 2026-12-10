@@ -83,7 +83,6 @@ final class DispatchBookingNotificationOutbox extends Command
                         'last_error' => 'Automatic outbox retry limit reached. Review and retry this delivery from operations.',
                     ])->save();
 
-
                     $exhausted++;
 
                     return null;
