@@ -218,12 +218,41 @@ final class BusinessOnboardingController
             $currentTenant,
             $audit,
         ) {
-            $tenant = $createBusiness->handle($owner, $businessType, $validated);
+            $lockedBusinessType = BusinessType::query()
+                ->whereKey($businessType->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!$lockedBusinessType->is_active) {
+                throw new LogicException('The selected industry is no longer accepting new workspaces.');
+            }
+
+            $selectedModuleIds = collect($quote['selected_modules'])
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($selectedModuleIds !== []) {
+                $lockedModules = Module::query()
+                    ->whereIn('id', $selectedModuleIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($lockedModules->count() !== count($selectedModuleIds)) {
+                    throw new LogicException('One or more quoted modules are no longer available.');
+                }
+            }
+
+            $tenant = $createBusiness->handle($owner, $lockedBusinessType, $validated);
 
             $currentTenant->run($tenant, function () use (
                 $tenant,
                 $owner,
-                $businessType,
+                $lockedBusinessType,
                 $quote,
                 $renewalQuote,
                 $freshFingerprint,
@@ -281,6 +310,15 @@ final class BusinessOnboardingController
                         default => throw new LogicException('The accepted quote references an unknown module price source.'),
                     };
 
+                    if (
+                        (int) $price->amount_minor !== (int) $selected['amount_minor']
+                        || strtoupper((string) $price->currency) !== strtoupper((string) $selected['currency'])
+                        || (string) $price->billing_period !== (string) $selected['billing_period']
+                        || !$price->isEffectiveAt($acceptedAt)
+                    ) {
+                        throw new LogicException('A selected add-on price changed after the customer accepted the quote.');
+                    }
+
                     $selections->select($tenant, $module, $price, $owner);
                 }
 
@@ -297,7 +335,7 @@ final class BusinessOnboardingController
 
                 $audit->log('commercial_onboarding.accepted', $tenant, [
                     'tenant_id' => (int) $tenant->getKey(),
-                    'business_type_id' => (int) $businessType->getKey(),
+                    'business_type_id' => (int) $lockedBusinessType->getKey(),
                     'terms_version' => self::TERMS_VERSION,
                     'terms_accepted_at' => $acceptedAt->toIso8601String(),
                     'quote_fingerprint' => $freshFingerprint,
