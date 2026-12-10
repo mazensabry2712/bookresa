@@ -879,59 +879,10 @@
                                     @endif
                                 </div>
 
-                                <form method="POST" action="{{ route('admin.commercial-catalog.base-prices.store', $businessType) }}" class="mt-4 space-y-3">
-                                    @csrf
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'السعر' : 'Amount' }}</span>
-                                            <input name="amount" required inputmode="decimal" placeholder="500.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                        </label>
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
-                                            <input name="currency" required maxlength="3" minlength="3" value="EGP" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-900">
-                                        </label>
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
-                                            <select name="billing_period" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                                @foreach($billingPeriods as $period)
-                                                    <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
-                                                @endforeach
-                                            </select>
-                                        </label>
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
-                                            <select name="application_scope" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                                <option value="both">{{ $labels['both'] }}</option>
-                                                <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
-                                                <option value="renewals">{{ $labels['renewals'] }}</option>
-                                            </select>
-                                        </label>
-                                    </div>
-                                    <label class="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900">
-                                        <input type="checkbox" name="is_complimentary" value="1" class="mt-0.5 h-4 w-4 rounded">
-                                        <span>
-                                            <span class="block font-semibold">{{ $isArabic ? 'سعر أساسي مجاني بموافقة إدارية' : 'Explicitly approve a complimentary base' }}</span>
-                                            <span class="mt-0.5 block text-slate-500">{{ $isArabic ? 'يتطلب مبلغًا صفرًا وسببًا موثقًا.' : 'Requires a zero amount and a documented reason.' }}</span>
-                                        </span>
-                                    </label>
-                                    <label class="block text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'سبب الموافقة / ملاحظة إدارية' : 'Administrative reason / note' }}</span>
-                                        <input name="reason" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                    </label>
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'يبدأ في' : 'Starts at' }}</span>
-                                            <input type="datetime-local" name="starts_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                        </label>
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'ينتهي في (اختياري)' : 'Ends at (optional)' }}</span>
-                                            <input type="datetime-local" name="ends_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                                        </label>
-                                    </div>
-                                    <button class="w-full rounded-xl bg-brand-indigo px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">{{ $isArabic ? 'إضافة إصدار سعر أساسي' : 'Add base price version' }}</button>
-                                </form>
+<div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs leading-5 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:text-indigo-100">
+                                    {{ $isArabic ? 'التعديل المباشر على الأسعار الحية متوقف. أنشئ نسخة Draft مستقلة، ثم أكمل التحقق والمراجعة والاعتماد قبل النشر.' : 'Direct live pricing edits are retired. Create a detached draft, validate it, obtain independent review, and publish only after approval.' }}
+                                    <a href="{{ route('admin.commercial-catalog.index') }}" class="ms-1 font-bold underline">{{ $isArabic ? 'إدارة النسخ' : 'Manage versions' }}</a>
+                                </div>
 
                                 <div class="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
                                     <h5 class="text-sm font-semibold">{{ $isArabic ? 'سجل أسعار الأساس' : 'Base price history' }}</h5>
@@ -989,26 +940,10 @@
                                                     <p class="truncate text-sm font-semibold">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') }}</p>
                                                     <p class="mt-0.5 truncate font-mono text-[11px] text-slate-400">{{ $module->key }}</p>
                                                 </div>
-                                                <form method="POST" action="{{ route('admin.commercial-catalog.modules.rule', [$businessType, $module]) }}" class="flex flex-wrap items-center gap-2">
-                                                    @csrf
-                                                    @method('PUT')
-                                                    <select name="availability" required @disabled($module->is_core) class="min-w-36 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900">
-                                                        @foreach($availabilityOptions as $option)
-                                                            <option value="{{ $option->value }}" @selected($availability === $option->value)>{{ $labels[$option->value] ?? $option->value }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                    <input type="number" name="display_order" min="0" max="65535" value="{{ $existingRule?->display_order ?? 0 }}" aria-label="{{ $isArabic ? 'ترتيب العرض' : 'Display order' }}" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-900">
-                                                    @if($availability === 'optional_paid' && ! $module->is_core)
-                                                        <label class="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-2.5 py-2 text-xs font-semibold text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200">
-                                                            <input type="checkbox" name="trial_access_enabled" value="1" @checked($existingRule?->trial_access_enabled === true) class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 dark:border-indigo-700">
-                                                            <span>{{ $isArabic ? 'السماح بتجربته خلال الـ 14 يومًا' : 'Allow during 14-day trial' }}</span>
-                                                        </label>
-                                                    @endif
-                                                    <button class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">{{ $isArabic ? 'حفظ' : 'Save' }}</button>
-                                                    @error('trial_access_enabled')
-                                                        <p class="basis-full text-xs text-rose-600">{{ $message }}</p>
-                                                    @enderror
-                                                </form>
+<div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs leading-5 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:text-indigo-100">
+                                    {{ $isArabic ? 'التعديل المباشر على الأسعار الحية متوقف. أنشئ نسخة Draft مستقلة، ثم أكمل التحقق والمراجعة والاعتماد قبل النشر.' : 'Direct live pricing edits are retired. Create a detached draft, validate it, obtain independent review, and publish only after approval.' }}
+                                    <a href="{{ route('admin.commercial-catalog.index') }}" class="ms-1 font-bold underline">{{ $isArabic ? 'إدارة النسخ' : 'Manage versions' }}</a>
+                                </div>
                                             </div>
 
                                             @if($availability === 'optional_paid' && ! $module->is_core)
@@ -1035,22 +970,10 @@
                                                             @endforeach
                                                         </div>
                                                     @endif
-                                                    <form method="POST" action="{{ route('admin.commercial-catalog.modules.prices.store', [$businessType, $module]) }}" class="mt-3 grid gap-2 sm:grid-cols-[1fr_0.7fr_1fr]">
-                                                        @csrf
-                                                        <input name="amount" required inputmode="decimal" placeholder="{{ $isArabic ? 'السعر مثل 100.00' : 'Amount e.g. 100.00' }}" class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                                                        <input name="currency" required maxlength="3" value="EGP" class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs uppercase dark:border-slate-700 dark:bg-slate-950">
-                                                        <select name="billing_period" required class="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950">
-                                                            @foreach($billingPeriods as $period)
-                                                                <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                        <select name="application_scope" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950 sm:col-span-2">
-                                                            <option value="both">{{ $labels['both'] }}</option>
-                                                            <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
-                                                            <option value="renewals">{{ $labels['renewals'] }}</option>
-                                                        </select>
-                                                        <button class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-indigo-600 dark:hover:bg-indigo-500">{{ $isArabic ? 'إضافة سعر مخصص' : 'Add override price' }}</button>
-                                                    </form>
+<div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs leading-5 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:text-indigo-100">
+                                    {{ $isArabic ? 'التعديل المباشر على الأسعار الحية متوقف. أنشئ نسخة Draft مستقلة، ثم أكمل التحقق والمراجعة والاعتماد قبل النشر.' : 'Direct live pricing edits are retired. Create a detached draft, validate it, obtain independent review, and publish only after approval.' }}
+                                    <a href="{{ route('admin.commercial-catalog.index') }}" class="ms-1 font-bold underline">{{ $isArabic ? 'إدارة النسخ' : 'Manage versions' }}</a>
+                                </div>
                                                 </div>
                                             @endif
                                         </div>
@@ -1105,102 +1028,10 @@
                                 @endforelse
                             </div>
 
-                            <form method="POST" action="{{ route('admin.commercial-catalog.price-rules.store', $businessType) }}" class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
-                                @csrf
-                                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                    <label class="text-xs font-medium xl:col-span-2">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'اسم القاعدة' : 'Rule name' }}</span>
-                                        <input name="name" required maxlength="160" placeholder="{{ $isArabic ? 'مثال: عرض الفروع والمخزون' : 'e.g. Inventory + branches offer' }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'نوع التسعير' : 'Pricing rule type' }}</span>
-                                        <select name="rule_type" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                            <option value="fixed_final_price">{{ $isArabic ? 'سعر نهائي ثابت' : 'Fixed final price' }}</option>
-                                            <option value="fixed_discount">{{ $isArabic ? 'خصم ثابت' : 'Fixed discount' }}</option>
-                                            <option value="percentage_discount">{{ $isArabic ? 'خصم بالنسبة المئوية' : 'Percentage discount' }}</option>
-                                        </select>
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'المبلغ' : 'Amount' }}</span>
-                                        <input name="amount" inputmode="decimal" placeholder="500.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'النسبة %' : 'Percentage %' }}</span>
-                                        <input name="percentage" inputmode="decimal" placeholder="15.00" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'العملة' : 'Currency' }}</span>
-                                        <input name="currency" required maxlength="3" value="EGP" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'دورة الفوترة' : 'Billing period' }}</span>
-                                        <select name="billing_period" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                            @foreach($billingPeriods as $period)
-                                                <option value="{{ $period->value }}">{{ $labels[$period->value] ?? $period->value }}</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'الأولوية' : 'Priority' }}</span>
-                                        <input type="number" name="priority" required min="0" max="65535" value="100" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'نطاق التطبيق' : 'Applies to' }}</span>
-                                        <select name="application_scope" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                            <option value="both">{{ $labels['both'] }}</option>
-                                            <option value="new_workspaces">{{ $labels['new_workspaces'] }}</option>
-                                            <option value="renewals">{{ $labels['renewals'] }}</option>
-                                        </select>
-                                    </label>
+<div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs leading-5 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:text-indigo-100">
+                                    {{ $isArabic ? 'التعديل المباشر على الأسعار الحية متوقف. أنشئ نسخة Draft مستقلة، ثم أكمل التحقق والمراجعة والاعتماد قبل النشر.' : 'Direct live pricing edits are retired. Create a detached draft, validate it, obtain independent review, and publish only after approval.' }}
+                                    <a href="{{ route('admin.commercial-catalog.index') }}" class="ms-1 font-bold underline">{{ $isArabic ? 'إدارة النسخ' : 'Manage versions' }}</a>
                                 </div>
-
-                                <div class="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                                    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                                        <p class="text-sm font-semibold">{{ $isArabic ? 'الموديولات التي تكوّن هذا العرض' : 'Modules in this configuration' }}</p>
-                                        <p class="text-xs text-slate-500">{{ $isArabic ? 'اتركها فارغة لقاعدة المجال الافتراضية.' : 'Leave empty to create an industry-wide default rule.' }}</p>
-                                    </div>
-                                    <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                                        @foreach($modules as $module)
-                                            @php
-                                                $industryRule = $businessType->moduleRules->firstWhere('module_id', $module->id);
-                                                $moduleAvailability = $industryRule?->availability?->value
-                                                    ?? ($module->is_core || in_array($module->key, $businessType->default_modules ?? [], true)
-                                                        ? 'included'
-                                                        : match($module->pricing_mode->value) {
-                                                            'free' => 'optional_free',
-                                                            'paid' => 'optional_paid',
-                                                            'admin_only' => 'admin_only',
-                                                            default => 'unavailable',
-                                                        });
-                                            @endphp
-                                            @if($moduleAvailability === 'optional_paid' && ! $module->is_core)
-                                                <label class="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900">
-                                                    <input type="checkbox" name="module_ids[]" value="{{ $module->id }}" class="h-4 w-4 rounded border-slate-300">
-                                                    <span class="truncate">{{ data_get($module->name, app()->getLocale()) ?? data_get($module->name, 'en') }}</span>
-                                                </label>
-                                            @endif
-                                        @endforeach
-                                    </div>
-                                </div>
-
-                                <div class="mt-4 grid gap-3 md:grid-cols-2">
-                                    <label class="text-xs font-medium">
-                                        <span class="mb-1.5 block">{{ $isArabic ? 'سبب العرض / مرجع الموافقة' : 'Offer reason / approval reference' }}</span>
-                                        <input name="reason" maxlength="1000" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                    </label>
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'يبدأ في' : 'Starts at' }}</span>
-                                            <input type="datetime-local" name="starts_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                        </label>
-                                        <label class="text-xs font-medium">
-                                            <span class="mb-1.5 block">{{ $isArabic ? 'ينتهي في' : 'Ends at (optional)' }}</span>
-                                            <input type="datetime-local" name="ends_at" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                                        </label>
-                                    </div>
-                                </div>
-                                <button class="mt-4 rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">{{ $isArabic ? 'إنشاء قاعدة سعر' : 'Create pricing rule' }}</button>
-                            </form>
 
                             @php
                                 $previewState = session('commercial_catalog_preview');

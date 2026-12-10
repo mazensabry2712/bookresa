@@ -83,48 +83,18 @@
                             </label>
 
                             <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/20 md:col-span-2">
-                                <input type="hidden" name="pricing_mode" value="{{ $mode }}">
+
                                 <p class="text-sm font-semibold">{{ __('Commercial pricing mode') }}</p>
                                 <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ match($mode) { 'free' => __('Free catalog'), 'paid' => __('Paid add-on'), 'admin_only' => __('Admin only'), default => __('Included only') } }}</p>
                                 <p class="mt-1 text-xs leading-5 text-slate-500">{{ $module->is_core ? __('Core modules stay included and available to every business type.') : __('Pricing mode changes require a new global pricing draft and an independent reviewer. This form cannot change commercial pricing.') }}</p>
                                 <a href="{{ route('admin.global-module-pricing.index') }}" class="mt-3 inline-flex items-center gap-2 text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open Global Pricing Governance') }} <span aria-hidden="true">→</span></a>
                             </div>
 
-                            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-800 md:col-span-2">
-                                <input type="hidden" name="business_type_restricted" value="0">
-                                <label class="flex items-start gap-3 text-sm">
-                                    <input type="checkbox" name="business_type_restricted" value="1" @checked(old('business_type_restricted', $module->business_type_restricted)) @disabled($module->is_core) class="mt-0.5 h-4 w-4 rounded border-slate-300">
-                                    <span>
-                                        <span class="block font-semibold">{{ __('Restrict by business type') }}</span>
-                                        <span class="mt-0.5 block text-xs leading-5 text-slate-500">{{ __('When enabled, only the selected business types can access this module.') }}</span>
-                                    </span>
-                                </label>
-                                <input type="hidden" name="business_type_ids_present" value="1">
-                                <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                                    @foreach($businessTypes as $businessType)
-                                        <label class="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
-                                            <input type="checkbox" name="business_type_ids[]" value="{{ $businessType->id }}" @checked(in_array($businessType->id, $selectedBusinessTypeIds)) @disabled($module->is_core) class="h-4 w-4 rounded border-slate-300">
-                                            <span class="truncate">{{ data_get($businessType->name, app()->getLocale()) ?? data_get($businessType->name, 'en') }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
+                            <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/20 md:col-span-2">
+                                <p class="text-sm font-semibold">{{ __('Commercial availability is governed') }}</p>
+                                <p class="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{{ __('Global active state, pricing mode and supported industries cannot be changed from this metadata editor. Create a detached Global Pricing Governance draft and obtain an independent review before publication.') }}</p>
+                                <a href="{{ route('admin.global-module-pricing.index') }}" class="mt-3 inline-flex text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open Global Pricing Governance') }}</a>
                             </div>
-
-                            <label class="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm dark:border-slate-800 md:col-span-2">
-                                @if($module->is_core)
-                                    <input type="hidden" name="is_active" value="1">
-                                @else
-                                    <input type="hidden" name="is_active" value="0">
-                                @endif
-                                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $module->is_active)) @disabled($module->is_core) class="h-4 w-4">
-                                <span>
-                                    <span class="block font-semibold">{{ __('Globally active') }}</span>
-                                    <span class="text-xs text-slate-500">{{ $module->is_core ? __('Core modules are always active.') : __('Disabling here blocks the module for every workspace until re-enabled.') }}</span>
-                                </span>
-                            </label>
-
-                            <button class="rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 md:col-span-2">{{ __('Save catalog settings') }}</button>
-                        </form>
                     </div>
 
                     <aside class="min-w-0 rounded-2xl bg-slate-50 p-4 dark:bg-slate-900/70 sm:p-5">
