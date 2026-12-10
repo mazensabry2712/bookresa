@@ -237,14 +237,20 @@ final class BusinessOnboardingController
                 ->values()
                 ->all();
 
-            if ($selectedModuleIds !== []) {
-                $lockedModules = Module::query()
-                    ->whereIn('id', $selectedModuleIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
+            // Global pricing publication locks the complete module catalog. Lock
+            // the same rows in the same order so a quote cannot race a global
+            // pricing-mode/availability publication, including unselected modules
+            // that participate in industry defaults and included-module snapshots.
+            $lockedModules = Module::query()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-                if ($lockedModules->count() !== count($selectedModuleIds)) {
+            foreach ($selectedModuleIds as $selectedModuleId) {
+                $lockedModule = $lockedModules->get($selectedModuleId);
+
+                if (!$lockedModule instanceof Module || !$lockedModule->is_active) {
                     throw new LogicException('One or more quoted modules are no longer available.');
                 }
             }
