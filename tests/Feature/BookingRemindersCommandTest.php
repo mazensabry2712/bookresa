@@ -273,6 +273,71 @@ test('stale booking reminder delivery is skipped after the booking time changes'
     Notification::assertNothingSent();
 });
 
+
+test('manual retry reopens one failed reminder only when its booking remains eligible', function (): void {
+    $booking = reminderTestBooking('reminder-command-manual-retry');
+    $delivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => hash('sha256', $booking->starts_at->toIso8601String()),
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $booking->starts_at,
+        'available_at' => now('UTC')->subHour(),
+        'dispatched_at' => now('UTC')->subHour(),
+        'last_error' => 'Automatic retry limit reached.',
+    ]);
+
+    app(CurrentTenant::class)->run($booking->tenant, fn () => $booking->forceFill([
+        'reminder_sent_at' => now('UTC')->subHour(),
+    ])->save());
+
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:retry-booking-notification', [
+        'deliveryId' => $delivery->getKey(),
+        '--reason' => 'Support confirmed the queue worker recovered.',
+    ])->assertExitCode(0);
+
+    expect($delivery->fresh()->status)->toBe('pending')
+        ->and($delivery->fresh()->attempts)->toBe(0)
+        ->and($delivery->fresh()->dispatch_token)->toBeNull()
+        ->and(data_get($delivery->fresh()->metadata, 'manual_retries.0.reason'))->toBe('Support confirmed the queue worker recovered.')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+});
+
+test('manual retry refuses a failed reminder after the booking has been moved', function (): void {
+    $booking = reminderTestBooking('reminder-command-manual-retry-stale');
+    $delivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => hash('sha256', $booking->starts_at->toIso8601String()),
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $booking->starts_at,
+        'available_at' => now('UTC'),
+    ]);
+
+    Booking::withoutGlobalScopes()->whereKey($booking->getKey())->update([
+        'starts_at' => CarbonImmutable::now('UTC')->addHours(48),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:retry-booking-notification', [
+        'deliveryId' => $delivery->getKey(),
+        '--reason' => 'Do not send an obsolete reminder.',
+    ])->assertExitCode(1);
+
+    expect($delivery->fresh()->status)->toBe('skipped')
+        ->and($delivery->fresh()->last_error)->toContain('no longer eligible')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+});
+
 test('failed reminder job leaves a durable pending delivery and preserves the booking claim', function (): void {
     $booking = reminderTestBooking('reminder-command-failure');
     app(CurrentTenant::class)->clear();

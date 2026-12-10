@@ -10,6 +10,7 @@ use App\Console\Commands\GenerateWorkspaceFeatureInvoicesCommand;
 use App\Console\Commands\ProvisionBookResaDemoWorkspace;
 use App\Console\Commands\SendBillingNotifications;
 use App\Console\Commands\SendBookingReminders;
+use App\Console\Commands\RetryBookingNotificationDelivery;
 use App\Console\Commands\DispatchBookingNotificationOutbox;
 use App\Console\Commands\SetPlatformAdminCommand;
 use App\Domain\Platform\Models\PlatformAdmin;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         SetPlatformAdminCommand::class,
         SendBookingReminders::class,
         DispatchBookingNotificationOutbox::class,
+        RetryBookingNotificationDelivery::class,
         SendBillingNotifications::class,
     ])
     ->withSchedule(function (Schedule $schedule): void {
