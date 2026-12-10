@@ -20,11 +20,12 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
         GenerateWorkspaceFeatureInvoice $invoices,
         MarkOverdueWorkspaceFeatureInvoices $overdueInvoices,
     ): int {
-        $markedPastDue = $overdueInvoices->handle();
+        $overdueFailed = 0;
+        $markedPastDue = $overdueInvoices->handle(null, $overdueFailed);
         $issued = 0;
         $existing = 0;
         $skipped = 0;
-        $failed = 0;
+        $failed = $overdueFailed;
 
         WorkspaceFeatureBillingAccount::withoutGlobalScopes()
             ->whereIn('status', [
@@ -70,7 +71,7 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
                 }
             });
 
-        $this->info("Marked {$markedPastDue} overdue invoice(s); issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s); failed {$failed} account(s).");
+        $this->info("Marked {$markedPastDue} overdue invoice(s); issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s); failed {$failed} invoice/account operation(s).");
 
         return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }

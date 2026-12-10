@@ -16,6 +16,7 @@ use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class MarkOverdueWorkspaceFeatureInvoices
 {
@@ -25,10 +26,11 @@ final class MarkOverdueWorkspaceFeatureInvoices
     ) {
     }
 
-    public function handle(?CarbonInterface $at = null): int
+    public function handle(?CarbonInterface $at = null, ?int &$failedCount = null): int
     {
         $now = CarbonImmutable::instance($at ?? now())->utc();
         $marked = 0;
+        $failedCount ??= 0;
 
         WorkspaceFeatureInvoice::withoutGlobalScopes()
             ->where('status', WorkspaceFeatureInvoiceStatus::Open->value)
@@ -43,14 +45,19 @@ final class MarkOverdueWorkspaceFeatureInvoices
                         continue;
                     }
 
-                    $marked += $this->currentTenant->run(
-                        $tenant,
-                        fn (): int => $this->markInvoice(
-                            (int) $invoiceSnapshot->getKey(),
-                            (int) $tenant->getKey(),
-                            $now,
-                        ),
-                    );
+                    try {
+                        $marked += $this->currentTenant->run(
+                            $tenant,
+                            fn (): int => $this->markInvoice(
+                                (int) $invoiceSnapshot->getKey(),
+                                (int) $tenant->getKey(),
+                                $now,
+                            ),
+                        );
+                    } catch (Throwable $exception) {
+                        $failedCount++;
+                        report($exception);
+                    }
                 }
             });
 
