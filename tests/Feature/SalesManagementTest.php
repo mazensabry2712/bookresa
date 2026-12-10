@@ -241,7 +241,10 @@ function salesManagementSettleFeatureInvoice(
             ]),
         ])->save();
 
-        app(RecordSalesCommission::class)->sync($payment->fresh());
+        app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle(
+            $payment->fresh(),
+            PaymentStatus::Paid,
+        );
 
         return $payment->fresh();
     });
@@ -1210,6 +1213,66 @@ test('feature invoice payments earn commission only when the active policy enabl
 });
 
 
+
+
+test('duplicate successful feature invoice settlement is not commissionable and remains visible for finance review', function (): void {
+    salesManagementApprovedCommissionPolicy(1500, 500, true, true);
+
+    $representative = salesManagementRepresentative('BR-FEATURE-DUPLICATE-SETTLEMENT');
+    $tenant = salesManagementWorkspace('sales-feature-invoice-duplicate', 'feature-duplicate@example.test');
+    $owner = User::factory()->create(['email' => 'feature-duplicate@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    $invoice = salesManagementFeatureInvoice(
+        $tenant,
+        10000,
+        'FEATURE-DUPLICATE-SETTLEMENT',
+        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+    );
+    $firstPayment = salesManagementSettleFeatureInvoice(
+        $tenant,
+        $invoice,
+        'PAY-SALES-FEATURE-FIRST-SETTLEMENT',
+        CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
+    );
+
+    $secondPayment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'payable_type' => $invoice->getMorphClass(),
+        'payable_id' => $invoice->getKey(),
+        'reference' => 'PAY-SALES-FEATURE-DUPLICATE-SETTLEMENT',
+        'provider' => 'test',
+        'provider_reference' => 'provider-feature-duplicate-settlement',
+        'amount_minor' => (int) $invoice->total_minor,
+        'refunded_amount_minor' => 0,
+        'currency' => $invoice->currency,
+        'status' => PaymentStatus::Processing,
+        'metadata' => [],
+    ]));
+
+    app(CurrentTenant::class)->run($tenant, function () use ($secondPayment): void {
+        $secondPayment->forceFill([
+            'status' => PaymentStatus::Paid,
+            'paid_at' => CarbonImmutable::parse('2026-12-04 10:05:00', 'UTC'),
+        ])->save();
+
+        app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle(
+            $secondPayment->fresh(),
+            PaymentStatus::Paid,
+        );
+    });
+
+    $review = data_get($secondPayment->fresh()->metadata, 'workspace_feature_invoice_settlement_review');
+    $commission = SalesCommission::query()->where('payment_id', $firstPayment->getKey())->firstOrFail();
+
+    expect($commission->amount_minor)->toBe(1500)
+        ->and(SalesCommission::query()->count())->toBe(1)
+        ->and((int) data_get($invoice->fresh()->metadata, 'paid_payment_id'))->toBe((int) $firstPayment->getKey())
+        ->and($secondPayment->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($review['status'])->toBe('required')
+        ->and($review['reason'])->toBe('invoice_already_paid_by_another_payment')
+        ->and((int) $review['original_payment_id'])->toBe((int) $firstPayment->getKey());
+});
 test('a disabled feature invoice commission source does not turn the first subscription charge into a renewal', function (): void {
     salesManagementApprovedCommissionPolicy(2500, 1000, true, false);
 
