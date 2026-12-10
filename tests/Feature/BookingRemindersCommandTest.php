@@ -164,7 +164,7 @@ test('booking notification outbox keeps channel successes separate when dispatch
 
     app(CurrentTenant::class)->clear();
 
-    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(1);
 
     $databaseDelivery = BookingNotificationDelivery::query()
         ->where('booking_id', $booking->getKey())
