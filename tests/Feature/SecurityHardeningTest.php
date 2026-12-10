@@ -122,12 +122,14 @@ test('payment status changes are audited', function (): void {
         ->and($activity->properties['to_status'] ?? null)->toBe('paid');
 });
 
-test('platform pricing changes are audited', function (): void {
+test('legacy platform pricing routes are retired without creating a plan or pricing audit event', function (): void {
     $admin = User::factory()->create();
     PlatformAdmin::query()->create([
         'user_id' => $admin->id,
         'is_active' => true,
     ]);
+
+    $planCount = Plan::query()->count();
 
     $this->actingAs($admin)->post(route('admin.plans.store'), [
         'name' => ['en' => 'Audit Starter', 'ar' => 'البداية'],
@@ -140,19 +142,13 @@ test('platform pricing changes are audited', function (): void {
         'trial_days' => 7,
         'is_active' => 1,
         'module_ids' => [],
-    ])->assertRedirect();
+    ])->assertRedirect(route('admin.commercial-catalog.index'));
 
-    $plan = Plan::query()->latest('id')->firstOrFail();
-
-    $activity = Activity::query()
-        ->where('log_name', 'security')
-        ->where('description', 'pricing.plan_created')
-        ->latest('id')
-        ->firstOrFail();
-
-    expect($activity->causer_id)->toBe($admin->id)
-        ->and($activity->properties['plan_id'] ?? null)->toBe($plan->id)
-        ->and($activity->properties['price_minor'] ?? null)->toBe(19900);
+    expect(Plan::query()->count())->toBe($planCount)
+        ->and(Activity::query()
+            ->where('log_name', 'security')
+            ->where('description', 'pricing.plan_created')
+            ->exists())->toBeFalse();
 });
 
 test('platform administrator grants and revocations are audited', function (): void {
