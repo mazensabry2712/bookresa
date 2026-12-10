@@ -1,5 +1,7 @@
 # BookResa — Implementation Checklist
 
+> **Current release-candidate addendum — 2026-12-11:** The snapshot metadata and unchecked implementation items below are a historical `main` inventory dated 2026-12-09, not a complete description of the current release candidate. The candidate branch is `codex/commercial-release-closure-2026-12-10`; application-code revision `a8198b7b975fcb923411020ab88387ad242ef7a1` passed GitHub Actions run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286): 856 passed, 1 skipped, 5,385 assertions, with PHPStan, PHP lint, Pint, npm audit and Vite build successful. The candidate implementation and remaining acceptance gates are recorded in [DOC/34](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md). It is not merged or deployed; production verification remains in DOC/17. Read the historical checklist below together with DOC/34, not as a claim that the candidate has no further implementation.
+
 **Snapshot date:** 2026-12-09 (latest source/CI checkpoint; production evidence remains dated 2026-12-08)  
 **Source branch:** main  
 **Latest application-code baseline:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`. **Application CI:** run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
