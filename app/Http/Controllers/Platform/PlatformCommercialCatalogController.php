@@ -222,10 +222,12 @@ final class PlatformCommercialCatalogController
             'live_pricing_mutated' => false,
         ]);
 
-        return back()->with('status', $this->message(
-            'A rollback Draft was captured. Validate it, review the renewal impact, obtain independent approval, then publish it through the normal controlled process.',
-            'تم إنشاء مسودة استعادة جديدة. تحقق منها وراجع أثر التجديد، ثم اطلب موافقة مستقلة وانشرها عبر المسار المعتاد.',
-        ));
+        return back()->with(
+            'status',
+            app()->isLocale('ar')
+                ? 'تم إنشاء مسودة استعادة جديدة. تحقق منها وراجع أثر التجديد، ثم اطلب موافقة مستقلة وانشرها عبر المسار المعتاد.'
+                : 'A rollback Draft was captured. Validate it, review the renewal impact, obtain independent approval, then publish it through the normal controlled process.',
+        );
     }
 
     public function storeDraftBasePrice(
