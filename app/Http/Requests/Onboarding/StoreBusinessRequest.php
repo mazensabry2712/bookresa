@@ -46,6 +46,7 @@ final class StoreBusinessRequest extends FormRequest
             'locale' => ['nullable', Rule::in(config('bookresa.locales', ['en', 'ar']))],
             'quote_fingerprint' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/'],
             'terms_accepted' => ['required', 'accepted'],
+            'terms_version' => ['required', 'string', 'in:industry-commercial-onboarding-v1-2026-12-10'],
         ];
     }
 }

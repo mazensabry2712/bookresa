@@ -13,6 +13,7 @@ use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoiceLine;
 use App\Domain\Billing\Models\WorkspaceFeatureSelection;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Tenant\Models\Tenant;

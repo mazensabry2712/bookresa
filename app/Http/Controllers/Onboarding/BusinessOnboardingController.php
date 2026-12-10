@@ -81,7 +81,25 @@ final class BusinessOnboardingController
             ]);
         }
 
-        $fingerprint = $this->quoteFingerprint($quote);
+        try {
+            $renewalQuote = $pricing->quote(
+                $businessType,
+                $moduleIds,
+                strtoupper((string) $plan->currency),
+                $plan->billing_period,
+                $quotedAt,
+                true,
+            );
+        } catch (LogicException $exception) {
+            throw ValidationException::withMessages([
+                'module_ids' => 'The current selection does not have a complete approved renewal price. Choose another configuration or contact BookResa.',
+            ]);
+        }
+
+        $fingerprint = $this->quoteFingerprint([
+            'new_workspace_quote' => $quote,
+            'renewal_quote' => $renewalQuote,
+        ]);
         $request->session()->put('commercial_onboarding.quote', [
             'business_type_id' => (int) $businessType->getKey(),
             'module_ids' => $moduleIds,
@@ -94,6 +112,7 @@ final class BusinessOnboardingController
         return response()->view('onboarding.business.review', [
             'details' => $validated,
             'quote' => $quote,
+            'renewalQuote' => $renewalQuote,
             'quoteFingerprint' => $fingerprint,
             'termsVersion' => self::TERMS_VERSION,
         ]);
@@ -156,13 +175,24 @@ final class BusinessOnboardingController
                 $plan->billing_period,
                 $acceptedAt,
             );
+            $renewalQuote = $pricing->quote(
+                $businessType,
+                $moduleIds,
+                strtoupper((string) $plan->currency),
+                $plan->billing_period,
+                $acceptedAt,
+                true,
+            );
         } catch (LogicException $exception) {
             throw ValidationException::withMessages([
                 'quote_fingerprint' => 'The commercial offer is no longer available. Review the current offer again.',
             ]);
         }
 
-        $freshFingerprint = $this->quoteFingerprint($quote);
+        $freshFingerprint = $this->quoteFingerprint([
+            'new_workspace_quote' => $quote,
+            'renewal_quote' => $renewalQuote,
+        ]);
 
         if (!hash_equals((string) $storedQuote['fingerprint'], $freshFingerprint)) {
             throw ValidationException::withMessages([
@@ -257,7 +287,8 @@ final class BusinessOnboardingController
                     'terms_version' => self::TERMS_VERSION,
                     'terms_accepted_at' => $acceptedAt->toIso8601String(),
                     'quote_fingerprint' => $freshFingerprint,
-                    'quote_snapshot' => $quote,
+                    'new_workspace_quote_snapshot' => $quote,
+                    'renewal_quote_estimate_snapshot' => $renewalQuote,
                     'trial_subscription_id' => (int) $trial->getKey(),
                 ];
                 $tenant->forceFill(['settings' => $settings])->save();
@@ -273,7 +304,9 @@ final class BusinessOnboardingController
                     'currency' => (string) $quote['currency'],
                     'billing_period' => (string) $quote['billing_period'],
                     'selected_module_keys' => $quote['selected_module_keys'],
-                    'final_total_minor' => (int) $quote['final_total_minor'],
+                    'new_workspace_total_minor' => (int) $quote['final_total_minor'],
+                    'renewal_estimate_total_minor' => (int) $renewalQuote['final_total_minor'],
+                    'renewal_estimate_quoted_at' => $renewalQuote['quoted_at'],
                     'trial_ends_at' => $trial->end_at?->toIso8601String(),
                 ], $owner);
             });
