@@ -43,7 +43,7 @@ final class PlanAdminController
         ]);
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
         return to_route('admin.commercial-catalog.index')
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
@@ -55,7 +55,7 @@ final class PlanAdminController
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
     }
 
-    public function edit(Plan $plan): View
+    public function edit(Plan $plan): RedirectResponse
     {
         return to_route('admin.commercial-catalog.index')
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
