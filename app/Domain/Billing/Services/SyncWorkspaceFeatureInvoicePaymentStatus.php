@@ -89,6 +89,72 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         }, 3);
     }
 
+
+    private function flagSettlementForFinanceReview(
+        WorkspaceFeatureInvoice $invoice,
+        Payment $payment,
+        string $reason,
+        ?int $originalPaymentId,
+    ): void {
+        $review = [
+            'status' => 'required',
+            'reason' => $reason,
+            'invoice_id' => (int) $invoice->getKey(),
+            'invoice_reference' => $invoice->reference,
+            'original_payment_id' => $originalPaymentId,
+            'flagged_at' => now('UTC')->toIso8601String(),
+        ];
+
+        $existingReview = (array) data_get(
+            $payment->metadata,
+            'workspace_feature_invoice_settlement_review',
+            [],
+        );
+
+        $isAlreadyFlagged = ($existingReview['status'] ?? null) === 'required'
+            && ($existingReview['reason'] ?? null) === $reason
+            && (int) ($existingReview['invoice_id'] ?? 0) === (int) $invoice->getKey()
+            && (int) ($existingReview['original_payment_id'] ?? 0) === (int) ($originalPaymentId ?? 0);
+
+        if ($isAlreadyFlagged) {
+            return;
+        }
+
+        $paymentMetadata = $payment->metadata ?? [];
+        $paymentMetadata['workspace_feature_invoice_settlement_review'] = $review;
+
+        $payment->forceFill(['metadata' => $paymentMetadata])->save();
+
+        $invoiceMetadata = $invoice->metadata ?? [];
+        $reviewEntries = (array) ($invoiceMetadata['settlement_review_payments'] ?? []);
+        $reviewEntries = array_values(array_filter(
+            $reviewEntries,
+            static fn ($entry): bool => (int) data_get($entry, 'payment_id', 0) !== (int) $payment->getKey(),
+        ));
+        $reviewEntries[] = [
+            'payment_id' => (int) $payment->getKey(),
+            'reason' => $reason,
+            'original_payment_id' => $originalPaymentId,
+            'flagged_at' => $review['flagged_at'],
+        ];
+        $invoiceMetadata['settlement_review_payments'] = array_slice($reviewEntries, -50);
+        $invoice->forceFill(['metadata' => $invoiceMetadata])->save();
+
+        $this->audit->log('workspace.feature_invoice.settlement_review_required', $payment, [
+            'tenant_id' => (int) $invoice->tenant_id,
+            'invoice_id' => (int) $invoice->getKey(),
+            'invoice_reference' => $invoice->reference,
+            'payment_id' => (int) $payment->getKey(),
+            'original_payment_id' => $originalPaymentId,
+            'reason' => $reason,
+            'amount_minor' => (int) $payment->amount_minor,
+            'currency' => strtoupper((string) $payment->currency),
+            'provider' => $payment->provider,
+            'provider_reference' => $payment->provider_reference,
+            'automatic_refund_attempted' => false,
+        ]);
+    }
+
     private function fulfillPaidInvoice(
         WorkspaceFeatureInvoice $invoice,
         WorkspaceFeatureBillingAccount $account,
@@ -99,7 +165,14 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
 
         if ($invoice->status === WorkspaceFeatureInvoiceStatus::Paid) {
             if ($paidPaymentId !== (int) $payment->getKey()) {
-                throw new LogicException('This workspace feature invoice has already been paid by another payment.');
+                $this->flagSettlementForFinanceReview(
+                    $invoice,
+                    $payment,
+                    'invoice_already_paid_by_another_payment',
+                    $paidPaymentId > 0 ? $paidPaymentId : null,
+                );
+
+                return;
             }
 
             $refundedMinor = (int) $payment->refunded_amount_minor;
@@ -112,7 +185,14 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         }
 
         if ($invoice->status !== WorkspaceFeatureInvoiceStatus::Open) {
-            throw new LogicException('Only an open workspace feature invoice can be fulfilled.');
+            $this->flagSettlementForFinanceReview(
+                $invoice,
+                $payment,
+                'invoice_not_open_at_settlement',
+                $paidPaymentId > 0 ? $paidPaymentId : null,
+            );
+
+            return;
         }
 
         $lines = $invoice->lines()->orderBy('id')->get();

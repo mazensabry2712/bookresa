@@ -273,6 +273,53 @@ test('only verified paid invoice payment activates features and repeated settlem
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
 });
 
+
+test('a second successful payment for an already paid invoice is preserved for finance review without duplicate access', function (): void {
+    [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Duplicate Settlement');
+    [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
+    $firstPayment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
+    $secondPayment = app(CurrentTenant::class)->run($tenant, fn () => workspaceInvoicePaymentRecord($invoice));
+
+    $currentTenant = app(CurrentTenant::class);
+    $sync = app(SyncWorkspaceFeatureInvoicePaymentStatus::class);
+    $paidAt = CarbonImmutable::now('UTC')->startOfSecond();
+
+    app(CurrentTenant::class)->run($tenant, fn () => $firstPayment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt,
+    ])->save());
+
+    $currentTenant->run($tenant, fn () => $sync->handle($firstPayment->fresh(), PaymentStatus::Paid));
+
+    app(CurrentTenant::class)->run($tenant, fn () => $secondPayment->forceFill([
+        'status' => PaymentStatus::Paid,
+        'paid_at' => $paidAt->addSeconds(5),
+    ])->save());
+
+    $currentTenant->run($tenant, fn () => $sync->handle($secondPayment->fresh(), PaymentStatus::Paid));
+    $currentTenant->run($tenant, fn () => $sync->handle($secondPayment->fresh(), PaymentStatus::Paid));
+
+    $review = data_get($secondPayment->fresh()->metadata, 'workspace_feature_invoice_settlement_review');
+    $invoiceReviewPayments = data_get($invoice->fresh()->metadata, 'settlement_review_payments', []);
+    $entitlements = TenantModuleEntitlement::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->getKey())
+        ->where('module_id', $module->getKey())
+        ->where('source', ModuleEntitlementSource::PaidAddon->value)
+        ->get();
+
+    expect($invoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Paid)
+        ->and((int) data_get($invoice->fresh()->metadata, 'paid_payment_id'))->toBe((int) $firstPayment->getKey())
+        ->and($secondPayment->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($review['status'])->toBe('required')
+        ->and($review['reason'])->toBe('invoice_already_paid_by_another_payment')
+        ->and((int) $review['original_payment_id'])->toBe((int) $firstPayment->getKey())
+        ->and($invoiceReviewPayments)->toHaveCount(1)
+        ->and((int) $invoiceReviewPayments[0]['payment_id'])->toBe((int) $secondPayment->getKey())
+        ->and($entitlements)->toHaveCount(1)
+        ->and($selection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::Active)
+        ->and($account->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Active);
+});
+
 test('invoice payment with a mismatched amount is rejected without granting access', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Amount Guard');
     [, , $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
