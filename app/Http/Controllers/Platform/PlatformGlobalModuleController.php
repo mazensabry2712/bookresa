@@ -7,7 +7,6 @@ use App\Domain\Business\Models\BusinessType;
 use App\Domain\Module\Enums\ModulePricingMode;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\ModulePrice;
-use App\Domain\Module\Models\TenantModule;
 use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,6 +107,4 @@ final class PlatformGlobalModuleController
             'amount' => __('Direct global price deactivation is disabled. Deactivate the row inside a detached Global Pricing Governance draft.'),
         ]);
     }
-
-
 }
