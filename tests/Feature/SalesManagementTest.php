@@ -8,6 +8,7 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Services\SyncWorkspaceFeatureInvoicePaymentStatus;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -574,7 +575,7 @@ test('trial and non subscription payments never create sales commission', functi
 });
 
 test('zero commission rates pause accrual while collected subscription payments still convert the lead', function (): void {
-    salesManagementApprovedCommissionPolicy(0, 0);
+    $zeroRatePolicy = salesManagementApprovedCommissionPolicy(0, 0);
     $representative = salesManagementRepresentative('BR-NO-RATE');
     $tenant = salesManagementWorkspace('sales-no-rate-workspace', 'no-rate@example.test');
     $owner = User::factory()->create(['email' => 'no-rate@example.test']);
@@ -584,7 +585,9 @@ test('zero commission rates pause accrual while collected subscription payments 
 
     salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
 
-    expect(config('sales.first_payment_rate_basis_points'))->toBe(0)
+    expect($zeroRatePolicy->acquisition_rate_basis_points)->toBe(0)
+        ->and($zeroRatePolicy->renewal_rate_basis_points)->toBe(0)
+        ->and(config('sales.first_payment_rate_basis_points'))->toBe(2500)
         ->and(SalesCommission::query()->count())->toBe(0)
         ->and($lead?->fresh()->status)->toBe('converted');
 
@@ -695,10 +698,7 @@ test('sales team can manage leads but only finance can record commission payouts
 });
 
 test('refunding an acquisition charge does not undo conversion when another subscription charge remains collected', function (): void {
-    config([
-        'sales.first_payment_rate_basis_points' => 2500,
-        'sales.renewal_rate_basis_points' => 1000,
-    ]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
 
     $representative = salesManagementRepresentative('BR-RENEWAL-RETAIN');
     $tenant = salesManagementWorkspace('sales-renewal-retain-workspace', 'renewal-retain@example.test');
@@ -981,6 +981,7 @@ test('sales CRM prevents duplicate lead contact details', function (): void {
 });
 
 test('finance can reserve and independently approve partial payouts without duplicate allocation', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-PARTIAL-PAYOUT');
@@ -1071,6 +1072,7 @@ test('finance can reserve and independently approve partial payouts without dupl
 });
 
 test('sales admins cannot record payouts and a payout cannot mix different representatives', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $firstRepresentative = salesManagementRepresentative('BR-PAYOUT-REP-A');
     $firstTenant = salesManagementWorkspace('sales-payout-workspace-a', 'payout-a@example.test');
     $firstOwner = User::factory()->create(['email' => 'payout-a@example.test']);
@@ -1601,6 +1603,7 @@ test('one finance payout can combine commissions and manual payables with privat
 });
 
 test('rejecting a payout preserves balances and releases its reserved allocations', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-REJECT-PAYOUT');
