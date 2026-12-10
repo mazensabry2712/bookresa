@@ -56,7 +56,7 @@ The documents serve different purposes:
 
 ## Latest source release-candidate checkpoint — 2026-12-11
 
-- Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. The latest comparison reports 86 commits ahead and 0 behind; no open pull request was found.
+- Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. The latest comparison shows the candidate ahead of main with no divergence; no open pull request was found.
 - Application-code revision verified by CI: `a8198b7b975fcb923411020ab88387ad242ef7a1`. GitHub Actions run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286) completed successfully: **856 passed, 1 skipped, 5,385 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
 - The single skipped test is the opt-in real Kashier Sandbox smoke test. It was not executed with live provider credentials; no live payment is claimed.
 - The source branch includes server-quoted public onboarding and trial acceptance, governed catalog pricing writes, invoice commission-settlement guards, duplicate-settlement Finance Review, and the booking-notification outbox with audited manual retry.
