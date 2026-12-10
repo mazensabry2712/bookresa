@@ -91,163 +91,48 @@ test('non platform users cannot manage the global module catalog', function (): 
         ->assertForbidden();
 });
 
-test('platform admin can configure module business-type eligibility without changing global pricing', function (): void {
+test('global module editor rejects commercial writes but permits descriptive metadata updates', function (): void {
     $admin = globalModuleCatalogAdmin();
     $module = Module::query()->where('key', 'inventory')->firstOrFail();
-    $clinic = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $beforeMode = $module->pricing_mode;
+    $beforeActive = $module->is_active;
+    $beforeRestricted = $module->business_type_restricted;
+    $beforeTypes = $module->businessTypes()->pluck('business_types.id')->map(static fn ($id): int => (int) $id)->sort()->values()->all();
 
     $this->actingAs($admin)
         ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
+            'pricing_mode' => $beforeMode->value,
             'business_type_restricted' => 1,
-            'business_type_ids' => [$clinic->getKey()],
-        ]))
-        ->assertRedirect()
-        ->assertSessionHas('status');
-
-    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly)
-        ->and($module->fresh()->business_type_restricted)->toBeTrue()
-        ->and($module->fresh()->businessTypes()->whereKey($clinic->getKey())->exists())->toBeTrue();
-});
-
-test('business type restriction requires at least one selected type', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'business_type_restricted' => 1,
-            'business_type_ids' => [],
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('business_type_ids');
-
-    expect($module->fresh()->business_type_restricted)->toBeFalse();
-});
-
-test('core modules cannot be changed to a non included pricing mode', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $module = Module::query()->where('key', 'appointments')->firstOrFail();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'pricing_mode' => 'free',
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('pricing_mode');
-
-    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly);
-});
-
-test('paid mode stays locked until the paid add-on checkout flow is implemented', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'pricing_mode' => 'paid',
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('pricing_mode');
-
-    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly);
-});
-
-test('pricing mode cannot change while an existing subscription includes the module', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $owner = User::factory()->create();
-    $tenant = globalModuleCatalogWorkspace($owner);
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-
-    app(CurrentTenant::class)->set($tenant);
-
-    $plan = Plan::query()->create([
-        'name' => ['en' => 'Catalog Guard Plan', 'ar' => 'خطة اختبار الكتالوج'],
-        'description' => ['en' => 'Plan used to protect existing module access.'],
-        'price_minor' => 15000,
-        'currency' => 'EGP',
-        'billing_period' => PlanBillingPeriod::Monthly,
-        'included_customer_limit' => 100,
-        'additional_customer_price_minor' => 0,
-        'trial_days' => 14,
-        'is_active' => true,
-    ]);
-    $plan->modules()->sync([$module->getKey()]);
-    app(CreateSubscription::class)->handle($plan);
-    app(CurrentTenant::class)->clear();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'pricing_mode' => 'free',
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('pricing_mode');
-
-    expect($module->fresh()->pricing_mode)->toBe(ModulePricingMode::IncludedOnly);
-});
-
-test('business type restrictions cannot remove access from an active workspace', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $owner = User::factory()->create();
-    $tenant = globalModuleCatalogWorkspace($owner);
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-    $dental = BusinessType::query()->where('slug', 'dental-clinic')->firstOrFail();
-
-    app(CurrentTenant::class)->set($tenant);
-
-    TenantModule::withoutGlobalScopes()->updateOrCreate(
-        [
-            'tenant_id' => $tenant->getKey(),
-            'module_id' => $module->getKey(),
-        ],
-        ['enabled' => true],
-    );
-
-    app(CurrentTenant::class)->clear();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'business_type_restricted' => 1,
-            'business_type_ids' => [$dental->getKey()],
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('business_type_ids');
-
-    expect($module->fresh()->business_type_restricted)->toBeFalse();
-});
-
-test('empty business type selection clears prior catalog mappings', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-    $clinic = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
-
-    $module->businessTypes()->sync([$clinic->getKey()]);
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'business_type_ids' => [],
+            'business_type_ids' => BusinessType::query()->where('is_active', true)->limit(1)->pluck('id')->all(),
             'business_type_ids_present' => 1,
+            'is_active' => 0,
         ]))
+        ->assertSessionHasErrors('commercial_settings');
+
+    $module->refresh();
+
+    expect($module->pricing_mode)->toBe($beforeMode)
+        ->and($module->is_active)->toBe($beforeActive)
+        ->and($module->business_type_restricted)->toBe($beforeRestricted)
+        ->and($module->businessTypes()->pluck('business_types.id')->map(static fn ($id): int => (int) $id)->sort()->values()->all())->toBe($beforeTypes);
+
+    $this->actingAs($admin)
+        ->put(route('admin.modules.update', $module), [
+            'name_en' => 'Inventory Studio',
+            'name_ar' => 'استوديو المخزون',
+            'description_en' => 'Updated descriptive metadata only.',
+            'description_ar' => 'تحديث وصفي فقط.',
+        ])
         ->assertRedirect()
         ->assertSessionHas('status');
 
-    expect($module->fresh()->businessTypes()->count())->toBe(0);
-});
+    $module->refresh();
 
-test('inactive business types cannot be added to the module catalog', function (): void {
-    $admin = globalModuleCatalogAdmin();
-    $module = Module::query()->where('key', 'inventory')->firstOrFail();
-    $inactiveType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
-    $inactiveType->forceFill(['is_active' => false])->save();
-
-    $this->actingAs($admin)
-        ->put(route('admin.modules.update', $module), globalModuleCatalogPayload($module, [
-            'business_type_restricted' => 1,
-            'business_type_ids' => [$inactiveType->getKey()],
-        ]))
-        ->assertRedirect()
-        ->assertSessionHasErrors('business_type_ids.0');
-
-    expect($module->fresh()->businessTypes()->count())->toBe(0);
+    expect(data_get($module->name, 'en'))->toBe('Inventory Studio')
+        ->and(data_get($module->description, 'en'))->toBe('Updated descriptive metadata only.')
+        ->and($module->pricing_mode)->toBe($beforeMode)
+        ->and($module->is_active)->toBe($beforeActive)
+        ->and($module->business_type_restricted)->toBe($beforeRestricted);
 });
 
 test('legacy global module price creation redirects administrators to governed drafts', function (): void {
