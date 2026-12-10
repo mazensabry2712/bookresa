@@ -35,10 +35,12 @@ final class BusinessOnboardingController
 
     public function create(): View
     {
+        $trialPlan = $this->trialPlan();
+
         return view('onboarding.business.create', [
             'businessTypes' => $this->commercialCatalogOptions(),
-            'billingCurrency' => strtoupper((string) ($this->trialPlan()?->currency ?? 'EGP')),
-            'billingPeriod' => $this->trialPlan()?->billing_period?->value,
+            'billingCurrency' => strtoupper((string) ($trialPlan->currency ?? 'EGP')),
+            'billingPeriod' => $trialPlan?->billing_period?->value,
             'termsVersion' => self::TERMS_VERSION,
         ]);
     }
@@ -46,7 +48,7 @@ final class BusinessOnboardingController
     public function quote(
         QuoteBusinessRequest $request,
         WorkspaceConfigurationPricingService $pricing,
-    ): View|RedirectResponse {
+    ): View {
         $validated = $request->validated();
         $businessType = BusinessType::query()
             ->where('is_active', true)
@@ -109,7 +111,7 @@ final class BusinessOnboardingController
             'expires_at' => $quotedAt->addMinutes(30)->toIso8601String(),
         ]);
 
-        return response()->view('onboarding.business.review', [
+        return view('onboarding.business.review', [
             'details' => $validated,
             'quote' => $quote,
             'renewalQuote' => $renewalQuote,
@@ -425,7 +427,7 @@ final class BusinessOnboardingController
     {
         $plan = $this->trialPlan();
         $at = CarbonImmutable::now('UTC');
-        $currency = strtoupper((string) ($plan?->currency ?? 'EGP'));
+        $currency = strtoupper((string) ($plan->currency ?? 'EGP'));
         $period = $plan?->billing_period?->value;
 
         $types = BusinessType::query()
