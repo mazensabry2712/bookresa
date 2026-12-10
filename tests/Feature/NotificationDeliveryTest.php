@@ -8,6 +8,8 @@ use App\Domain\Booking\Actions\CreateBooking;
 use App\Domain\Booking\Actions\UpdateBookingStatus;
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
+use App\Jobs\DeliverBookingNotification;
+use App\Domain\Booking\Models\BookingNotificationDelivery;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Payment\Data\PaymentGatewayResult;
@@ -210,7 +212,7 @@ test('paid and failed booking payments notify the customer', function (): void {
 
 test('booking reminder command is idempotent for the same booking', function (): void {
     Notification::fake();
-    config(['queue.default' => 'sync']);
+    Queue::fake();
 
     $tenant = notificationTenant('notify-reminder');
     $booking = notificationBooking($tenant, 'BR-NOTIFY-REMINDER');
@@ -237,6 +239,18 @@ test('booking reminder command is idempotent for the same booking', function ():
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
         ->assertExitCode(0);
+
+    Queue::assertPushed(DeliverBookingNotification::class, 2);
+
+    foreach (BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('status', 'queued')
+        ->get() as $delivery) {
+        (new DeliverBookingNotification(
+            (int) $delivery->getKey(),
+            (string) $delivery->dispatch_token,
+        ))->handle(app(CurrentTenant::class));
+    }
 
     app(CurrentTenant::class)->set($tenant);
     $booking->load('customer');
