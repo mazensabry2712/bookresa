@@ -26,11 +26,10 @@ final class MarkOverdueWorkspaceFeatureInvoices
     ) {
     }
 
-    public function handle(?CarbonInterface $at = null, ?int &$failedCount = null): int
+    public function handle(?CarbonInterface $at = null, int &$failedCount = 0): int
     {
         $now = CarbonImmutable::instance($at ?? now())->utc();
         $marked = 0;
-        $failedCount ??= 0;
 
         WorkspaceFeatureInvoice::withoutGlobalScopes()
             ->where('status', WorkspaceFeatureInvoiceStatus::Open->value)
