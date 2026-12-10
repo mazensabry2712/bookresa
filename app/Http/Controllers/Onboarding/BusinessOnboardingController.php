@@ -299,13 +299,15 @@ final class BusinessOnboardingController
 
                     $price = match ((string) $selected['price_source']) {
                         'industry_override' => BusinessTypeModulePrice::query()
-                            ->where('business_type_id', $businessType->getKey())
+                            ->where('business_type_id', $lockedBusinessType->getKey())
                             ->where('module_id', $module->getKey())
                             ->whereKey((int) $selected['price_id'])
+                            ->lockForUpdate()
                             ->firstOrFail(),
                         'global_default' => ModulePrice::query()
                             ->where('module_id', $module->getKey())
                             ->whereKey((int) $selected['price_id'])
+                            ->lockForUpdate()
                             ->firstOrFail(),
                         default => throw new LogicException('The accepted quote references an unknown module price source.'),
                     };
