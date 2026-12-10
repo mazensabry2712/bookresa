@@ -28,6 +28,7 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
+use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
@@ -710,4 +711,41 @@ test('an overdue industry base invoice suspends base access after its due date',
         ->and($baseEntitlement->ends_at->equalTo($invoice->due_at))->toBeTrue()
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $appointments, $overdueAt))->toBeFalse()
         ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($overdueAt))->toBe(0);
+});
+
+
+test('overdue invoice reconciliation isolates one failed invoice and continues with later workspaces', function (): void {
+    [$firstTenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue Failure One');
+    [$firstAccount, $firstSelection, $firstInvoice] = workspaceInvoicePaymentFixture($firstTenant);
+
+    [$secondTenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue Failure Two');
+    [$secondAccount, $secondSelection, $secondInvoice] = workspaceInvoicePaymentFixture($secondTenant);
+
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    app(CurrentTenant::class)->run($firstTenant, fn () => $firstInvoice->forceFill(['due_at' => $now->subMinute()])->save());
+    app(CurrentTenant::class)->run($secondTenant, fn () => $secondInvoice->forceFill(['due_at' => $now->subMinute()])->save());
+
+    $audit = Mockery::mock(AuditLogger::class);
+    $audit->shouldReceive('log')
+        ->twice()
+        ->andReturnUsing(function (string $description, $subject, array $properties) use ($firstInvoice): void {
+            if ((int) ($properties['invoice_id'] ?? 0) === (int) $firstInvoice->getKey()) {
+                throw new RuntimeException('Simulated audit storage failure for one invoice.');
+            }
+        });
+    $this->app->instance(AuditLogger::class, $audit);
+
+    $failed = 0;
+    $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($now, $failed);
+
+    expect($marked)->toBe(1)
+        ->and($failed)->toBe(1)
+        ->and($firstInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and($firstSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
+        ->and($firstAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Active)
+        ->and(data_get($firstInvoice->fresh()->metadata, 'past_due_marked_at'))->toBeNull()
+        ->and($secondInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+        ->and(data_get($secondInvoice->fresh()->metadata, 'past_due_marked_at'))->not->toBeNull()
+        ->and($secondSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
+        ->and($secondAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue);
 });
