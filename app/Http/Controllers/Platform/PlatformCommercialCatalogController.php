@@ -18,7 +18,6 @@ use App\Domain\Module\Models\Module;
 use App\Models\User;
 use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -950,96 +949,6 @@ final class PlatformCommercialCatalogController
         throw ValidationException::withMessages([
             'commercial_catalog' => 'Direct live catalog writes are disabled. Create or amend a detached catalog draft, complete validation and independent review, then publish the approved version.',
         ]);
-    }
-
-    private function deactivate(
-        BusinessTypePrice|BusinessTypeModulePrice|BusinessTypePriceRule $record,
-        AuditLogger $audit,
-        string $event,
-    ): RedirectResponse {
-        if (!$record->is_active) {
-            return back()->with('status', 'Catalog record is already inactive.');
-        }
-
-        $before = $record->only([
-            'business_type_id',
-            'module_id',
-            'name',
-            'configuration_key',
-            'rule_type',
-            'amount_minor',
-            'value_minor',
-            'percentage_basis_points',
-            'currency',
-            'billing_period',
-            'application_scope',
-            'priority',
-            'is_complimentary',
-            'reason',
-            'starts_at',
-            'ends_at',
-        ]);
-
-        $record->forceFill(['is_active' => false])->save();
-
-        $audit->log($event, $record, [
-            'before' => $before,
-            'after' => ['is_active' => false],
-            'record_id' => (int) $record->getKey(),
-        ]);
-
-        return back()->with('status', 'Catalog record deactivated. Historical data has been preserved.');
-    }
-
-    /**
-     * @param  array<string, mixed>  $validated
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable|null}
-     */
-    private function dateWindow(array $validated): array
-    {
-        $startsAt = isset($validated['starts_at']) && $validated['starts_at'] !== ''
-            ? CarbonImmutable::parse((string) $validated['starts_at'])
-            : now()->toImmutable();
-        $endsAt = isset($validated['ends_at']) && $validated['ends_at'] !== ''
-            ? CarbonImmutable::parse((string) $validated['ends_at'])
-            : null;
-
-        if ($endsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
-            throw ValidationException::withMessages([
-                'ends_at' => 'The effective end date must be later than its start date.',
-            ]);
-        }
-
-        return [$startsAt, $endsAt];
-    }
-
-    private function assertNoOverlappingWindow(
-        Builder $query,
-        CarbonImmutable $startsAt,
-        ?CarbonImmutable $endsAt,
-        string $message,
-    ): void {
-        $query
-            ->when($endsAt !== null, fn ($builder) => $builder->where('starts_at', '<', $endsAt))
-            ->where(static function ($builder) use ($startsAt): void {
-                $builder->whereNull('ends_at')->orWhere('ends_at', '>', $startsAt);
-            });
-
-        if ($query->exists()) {
-            throw ValidationException::withMessages([
-                'starts_at' => $message,
-            ]);
-        }
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function overlappingScopes(string $scope): array
-    {
-        return $scope === 'both'
-            ? ['both', 'new_workspaces', 'renewals']
-            : ['both', $scope];
     }
 
     private function moneyToMinor(string $value): int
