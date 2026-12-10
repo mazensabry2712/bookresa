@@ -95,6 +95,7 @@
                                 <p class="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{{ __('Global active state, pricing mode and supported industries cannot be changed from this metadata editor. Create a detached Global Pricing Governance draft and obtain an independent review before publication.') }}</p>
                                 <a href="{{ route('admin.global-module-pricing.index') }}" class="mt-3 inline-flex text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">{{ __('Open Global Pricing Governance') }}</a>
                             </div>
+                            <button type="submit" class="rounded-xl bg-brand-indigo px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 md:col-span-2">{{ __('Save descriptive metadata') }}</button>
                         </form>
                     </div>
 
