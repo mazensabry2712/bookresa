@@ -242,13 +242,13 @@ final class GenerateWorkspaceFeatureInvoice
                 ->values()
                 ->all();
 
-            if ($moduleIds !== []) {
-                Module::query()
-                    ->whereIn('id', $moduleIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
-            }
+            // Match both industry and global catalog publication lock order.
+            // A renewal quote can include catalog-derived defaults as well as
+            // selected paid add-ons, so lock every module used by the projection.
+            Module::query()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
             // Re-resolve the entire configuration for the renewal date. This keeps
             // base pricing, industry add-on overrides and group-price rules on the
