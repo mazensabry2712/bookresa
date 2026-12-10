@@ -77,6 +77,25 @@ final class RecordSalesCommission
                 return;
             }
 
+            $payableTypes = [
+                (new Subscription)->getMorphClass(),
+                (new WorkspaceFeatureInvoice)->getMorphClass(),
+            ];
+
+            if (!in_array($lockedPayment->payable_type, $payableTypes, true)) {
+                return;
+            }
+
+            // A real collected commercial payment converts the attributed lead,
+            // even when no commission agreement exists or its source is disabled.
+            // Commission accrual is a separate, policy-gated financial decision.
+            if ($lead->status !== 'converted') {
+                $lead->forceFill([
+                    'status' => 'converted',
+                    'converted_at' => $earnedAt,
+                ])->save();
+            }
+
             $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
 
             // Configuration defaults are not a financial agreement. A dated,
@@ -95,11 +114,9 @@ final class RecordSalesCommission
                 return;
             }
 
-            $payableTypes = [
-                (new Subscription)->getMorphClass(),
-                (new WorkspaceFeatureInvoice)->getMorphClass(),
-            ];
-
+            // All prior paid commercial charges count for acquisition/renewal
+            // history, even if a past policy did not authorize commission on them.
+            // A later policy must never reclassify a renewal as a first acquisition.
             $priorPayments = Payment::withoutGlobalScopes()
                 ->where('tenant_id', $lockedPayment->tenant_id)
                 ->whereIn('payable_type', $payableTypes)
@@ -109,13 +126,7 @@ final class RecordSalesCommission
                 ->where('id', '<>', $lockedPayment->getKey())
                 ->orderByRaw('COALESCE(paid_at, created_at) ASC')
                 ->orderBy('id')
-                ->get()
-                ->filter(fn (Payment $prior): bool => $this->isEligiblePayment(
-                    $prior,
-                    CarbonImmutable::parse($prior->paid_at),
-                    (int) $representative->getKey(),
-                ))
-                ->values();
+                ->get();
 
             $renewalLimit = max((int) (
                 $representativePolicy->renewal_limit
@@ -155,10 +166,6 @@ final class RecordSalesCommission
             }
 
             $commissionAmount = intdiv(($netCollectedMinor * (int) $rate) + 5000, 10000);
-
-            if ($type === 'acquisition') {
-                $lead->forceFill(['status' => 'converted', 'converted_at' => $earnedAt])->save();
-            }
 
             if ((int) $rate <= 0 || (int) $rate > 10000 || $commissionAmount <= 0) {
                 return;
@@ -279,9 +286,8 @@ final class RecordSalesCommission
     private function reconcileUncommissionedRefund(Payment $payment): void
     {
         $lead = SalesLead::query()->where('tenant_id', $payment->tenant_id)->lockForUpdate()->first();
-        $representativeId = $lead?->representative_id;
 
-        $otherPayments = Payment::withoutGlobalScopes()
+        $hasOtherCollectedPayment = Payment::withoutGlobalScopes()
             ->where('tenant_id', $payment->tenant_id)
             ->whereIn('payable_type', [
                 (new Subscription)->getMorphClass(),
@@ -291,15 +297,7 @@ final class RecordSalesCommission
             ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
             ->whereNotNull('paid_at')
             ->whereRaw('amount_minor > refunded_amount_minor')
-            ->get();
-
-        $hasOtherCollectedPayment = $otherPayments->contains(
-            fn (Payment $other): bool => $this->isEligiblePayment(
-                $other,
-                CarbonImmutable::parse($other->paid_at),
-                $representativeId,
-            ),
-        );
+            ->exists();
 
         if ($hasOtherCollectedPayment) {
             return;

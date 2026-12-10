@@ -645,18 +645,44 @@ test('commission config defaults are not an approved effective financial policy'
         ->and(SalesCommissionPolicy::effectiveAt(CarbonImmutable::now('UTC')))->toBeNull();
 });
 
-test('no sales commission accrues from configuration defaults without an effective approved global policy', function (): void {
+test('a payment without an effective policy converts the lead but cannot be reclassified as acquisition later', function (): void {
     $representative = salesManagementRepresentative('BR-NO-APPROVED-POLICY');
     $tenant = salesManagementWorkspace('sales-no-approved-policy', 'no-policy@example.test');
     $owner = User::factory()->create(['email' => 'no-policy@example.test']);
     app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
     $subscription = salesManagementSubscription($tenant);
-    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-NO-APPROVED-POLICY');
+    $firstPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-NO-APPROVED-POLICY');
 
-    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    salesManagementCollect($firstPayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
 
     expect(SalesCommissionPolicy::effectiveAt(CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC')))->toBeNull()
-        ->and(SalesCommission::query()->where('payment_id', $payment->getKey())->exists())->toBeFalse();
+        ->and(SalesCommission::query()->where('payment_id', $firstPayment->getKey())->exists())->toBeFalse()
+        ->and(SalesLead::query()->where('tenant_id', $tenant->getKey())->value('status'))->toBe('converted');
+
+    SalesCommissionPolicy::query()->create([
+        'acquisition_rate_basis_points' => 2500,
+        'renewal_rate_basis_points' => 500,
+        'renewal_limit' => 6,
+        'renewal_window_months' => 6,
+        'attribution_window_days' => 14,
+        'subscriptions_enabled' => true,
+        'feature_invoices_enabled' => false,
+        'effective_from' => CarbonImmutable::parse('2026-12-10 00:00:00', 'UTC'),
+        'change_reason' => 'A signed commission agreement becomes effective after the original customer payment.',
+    ]);
+
+    $renewalPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-POLICY-ACTIVATED-RENEWAL');
+    salesManagementCollect($renewalPayment, CarbonImmutable::parse('2026-12-11 10:00:00', 'UTC'));
+
+    $renewalCommission = SalesCommission::query()
+        ->where('payment_id', $renewalPayment->getKey())
+        ->firstOrFail();
+
+    expect($renewalCommission->commission_type)->toBe('renewal')
+        ->and($renewalCommission->rate_basis_points)->toBe(500)
+        ->and($renewalCommission->base_amount_minor)->toBe(20000)
+        ->and($renewalCommission->amount_minor)->toBe(1000)
+        ->and(SalesCommission::query()->count())->toBe(1);
 });
 
 
