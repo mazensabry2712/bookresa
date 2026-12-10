@@ -118,6 +118,7 @@ final class DeliverBookingNotification implements ShouldQueue
                     'status' => 'sent',
                     'sent_at' => now('UTC'),
                     'claimed_at' => null,
+                    'dispatch_token' => null,
                     'last_error' => null,
                     'updated_at' => now('UTC'),
                 ]);
@@ -145,6 +146,14 @@ final class DeliverBookingNotification implements ShouldQueue
             'dispatch_token' => null,
             'last_error' => mb_substr($exception->getMessage(), 0, 4000),
         ])->save();
+
+        if ($exhausted) {
+            Booking::withoutGlobalScopes()
+                ->whereKey($delivery->booking_id)
+                ->where('tenant_id', $delivery->tenant_id)
+                ->where('starts_at', $delivery->starts_at)
+                ->update(['reminder_sent_at' => null]);
+        }
     }
 
     private function bookingIsStillReminderEligible(

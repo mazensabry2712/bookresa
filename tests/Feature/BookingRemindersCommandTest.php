@@ -2,6 +2,8 @@
 
 use App\Domain\Booking\Enums\BookingStatus;
 use App\Domain\Booking\Models\Booking;
+use App\Domain\Booking\Models\BookingNotificationDelivery;
+use App\Jobs\DeliverBookingNotification;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Service\Actions\CreateService;
@@ -14,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -71,8 +74,10 @@ function reminderTestBooking(string $slug): Booking
     ]);
 }
 
-test('booking reminder is marked sent only after notification dispatch and does not duplicate', function (): void {
+test('booking reminders create one durable row per channel and dispatch idempotently', function (): void {
     Notification::fake();
+    config(['queue.default' => 'sync']);
+
     $booking = reminderTestBooking('reminder-command-success');
     $customer = $booking->customer;
 
@@ -81,28 +86,145 @@ test('booking reminder is marked sent only after notification dispatch and does 
     $this->artisan('bookresa:send-booking-reminders')
         ->assertExitCode(0);
 
-    expect(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+    expect(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull()
+        ->and(BookingNotificationDelivery::query()->where('booking_id', $booking->getKey())->where('kind', 'reminder')->count())->toBe(2)
+        ->and(BookingNotificationDelivery::query()->where('booking_id', $booking->getKey())->where('status', 'pending')->count())->toBe(2);
 
-    Notification::assertSentTo($customer, BookingNotification::class);
+    Notification::assertNothingSent();
+
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(0);
+
+    expect(BookingNotificationDelivery::query()->where('booking_id', $booking->getKey())->where('status', 'sent')->count())->toBe(2);
+
+    Notification::assertSentToTimes($customer, BookingNotification::class, 2);
 
     $this->artisan('bookresa:send-booking-reminders')
         ->assertExitCode(0);
 
-    Notification::assertSentToTimes($customer, BookingNotification::class, 1);
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(0);
+
+    expect(BookingNotificationDelivery::query()->where('booking_id', $booking->getKey())->count())->toBe(2);
+    Notification::assertSentToTimes($customer, BookingNotification::class, 2);
 });
 
-test('failed booking reminder dispatch releases the claim for a later retry', function (): void {
-    $booking = reminderTestBooking('reminder-command-failure');
-    $dispatcher = Mockery::mock(Dispatcher::class);
-    $dispatcher->shouldReceive('send')
-        ->once()
-        ->andThrow(new RuntimeException('Queue is temporarily unavailable.'));
-    $this->app->instance(Dispatcher::class, $dispatcher);
+test('booking notification outbox keeps channel successes separate when dispatching another channel fails', function (): void {
+    Notification::fake();
+    config(['queue.default' => 'sync']);
 
+    $booking = reminderTestBooking('reminder-command-channel-isolation');
+    $customer = $booking->customer;
+
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    $databaseDelivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+    $mailDelivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'mail')
+        ->firstOrFail();
+
+    $databaseToken = (string) \Illuminate\Support\Str::uuid();
+    $databaseDelivery->forceFill([
+        'status' => 'sent',
+        'sent_at' => now('UTC'),
+        'dispatch_token' => null,
+    ])->save();
+
+    $dispatcher = Mockery::mock(\Illuminate\Contracts\Bus\Dispatcher::class);
+    $dispatcher->shouldReceive('dispatch')
+        ->once()
+        ->andThrow(new RuntimeException('Queue backend temporarily unavailable.'));
+    $this->app->instance(\Illuminate\Contracts\Bus\Dispatcher::class, $dispatcher);
+
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(0);
+
+    expect($databaseDelivery->fresh()->status)->toBe('sent')
+        ->and($mailDelivery->fresh()->status)->toBe('pending')
+        ->and($mailDelivery->fresh()->last_error)->toContain('Queue backend temporarily unavailable.')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+
+    Notification::assertNothingSent();
+});
+
+test('stale booking reminder delivery is skipped after the booking time changes', function (): void {
+    Notification::fake();
+
+    $booking = reminderTestBooking('reminder-command-stale-booking');
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    $delivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+
+    $token = (string) \Illuminate\Support\Str::uuid();
+    $delivery->forceFill([
+        'status' => 'queued',
+        'dispatch_token' => $token,
+        'dispatched_at' => now('UTC'),
+    ])->save();
+
+    Booking::withoutGlobalScopes()->whereKey($booking->getKey())->update([
+        'starts_at' => CarbonImmutable::now('UTC')->addHours(48),
+    ]);
+
+    app(DeliverBookingNotification::class, [
+        'deliveryId' => (int) $delivery->getKey(),
+        'dispatchToken' => $token,
+    ])->handle(app(CurrentTenant::class));
+
+    expect($delivery->fresh()->status)->toBe('skipped')
+        ->and($delivery->fresh()->last_error)->toContain('no longer eligible');
+
+    Notification::assertNothingSent();
+});
+
+test('failed reminder job leaves a durable pending delivery and preserves the booking claim', function (): void {
+    $booking = reminderTestBooking('reminder-command-failure');
     app(CurrentTenant::class)->clear();
 
     $this->artisan('bookresa:send-booking-reminders')
         ->assertExitCode(0);
 
-    expect(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+    $delivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+
+    $token = (string) \Illuminate\Support\Str::uuid();
+    $delivery->forceFill([
+        'status' => 'processing',
+        'dispatch_token' => $token,
+        'attempts' => 10,
+    ])->save();
+
+    $job = app(DeliverBookingNotification::class, [
+        'deliveryId' => (int) $delivery->getKey(),
+        'dispatchToken' => $token,
+    ]);
+
+    $job->failed(new RuntimeException('Queue is temporarily unavailable.'));
+
+    expect($delivery->fresh()->status)->toBe('failed')
+        ->and($delivery->fresh()->last_error)->toContain('Queue is temporarily unavailable.')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+
+    $this->artisan('bookresa:send-booking-reminders')
+        ->assertExitCode(0);
+
+    expect(BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail()
+        ->status)->toBe('pending');
 });
+
