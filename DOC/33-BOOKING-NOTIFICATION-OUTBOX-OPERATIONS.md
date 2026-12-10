@@ -11,6 +11,7 @@
 3. \`bookresa:dispatch-booking-notification-outbox\` claims eligible rows with a random dispatch token and dispatches \`DeliverBookingNotification\` to \`bookresa-live\`.
 4. The job reloads the booking in its tenant context and rechecks the current booking status and start time before sending. Old reminders are marked \`skipped\`.
 5. Each channel has an independent row and retry state. A failed mail channel does not requeue a successful database channel.
+6. When the automatic outbox/queue retry ceiling is reached, the delivery becomes `failed` and the booking reminder claim remains held. The hourly reminder scan must not reopen a terminal failure. Only the audited `bookresa:retry-booking-notification` operation returns that row to `pending` and clears the booking claim after checking the current booking state/time.
 
 The outbox is **at-least-once**, not an exactly-once guarantee for external mail delivery. A process can stop after a remote mail provider accepts a message but before the local row is marked sent. Such a message may be retried after its lease expires. Provider-side idempotency is not available for ordinary SMTP delivery.
 
