@@ -1,5 +1,7 @@
 # BookResa — Product Delivery Ledger & Documentation Governance
 
+> **Current release-candidate addendum — 2026-12-11:** This ledger's original snapshot below is dated 2026-12-09 and predates the commercial release-closure branch. The active candidate is `codex/commercial-release-closure-2026-12-10`, based on main `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. Its application-code revision `a8198b7b975fcb923411020ab88387ad242ef7a1` passed GitHub Actions run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286): 856 passed, 1 skipped, 5,385 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed. The candidate adds guarded public onboarding, legacy commercial-write retirement, invoice commission/duplicate-settlement controls and the durable booking-notification outbox. See [DOC/34](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) for exact implementation state and release gates. No merge, deployment, production migration, payment transaction, queue/Cron change or restore drill is claimed; DOC/17 remains the production evidence authority.
+
 **Snapshot date:** 2026-12-09  
 **Repository:** `mazensabry2712/bookresa`  
 **Latest application-code baseline verified by CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
