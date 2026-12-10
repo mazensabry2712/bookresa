@@ -71,6 +71,8 @@ final class RetryBookingNotificationDelivery extends Command
             if (!$booking instanceof Booking) {
                 $delivery->forceFill([
                     'status' => 'skipped',
+                    'claimed_at' => null,
+                    'dispatch_token' => null,
                     'last_error' => 'Manual retry rejected because the booking no longer exists.',
                 ])->save();
 
@@ -95,6 +97,8 @@ final class RetryBookingNotificationDelivery extends Command
             if (!$stillEligible) {
                 $delivery->forceFill([
                     'status' => 'skipped',
+                    'claimed_at' => null,
+                    'dispatch_token' => null,
                     'last_error' => 'Manual retry rejected because the booking changed or is no longer eligible.',
                 ])->save();
 

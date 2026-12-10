@@ -201,6 +201,7 @@ final class DeliverBookingNotification implements ShouldQueue
             ->update([
                 'status' => 'skipped',
                 'claimed_at' => null,
+                'dispatch_token' => null,
                 'last_error' => mb_substr($reason, 0, 4000),
                 'updated_at' => now('UTC'),
             ]);
