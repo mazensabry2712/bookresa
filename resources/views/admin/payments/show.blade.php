@@ -14,6 +14,8 @@
         ?? data_get($payment->tenant?->profile?->name, 'ar')
         ?? $payment->tenant?->slug
         ?? __('Workspace unavailable');
+    $settlementReview = data_get($payment->metadata, 'workspace_feature_invoice_settlement_review');
+    $financeReviewRequired = is_array($settlementReview) && ($settlementReview['status'] ?? null) === 'required';
     $statusValue = $payment->status->value;
     $statusClass = match ($statusValue) {
         'paid' => 'is-paid', 'pending', 'processing' => 'is-pending',
@@ -33,6 +35,25 @@
             <span class="br-payments-flow {{ $isModulePurchase ? 'is-module-addon' : (($isSubscriptionPayment || $isFeatureInvoicePayment) ? 'is-subscription' : 'is-booking') }}">{{ $isModulePurchase ? __('app.module_ui.module_addon_payment') : ($isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking'))) }}</span>
         </div>
     </div>
+
+    @if ($financeReviewRequired)
+        <section class="br-payment-panel mt-5 border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30" role="alert">
+            <div class="br-payment-panel__heading">
+                <div>
+                    <p class="br-payments-eyebrow">{{ app()->isLocale('ar') ? 'مراجعة مالية مطلوبة' : 'Finance review required' }}</p>
+                    <h3 class="text-base font-bold text-amber-950 dark:text-amber-100">{{ app()->isLocale('ar') ? 'تم تأكيد تحصيل إضافي لنفس الفاتورة' : 'A second successful payment was reported for an already settled invoice' }}</h3>
+                </div>
+                <span class="rounded-full border border-amber-300 px-3 py-1 text-xs font-bold text-amber-900 dark:border-amber-700 dark:text-amber-100">{{ app()->isLocale('ar') ? 'مفتوح' : 'Open' }}</span>
+            </div>
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt class="text-amber-800 dark:text-amber-300">{{ app()->isLocale('ar') ? 'سبب المراجعة' : 'Review reason' }}</dt><dd class="mt-1 font-semibold text-amber-950 dark:text-amber-100">{{ (string) ($settlementReview['reason'] ?? '—') }}</dd></div>
+                <div><dt class="text-amber-800 dark:text-amber-300">{{ app()->isLocale('ar') ? 'رقم الفاتورة' : 'Invoice ID' }}</dt><dd class="mt-1 font-semibold text-amber-950 dark:text-amber-100">#{{ (int) ($settlementReview['invoice_id'] ?? 0) }}</dd></div>
+                <div><dt class="text-amber-800 dark:text-amber-300">{{ app()->isLocale('ar') ? 'الدفعة الأصلية' : 'Original payment' }}</dt><dd class="mt-1 font-semibold text-amber-950 dark:text-amber-100">#{{ (int) ($settlementReview['original_payment_id'] ?? 0) ?: '—' }}</dd></div>
+                <div><dt class="text-amber-800 dark:text-amber-300">{{ app()->isLocale('ar') ? 'تاريخ الرصد' : 'Flagged at' }}</dt><dd class="mt-1 font-semibold text-amber-950 dark:text-amber-100">{{ $settlementReview['flagged_at'] ?? '—' }}</dd></div>
+            </dl>
+            <p class="mt-3 text-xs leading-5 text-amber-900 dark:text-amber-200">{{ app()->isLocale('ar') ? 'لم يتم منح استحقاق إضافي ولم يتم تنفيذ رد تلقائي. راجع سجل مزود الدفع والفاتورة الأصلية قبل اتخاذ قرار مالي.' : 'No duplicate entitlement was granted and no automatic refund was attempted. Reconcile the provider record against the original invoice before taking a financial action.' }}</p>
+        </section>
+    @endif
 
     <section class="br-payment-summary">
         <div class="br-payment-summary__main">

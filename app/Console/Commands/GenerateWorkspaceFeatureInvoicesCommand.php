@@ -8,6 +8,7 @@ use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\MarkOverdueWorkspaceFeatureInvoices;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
+use Throwable;
 
 final class GenerateWorkspaceFeatureInvoicesCommand extends Command
 {
@@ -23,6 +24,7 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
         $issued = 0;
         $existing = 0;
         $skipped = 0;
+        $failed = 0;
 
         WorkspaceFeatureBillingAccount::withoutGlobalScopes()
             ->whereIn('status', [
@@ -39,27 +41,37 @@ final class GenerateWorkspaceFeatureInvoicesCommand extends Command
                     ->where('workspace_feature_invoices.status', 'open');
             })
             ->orderBy('id')
-            ->chunkById(100, function (Collection $accounts) use ($invoices, &$issued, &$existing, &$skipped): void {
+            ->chunkById(100, function (Collection $accounts) use ($invoices, &$issued, &$existing, &$skipped, &$failed): void {
                 /** @var Collection<int, WorkspaceFeatureBillingAccount> $accounts */
                 foreach ($accounts as $account) {
-                    $invoice = $invoices->handle($account);
+                    try {
+                        $invoice = $invoices->handle($account);
 
-                    if ($invoice === null) {
-                        $skipped++;
+                        if ($invoice === null) {
+                            $skipped++;
 
-                        continue;
-                    }
+                            continue;
+                        }
 
-                    if ($invoice->wasRecentlyCreated) {
-                        $issued++;
-                    } else {
-                        $existing++;
+                        if ($invoice->wasRecentlyCreated) {
+                            $issued++;
+                        } else {
+                            $existing++;
+                        }
+                    } catch (Throwable $exception) {
+                        report($exception);
+                        $failed++;
+
+                        $this->error(sprintf(
+                            'Workspace feature billing account #%d failed; later accounts will continue. Inspect the application log for details.',
+                            (int) $account->getKey(),
+                        ));
                     }
                 }
             });
 
-        $this->info("Marked {$markedPastDue} overdue invoice(s); issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s).");
+        $this->info("Marked {$markedPastDue} overdue invoice(s); issued {$issued} invoice(s); found {$existing} existing invoice(s); skipped {$skipped} account(s); failed {$failed} account(s).");
 
-        return self::SUCCESS;
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 }
