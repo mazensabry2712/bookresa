@@ -27,7 +27,7 @@ test('non platform admin cannot access plan management', function (): void {
     $this->actingAs($user)->get(route('admin.plans.index'))->assertForbidden();
 });
 
-test('platform admin can create and edit a plan with active modules', function (): void {
+test('legacy plan pricing writes are retired without changing historical records', function (): void {
     $user = platformAdminUser();
     $module = Module::query()->create([
         'key' => 'appointments',
@@ -36,42 +36,66 @@ test('platform admin can create and edit a plan with active modules', function (
         'is_core' => true,
         'is_active' => true,
     ]);
-    $inactive = Module::query()->create([
-        'key' => 'future',
-        'name' => ['en' => 'Future', 'ar' => 'مستقبل'],
-        'description' => ['en' => 'Future'],
-        'is_core' => false,
-        'is_active' => false,
-    ]);
 
-    $this->actingAs($user)->post(route('admin.plans.store'), [
-        'name' => ['en' => 'Starter', 'ar' => 'المبتدئ'],
-        'description' => ['en' => 'Starter', 'ar' => ''],
-        'price' => '199.00',
-        'currency' => 'egp',
-        'billing_period' => 'monthly',
+    $plan = Plan::query()->create([
+        'name' => ['en' => 'Legacy Starter', 'ar' => 'الخطة القديمة'],
+        'description' => ['en' => 'Historical record'],
+        'price_minor' => 19900,
+        'currency' => 'EGP',
+        'billing_period' => PlanBillingPeriod::Monthly,
         'included_customer_limit' => 20,
+        'additional_customer_price_minor' => 0,
         'trial_days' => 14,
-        'is_active' => 1,
-        'module_ids' => [$module->id, $inactive->id],
-    ])->assertRedirect();
+        'is_active' => true,
+    ]);
+    $plan->modules()->sync([$module->getKey()]);
+    $before = $plan->fresh(['modules'])->getAttributes();
 
-    $plan = Plan::query()->latest('id')->firstOrFail();
+    $this->actingAs($user)
+        ->get(route('admin.plans.create'))
+        ->assertRedirect(route('admin.commercial-catalog.index'));
 
-    expect($plan->price_minor)->toBe(19900)
-        ->and($plan->additional_customer_price_minor)->toBe(0)
-        ->and($plan->currency)->toBe('EGP')
-        ->and($plan->modules->pluck('id')->all())->toBe([$module->id]);
+    $this->actingAs($user)
+        ->post(route('admin.plans.store'), [
+            'name' => ['en' => 'Injected Starter'],
+            'price' => '1.00',
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'included_customer_limit' => 1,
+            'trial_days' => 0,
+            'is_active' => 1,
+            'module_ids' => [$module->getKey()],
+        ])
+        ->assertRedirect(route('admin.commercial-catalog.index'));
 
-    $this->actingAs($user)->patch(route('admin.plans.toggle', $plan))->assertSessionHas('status');
+    $this->actingAs($user)
+        ->get(route('admin.plans.edit', $plan))
+        ->assertRedirect(route('admin.commercial-catalog.index'));
 
-    expect($plan->fresh()->is_active)->toBeFalse();
+    $this->actingAs($user)
+        ->put(route('admin.plans.update', $plan), [
+            'name' => ['en' => 'Injected Update'],
+            'price' => '0.00',
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'included_customer_limit' => 0,
+            'trial_days' => 365,
+        ])
+        ->assertRedirect(route('admin.commercial-catalog.index'));
+
+    $this->actingAs($user)
+        ->patch(route('admin.plans.toggle', $plan))
+        ->assertRedirect(route('admin.commercial-catalog.index'));
+
+    expect(Plan::query()->count())->toBe(1)
+        ->and($plan->fresh()->getAttributes())->toBe($before)
+        ->and($plan->fresh()->modules->modelKeys())->toBe([$module->getKey()]);
 });
 
-test('plan administration only exposes and accepts modules included through plans', function (): void {
+test('legacy plan administration no longer exposes included module plan builder', function (): void {
     $user = platformAdminUser();
 
-    $included = Module::query()->create([
+    Module::query()->create([
         'key' => 'included_inventory',
         'name' => ['en' => 'Included Inventory', 'ar' => 'مخزون مشمول'],
         'is_core' => false,
@@ -79,57 +103,9 @@ test('plan administration only exposes and accepts modules included through plan
         'pricing_mode' => ModulePricingMode::IncludedOnly,
     ]);
 
-    $paid = Module::query()->create([
-        'key' => 'paid_inventory',
-        'name' => ['en' => 'Paid Inventory', 'ar' => 'مخزون مدفوع'],
-        'is_core' => false,
-        'is_active' => true,
-        'pricing_mode' => ModulePricingMode::Paid,
-    ]);
-
-    $free = Module::query()->create([
-        'key' => 'free_inventory',
-        'name' => ['en' => 'Free Inventory', 'ar' => 'مخزون مجاني'],
-        'is_core' => false,
-        'is_active' => true,
-        'pricing_mode' => ModulePricingMode::Free,
-    ]);
-
-    $adminOnly = Module::query()->create([
-        'key' => 'admin_inventory',
-        'name' => ['en' => 'Admin Inventory', 'ar' => 'مخزون إداري'],
-        'is_core' => false,
-        'is_active' => true,
-        'pricing_mode' => ModulePricingMode::AdminOnly,
-    ]);
-
     $this->actingAs($user)
         ->get(route('admin.plans.create'))
-        ->assertOk()
-        ->assertSeeText('Included Inventory')
-        ->assertDontSeeText('Paid Inventory')
-        ->assertDontSeeText('Free Inventory')
-        ->assertDontSeeText('Admin Inventory');
-
-    $before = Plan::query()->count();
-
-    $this->actingAs($user)->post(route('admin.plans.store'), [
-        'name' => ['en' => 'Invalid Mixed Plan', 'ar' => 'خطة غير صالحة'],
-        'description' => ['en' => 'Invalid test', 'ar' => ''],
-        'price' => '199.00',
-        'currency' => 'EGP',
-        'billing_period' => 'monthly',
-        'included_customer_limit' => 20,
-        'trial_days' => 0,
-        'is_active' => 1,
-        'module_ids' => [$included->id, $paid->id, $free->id, $adminOnly->id],
-    ])->assertSessionHasErrors([
-        'module_ids.1',
-        'module_ids.2',
-        'module_ids.3',
-    ]);
-
-    expect(Plan::query()->count())->toBe($before);
+        ->assertRedirect(route('admin.commercial-catalog.index'));
 });
 
 test('plan persistence filters out optional modules that are not included-only', function (): void {

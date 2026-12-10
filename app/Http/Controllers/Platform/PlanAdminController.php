@@ -57,18 +57,24 @@ final class PlanAdminController
 
     public function edit(Plan $plan): RedirectResponse
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         return to_route('admin.commercial-catalog.index')
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
     }
 
     public function update(Request $request, Plan $plan, UpsertPlan $upsertPlan): RedirectResponse
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         return to_route('admin.commercial-catalog.index')
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
     }
 
     public function toggle(Plan $plan, PlanCatalog $planCatalog): RedirectResponse
     {
+        abort_if($plan->isSystemTrial(), 404);
+
         return to_route('admin.commercial-catalog.index')
             ->with('status', 'Legacy plan pricing is read-only. Use the versioned industry commercial catalog and global pricing governance.');
     }
