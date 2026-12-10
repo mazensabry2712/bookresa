@@ -2,9 +2,9 @@
 
 namespace App\Observers;
 
+use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
-use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
 use App\Domain\Sales\Services\RecordSalesCommission;
 
 final class SalesPaymentObserver
