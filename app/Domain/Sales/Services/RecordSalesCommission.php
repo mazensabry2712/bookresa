@@ -114,7 +114,10 @@ final class RecordSalesCommission
             // A later policy must never reclassify a renewal as a first acquisition.
             $priorPayments = Payment::withoutGlobalScopes()
                 ->where('tenant_id', $lockedPayment->tenant_id)
-                ->whereIn('payable_type', $payableTypes)
+                ->whereIn('payable_type', [
+                    (new Subscription)->getMorphClass(),
+                    (new WorkspaceFeatureInvoice)->getMorphClass(),
+                ])
                 ->whereIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                 ->whereNotNull('paid_at')
                 ->whereRaw('amount_minor > refunded_amount_minor')
