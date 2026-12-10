@@ -1,5 +1,7 @@
 # BookResa — Remaining Work & Step-by-Step Execution Plan
 
+> **Current release-candidate addendum — 2026-12-11:** The detailed source snapshot below is dated 2026-12-09 and is historical. The active candidate `codex/commercial-release-closure-2026-12-10` contains industry-catalog rollback-as-new-version on application-code revision `b6d83557f3392162e1930c9ef9afd1902e7e329f`. CI run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) passed: **858 passed, 1 skipped, 5,429 assertions**; PHPStan, PHP lint, Pint, npm audit and Vite build all passed. Rollback restores a previous published policy into a new Draft, generates new effective-dated price rows, preserves prior row history and then requires the normal validation, impact replay, independent approval and atomic publication sequence. It is not production-verified. Remaining priorities are production schema/migration review, queue/scheduler and old-job disposition, isolated restore, approved prices/tax/commission policies, Kashier sandbox E2E, and broader customer journey/browser QA. No merge or deployment is claimed.
+
 **Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
 **Source branch:** main  
 **Latest application-code commit verified in CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
@@ -40,11 +42,11 @@ Implemented and CI-verified:
 - Controlled industry catalog publication after independent approval: rechecks source and financial impact under locks, projects the four industry pricing sections in one DB transaction, writes an append-only publication event and supersedes the previous Published version.
 
 Still not implemented / not approved for live release:
-- Industry-catalog rollback-as-new-version, publication monitoring/reconciliation and production migration verification.
+- Industry rollback-as-new-version is implemented and CI-verified on the current candidate; publication monitoring/reconciliation and production migration verification remain open.
 - Public onboarding/customer acceptance and hosted checkout for the final selected industry configuration.
 - Approved production price book, Finance/legal decisions, production migration re-audit and real Kashier E2E.
 
-Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. Global module pricing has a controlled atomic publisher, append-only publication events and rollback-as-new-version. Industry Catalog Studio now also has controlled atomic publication: after maker/checker approval and a separate publisher, it rechecks source and financial impact under locks, projects mandatory base prices, module availability, industry module prices and group-price rules in one transaction, records an append-only event and supersedes the previous Published version. Industry rollback-as-new-version is still open. The older industry Catalog Studio direct live-write routes remain a separate write surface and must be retired or explicitly restricted before broad commercial use.
+Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. Global module pricing has a controlled atomic publisher, append-only publication events and rollback-as-new-version. Industry Catalog Studio now also has controlled atomic publication: after maker/checker approval and a separate publisher, it rechecks source and financial impact under locks, projects mandatory base prices, module availability, industry module prices and group-price rules in one transaction, records an append-only event and supersedes the previous Published version. Industry rollback-as-new-version is implemented on the release-candidate branch and CI-verified; it creates a new Draft with new price-row identities rather than reactivating historical records. This source change is not production-verified. The older industry Catalog Studio direct live-write routes remain a separate write surface and must be retired or explicitly restricted before broad commercial use.
 
 ### Current production boundary
 
@@ -368,11 +370,11 @@ Do not sell a proposed capability as available. For clinics, appointment managem
 
 ### Premium Catalog Studio and commercial growth layer — remaining work
 
-DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. Industry Catalog Studio now includes detached snapshots, provenance validation, draft-only pricing edits, read-only renewal impact replay, independent Maker–Checker approval and controlled atomic publication across all four industry pricing sections. Publication is CI-verified but not deployed or production-verified. Industry rollback-as-new-version and the release gates in DOC/17 remain open before paid customer journeys.
+DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. Industry Catalog Studio includes detached snapshots, provenance validation, draft-only pricing edits, read-only renewal impact replay, independent Maker–Checker approval and controlled atomic publication across all four industry pricing sections. Industry rollback-as-new-version is implemented and CI-verified on the current release candidate (858 passed, 1 skipped, 5,429 assertions; run 48676566614). These source workflows are not deployed or production-verified; release gates in DOC/17 and DOC/34 remain open before paid customer journeys.
 
 Recommended next sequence:
 
-1. Implement industry-catalog rollback-as-new-version, reconciliation and production verification. Controlled transactional publication, immutable publish history and previous-version superseding are now implemented and CI-verified for both global module pricing and industry-scoped catalogs.
+1. Complete publication monitoring, reconciliation and production verification for industry-catalog rollback. Controlled transactional publication and rollback-as-new-version are implemented and CI-verified for both global module pricing and industry-scoped catalogs; the industry rollback Draft uses new effective-dated rows and never reactivates historical price records.
 
 Keep future analytics read-only. Never let a recommendation or AI process change a price, publish a catalog version, grant a module or initiate a charge without an authorized human action.
 
