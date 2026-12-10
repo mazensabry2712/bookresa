@@ -409,9 +409,10 @@ test('super admin can control the global module catalog while protecting core mo
             'description_ar' => 'مدفوعات العملاء',
             'is_active' => 0,
         ])
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHasErrors('is_active');
 
-    expect($payments->fresh()->is_active)->toBeFalse();
+    expect($payments->fresh()->is_active)->toBeTrue();
 
     $this->actingAs($admin)
         ->put(route('admin.modules.update', $appointments), [
