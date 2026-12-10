@@ -210,6 +210,7 @@ test('paid and failed booking payments notify the customer', function (): void {
 
 test('booking reminder command is idempotent for the same booking', function (): void {
     Notification::fake();
+    config(['queue.default' => 'sync']);
 
     $tenant = notificationTenant('notify-reminder');
     $booking = notificationBooking($tenant, 'BR-NOTIFY-REMINDER');
@@ -233,6 +234,9 @@ test('booking reminder command is idempotent for the same booking', function ():
         '--hours' => 24,
         '--window' => 60,
     ]))->toBe(0);
+
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(0);
 
     app(CurrentTenant::class)->set($tenant);
     $booking->load('customer');
