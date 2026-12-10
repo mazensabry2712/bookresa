@@ -126,7 +126,13 @@ final class RecordSalesCommission
                 ->where('id', '<>', $lockedPayment->getKey())
                 ->orderByRaw('COALESCE(paid_at, created_at) ASC')
                 ->orderBy('id')
-                ->get();
+                ->get()
+                ->filter(fn (Payment $prior): bool => $this->countsForRenewalHistory(
+                    $prior,
+                    CarbonImmutable::parse($prior->paid_at),
+                    (int) $representative->getKey(),
+                ))
+                ->values();
 
             $renewalLimit = max((int) (
                 $representativePolicy->renewal_limit
@@ -255,6 +261,31 @@ final class RecordSalesCommission
                 'currency' => $commission->currency,
             ]);
         }, 3);
+    }
+
+    private function countsForRenewalHistory(
+        Payment $payment,
+        CarbonImmutable $paidAt,
+        int $representativeId,
+    ): bool {
+        $commercialTypes = [
+            (new Subscription)->getMorphClass(),
+            (new WorkspaceFeatureInvoice)->getMorphClass(),
+        ];
+
+        if (!in_array($payment->payable_type, $commercialTypes, true)) {
+            return false;
+        }
+
+        // Before a global commission agreement exists, count prior customer
+        // collections as commercial history without accruing commission. Once a
+        // policy exists, respect its source toggles so disabled feature invoices
+        // do not turn a first subscription payment into a renewal.
+        if (!SalesCommissionPolicy::effectiveAt($paidAt) instanceof SalesCommissionPolicy) {
+            return true;
+        }
+
+        return $this->isEligiblePayment($payment, $paidAt, $representativeId);
     }
 
     private function isEligiblePayment(

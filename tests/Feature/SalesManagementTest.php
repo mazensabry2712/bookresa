@@ -1133,6 +1133,44 @@ test('feature invoice payments earn commission only when the active policy enabl
         ->and(data_get($commission->metadata, 'policy_snapshot.feature_invoices_enabled'))->toBeTrue();
 });
 
+
+test('a disabled feature invoice commission source does not turn the first subscription charge into a renewal', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000, true, false);
+
+    $representative = salesManagementRepresentative('BR-FEATURE-INVOICE-SOURCE-DISABLED');
+    $tenant = salesManagementWorkspace('sales-feature-invoice-source-disabled', 'feature-source-disabled@example.test');
+    $owner = User::factory()->create(['email' => 'feature-source-disabled@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+
+    $featureInvoicePayment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'payable_type' => (new WorkspaceFeatureInvoice)->getMorphClass(),
+        'payable_id' => 987654,
+        'reference' => 'PAY-SALES-FEATURE-SOURCE-DISABLED',
+        'provider' => 'test',
+        'provider_reference' => 'provider-feature-source-disabled',
+        'amount_minor' => 10000,
+        'refunded_amount_minor' => 0,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'metadata' => [],
+    ]));
+
+    salesManagementCollect($featureInvoicePayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    expect(SalesCommission::query()->where('payment_id', $featureInvoicePayment->getKey())->exists())->toBeFalse();
+
+    $subscription = salesManagementSubscription($tenant);
+    $subscriptionPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-FIRST-SUBSCRIPTION-AFTER-ADDON');
+    salesManagementCollect($subscriptionPayment, CarbonImmutable::parse('2026-12-05 10:00:00', 'UTC'));
+
+    $commission = SalesCommission::query()->where('payment_id', $subscriptionPayment->getKey())->firstOrFail();
+
+    expect($commission->commission_type)->toBe('acquisition')
+        ->and($commission->rate_basis_points)->toBe(2500)
+        ->and($commission->amount_minor)->toBe(5000);
+});
+
 test('representative-specific commission rates override effective global rates and are snapshotted', function (): void {
     salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-REP-RATE-OVERRIDE');
