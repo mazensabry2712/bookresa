@@ -161,18 +161,19 @@ final class PlatformCommercialCatalogController
                 : 'platform.commercial_catalog.version_published',
             $published,
             [
-            'business_type_id' => (int) $businessType->getKey(),
-            'version_id' => (int) $published->getKey(),
-            'version_number' => (int) $published->version,
-            'source_version_id' => $published->source_version_id,
-            'approved_by_user_id' => (int) $published->approved_by_user_id,
-            'published_by_user_id' => (int) $actor->getKey(),
-            'publication_event_id' => (int) $event?->getKey(),
-            'approved_candidate_checksum' => data_get($published->metadata, 'publication.approved_candidate_checksum'),
-            'published_snapshot_checksum' => $published->snapshot_checksum,
-            'source_checksum' => $published->source_checksum,
-            'currency_totals' => data_get($published->metadata, 'renewal_impact_preview.currency_totals', []),
-        ]);
+                'business_type_id' => (int) $businessType->getKey(),
+                'version_id' => (int) $published->getKey(),
+                'version_number' => (int) $published->version,
+                'source_version_id' => $published->source_version_id,
+                'approved_by_user_id' => (int) $published->approved_by_user_id,
+                'published_by_user_id' => (int) $actor->getKey(),
+                'publication_event_id' => (int) $event?->getKey(),
+                'approved_candidate_checksum' => data_get($published->metadata, 'publication.approved_candidate_checksum'),
+                'published_snapshot_checksum' => $published->snapshot_checksum,
+                'source_checksum' => $published->source_checksum,
+                'currency_totals' => data_get($published->metadata, 'renewal_impact_preview.currency_totals', []),
+            ],
+        );
 
         return back()->with('status', 'The approved industry catalog was published atomically. Existing invoices and price snapshots were preserved.');
     }
