@@ -86,8 +86,10 @@ test('booking reminders include previously confirmed reschedules and exclude unc
     Booking::withoutGlobalScopes()->whereKey($unconfirmedReschedule->getKey())
         ->update(['status' => BookingStatus::Rescheduled->value]);
 
+    $confirmedTenant = Tenant::query()->findOrFail((int) $confirmedReschedule->tenant_id);
+
     app(CurrentTenant::class)->run(
-        $confirmedReschedule->tenant,
+        $confirmedTenant,
         fn () => BookingStatusHistory::query()->create([
             'tenant_id' => $confirmedReschedule->tenant_id,
             'booking_id' => $confirmedReschedule->getKey(),
