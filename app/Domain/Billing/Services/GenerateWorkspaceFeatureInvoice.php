@@ -517,26 +517,7 @@ final class GenerateWorkspaceFeatureInvoice
                 'invoice_id' => $invoice->getKey(),
                 'selection_id' => null,
                 'line_type' => WorkspaceFeatureInvoiceLineType::IndustryBase,
-                'li    /**
-     * @param  array<string, mixed>  $snapshot
-     * @return array<string, mixed>
-     */
-    private function canonicalizeSnapshot(array $snapshot): array
-    {
-        foreach ($snapshot as $key => $value) {
-            if (is_array($value)) {
-                $snapshot[$key] = $this->canonicalizeSnapshot($value);
-            }
-        }
-
-        if (!array_is_list($snapshot)) {
-            ksort($snapshot);
-        }
-
-        return $snapshot;
-    }
-
-ne_key' => sprintf(
+                'line_key' => sprintf(
                     'industry-base:%d:%s',
                     (int) $account->business_type_price_id,
                     $periodStart->format('YmdHis'),
@@ -692,4 +673,24 @@ ne_key' => sprintf(
             );
         }
     }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    private function canonicalizeSnapshot(array $snapshot): array
+    {
+        foreach ($snapshot as $key => $value) {
+            if (is_array($value)) {
+                $snapshot[$key] = $this->canonicalizeSnapshot($value);
+            }
+        }
+
+        if (!array_is_list($snapshot)) {
+            ksort($snapshot);
+        }
+
+        return $snapshot;
+    }
+
 }
