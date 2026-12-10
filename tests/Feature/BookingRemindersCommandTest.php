@@ -16,7 +16,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -129,7 +128,6 @@ test('booking notification outbox keeps channel successes separate when dispatch
         ->where('channel', 'mail')
         ->firstOrFail();
 
-    $databaseToken = (string) \Illuminate\Support\Str::uuid();
     $databaseDelivery->forceFill([
         'status' => 'sent',
         'sent_at' => now('UTC'),

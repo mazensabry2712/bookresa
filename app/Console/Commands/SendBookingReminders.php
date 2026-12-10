@@ -35,8 +35,15 @@ final class SendBookingReminders extends Command
             ->where(function ($query): void {
                 $query->where('status', BookingStatus::Confirmed->value)
                     ->orWhere(function ($rescheduled): void {
-                        $rescheduled->where('status', BookingStatus::Rescheduled->value)
-                            ->whereHas('statusHistory', fn ($history) => $history->where('to_status', BookingStatus::Confirmed->value));
+                        $rescheduled
+                            ->where('status', BookingStatus::Rescheduled->value)
+                            ->whereExists(function ($history): void {
+                                $history->selectRaw('1')
+                                    ->from('booking_status_history')
+                                    ->whereColumn('booking_status_history.booking_id', 'bookings.id')
+                                    ->whereColumn('booking_status_history.tenant_id', 'bookings.tenant_id')
+                                    ->where('booking_status_history.to_status', BookingStatus::Confirmed->value);
+                            });
                     });
             })
             ->whereBetween('starts_at', [$from, $to])
@@ -55,20 +62,25 @@ final class SendBookingReminders extends Command
                     $claimedAt = now('UTC');
 
                     try {
-                        $created = DB::transaction(function () use ($booking, $tenant, $claimedAt): bool {
+                        $created = DB::transaction(function () use ($booking, $tenant, $claimedAt, $from, $to): bool {
                             $claimed = Booking::withoutGlobalScopes()
                                 ->whereKey($booking->getKey())
                                 ->where('tenant_id', $tenant->getKey())
-                                ->whereIn('status', [
-                                    BookingStatus::Confirmed->value,
-                                    BookingStatus::Rescheduled->value,
-                                ])
-                                ->whereBetween('starts_at', [
-                                    CarbonImmutable::now('UTC')->addHours(max((int) $this->option('hours'), 1))
-                                        ->subMinutes(max((int) $this->option('window'), 1)),
-                                    CarbonImmutable::now('UTC')->addHours(max((int) $this->option('hours'), 1))
-                                        ->addMinutes(max((int) $this->option('window'), 1)),
-                                ])
+                                ->where(function ($eligible): void {
+                                    $eligible->where('status', BookingStatus::Confirmed->value)
+                                        ->orWhere(function ($rescheduled): void {
+                                            $rescheduled
+                                                ->where('status', BookingStatus::Rescheduled->value)
+                                                ->whereExists(function ($history): void {
+                                                    $history->selectRaw('1')
+                                                        ->from('booking_status_history')
+                                                        ->whereColumn('booking_status_history.booking_id', 'bookings.id')
+                                                        ->whereColumn('booking_status_history.tenant_id', 'bookings.tenant_id')
+                                                        ->where('booking_status_history.to_status', BookingStatus::Confirmed->value);
+                                                });
+                                        });
+                                })
+                                ->whereBetween('starts_at', [$from, $to])
                                 ->whereNull('reminder_sent_at')
                                 ->update(['reminder_sent_at' => $claimedAt]);
 
