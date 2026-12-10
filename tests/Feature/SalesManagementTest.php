@@ -241,10 +241,7 @@ function salesManagementSettleFeatureInvoice(
             ]),
         ])->save();
 
-        app(SyncWorkspaceFeatureInvoicePaymentStatus::class)->handle(
-            $payment->fresh(),
-            PaymentStatus::Paid,
-        );
+        app(RecordSalesCommission::class)->sync($payment->fresh());
 
         return $payment->fresh();
     });
