@@ -348,7 +348,7 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
 });
 
-test('failed reminder job leaves a durable pending delivery and preserves the booking claim', function (): void {
+test('failed reminder job remains terminal until an audited manual retry', function (): void {
     $booking = reminderTestBooking('reminder-command-failure');
     app(CurrentTenant::class)->clear();
 
@@ -376,15 +376,17 @@ test('failed reminder job leaves a durable pending delivery and preserves the bo
 
     expect($delivery->fresh()->status)->toBe('failed')
         ->and($delivery->fresh()->last_error)->toContain('Queue is temporarily unavailable.')
-        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
 
+    // A later reminder scan must not silently reopen a terminal failure.
     $this->artisan('bookresa:send-booking-reminders')
         ->assertExitCode(0);
 
-    expect(BookingNotificationDelivery::query()
-        ->where('booking_id', $booking->getKey())
-        ->where('channel', 'database')
-        ->firstOrFail()
-        ->status)->toBe('pending');
+    expect($delivery->fresh()->status)->toBe('failed')
+        ->and($delivery->fresh()->attempts)->toBe(10)
+        ->and(BookingNotificationDelivery::query()
+            ->where('booking_id', $booking->getKey())
+            ->where('channel', 'database')
+            ->count())->toBe(1);
 });
 
