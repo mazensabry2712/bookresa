@@ -217,6 +217,8 @@ final class BusinessOnboardingController
             $entitlements,
             $currentTenant,
             $audit,
+            $pricing,
+            $plan,
         ) {
             $lockedBusinessType = BusinessType::query()
                 ->whereKey($businessType->getKey())
@@ -246,6 +248,46 @@ final class BusinessOnboardingController
                     throw new LogicException('One or more quoted modules are no longer available.');
                 }
             }
+
+            // Recalculate only after industry/module locks are held. Catalog
+            // publishers take the same locks, so an accepted offer cannot race
+            // a publication between the last quote check and workspace creation.
+            try {
+                $lockedQuote = $pricing->quote(
+                    $lockedBusinessType,
+                    $selectedModuleIds,
+                    strtoupper((string) $plan->currency),
+                    $plan->billing_period,
+                    $acceptedAt,
+                );
+                $lockedRenewalQuote = $pricing->quote(
+                    $lockedBusinessType,
+                    $selectedModuleIds,
+                    strtoupper((string) $plan->currency),
+                    $plan->billing_period,
+                    $acceptedAt,
+                    true,
+                );
+            } catch (LogicException $exception) {
+                throw ValidationException::withMessages([
+                    'quote_fingerprint' => 'The commercial catalog changed or is no longer available. Review the updated offer before continuing.',
+                ]);
+            }
+
+            $lockedFingerprint = $this->quoteFingerprint([
+                'new_workspace_quote' => $lockedQuote,
+                'renewal_quote' => $lockedRenewalQuote,
+            ]);
+
+            if (!hash_equals($freshFingerprint, $lockedFingerprint)) {
+                throw ValidationException::withMessages([
+                    'quote_fingerprint' => 'The commercial offer changed while your workspace was being created. Review the updated offer before continuing.',
+                ]);
+            }
+
+            $quote = $lockedQuote;
+            $renewalQuote = $lockedRenewalQuote;
+            $freshFingerprint = $lockedFingerprint;
 
             $tenant = $createBusiness->handle($owner, $lockedBusinessType, $validated);
 
