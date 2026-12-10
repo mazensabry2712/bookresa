@@ -14,7 +14,6 @@ use App\Jobs\DeliverBookingNotification;
 use App\Notifications\BookingNotification;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 
@@ -164,7 +163,7 @@ test('booking notification outbox keeps channel successes separate when dispatch
 
     app(CurrentTenant::class)->clear();
 
-    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(1);
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
 
     $databaseDelivery = BookingNotificationDelivery::query()
         ->where('booking_id', $booking->getKey())
@@ -188,7 +187,7 @@ test('booking notification outbox keeps channel successes separate when dispatch
     $this->app->instance(\Illuminate\Contracts\Bus\Dispatcher::class, $dispatcher);
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
-        ->assertExitCode(0);
+        ->assertExitCode(1);
 
     expect($databaseDelivery->fresh()->status)->toBe('sent')
         ->and($mailDelivery->fresh()->status)->toBe('pending')
