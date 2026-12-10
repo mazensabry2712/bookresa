@@ -2968,7 +2968,7 @@ final class CommercialCatalogVersionService
             array_merge(
                 ['draft_only', 'replaces_source_price_key', 'change_reason'],
                 $allowRollbackDeactivation ? [
-                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_reason',
+                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_target_row_id', 'rollback_reason',
                 ] : [],
             ),
             $allowRollbackDeactivation,
@@ -2995,7 +2995,7 @@ final class CommercialCatalogVersionService
             array_merge(
                 ['draft_only', 'replaces_source_price_key', 'change_reason'],
                 $allowRollbackDeactivation ? [
-                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_reason',
+                    'deactivation_reason', 'deactivated_at', 'rollback_target_version_id', 'rollback_target_row_id', 'rollback_reason',
                 ] : [],
             ),
             $allowRollbackDeactivation,
