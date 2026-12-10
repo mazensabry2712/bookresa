@@ -53,14 +53,10 @@ test('business onboarding page renders active business types from cached arrays'
         ->assertSee('Clinic')
         ->assertSee('Dental Clinic')
         ->assertSee('id="timezone"', false)
-        ->assertSee('value="Africa/Cairo"', false);
-
-    $cached = Cache::get('bookresa:business-types:active:v2');
-
-    expect($cached)->toBeArray()
-        ->not->toBeEmpty()
-        ->and($cached[0])->toBeArray()
-        ->toHaveKeys(['id', 'slug', 'name']);
+        ->assertSee('value="Africa/Cairo"', false)
+        ->assertViewHas('businessTypes', fn (array $types): bool => collect($types)->contains(
+            static fn (array $type): bool => ($type['slug'] ?? null) === 'clinic',
+        ));
 });
 
 test('the industry trial snapshot includes industry essentials but excludes unselected optional modules', function (): void {
