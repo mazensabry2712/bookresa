@@ -52,6 +52,12 @@ The documents serve different purposes:
 | [31 — Premium Catalog Studio & Commercial Growth](31-PREMIUM-CATALOG-STUDIO-AND-COMMERCIAL-GROWTH.md) | Draft/validation/impact/Maker–Checker Catalog Studio, public workspace builder, smart configuration recipes, CRM-linked offers, dependencies, usage add-ons, industry switching and pricing intelligence |
 | [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
 
+## Latest source release-candidate checkpoint — 2026-12-10
+
+- Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. Source changes cover public commercial onboarding, retirement of legacy pricing writes, Feature Invoice commission-settlement guards, duplicate-settlement finance review and a durable booking-notification outbox.
+- This branch has not been merged, deployed or verified by GitHub Actions or Hostinger. Do not interpret it as a CI or production release.
+- See DOC/34 for outstanding commercial, payment, migration, scheduler and restore gates; see DOC/33 for `bookresa-live` notification operations.
+
 ## Latest operational checkpoint — 2026-12-09
 
 ### Source and CI
