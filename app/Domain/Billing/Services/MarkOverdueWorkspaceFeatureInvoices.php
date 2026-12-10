@@ -37,7 +37,7 @@ final class MarkOverdueWorkspaceFeatureInvoices
             ->whereNotNull('due_at')
             ->where('due_at', '<=', $now)
             ->orderBy('id')
-            ->chunkById(100, function ($invoices) use ($now, &$marked): void {
+            ->chunkById(100, function ($invoices) use ($now, &$marked, &$failedCount): void {
                 foreach ($invoices as $invoiceSnapshot) {
                     $tenant = Tenant::withTrashed()->find((int) $invoiceSnapshot->tenant_id);
 
