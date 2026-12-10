@@ -121,19 +121,48 @@ test('the industry trial snapshot includes industry essentials but excludes unse
         ))->toBeFalse();
 });
 
-test('authenticated owner can create a business workspace', function (): void {
+test('authenticated owner can create a business workspace after accepting the commercial offer', function (): void {
     $user = User::factory()->create([
         'email' => 'owner@example.com',
     ]);
 
     $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
 
-    $response = $this->actingAs($user)->post('/onboarding/business', [
-        'name' => 'Ahmed Clinic',
-        'business_type_id' => $type->id,
-        'timezone' => 'Africa/Cairo',
-        'locale' => 'ar',
+    BusinessTypePrice::query()->create([
+        'business_type_id' => $type->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
     ]);
+
+    $this->actingAs($user)
+        ->post(route('onboarding.business.quote'), [
+            'name' => 'Ahmed Clinic',
+            'business_type_id' => $type->getKey(),
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+        ])
+        ->assertOk()
+        ->assertSee('Estimated first invoice after trial');
+
+    $quote = session('commercial_onboarding.quote');
+    expect($quote)->toBeArray()
+        ->and($quote['fingerprint'])->toMatch('/^[a-f0-9]{64}$/');
+
+    $response = $this->actingAs($user)
+        ->post('/onboarding/business', [
+            'name' => 'Ahmed Clinic',
+            'business_type_id' => $type->getKey(),
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+            'quote_fingerprint' => $quote['fingerprint'],
+            'terms_accepted' => '1',
+            'terms_version' => 'industry-commercial-onboarding-v1-2026-12-10',
+        ]);
 
     $tenant = Tenant::query()->where('slug', 'ahmed-clinic')->firstOrFail();
 
@@ -144,6 +173,10 @@ test('authenticated owner can create a business workspace', function (): void {
     expect($tenant->profile)->not->toBeNull()
         ->and(data_get($tenant->settings, 'onboarding.step'))->toBe('services')
         ->and($tenant->business_type_id)->toBe($type->id)
+        ->and(data_get($tenant->settings, 'commercial_onboarding.terms_version'))->toBe('industry-commercial-onboarding-v1-2026-12-10')
+        ->and(data_get($tenant->settings, 'commercial_onboarding.quote_snapshot'))->toBeNull()
+        ->and(data_get($tenant->settings, 'commercial_onboarding.new_workspace_quote_snapshot.final_total_minor'))->toBe(50000)
+        ->and(data_get($tenant->settings, 'commercial_onboarding.renewal_quote_estimate_snapshot.final_total_minor'))->toBe(50000)
         ->and($user->tenantMemberships()->where('tenant_id', $tenant->id)->where('status', MembershipStatus::Active)->exists())->toBeTrue()
         ->and($tenant->modules()->wherePivot('enabled', true)->count())->toBe(6);
 
@@ -159,6 +192,64 @@ test('authenticated owner can create a business workspace', function (): void {
 
     expect($ownerRole->permissions->pluck('name')->contains('bookings.create'))->toBeTrue()
         ->and($user->roles()->whereKey($ownerRole->getKey())->exists())->toBeTrue();
+});
+
+test('commercial onboarding refuses workspace creation when the industry base price is unconfigured', function (): void {
+    $user = User::factory()->create();
+    $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+
+    $this->actingAs($user)
+        ->post(route('onboarding.business.quote'), [
+            'name' => 'Unpriced Clinic',
+            'business_type_id' => $type->getKey(),
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+        ])
+        ->assertSessionHasErrors('business_type_id');
+
+    expect(Tenant::query()->count())->toBe(0);
+});
+
+test('commercial onboarding invalidates an offer when the approved price changes before acceptance', function (): void {
+    $user = User::factory()->create();
+    $type = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+
+    $price = BusinessTypePrice::query()->create([
+        'business_type_id' => $type->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 50000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('onboarding.business.quote'), [
+            'name' => 'Price Changed Clinic',
+            'business_type_id' => $type->getKey(),
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+        ])
+        ->assertOk();
+
+    $quote = session('commercial_onboarding.quote');
+    $price->forceFill(['amount_minor' => 60000])->save();
+
+    $this->actingAs($user)
+        ->post('/onboarding/business', [
+            'name' => 'Price Changed Clinic',
+            'business_type_id' => $type->getKey(),
+            'timezone' => 'Africa/Cairo',
+            'locale' => 'ar',
+            'quote_fingerprint' => $quote['fingerprint'],
+            'terms_accepted' => '1',
+            'terms_version' => 'industry-commercial-onboarding-v1-2026-12-10',
+        ])
+        ->assertSessionHasErrors('quote_fingerprint');
+
+    expect(Tenant::query()->count())->toBe(0);
 });
 
 test('business onboarding rejects inactive business types', function (): void {

@@ -12,6 +12,10 @@ use App\Domain\Billing\Services\GenerateWorkspaceFeatureInvoice;
 use App\Domain\Billing\Services\WorkspaceConfigurationPricingService;
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Enums\BusinessTypePriceRuleType;
+use App\Domain\Business\Enums\BusinessTypeModuleAvailability;
+use App\Domain\Business\Models\BusinessTypeModulePrice;
+use App\Domain\Business\Models\BusinessTypeModuleRule;
+use App\Domain\Billing\Services\WorkspaceFeatureSelectionService;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Business\Models\BusinessTypePrice;
 use App\Domain\Business\Models\BusinessTypePriceRule;
@@ -671,4 +675,116 @@ test('one industry invoice combines base and add-ons then applies the exact grou
         ->and($addonLine->business_type_price_id)->toBeNull()
         ->and($addonLine->business_type_module_price_id)->toBeNull()
         ->and(data_get($invoice->pricing_snapshot, 'matched_price_rule.rule_type'))->toBe('fixed_final_price');
+});
+
+
+test('industry invoice reprices paid add-ons from the effective renewal catalog', function (): void {
+    [$tenant, $owner] = workspaceInvoiceGenerationTenant('Industry Add-on Renewal Repricing');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $module = Module::query()->where('key', 'inventory')->firstOrFail();
+    $module->forceFill([
+        'pricing_mode' => ModulePricingMode::Paid,
+        'business_type_restricted' => true,
+    ])->save();
+
+    BusinessTypeModuleRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $module->getKey(),
+        'availability' => BusinessTypeModuleAvailability::OptionalPaid,
+        'display_order' => 10,
+        'trial_access_enabled' => false,
+    ]);
+
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+    $dueAt = $now->subMinute();
+    $trialStartedAt = $dueAt->subDays(14);
+
+    $basePrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 40000,
+        'is_complimentary' => false,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => $trialStartedAt->subDay(),
+    ]);
+
+    $newWorkspaceAddonPrice = BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 9000,
+        'application_scope' => 'new_workspaces',
+        'is_active' => true,
+        'starts_at' => $trialStartedAt->subDay(),
+    ]);
+
+    $renewalAddonPrice = BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $module->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 13000,
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $dueAt->subDay(),
+    ]);
+
+    $baseSnapshot = app(WorkspaceConfigurationPricingService::class)->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $trialStartedAt,
+    );
+
+    $account = app(CurrentTenant::class)->run($tenant, fn () => WorkspaceFeatureBillingAccount::withoutGlobalScopes()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $dueAt,
+        'current_period_start' => $dueAt->subMonth(),
+        'current_period_end' => $dueAt,
+        'next_invoice_at' => $dueAt,
+        'business_type_price_id' => $basePrice->getKey(),
+        'base_subscription_status' => WorkspaceBaseSubscriptionStatus::Trialing,
+        'billing_period' => 'monthly',
+        'base_price_snapshot' => $baseSnapshot,
+    ]));
+
+    $selection = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => app(WorkspaceFeatureSelectionService::class)->select(
+            $tenant,
+            $module,
+            $newWorkspaceAddonPrice,
+            $owner,
+        ),
+    );
+
+    expect($selection->amount_minor)->toBe(9000)
+        ->and($selection->business_type_module_price_id)->toBe($newWorkspaceAddonPrice->getKey());
+
+    $invoice = app(GenerateWorkspaceFeatureInvoice::class)->handle($account->fresh(), $now);
+    $invoiceSelection = $selection->fresh();
+    $addonLine = $invoice?->lines->firstWhere('line_type', WorkspaceFeatureInvoiceLineType::ModuleAddon);
+    $baseLine = $invoice?->lines->firstWhere('line_type', WorkspaceFeatureInvoiceLineType::IndustryBase);
+
+    expect($invoice)->toBeInstanceOf(WorkspaceFeatureInvoice::class)
+        ->and($invoice->subtotal_minor)->toBe(53000)
+        ->and($invoice->total_minor)->toBe(53000)
+        ->and($addonLine)->not->toBeNull()
+        ->and($addonLine->amount_minor)->toBe(13000)
+        ->and(data_get($addonLine->price_snapshot, 'price.source'))->toBe('industry_override')
+        ->and(data_get($addonLine->price_snapshot, 'price.id'))->toBe($renewalAddonPrice->getKey())
+        ->and($invoiceSelection->amount_minor)->toBe(13000)
+        ->and($invoiceSelection->module_price_id)->toBeNull()
+        ->and($invoiceSelection->business_type_module_price_id)->toBe($renewalAddonPrice->getKey())
+        ->and(data_get($invoiceSelection->price_snapshot, 'renewal_pricing.catalog_price_id'))->toBe($renewalAddonPrice->getKey())
+        ->and(data_get($invoiceSelection->metadata, 'renewal_price_history.0.previous.amount_minor'))->toBe(9000)
+        ->and(data_get($invoiceSelection->metadata, 'renewal_price_history.0.current.amount_minor'))->toBe(13000)
+        ->and($baseLine)->not->toBeNull()
+        ->and($baseLine->amount_minor)->toBe(40000);
 });
