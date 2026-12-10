@@ -83,13 +83,6 @@ final class DispatchBookingNotificationOutbox extends Command
                         'last_error' => 'Automatic outbox retry limit reached. Review and retry this delivery from operations.',
                     ])->save();
 
-                    if ($locked->kind === 'reminder') {
-                        \App\Domain\Booking\Models\Booking::withoutGlobalScopes()
-                            ->whereKey($locked->booking_id)
-                            ->where('tenant_id', $locked->tenant_id)
-                            ->where('starts_at', $locked->starts_at)
-                            ->update(['reminder_sent_at' => null]);
-                    }
 
                     $exhausted++;
 
