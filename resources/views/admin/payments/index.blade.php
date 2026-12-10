@@ -129,7 +129,7 @@
                         </div>
                         <div class="br-payments-badges">
                             <span class="br-payments-badge {{ $statusClass }}">{{ __('platform.statuses.'.$statusValue) }}</span>
-                            @if ($financeReviewRequired)
+                            @if (data_get($payment->metadata, 'workspace_feature_invoice_settlement_review.status') === 'required')
                                 <span class="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">{{ app()->isLocale('ar') ? 'مراجعة مالية' : 'Finance review' }}</span>
                             @endif
                             <span class="br-payments-flow {{ $isSubscriptionPayment ? 'is-subscription' : 'is-booking' }}">{{ $isFeatureInvoicePayment ? __('app.feature_invoice_admin_ui.single') : ($isSubscriptionPayment ? __('BookResa subscription') : __('Workspace booking')) }}</span>
