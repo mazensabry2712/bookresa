@@ -80,6 +80,25 @@ function salesManagementWorkspace(string $slug, string $email): Tenant
     return $tenant;
 }
 
+function salesManagementApprovedCommissionPolicy(
+    int $acquisitionRate = 2500,
+    int $renewalRate = 1000,
+    bool $subscriptionsEnabled = true,
+    bool $featureInvoicesEnabled = false,
+): SalesCommissionPolicy {
+    return SalesCommissionPolicy::query()->create([
+        'acquisition_rate_basis_points' => $acquisitionRate,
+        'renewal_rate_basis_points' => $renewalRate,
+        'renewal_limit' => 6,
+        'renewal_window_months' => 6,
+        'attribution_window_days' => 14,
+        'subscriptions_enabled' => $subscriptionsEnabled,
+        'feature_invoices_enabled' => $featureInvoicesEnabled,
+        'effective_from' => CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+        'change_reason' => 'Explicit test fixture representing an approved and effective commission agreement.',
+    ]);
+}
+
 function salesManagementRepresentative(string $code = 'BR-SALES-0001'): SalesRepresentative
 {
     return SalesRepresentative::query()->create([
@@ -332,10 +351,7 @@ test('referral captures a new workspace only once and never claims a previously 
 });
 
 test('newly collected subscription payment earns acquisition and renewal commission exactly once', function (): void {
-    config([
-        'sales.first_payment_rate_basis_points' => 2500,
-        'sales.renewal_rate_basis_points' => 1000,
-    ]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-COMMISSION');
     $tenant = salesManagementWorkspace('sales-commission-workspace', 'commission@example.test');
     $owner = User::factory()->create(['email' => 'commission@example.test']);
@@ -369,7 +385,7 @@ test('newly collected subscription payment earns acquisition and renewal commiss
 });
 
 test('partial and full subscription refunds reconcile unpaid sales commission', function (): void {
-    config(['sales.first_payment_rate_basis_points' => 2500]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-REFUND');
     $tenant = salesManagementWorkspace('sales-refund-workspace', 'refund@example.test');
     $owner = User::factory()->create(['email' => 'refund@example.test']);
@@ -405,7 +421,7 @@ test('partial and full subscription refunds reconcile unpaid sales commission', 
 });
 
 test('refund after commission payout leaves an auditable finance review marker', function (): void {
-    config(['sales.first_payment_rate_basis_points' => 2500]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-PAID-REFUND');
     $tenant = salesManagementWorkspace('sales-paid-refund-workspace', 'paid-refund@example.test');
     $owner = User::factory()->create(['email' => 'paid-refund@example.test']);
@@ -474,10 +490,7 @@ test('trial and non subscription payments never create sales commission', functi
 });
 
 test('zero commission rates pause accrual while collected subscription payments still convert the lead', function (): void {
-    config([
-        'sales.first_payment_rate_basis_points' => 0,
-        'sales.renewal_rate_basis_points' => 0,
-    ]);
+    salesManagementApprovedCommissionPolicy(0, 0);
     $representative = salesManagementRepresentative('BR-NO-RATE');
     $tenant = salesManagementWorkspace('sales-no-rate-workspace', 'no-rate@example.test');
     $owner = User::factory()->create(['email' => 'no-rate@example.test']);
@@ -513,7 +526,7 @@ test('existing workspaces outside the attribution window cannot be assigned to a
 });
 
 test('sales team can manage leads but only finance can record commission payouts', function (): void {
-    config(['sales.first_payment_rate_basis_points' => 2500]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
 
     $representative = salesManagementRepresentative('BR-ROLE-SPLIT');
     $tenant = salesManagementWorkspace('sales-role-split-workspace', 'role-split@example.test');
@@ -626,12 +639,26 @@ test('refunding an acquisition charge does not undo conversion when another subs
         ->and(SalesCommission::query()->where('payment_id', $renewal->getKey())->value('status'))->toBe('pending');
 });
 
-test('the approved commission policy defaults to 25 percent acquisition and 10 percent renewals', function (): void {
+test('commission config defaults are not an approved effective financial policy', function (): void {
     expect(config('sales.first_payment_rate_basis_points'))->toBe(2500)
         ->and(config('sales.renewal_rate_basis_points'))->toBe(1000)
-        ->and(config('sales.renewal_limit'))->toBe(6)
-        ->and(config('sales.renewal_window_months'))->toBe(6);
+        ->and(SalesCommissionPolicy::effectiveAt(CarbonImmutable::now('UTC')))->toBeNull();
 });
+
+test('no sales commission accrues from configuration defaults without an effective approved global policy', function (): void {
+    $representative = salesManagementRepresentative('BR-NO-APPROVED-POLICY');
+    $tenant = salesManagementWorkspace('sales-no-approved-policy', 'no-policy@example.test');
+    $owner = User::factory()->create(['email' => 'no-policy@example.test']);
+    app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
+    $subscription = salesManagementSubscription($tenant);
+    $payment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-NO-APPROVED-POLICY');
+
+    salesManagementCollect($payment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+
+    expect(SalesCommissionPolicy::effectiveAt(CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC')))->toBeNull()
+        ->and(SalesCommission::query()->where('payment_id', $payment->getKey())->exists())->toBeFalse();
+});
+
 
 test('a trial lead moves to the ended state when its trial subscription expires', function (): void {
     $representative = salesManagementRepresentative('BR-TRIAL-END');
@@ -703,10 +730,7 @@ test('sales admin can promote representatives and team leaders with active membe
 });
 
 test('sales commission is limited to the first payment and up to six renewals in six months', function (): void {
-    config([
-        'sales.first_payment_rate_basis_points' => 2500,
-        'sales.renewal_rate_basis_points' => 1000,
-    ]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
 
     $representative = salesManagementRepresentative('BR-RENEWAL-LIMIT');
     $tenant = salesManagementWorkspace('sales-renewal-limit-workspace', 'renewal-limit@example.test');
@@ -737,7 +761,7 @@ test('sales commission is limited to the first payment and up to six renewals in
 });
 
 test('partial refund received before commission synchronization earns only on the net collected amount', function (): void {
-    config(['sales.first_payment_rate_basis_points' => 2500]);
+    salesManagementApprovedCommissionPolicy(2500, 1000);
 
     $representative = salesManagementRepresentative('BR-EARLY-REFUND');
     $tenant = salesManagementWorkspace('sales-early-refund-workspace', 'early-refund@example.test');
@@ -1084,6 +1108,7 @@ test('feature invoice payments earn commission only when the active policy enabl
 });
 
 test('representative-specific commission rates override effective global rates and are snapshotted', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-REP-RATE-OVERRIDE');
     $representative->forceFill([
         'acquisition_rate_basis_points_override' => 4000,
@@ -1212,6 +1237,7 @@ test('sales administrators cannot create or settle manual payables', function ()
 });
 
 test('representative policies are versioned and apply every effective rule to new commissions', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-REP-VERSIONED');
     $salesAdmin = salesManagementAdmin('sales_admin');
     $effectiveFrom = now(config('app.timezone'))->addMinutes(5);
@@ -1256,6 +1282,7 @@ test('representative policies are versioned and apply every effective rule to ne
 });
 
 test('sales commission backfill is dry-run by default and idempotent when explicitly executed', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     $representative = salesManagementRepresentative('BR-BACKFILL');
     $tenant = salesManagementWorkspace('sales-backfill-workspace', 'backfill@example.test');
     $owner = User::factory()->create(['email' => 'backfill@example.test']);
@@ -1296,6 +1323,7 @@ test('sales commission backfill is dry-run by default and idempotent when explic
 });
 
 test('one finance payout can combine commissions and manual payables with private proof and dual approval', function (): void {
+    salesManagementApprovedCommissionPolicy(2500, 1000);
     Storage::fake('local');
 
     $representative = salesManagementRepresentative('BR-UNIFIED-PAYOUT');

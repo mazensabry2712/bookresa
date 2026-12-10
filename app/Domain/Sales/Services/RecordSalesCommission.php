@@ -77,6 +77,15 @@ final class RecordSalesCommission
                 return;
             }
 
+            $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
+
+            // Configuration defaults are not a financial agreement. A dated,
+            // explicitly saved global policy must be effective at collection time
+            // before any new commission can accrue.
+            if (!$policy instanceof SalesCommissionPolicy) {
+                return;
+            }
+
             $representativePolicy = SalesRepresentativeCommissionPolicy::effectiveAt(
                 (int) $representative->getKey(),
                 $earnedAt,
@@ -108,7 +117,6 @@ final class RecordSalesCommission
                 ))
                 ->values();
 
-            $policy = SalesCommissionPolicy::effectiveAt($earnedAt);
             $renewalLimit = max((int) (
                 $representativePolicy->renewal_limit
                     ?? $policy->renewal_limit
@@ -248,6 +256,11 @@ final class RecordSalesCommission
         ?int $representativeId = null,
     ): bool {
         $policy = SalesCommissionPolicy::effectiveAt($paidAt);
+
+        if (!$policy instanceof SalesCommissionPolicy) {
+            return false;
+        }
+
         $representativePolicy = $representativeId !== null
             ? SalesRepresentativeCommissionPolicy::effectiveAt($representativeId, $paidAt)
             : null;
