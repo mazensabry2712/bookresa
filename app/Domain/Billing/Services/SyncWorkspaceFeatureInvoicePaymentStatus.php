@@ -18,6 +18,7 @@ use App\Domain\Module\Models\TenantModuleEntitlement;
 use App\Domain\Module\Services\ModuleEntitlementService;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
+use App\Domain\Sales\Services\RecordSalesCommission;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Support\AuditLogger;
@@ -31,6 +32,7 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         private readonly CurrentTenant $currentTenant,
         private readonly ModuleEntitlementService $entitlements,
         private readonly AuditLogger $audit,
+        private readonly RecordSalesCommission $salesCommissions,
     ) {
     }
 
@@ -87,8 +89,14 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
                 $this->recordFailedAttempt($invoice, $account, $payment, $status);
             }
         }, 3);
-    }
 
+        // Register feature-invoice commissions only after the invoice confirms
+        // that this exact provider payment owns the settlement. A duplicate
+        // successful charge is then flagged for finance review, never rewarded.
+        if (in_array($status, [PaymentStatus::Paid, PaymentStatus::Refunded], true)) {
+            $this->salesCommissions->sync($payment->fresh());
+        }
+    }
 
     private function flagSettlementForFinanceReview(
         WorkspaceFeatureInvoice $invoice,

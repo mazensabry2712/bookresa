@@ -77,12 +77,7 @@ final class RecordSalesCommission
                 return;
             }
 
-            $payableTypes = [
-                (new Subscription)->getMorphClass(),
-                (new WorkspaceFeatureInvoice)->getMorphClass(),
-            ];
-
-            if (!in_array($lockedPayment->payable_type, $payableTypes, true)) {
+            if (!$this->isValidCommercialCollection($lockedPayment)) {
                 return;
             }
 
@@ -268,12 +263,7 @@ final class RecordSalesCommission
         CarbonImmutable $paidAt,
         int $representativeId,
     ): bool {
-        $commercialTypes = [
-            (new Subscription)->getMorphClass(),
-            (new WorkspaceFeatureInvoice)->getMorphClass(),
-        ];
-
-        if (!in_array($payment->payable_type, $commercialTypes, true)) {
+        if (!$this->isValidCommercialCollection($payment)) {
             return false;
         }
 
@@ -281,11 +271,33 @@ final class RecordSalesCommission
         // collections as commercial history without accruing commission. Once a
         // policy exists, respect its source toggles so disabled feature invoices
         // do not turn a first subscription payment into a renewal.
-        if (!SalesCommissionPolicy::effectiveAt($paidAt) instanceof SalesCommissionPolicy) {
+        $policy = SalesCommissionPolicy::effectiveAt($paidAt);
+
+        if (!$policy instanceof SalesCommissionPolicy) {
             return true;
         }
 
         return $this->isEligiblePayment($payment, $paidAt, $representativeId);
+    }
+
+    private function isValidCommercialCollection(Payment $payment): bool
+    {
+        if ($payment->payable_type === (new Subscription)->getMorphClass()) {
+            return true;
+        }
+
+        if ($payment->payable_type !== (new WorkspaceFeatureInvoice)->getMorphClass()) {
+            return false;
+        }
+
+        $invoice = WorkspaceFeatureInvoice::withoutGlobalScopes()
+            ->where('tenant_id', $payment->tenant_id)
+            ->whereKey($payment->payable_id)
+            ->first();
+
+        return $invoice instanceof WorkspaceFeatureInvoice
+            && $invoice->status === \App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus::Paid
+            && (int) data_get($invoice->metadata, 'paid_payment_id', 0) === (int) $payment->getKey();
     }
 
     private function isEligiblePayment(

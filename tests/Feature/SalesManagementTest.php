@@ -5,6 +5,9 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Models\WorkspaceFeatureInvoice;
+use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
+use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
+use App\Domain\Billing\Enums\WorkspaceFeatureInvoiceStatus;
 use App\Domain\Business\Models\BusinessProfile;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Domain\Payment\Models\Payment;
@@ -161,6 +164,87 @@ function salesManagementCharge(
         'status' => PaymentStatus::Processing,
         'metadata' => [],
     ]));
+}
+
+
+function salesManagementFeatureInvoice(
+    Tenant $tenant,
+    int $amountMinor,
+    string $reference,
+    CarbonImmutable $periodStart,
+): WorkspaceFeatureInvoice {
+    $periodEnd = $periodStart->addMonthNoOverflow();
+    $account = app(CurrentTenant::class)->run($tenant, fn (): WorkspaceFeatureBillingAccount => WorkspaceFeatureBillingAccount::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'currency' => 'EGP',
+        'status' => WorkspaceFeatureBillingAccountStatus::Active,
+        'billing_anchor_at' => $periodStart,
+        'current_period_start' => $periodStart,
+        'current_period_end' => $periodEnd,
+        'next_invoice_at' => $periodEnd,
+    ]));
+
+    return app(CurrentTenant::class)->run($tenant, fn (): WorkspaceFeatureInvoice => WorkspaceFeatureInvoice::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'billing_account_id' => $account->getKey(),
+        'reference' => 'WFI-'.$reference,
+        'invoice_number' => 'BRF-'.$reference,
+        'idempotency_key' => 'sales-test-feature-invoice-'.$reference,
+        'status' => WorkspaceFeatureInvoiceStatus::Open,
+        'currency' => 'EGP',
+        'period_start' => $periodStart,
+        'period_end' => $periodEnd,
+        'subtotal_minor' => $amountMinor,
+        'discount_minor' => 0,
+        'adjustment_minor' => 0,
+        'tax_minor' => 0,
+        'total_minor' => $amountMinor,
+        'refunded_minor' => 0,
+        'issued_at' => $periodStart,
+        'due_at' => $periodStart->addDays(7),
+        'pricing_snapshot' => ['schema_version' => 1],
+        'metadata' => [],
+    ]));
+}
+
+function salesManagementSettleFeatureInvoice(
+    Tenant $tenant,
+    WorkspaceFeatureInvoice $invoice,
+    string $reference,
+    CarbonImmutable $paidAt,
+): Payment {
+    $payment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'payable_type' => $invoice->getMorphClass(),
+        'payable_id' => $invoice->getKey(),
+        'reference' => $reference,
+        'provider' => 'test',
+        'provider_reference' => 'provider-'.$reference,
+        'amount_minor' => (int) $invoice->total_minor,
+        'refunded_amount_minor' => 0,
+        'currency' => $invoice->currency,
+        'status' => PaymentStatus::Processing,
+        'metadata' => [],
+    ]));
+
+    return app(CurrentTenant::class)->run($tenant, function () use ($payment, $invoice, $paidAt): Payment {
+        $payment->forceFill([
+            'status' => PaymentStatus::Paid,
+            'paid_at' => $paidAt,
+        ])->save();
+
+        $invoice->forceFill([
+            'status' => WorkspaceFeatureInvoiceStatus::Paid,
+            'paid_at' => $paidAt,
+            'metadata' => array_merge($invoice->metadata ?? [], [
+                'paid_payment_id' => (int) $payment->getKey(),
+            ]),
+        ])->save();
+
+        app(RecordSalesCommission::class)->sync($payment->fresh());
+
+        return $payment->fresh();
+    });
 }
 
 function salesManagementCollect(Payment $payment, CarbonImmutable $paidAt): Payment
@@ -1102,32 +1186,24 @@ test('feature invoice payments earn commission only when the active policy enabl
         'change_reason' => 'Feature invoice commissions enabled for a controlled test.',
     ]);
 
-    $payment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
-        'tenant_id' => $tenant->getKey(),
-        'payable_type' => (new WorkspaceFeatureInvoice)->getMorphClass(),
-        'payable_id' => 987654,
-        'reference' => 'PAY-SALES-FEATURE-INVOICE',
-        'provider' => 'test',
-        'provider_reference' => 'provider-feature-invoice',
-        'amount_minor' => 10000,
-        'refunded_amount_minor' => 0,
-        'currency' => 'EGP',
-        'status' => PaymentStatus::Processing,
-        'metadata' => [],
-    ]));
-
-    app(CurrentTenant::class)->run($tenant, function () use ($payment): void {
-        $payment->forceFill([
-            'status' => PaymentStatus::Paid,
-            'paid_at' => CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
-        ])->save();
-    });
+    $invoice = salesManagementFeatureInvoice(
+        $tenant,
+        10000,
+        'FEATURE-COMMISSION',
+        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+    );
+    $payment = salesManagementSettleFeatureInvoice(
+        $tenant,
+        $invoice,
+        'PAY-SALES-FEATURE-INVOICE',
+        CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
+    );
 
     $commission = SalesCommission::query()->where('payment_id', $payment->getKey())->firstOrFail();
 
     expect($commission->subscription_id)->toBeNull()
         ->and($commission->payable_type)->toBe((new WorkspaceFeatureInvoice)->getMorphClass())
-        ->and($commission->payable_id)->toBe(987654)
+        ->and($commission->payable_id)->toBe((int) $invoice->getKey())
         ->and($commission->rate_basis_points)->toBe(1500)
         ->and($commission->amount_minor)->toBe(1500)
         ->and(data_get($commission->metadata, 'policy_snapshot.feature_invoices_enabled'))->toBeTrue();
@@ -1142,21 +1218,18 @@ test('a disabled feature invoice commission source does not turn the first subsc
     $owner = User::factory()->create(['email' => 'feature-source-disabled@example.test']);
     app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
 
-    $featureInvoicePayment = app(CurrentTenant::class)->run($tenant, fn (): Payment => Payment::query()->create([
-        'tenant_id' => $tenant->getKey(),
-        'payable_type' => (new WorkspaceFeatureInvoice)->getMorphClass(),
-        'payable_id' => 987654,
-        'reference' => 'PAY-SALES-FEATURE-SOURCE-DISABLED',
-        'provider' => 'test',
-        'provider_reference' => 'provider-feature-source-disabled',
-        'amount_minor' => 10000,
-        'refunded_amount_minor' => 0,
-        'currency' => 'EGP',
-        'status' => PaymentStatus::Processing,
-        'metadata' => [],
-    ]));
-
-    salesManagementCollect($featureInvoicePayment, CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'));
+    $featureInvoice = salesManagementFeatureInvoice(
+        $tenant,
+        10000,
+        'FEATURE-SOURCE-DISABLED',
+        CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'),
+    );
+    $featureInvoicePayment = salesManagementSettleFeatureInvoice(
+        $tenant,
+        $featureInvoice,
+        'PAY-SALES-FEATURE-SOURCE-DISABLED',
+        CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
+    );
 
     expect(SalesCommission::query()->where('payment_id', $featureInvoicePayment->getKey())->exists())->toBeFalse();
 
