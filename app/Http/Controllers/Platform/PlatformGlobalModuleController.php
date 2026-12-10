@@ -38,19 +38,20 @@ final class PlatformGlobalModuleController
 
     public function update(Request $request, Module $module, AuditLogger $audit): RedirectResponse
     {
-        $commercialField = collect([
+        $commercialErrors = collect([
             'is_active',
             'pricing_mode',
             'business_type_restricted',
             'business_type_ids',
             'business_type_ids_present',
-        ])->first(fn (string $field): bool => $request->exists($field));
-
-        if ($commercialField !== null) {
-            throw ValidationException::withMessages([
-                $commercialField === 'business_type_ids_present' ? 'business_type_ids' : $commercialField
-                    => 'Global activation, pricing mode and industry eligibility are read-only here. Submit a detached proposal through Global Pricing Governance.',
+        ])->filter(fn (string $field): bool => $request->exists($field))
+            ->mapWithKeys(fn (string $field): array => [
+                $field === 'business_type_ids_present' ? 'business_type_ids' : $field
+                    => ['Global activation, pricing mode and industry eligibility are read-only here. Submit a detached proposal through Global Pricing Governance.'],
             ]);
+
+        if ($commercialErrors->isNotEmpty()) {
+            throw ValidationException::withMessages($commercialErrors->all());
         }
 
         $validated = $request->validate([
