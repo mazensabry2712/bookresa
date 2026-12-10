@@ -196,8 +196,8 @@ final class RecordSalesCommission
                 'metadata' => [
                     'policy_version' => 'sales-commission-v2',
                     'policy_snapshot' => [
-                        'policy_id' => $policy?->getKey(),
-                        'effective_from' => $policy?->effective_from ? CarbonImmutable::parse($policy->effective_from)->toIso8601String() : null,
+                        'policy_id' => $policy->getKey(),
+                        'effective_from' => $policy->effective_from ? CarbonImmutable::parse($policy->effective_from)->toIso8601String() : null,
                         'acquisition_rate_basis_points' => (int) ($policy->acquisition_rate_basis_points ?? config('sales.first_payment_rate_basis_points', 2500)),
                         'renewal_rate_basis_points' => (int) ($policy->renewal_rate_basis_points ?? config('sales.renewal_rate_basis_points', 1000)),
                         'renewal_limit' => $renewalLimit,
