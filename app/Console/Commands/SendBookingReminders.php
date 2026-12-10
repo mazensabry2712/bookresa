@@ -49,7 +49,7 @@ final class SendBookingReminders extends Command
             ->whereBetween('starts_at', [$from, $to])
             ->whereNull('reminder_sent_at')
             ->orderBy('id')
-            ->chunkById(100, function (Collection $bookings) use ($currentTenant, &$staged, &$failed): void {
+            ->chunkById(100, function (Collection $bookings) use ($currentTenant, $from, $to, &$staged, &$failed): void {
                 /** @var Collection<int, Booking> $bookings */
                 foreach ($bookings as $booking) {
                     $tenant = Tenant::query()->find((int) $booking->tenant_id);
