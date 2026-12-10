@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Domain\Booking\Enums\BookingStatus;
+use App\Domain\Booking\Models\Booking;
+use App\Domain\Booking\Models\BookingNotificationDelivery;
+use App\Domain\Customer\Models\Customer;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Notifications\BookingNotification;
+use Carbon\CarbonImmutable;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
+
+final class DeliverBookingNotification implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [30, 120, 300];
+
+    public function __construct(
+        public readonly int $deliveryId,
+        public readonly string $dispatchToken,
+    ) {
+        $this->afterCommit();
+    }
+
+    public function handle(CurrentTenant $currentTenant): void
+    {
+        $delivery = DB::transaction(function (): ?BookingNotificationDelivery {
+            $delivery = BookingNotificationDelivery::query()
+                ->whereKey($this->deliveryId)
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                !$delivery instanceof BookingNotificationDelivery
+                || $delivery->status !== 'queued'
+                || !hash_equals((string) $delivery->dispatch_token, $this->dispatchToken)
+            ) {
+                return null;
+            }
+
+            $delivery->forceFill([
+                'status' => 'processing',
+                'claimed_at' => now('UTC'),
+            ])->save();
+
+            return $delivery;
+        }, 3);
+
+        if (!$delivery instanceof BookingNotificationDelivery) {
+            return;
+        }
+
+        $tenant = Tenant::query()->find((int) $delivery->tenant_id);
+
+        if (!$tenant instanceof Tenant) {
+            $this->markSkipped('Workspace no longer exists.');
+
+            return;
+        }
+
+        $currentTenant->run($tenant, function () use ($delivery): void {
+            $booking = Booking::withoutGlobalScopes()
+                ->whereKey($delivery->booking_id)
+                ->where('tenant_id', $delivery->tenant_id)
+                ->with(['customer', 'service', 'statusHistory'])
+                ->first();
+
+            if (!$booking instanceof Booking || !$this->bookingIsStillReminderEligible($booking, $delivery)) {
+                $this->markSkipped('Booking was cancelled, changed, or is no longer eligible.');
+
+                return;
+            }
+
+            $customer = $booking->customer;
+
+            if (!$customer instanceof Customer) {
+                $this->markSkipped('Booking customer no longer exists.');
+
+                return;
+            }
+
+            if ($delivery->channel === 'mail' && blank($customer->email)) {
+                $this->markSkipped('Customer has no email address for the mail channel.');
+
+                return;
+            }
+
+            if (!in_array($delivery->channel, ['database', 'mail'], true)) {
+                $this->markSkipped('Unsupported notification channel.');
+
+                return;
+            }
+
+            Notification::sendNow(
+                $customer,
+                new BookingNotification($booking, $delivery->kind),
+                [$delivery->channel],
+            );
+
+            BookingNotificationDelivery::query()
+                ->whereKey($delivery->getKey())
+                ->where('status', 'processing')
+                ->where('dispatch_token', $this->dispatchToken)
+                ->update([
+                    'status' => 'sent',
+                    'sent_at' => now('UTC'),
+                    'claimed_at' => null,
+                    'last_error' => null,
+                    'updated_at' => now('UTC'),
+                ]);
+        });
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        $delivery = BookingNotificationDelivery::query()
+            ->whereKey($this->deliveryId)
+            ->where('dispatch_token', $this->dispatchToken)
+            ->first();
+
+        if (!$delivery instanceof BookingNotificationDelivery) {
+            return;
+        }
+
+        $attempts = (int) $delivery->attempts;
+        $exhausted = $attempts >= 10;
+
+        $delivery->forceFill([
+            'status' => $exhausted ? 'failed' : 'pending',
+            'available_at' => now('UTC')->addMinutes($exhausted ? 60 : min(2 ** max($attempts, 1), 30)),
+            'claimed_at' => null,
+            'dispatch_token' => null,
+            'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+        ])->save();
+    }
+
+    private function bookingIsStillReminderEligible(
+        Booking $booking,
+        BookingNotificationDelivery $delivery,
+    ): bool {
+        if (!$booking->starts_at->equalTo($delivery->starts_at)) {
+            return false;
+        }
+
+        if ($booking->status === BookingStatus::Confirmed) {
+            return true;
+        }
+
+        if ($booking->status !== BookingStatus::Rescheduled) {
+            return false;
+        }
+
+        return $booking->statusHistory->contains(
+            static fn ($history): bool => $history->to_status === BookingStatus::Confirmed->value,
+        );
+    }
+
+    private function markSkipped(string $reason): void
+    {
+        BookingNotificationDelivery::query()
+            ->whereKey($this->deliveryId)
+            ->where('dispatch_token', $this->dispatchToken)
+            ->update([
+                'status' => 'skipped',
+                'claimed_at' => null,
+                'last_error' => mb_substr($reason, 0, 4000),
+                'updated_at' => now('UTC'),
+            ]);
+    }
+}

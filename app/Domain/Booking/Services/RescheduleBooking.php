@@ -163,6 +163,7 @@ final class RescheduleBooking
                 'starts_at' => $localStart->utc(),
                 'ends_at' => $localEnd->utc(),
                 'block_ends_at' => $localEnd->addMinutes($buffer)->utc(),
+                'reminder_sent_at' => null,
                 'status' => BookingStatus::Rescheduled,
             ])->save();
 

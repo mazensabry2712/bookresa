@@ -10,6 +10,7 @@ use App\Console\Commands\GenerateWorkspaceFeatureInvoicesCommand;
 use App\Console\Commands\ProvisionBookResaDemoWorkspace;
 use App\Console\Commands\SendBillingNotifications;
 use App\Console\Commands\SendBookingReminders;
+use App\Console\Commands\DispatchBookingNotificationOutbox;
 use App\Console\Commands\SetPlatformAdminCommand;
 use App\Domain\Platform\Models\PlatformAdmin;
 use App\Domain\Tenant\Enums\MembershipStatus;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ProvisionBookResaDemoWorkspace::class,
         SetPlatformAdminCommand::class,
         SendBookingReminders::class,
+        DispatchBookingNotificationOutbox::class,
         SendBillingNotifications::class,
     ])
     ->withSchedule(function (Schedule $schedule): void {
@@ -67,6 +69,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping();
         $schedule->command('bookresa:send-booking-reminders')
             ->hourly()
+            ->withoutOverlapping();
+
+        $schedule->command('bookresa:dispatch-booking-notification-outbox --limit=200')
+            ->everyMinute()
             ->withoutOverlapping();
 
         $schedule->command('bookresa:expire-pending-booking-payments')
