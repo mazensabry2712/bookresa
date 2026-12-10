@@ -107,7 +107,7 @@ test('global module editor rejects commercial writes but permits descriptive met
             'business_type_ids_present' => 1,
             'is_active' => 0,
         ]))
-        ->assertSessionHasErrors('commercial_settings');
+        ->assertSessionHasErrors('is_active');
 
     $module->refresh();
 
