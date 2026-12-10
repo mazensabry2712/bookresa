@@ -2,7 +2,7 @@
 
 **Release candidate:** \`codex/commercial-release-closure-2026-12-10\`  
 **Base main:** \`1f562bdfc91c6a0c062a58dc56eecf64a92b823b\`  
-**CI status:** GitHub Actions passed on implementation revision `e7364b2ae426b1a023ba7e27843f2445bfcc06c7` (run [48672859123](https://github.com/mazensabry2712/bookresa/actions/runs/48672859123)): 856 passed, 1 skipped, 5,385 assertions. PHPStan, PHP lint, Pint, npm audit and the Vite production build all passed. This is CI evidence only; the branch has not been merged or deployed.
+**CI status:** GitHub Actions passed on implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1` (run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286)): 856 passed, 1 skipped, 5,385 assertions. PHPStan, PHP lint, Pint, npm audit and the Vite production build all passed. This is CI evidence only; the branch has not been merged or deployed.
 
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
@@ -48,7 +48,7 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 2. Take and verify a current database backup; include private uploads/storage.
 3. Run a fresh read-only migration/status and schema audit for the exact candidate; confirm no partial DDL.
 4. Restore the database and private files to an isolated target; verify integrity, application boot and tenant files.
-5. Preserve the successful CI evidence for implementation revision `e7364b2ae426b1a023ba7e27843f2445bfcc06c7` (run 48672859123). Re-run CI whenever candidate source changes before merge or deployment.
+5. Preserve the successful CI evidence for implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1` (run 48673357286). Re-run CI whenever candidate source changes before merge or deployment.
 6. Complete Kashier sandbox and funds-flow reconciliation with the provider and Finance.
 7. Configure only Finance-approved price-book versions; independently approve, publish and verify publication events.
 8. Approve the commission agreement and payout controls.
@@ -60,7 +60,7 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 ## 6. Truth boundary
 
 - **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch.
-- **CI verified:** yes for implementation revision `e7364b2ae426b1a023ba7e27843f2445bfcc06c7`; run 48672859123 passed with 856 tests, 1 skipped and 5,385 assertions. The one skipped test is the opt-in real Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
+- **CI verified:** yes for implementation revision `a8198b7b975fcb923411020ab88387ad242ef7a1`; run 48673357286 passed with 856 tests, 1 skipped and 5,385 assertions. The one skipped test is the opt-in real Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
 - **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, restore drill or live provider transaction was performed by this work.
 - **Commercial/legal approval:** actual price book, commission policy and tax treatment remain pending.
 - **Recovery evidence:** no database/private-file restore drill is claimed.
