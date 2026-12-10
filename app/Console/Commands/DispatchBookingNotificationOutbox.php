@@ -31,10 +31,7 @@ final class DispatchBookingNotificationOutbox extends Command
                         ->where('available_at', '<=', now('UTC'));
                 })->orWhere(function ($queued) use ($staleBefore): void {
                     $queued->whereIn('status', ['queued', 'processing'])
-                        ->where(function ($stale) use ($staleBefore): void {
-                            $stale->where('dispatched_at', '<=', $staleBefore)
-                                ->orWhere('claimed_at', '<=', $staleBefore);
-                        });
+                        ->whereRaw('COALESCE(claimed_at, dispatched_at) <= ?', [$staleBefore]);
                 });
             })
             ->orderBy('available_at')
@@ -55,7 +52,7 @@ final class DispatchBookingNotificationOutbox extends Command
         foreach ($eligible as $candidate) {
             $token = (string) Str::uuid();
 
-            $delivery = DB::transaction(function () use ($candidate, $token, &$exhausted): ?BookingNotificationDelivery {
+            $delivery = DB::transaction(function () use ($candidate, $token, &$exhausted, $staleBefore): ?BookingNotificationDelivery {
                 $locked = BookingNotificationDelivery::query()
                     ->whereKey($candidate->getKey())
                     ->lockForUpdate()
@@ -67,11 +64,10 @@ final class DispatchBookingNotificationOutbox extends Command
 
                 $now = now('UTC');
                 $isPending = $locked->status === 'pending' && $locked->available_at->lessThanOrEqualTo($now);
+                $leaseStartedAt = $locked->claimed_at ?? $locked->dispatched_at;
                 $isStale = in_array($locked->status, ['queued', 'processing'], true)
-                    && (
-                        $locked->dispatched_at?->lessThanOrEqualTo($now->copy()->subMinutes((int) $this->option('lease-minutes'))) === true
-                        || $locked->claimed_at?->lessThanOrEqualTo($now->copy()->subMinutes((int) $this->option('lease-minutes'))) === true
-                    );
+                    && $leaseStartedAt !== null
+                    && $leaseStartedAt->lessThanOrEqualTo($staleBefore);
 
                 if (!$isPending && !$isStale) {
                     return null;
@@ -86,6 +82,14 @@ final class DispatchBookingNotificationOutbox extends Command
                         'claimed_at' => null,
                         'last_error' => 'Automatic outbox retry limit reached. Review and retry this delivery from operations.',
                     ])->save();
+
+                    if ($locked->kind === 'reminder') {
+                        \App\Domain\Booking\Models\Booking::withoutGlobalScopes()
+                            ->whereKey($locked->booking_id)
+                            ->where('tenant_id', $locked->tenant_id)
+                            ->where('starts_at', $locked->starts_at)
+                            ->update(['reminder_sent_at' => null]);
+                    }
 
                     $exhausted++;
 
@@ -109,7 +113,8 @@ final class DispatchBookingNotificationOutbox extends Command
             }
 
             try {
-                DeliverBookingNotification::dispatch((int) $delivery->getKey(), $token);
+                DeliverBookingNotification::dispatch((int) $delivery->getKey(), $token)
+                    ->onQueue('bookresa-live');
                 $dispatched++;
             } catch (Throwable $exception) {
                 BookingNotificationDelivery::query()
