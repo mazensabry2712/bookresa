@@ -28,12 +28,12 @@ use App\Domain\Payment\Models\Payment;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
-use App\Support\AuditLogger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\Fakes\FakePaymentGateway;
 
@@ -725,15 +725,14 @@ test('overdue invoice reconciliation isolates one failed invoice and continues w
     app(CurrentTenant::class)->run($firstTenant, fn () => $firstInvoice->forceFill(['due_at' => $now->subMinute()])->save());
     app(CurrentTenant::class)->run($secondTenant, fn () => $secondInvoice->forceFill(['due_at' => $now->subMinute()])->save());
 
-    $audit = Mockery::mock(AuditLogger::class);
-    $audit->shouldReceive('log')
-        ->twice()
-        ->andReturnUsing(function (string $description, $subject, array $properties) use ($firstInvoice): void {
-            if ((int) ($properties['invoice_id'] ?? 0) === (int) $firstInvoice->getKey()) {
-                throw new RuntimeException('Simulated audit storage failure for one invoice.');
-            }
-        });
-    $this->app->instance(AuditLogger::class, $audit);
+    // Trigger a genuine persistence failure for the first invoice's audit row.
+    // The domain transaction for that invoice must roll back while processing continues.
+    DB::unprepared(sprintf(
+        "CREATE TRIGGER fail_first_overdue_audit BEFORE INSERT ON activity_log
+         WHEN NEW.subject_id = %d AND NEW.description = 'workspace.feature_invoice_past_due'
+         BEGIN SELECT RAISE(ABORT, 'Simulated audit storage failure for one invoice.'); END",
+        (int) $firstInvoice->getKey(),
+    ));
 
     $failed = 0;
     $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($now, $failed);
