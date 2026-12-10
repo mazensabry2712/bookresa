@@ -198,7 +198,7 @@ function workspaceInvoicePaymentRecord(
         'payable_id' => $invoice->getKey(),
         'reference' => 'PAY-'.Str::upper(Str::random(12)),
         'provider' => 'fake',
-        'provider_reference' => 'FAKE-WFI-'.$invoice->getKey(),
+        'provider_reference' => 'FAKE-WFI-'.$invoice->getKey().'-'.Str::lower(Str::random(8)),
         'amount_minor' => $invoice->total_minor,
         'currency' => $invoice->currency,
         'status' => $status,
