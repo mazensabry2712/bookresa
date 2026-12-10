@@ -94,7 +94,11 @@ final class SyncWorkspaceFeatureInvoicePaymentStatus
         // that this exact provider payment owns the settlement. A duplicate
         // successful charge is then flagged for finance review, never rewarded.
         if (in_array($status, [PaymentStatus::Paid, PaymentStatus::Refunded], true)) {
-            $this->salesCommissions->sync($payment->fresh());
+            $freshPayment = $payment->fresh();
+
+            if ($freshPayment instanceof Payment) {
+                $this->salesCommissions->sync($freshPayment);
+            }
         }
     }
 
