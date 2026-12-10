@@ -77,6 +77,8 @@ final class BusinessOnboardingController
                 $plan->billing_period,
                 $quotedAt,
             );
+        } catch (ValidationException $exception) {
+            $this->rethrowPricingValidation($exception, 'business_type_id');
         } catch (LogicException $exception) {
             throw ValidationException::withMessages([
                 'business_type_id' => $exception->getMessage(),
@@ -92,6 +94,8 @@ final class BusinessOnboardingController
                 $quotedAt,
                 true,
             );
+        } catch (ValidationException $exception) {
+            $this->rethrowPricingValidation($exception, 'module_ids');
         } catch (LogicException $exception) {
             throw ValidationException::withMessages([
                 'module_ids' => 'The current selection does not have a complete approved renewal price. Choose another configuration or contact BookResa.',
@@ -185,6 +189,8 @@ final class BusinessOnboardingController
                 $acceptedAt,
                 true,
             );
+        } catch (ValidationException $exception) {
+            $this->rethrowPricingValidation($exception, 'quote_fingerprint');
         } catch (LogicException $exception) {
             throw ValidationException::withMessages([
                 'quote_fingerprint' => 'The commercial offer is no longer available. Review the current offer again.',
@@ -276,6 +282,8 @@ final class BusinessOnboardingController
                     $acceptedAt,
                     true,
                 );
+            } catch (ValidationException $exception) {
+                $this->rethrowPricingValidation($exception, 'quote_fingerprint');
             } catch (LogicException $exception) {
                 throw ValidationException::withMessages([
                     'quote_fingerprint' => 'The commercial catalog changed or is no longer available. Review the updated offer before continuing.',
@@ -536,6 +544,25 @@ final class BusinessOnboardingController
                 'modules' => $availableModules,
             ];
         })->all();
+    }
+
+    private function rethrowPricingValidation(ValidationException $exception, string $fallbackField): never
+    {
+        $errors = [];
+
+        foreach ($exception->errors() as $field => $messages) {
+            $targetField = match ($field) {
+                'business_type' => 'business_type_id',
+                'modules' => 'module_ids',
+                default => $fallbackField,
+            };
+
+            $errors[$targetField] = array_merge($errors[$targetField] ?? [], $messages);
+        }
+
+        throw ValidationException::withMessages(
+            $errors !== [] ? $errors : [$fallbackField => 'The commercial offer is no longer available. Review the current offer again.'],
+        );
     }
 
     private function trialPlan(): ?Plan
