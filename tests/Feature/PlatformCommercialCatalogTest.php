@@ -1503,6 +1503,38 @@ test('industry catalog rollback creates a new reviewed version and never reactiv
     $publisher = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
     $initialPrice = commercialCatalogSeedBasePrice($businessType);
+    $inventory = Module::query()->where('key', 'inventory')->firstOrFail();
+    commercialCatalogMakePaidOptional($businessType, $inventory);
+    $initialModulePrice = BusinessTypeModulePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'module_id' => $inventory->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 15900,
+        'application_scope' => 'both',
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        'created_by_user_id' => $maker->getKey(),
+        'metadata' => [],
+    ]);
+    $initialPriceRule = BusinessTypePriceRule::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'name' => 'Inventory rollback discount',
+        'configuration_key' => WorkspaceConfigurationPricingService::configurationKey(['inventory']),
+        'module_keys' => ['inventory'],
+        'rule_type' => BusinessTypePriceRuleType::PercentageDiscount,
+        'value_minor' => null,
+        'percentage_basis_points' => 1000,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'priority' => 120,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        'ends_at' => null,
+        'created_by_user_id' => $maker->getKey(),
+        'metadata' => [],
+    ]);
 
     $baseline = commercialCatalogPublishedBaseline(
         $businessType,
@@ -1567,8 +1599,12 @@ test('industry catalog rollback creates a new reviewed version and never reactiv
         ->and(data_get($rollbackDraft->metadata, 'rollback.target_version_id'))->toBe($baseline->getKey())
         ->and(data_get($rollbackDraft->metadata, 'rollback.source_version_id'))->toBe($published->getKey())
         ->and(data_get($rollbackDraft->metadata, 'rollback.restored_rows.base_prices'))->toBe(1)
+        ->and(data_get($rollbackDraft->metadata, 'rollback.restored_rows.module_prices'))->toBe(1)
+        ->and(data_get($rollbackDraft->metadata, 'rollback.restored_rows.price_rules'))->toBe(1)
         ->and($initialPrice->fresh()->is_active)->toBeTrue()
         ->and($revisedPrice->fresh()->is_active)->toBeTrue()
+        ->and($initialModulePrice->fresh()->is_active)->toBeTrue()
+        ->and($initialPriceRule->fresh()->is_active)->toBeTrue()
         ->and($restoredBasePrice)->toBeArray()
         ->and($restoredBasePrice['id'])->toBeNull();
 
@@ -1591,6 +1627,15 @@ test('industry catalog rollback creates a new reviewed version and never reactiv
         ->where('business_type_id', $businessType->getKey())
         ->where('is_active', true)
         ->get();
+    $activeModulePrices = BusinessTypeModulePrice::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('module_id', $inventory->getKey())
+        ->where('is_active', true)
+        ->get();
+    $activePriceRules = BusinessTypePriceRule::query()
+        ->where('business_type_id', $businessType->getKey())
+        ->where('is_active', true)
+        ->get();
 
     expect($rollbackPublished->status)->toBe(CommercialCatalogVersionStatus::Published)
         ->and($published->fresh()->status)->toBe(CommercialCatalogVersionStatus::Superseded)
@@ -1600,9 +1645,17 @@ test('industry catalog rollback creates a new reviewed version and never reactiv
         ->and(data_get($rollbackPublished->metadata, 'publication.rollback_target_version_id'))->toBe($baseline->getKey())
         ->and($initialPrice->fresh()->is_active)->toBeFalse()
         ->and($revisedPrice->fresh()->is_active)->toBeFalse()
+        ->and($initialModulePrice->fresh()->is_active)->toBeFalse()
+        ->and($initialPriceRule->fresh()->is_active)->toBeFalse()
         ->and($activeBasePrices)->toHaveCount(1)
         ->and($activeBasePrices->first()->amount_minor)->toBe(50000)
-        ->and((int) $activeBasePrices->first()->getKey())->not->toBe((int) $initialPrice->getKey());
+        ->and((int) $activeBasePrices->first()->getKey())->not->toBe((int) $initialPrice->getKey())
+        ->and($activeModulePrices)->toHaveCount(1)
+        ->and($activeModulePrices->first()->amount_minor)->toBe(15900)
+        ->and((int) $activeModulePrices->first()->getKey())->not->toBe((int) $initialModulePrice->getKey())
+        ->and($activePriceRules)->toHaveCount(1)
+        ->and($activePriceRules->first()->percentage_basis_points)->toBe(1000)
+        ->and((int) $activePriceRules->first()->getKey())->not->toBe((int) $initialPriceRule->getKey());
 });
 
 test('industry catalog rollback cannot target the current published version', function (): void {
