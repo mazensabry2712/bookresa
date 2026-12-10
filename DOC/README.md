@@ -8,7 +8,7 @@ The documents serve different purposes:
 
 - **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the industry-based commercial model; DOC/31 defines the premium catalog, customer configurator and commercial growth experience. Requirements are not proof that every feature is implemented.
 - **Technical design:** DOC/02–DOC/14 explain architecture and domain behavior.
-- **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
+- **Implementation status:** DOC/15 is the implementation inventory; check its dated snapshot against the active release-candidate checkpoint in DOC/34 before treating an unchecked item as current.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
 - **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience.
@@ -54,11 +54,14 @@ The documents serve different purposes:
 | [33 — Booking Notification Outbox Operations](33-BOOKING-NOTIFICATION-OUTBOX-OPERATIONS.md) | Durable per-channel outbox, `bookresa-live` worker lane, retries, scheduler and safe recovery |
 | [34 — Commercial Release Closure](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) | Release-candidate source status, finance/legal decisions, Kashier and production acceptance gates |
 
-## Latest source release-candidate checkpoint — 2026-12-10
+## Latest source release-candidate checkpoint — 2026-12-11
 
-- Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. Source changes cover public commercial onboarding, retirement of legacy pricing writes, Feature Invoice commission-settlement guards, duplicate-settlement finance review and a durable booking-notification outbox.
-- This branch has not been merged, deployed or verified by GitHub Actions or Hostinger. Do not interpret it as a CI or production release.
-- See DOC/34 for outstanding commercial, payment, migration, scheduler and restore gates; see DOC/33 for `bookresa-live` notification operations.
+- Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. The latest comparison reports 86 commits ahead and 0 behind; no open pull request was found.
+- Application-code revision verified by CI: `a8198b7b975fcb923411020ab88387ad242ef7a1`. GitHub Actions run [48673357286](https://github.com/mazensabry2712/bookresa/actions/runs/48673357286) completed successfully: **856 passed, 1 skipped, 5,385 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
+- The single skipped test is the opt-in real Kashier Sandbox smoke test. It was not executed with live provider credentials; no live payment is claimed.
+- The source branch includes server-quoted public onboarding and trial acceptance, governed catalog pricing writes, invoice commission-settlement guards, duplicate-settlement Finance Review, and the booking-notification outbox with audited manual retry.
+- The candidate is **not merged or deployed**. No production migration, queue/Cron change, provider transaction or restore drill is claimed. The last production evidence remains the read-only checkpoint dated 2026-12-08 in DOC/17.
+- DOC/34 is the release-candidate authority for code scope and outstanding approvals. DOC/33 governs booking-notification operations. DOC/15 and DOC/32 contain earlier dated inventories and must be read with this checkpoint.
 
 ## Latest operational checkpoint — 2026-12-09
 
@@ -75,7 +78,7 @@ The documents serve different purposes:
 - Sixteen old default-queue jobs remained isolated; scheduler cadence and due-command outcomes, database/file restore drills, Kashier sandbox E2E, WhatsApp activation, broader QA and commercial release gates remain open.
 - See DOC/17 for the immutable production evidence snapshot, DOC/29 for ordered execution, DOC/15 for code implementation, and DOC/32 for the consolidated status/authority rules.
 
-The 2026-12-07 repository snapshot belowThe 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
+The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
 ## Current repository snapshot — 2026-12-07
 
