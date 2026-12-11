@@ -54,7 +54,7 @@ The documents serve different purposes:
 | [33 — Booking Notification Outbox Operations](33-BOOKING-NOTIFICATION-OUTBOX-OPERATIONS.md) | Durable per-channel outbox, `bookresa-live` worker lane, retries, scheduler and safe recovery |
 | [34 — Commercial Release Closure](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) | Release-candidate source status, finance/legal decisions, Kashier and production acceptance gates |
 | [35 — Release Readiness Audit](35-RELEASE-READINESS-AUDIT-2026-12-11.md) | Code-review findings, verified fixes, documentation corrections and outstanding production Go/No-Go gates |
-| [36 — Guarded MySQL Integration Tests](36-MYSQL-INTEGRATION-TESTS-AND-RUNBOOK.md) | Opt-in local MySQL test configuration, safety guards, Herd PowerShell runner and InnoDB schema checks |
+| [36 — MariaDB 12.3.4 Integration Tests](36-MYSQL-INTEGRATION-TESTS-AND-RUNBOOK.md) | Production database engine evidence, opt-in local MariaDB test configuration, safety guards and Herd PowerShell runner |
 
 ## Latest source release-candidate checkpoint — 2026-12-11
 
@@ -62,7 +62,7 @@ The documents serve different purposes:
 - **Application-code revision:** `949d0076658908c868716ce7ce7282a4c0a8644a`. GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and the Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed.
 - **Latest candidate test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`. GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed: **860 passed, 1 skipped, 5,442 assertions** (40.93 seconds). PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. This run used the default SQLite test configuration; the opt-in MySQL assertions were not executed.
 - This audit added two regression fixes: reminder staging preserves a failed sibling channel when another channel is manually retried; existing tenants can still receive renewal quotes after an industry is deactivated to new workspaces. Industry catalog rollback remains a new reviewed Draft with new effective-dated row identities.
-- A guarded local MySQL test harness is now available in DOC/36. It has **not yet been executed**; the default CI still uses SQLite, and MySQL/InnoDB remains a release gate until the local server is version-matched to Hostinger and the complete run passes.
+- Hostinger SSH confirmed MariaDB Server 12.3.4 with InnoDB, utf8mb4 and utf8mb4_unicode_ci on 2026-12-11; this was a read-only server-metadata check, not a fresh schema audit. DOC/36 now provides a guarded local MariaDB 12.3.4 harness using Laravel's `mariadb` driver. It has **not yet been executed**; SQLite CI is not evidence of MariaDB acceptance.
 - The candidate is **not merged or deployed**. No production migration, queue/Cron change, provider transaction or restore drill is claimed. The last production evidence remains the read-only checkpoint dated 2026-12-08 in DOC/17.
 - DOC/34 is the release-candidate authority for code scope and outstanding approvals. DOC/33 governs booking-notification operations. DOC/15 and DOC/32 contain earlier dated inventories and must be read with this checkpoint.
 
