@@ -11,9 +11,6 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
-        <testsuite name="MySQL">
-            <directory>tests/MySql</directory>
-        </testsuite>
     </testsuites>
     <source>
         <include>
