@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mysql') {
     uses(RefreshDatabase::class);
 
-    test('the MySQL test schema uses InnoDB, utf8mb4 collations and real foreign keys', function (): void {
+    test('the MySQL test schema uses InnoDB, utf8mb4, foreign keys and unique constraints', function (): void {
         expect(DB::getDriverName())->toBe('mysql');
 
         $tables = DB::select(
@@ -45,8 +45,21 @@ if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mysql') {
             SQL,
         )->aggregate;
 
+        $uniqueConstraintCount = (int) DB::selectOne(
+            <<<'SQL'
+                SELECT COUNT(*) AS aggregate
+                FROM information_schema.TABLE_CONSTRAINTS
+                WHERE CONSTRAINT_SCHEMA = DATABASE()
+                  AND CONSTRAINT_TYPE = 'UNIQUE'
+            SQL,
+        )->aggregate;
+
+        $serverVersion = (string) DB::selectOne('SELECT VERSION() AS server_version')->server_version;
+
         expect($nonInnoDbTables)->toBe([])
             ->and($nonUtf8mb4Tables)->toBe([])
-            ->and($foreignKeyCount)->toBeGreaterThan(0);
+            ->and($foreignKeyCount)->toBeGreaterThan(0)
+            ->and($uniqueConstraintCount)->toBeGreaterThan(0)
+            ->and($serverVersion)->not->toBeEmpty();
     });
 }
