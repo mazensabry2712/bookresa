@@ -12,11 +12,12 @@
 - `tests/bootstrap.php` selects MariaDB only when `BOOKRESA_TEST_DB_DRIVER=mariadb` is explicitly supplied.
 - Before Laravel boots or runs migrations, the bootstrap opens a direct PDO preflight connection and validates MariaDB 12.3.4, MariaDB server flavor, InnoDB, database identity, utf8mb4 and utf8mb4_unicode_ci. A mismatch stops before `RefreshDatabase` can touch tables.
 - The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both database and dedicated user names to match `bookresa_test_*`, requires a non-empty local password and `pdo_mysql`, and clears `DB_URL` and `DB_SOCKET` so inherited connection settings cannot redirect the test connection.
+- The bootstrap also checks `information_schema.TABLES` and refuses to proceed if the selected test database contains **any existing table or view**. This protects against `RefreshDatabase` rebuilding a reused database. The test database must start with zero schema objects; recreate the dedicated disposable database before every rerun, including after a failed migration attempt.
 - Laravel connects through its explicit `mariadb` driver, not the generic `mysql` driver.
 - `tests/Feature/MariaDbStorageEngineCompatibilityTest.php` checks the exact MariaDB 12.3.4 version family, MariaDB server flavor, InnoDB default and per-table engine, server/database/table charset and collation, plus foreign-key and unique-constraint presence.
 - `scripts/testing/run-mariadb-tests.ps1` is a Windows PowerShell 5.1 runner using the established Herd PHP CLI path.
 
-The runner executes Unit and Feature suites against the selected MariaDB database. Laravel `RefreshDatabase` may create, rebuild and roll back test tables. The database must be empty and disposable. Never use the Hostinger production connection.
+The runner executes Unit and Feature suites against the selected MariaDB database. Laravel `RefreshDatabase` may create, rebuild and roll back test tables. The database must be empty and disposable. The bootstrap rejects any pre-existing table or view before Laravel boots, but schema objects created by a test run remain after teardown. **Recreate the dedicated local test database with zero tables/views before every fresh run**, including after a failed/partial migration, using only your local MariaDB administration tool. Never use the Hostinger production connection.
 
 ## 2. Production engine evidence
 
@@ -105,5 +106,5 @@ Candidate revision `08bdf58059cf707c4b56f013057391be305e5503` passed GitHub Acti
 - If the runner rejects the host or database/user name, correct the local disposable test setup; do not weaken the guards.
 - If `pdo_mysql` is missing, enable it for the exact Herd PHP CLI selected by the runner.
 - If the server version is not MariaDB 12.3.4, do not change the expected version to make the test green. Use a matching local server or record the version mismatch and keep the gate open.
-- If migrations/tests fail, preserve the first complete exception and SQLSTATE, fix the schema/query/test portability issue, and rerun the complete suite.
+- If migrations/tests fail, preserve the first complete exception and SQLSTATE. MariaDB DDL may leave schema objects after a partial migration; recreate only the dedicated local `bookresa_test_*` database so it is empty before rerunning. Do not weaken the empty-database guard or point the runner at an existing application database.
 - Never point this runner at Hostinger or another remote database. `RefreshDatabase` is allowed to rebuild the dedicated test database.
