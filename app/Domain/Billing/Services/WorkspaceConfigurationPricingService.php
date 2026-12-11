@@ -208,6 +208,8 @@ final class WorkspaceConfigurationPricingService
             $regularTotalMinor,
         );
 
+        $this->rejectZeroPayableTotal($regularTotalMinor, $finalTotalMinor);
+
         $includedModuleKeys = array_values(array_map(
             static fn (array $item): string => (string) $item['key'],
             $includedModules,
@@ -809,6 +811,16 @@ final class WorkspaceConfigurationPricingService
         $adjustmentMinor = max(0, $finalTotalMinor - $regularTotalMinor);
 
         return [$discountMinor, $adjustmentMinor, $finalTotalMinor];
+    }
+
+    private function rejectZeroPayableTotal(int $regularTotalMinor, int $finalTotalMinor): void
+    {
+        if ($regularTotalMinor > 0 && $finalTotalMinor === 0) {
+            $this->reject(
+                'price_rule',
+                'The group-price rule reduces a payable workspace subscription to zero. Use an explicitly complimentary industry base price instead.',
+            );
+        }
     }
 
     /**
