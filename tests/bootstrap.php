@@ -31,11 +31,11 @@ if ($testDatabaseDriver === 'mariadb') {
     $password = (string) (getenv('BOOKRESA_MARIADB_TEST_PASSWORD') ?: '');
     $expectedVersion = (string) (getenv('BOOKRESA_MARIADB_EXPECTED_VERSION') ?: '12.3.4');
 
-    if (! extension_loaded('pdo_mysql')) {
+    if (!extension_loaded('pdo_mysql')) {
         throw new RuntimeException('The pdo_mysql PHP extension is required for the opt-in MariaDB test suite.');
     }
 
-    if (! in_array($host, ['127.0.0.1', '::1'], true)) {
+    if (!in_array($host, ['127.0.0.1', '::1'], true)) {
         throw new RuntimeException('MariaDB tests are restricted to loopback IPs 127.0.0.1 and ::1. Remote and production hosts are blocked.');
     }
 
@@ -43,7 +43,7 @@ if ($testDatabaseDriver === 'mariadb') {
         throw new RuntimeException('MariaDB tests require a disposable database named bookresa_test_*; all other database names are blocked.');
     }
 
-    if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
+    if (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
         throw new RuntimeException('BOOKRESA_MARIADB_TEST_PORT must be a valid TCP port.');
     }
 
@@ -86,11 +86,11 @@ if ($testDatabaseDriver === 'mariadb') {
         'FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()',
     )->fetch();
 
-    if (! is_array($server) || ! is_array($databaseMetadata)) {
+    if (!is_array($server) || !is_array($databaseMetadata)) {
         throw new RuntimeException('Unable to read MariaDB server and database metadata before tests.');
     }
 
-    if (! str_starts_with((string) $server['server_version'], $expectedVersion.'-MariaDB')) {
+    if (!str_starts_with((string) $server['server_version'], $expectedVersion.'-MariaDB')) {
         throw new RuntimeException('MariaDB test server version mismatch. Expected MariaDB '.$expectedVersion.'; no migrations were run.');
     }
 
