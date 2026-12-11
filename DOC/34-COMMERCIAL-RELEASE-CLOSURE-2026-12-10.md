@@ -4,6 +4,8 @@
 **Base main:** \`1f562bdfc91c6a0c062a58dc56eecf64a92b823b\`  
 **CI status:** GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed. This is CI evidence only; the branch has not been merged or deployed.
 
+**Latest candidate test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped and 5,442 assertions** in 40.93 seconds. This validates the regular SQLite suite, static analysis, formatting, dependency audit and production build. The opt-in MySQL-specific test was not executed; it remains a separate local acceptance gate.
+
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
 ## 1. Candidate implementation
@@ -63,7 +65,7 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 ## 6. Truth boundary
 
 - **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch, including industry catalog rollback-as-new-version.
-- **CI verified:** yes for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`; run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) passed with **860 passed, 1 skipped and 5,442 assertions**. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. The one skipped test is the opt-in Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
+- **Application code CI verified:** revision `949d0076658908c868716ce7ce7282a4c0a8644a`, run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707), passed with **860 passed, 1 skipped and 5,442 assertions**. The later candidate test-harness revision `cc3a1b0e585906818df20334d28f092a5254eb99` also passed complete regular CI on run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) with the same test totals. Both runs use SQLite; neither is evidence of a MySQL execution. The one reported skipped test is the opt-in Kashier Sandbox smoke test; no live provider request is claimed.
 - **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, rollback publication on production, restore drill or live provider transaction was performed by this work.
 - **Commercial/legal approval:** actual price book, commission policy and tax treatment remain pending.
 - **Recovery evidence:** no database/private-file restore drill is claimed.
