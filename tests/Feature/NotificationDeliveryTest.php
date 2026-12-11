@@ -36,6 +36,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Spatie\Multitenancy\Jobs\NotTenantAware;
 
 uses(RefreshDatabase::class);
 
@@ -290,11 +291,14 @@ test('billing notification command dispatches one job per active subscription', 
         'pricing_snapshot' => [],
     ]);
 
+    // The scheduler dispatches this job centrally, before a tenant is selected.
+    app(CurrentTenant::class)->clear();
+
     expect(Artisan::call('bookresa:send-billing-notifications'))->toBe(0);
 
     Queue::assertPushed(
         SendBillingNotificationsForSubscription::class,
-        fn (SendBillingNotificationsForSubscription $job): bool => true,
+        fn (SendBillingNotificationsForSubscription $job): bool => $job instanceof NotTenantAware,
     );
 
     expect($subscription->exists)->toBeTrue();
