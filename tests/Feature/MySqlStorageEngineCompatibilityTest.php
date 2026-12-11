@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
+// Keep the assertion out of SQLite runs while still loading this file in the default Feature suite.
 if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mysql') {
     uses(RefreshDatabase::class);
 
