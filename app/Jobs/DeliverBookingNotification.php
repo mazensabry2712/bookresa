@@ -195,10 +195,30 @@ final class DeliverBookingNotification implements ShouldQueue
 
     private function releaseBookingReminderClaim(BookingNotificationDelivery $delivery): void
     {
-        DB::table('bookings')
-            ->where('id', $delivery->booking_id)
-            ->where('tenant_id', $delivery->tenant_id)
-            ->update(['reminder_sent_at' => null]);
+        DB::transaction(function () use ($delivery): void {
+            $booking = Booking::withoutGlobalScopes()
+                ->whereKey($delivery->booking_id)
+                ->where('tenant_id', $delivery->tenant_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$booking instanceof Booking || $booking->starts_at->equalTo($delivery->starts_at)) {
+                return;
+            }
+
+            $currentDeliveryKey = hash('sha256', $booking->starts_at->utc()->toIso8601String());
+            $currentReminderAlreadyStaged = BookingNotificationDelivery::withoutGlobalScopes()
+                ->where('booking_id', $delivery->booking_id)
+                ->where('kind', 'reminder')
+                ->where('delivery_key', $currentDeliveryKey)
+                ->exists();
+
+            if ($currentReminderAlreadyStaged) {
+                return;
+            }
+
+            $booking->forceFill(['reminder_sent_at' => null])->save();
+        }, 3);
     }
 
     private function markSkipped(string $reason): void

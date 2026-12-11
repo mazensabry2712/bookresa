@@ -309,7 +309,6 @@ test('stale booking reminder delivery is skipped after the booking time changes'
     Notification::assertNothingSent();
 });
 
-
 test('booking reminder delivery is skipped when queue processing starts after the appointment', function (): void {
     Notification::fake();
 
@@ -466,7 +465,6 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
         ->and($delivery->fresh()->last_error)->toContain('no longer eligible')
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
 });
-
 
 test('manual retry refuses to send a reminder after the appointment has passed', function (): void {
     $booking = reminderTestBooking('reminder-command-manual-retry-expired');
