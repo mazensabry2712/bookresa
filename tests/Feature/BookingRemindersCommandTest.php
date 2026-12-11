@@ -17,6 +17,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 uses(RefreshDatabase::class);
 
@@ -221,7 +223,7 @@ test('notification channel failure immediately releases only that outbox channel
         ->where('booking_id', $booking->getKey())
         ->where('channel', 'database')
         ->firstOrFail();
-    $token = (string) \Illuminate\Support\Str::uuid();
+    $token = (string) Str::uuid();
 
     $delivery->forceFill([
         'status' => 'queued',
@@ -261,7 +263,7 @@ test('stale booking reminder delivery is skipped after the booking time changes'
         ->where('channel', 'database')
         ->firstOrFail();
 
-    $token = (string) \Illuminate\Support\Str::uuid();
+    $token = (string) Str::uuid();
     $delivery->forceFill([
         'status' => 'queued',
         'dispatch_token' => $token,
@@ -417,7 +419,7 @@ test('outbox dispatch retry exhaustion does not automatically reopen the reminde
     $delivery->forceFill([
         'status' => 'queued',
         'attempts' => 10,
-        'dispatch_token' => (string) \Illuminate\Support\Str::uuid(),
+        'dispatch_token' => (string) Str::uuid(),
         'dispatched_at' => now('UTC')->subMinutes(20),
     ])->save();
 
@@ -449,7 +451,7 @@ test('failed reminder job remains terminal until an audited manual retry', funct
         ->where('channel', 'database')
         ->firstOrFail();
 
-    $token = (string) \Illuminate\Support\Str::uuid();
+    $token = (string) Str::uuid();
     $delivery->forceFill([
         'status' => 'processing',
         'dispatch_token' => $token,
@@ -478,4 +480,3 @@ test('failed reminder job remains terminal until an audited manual retry', funct
             ->where('channel', 'database')
             ->count())->toBe(1);
 });
-
