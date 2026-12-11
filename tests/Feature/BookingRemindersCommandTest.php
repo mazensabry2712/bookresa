@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -196,7 +195,7 @@ test('booking notification outbox keeps channel successes separate when dispatch
     $dispatcher = Mockery::mock(\Illuminate\Contracts\Bus\Dispatcher::class);
     $dispatcher->shouldReceive('dispatch')
         ->once()
-        ->andThrow(new \RuntimeException('Queue backend temporarily unavailable.'));
+        ->andThrow(new RuntimeException('Queue backend temporarily unavailable.'));
     $this->app->instance(\Illuminate\Contracts\Bus\Dispatcher::class, $dispatcher);
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
@@ -220,7 +219,7 @@ test('notification channel failure immediately releases only that outbox channel
         ->where('booking_id', $booking->getKey())
         ->where('channel', 'database')
         ->firstOrFail();
-    $token = (string) Str::uuid();
+    $token = (string) \Illuminate\Support\Str::uuid();
 
     $delivery->forceFill([
         'status' => 'queued',
@@ -230,7 +229,7 @@ test('notification channel failure immediately releases only that outbox channel
 
     Notification::shouldReceive('sendNow')
         ->once()
-        ->andThrow(new \RuntimeException('Database notification storage unavailable.'));
+        ->andThrow(new RuntimeException('Database notification storage unavailable.'));
 
     $job = app(DeliverBookingNotification::class, [
         'deliveryId' => (int) $delivery->getKey(),
@@ -238,7 +237,7 @@ test('notification channel failure immediately releases only that outbox channel
     ]);
 
     expect(fn () => $job->handle(app(CurrentTenant::class)))
-        ->toThrow(\RuntimeException::class);
+        ->toThrow(RuntimeException::class);
 
     expect($delivery->fresh()->status)->toBe('pending')
         ->and($delivery->fresh()->dispatch_token)->toBeNull()
@@ -260,7 +259,7 @@ test('stale booking reminder delivery is skipped after the booking time changes'
         ->where('channel', 'database')
         ->firstOrFail();
 
-    $token = (string) Str::uuid();
+    $token = (string) \Illuminate\Support\Str::uuid();
     $delivery->forceFill([
         'status' => 'queued',
         'dispatch_token' => $token,
@@ -415,7 +414,7 @@ test('outbox dispatch retry exhaustion does not automatically reopen the reminde
     $delivery->forceFill([
         'status' => 'queued',
         'attempts' => 10,
-        'dispatch_token' => (string) Str::uuid(),
+        'dispatch_token' => (string) \Illuminate\Support\Str::uuid(),
         'dispatched_at' => now('UTC')->subMinutes(20),
     ])->save();
 
@@ -447,7 +446,7 @@ test('failed reminder job remains terminal until an audited manual retry', funct
         ->where('channel', 'database')
         ->firstOrFail();
 
-    $token = (string) Str::uuid();
+    $token = (string) \Illuminate\Support\Str::uuid();
     $delivery->forceFill([
         'status' => 'processing',
         'dispatch_token' => $token,
@@ -459,7 +458,7 @@ test('failed reminder job remains terminal until an audited manual retry', funct
         'dispatchToken' => $token,
     ]);
 
-    $job->failed(new \RuntimeException('Queue is temporarily unavailable.'));
+    $job->failed(new RuntimeException('Queue is temporarily unavailable.'));
 
     expect($delivery->fresh()->status)->toBe('failed')
         ->and($delivery->fresh()->last_error)->toContain('Queue is temporarily unavailable.')
