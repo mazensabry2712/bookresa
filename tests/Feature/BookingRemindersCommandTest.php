@@ -466,6 +466,53 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
 });
 
+test('manual retry of an old delivery does not release a newly staged appointment reminder claim', function (): void {
+    $booking = reminderTestBooking('reminder-command-manual-retry-preserves-new-claim');
+    $oldStart = $booking->starts_at;
+    $oldDelivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => hash('sha256', $oldStart->toIso8601String()),
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $oldStart,
+        'available_at' => now('UTC')->subHour(),
+        'dispatched_at' => now('UTC')->subHour(),
+        'last_error' => 'The original reminder failed.',
+    ]);
+
+    $newStart = CarbonImmutable::now('UTC')->addHours(48);
+    Booking::withoutGlobalScopes()->whereKey($booking->getKey())->update([
+        'starts_at' => $newStart,
+        'reminder_sent_at' => now('UTC'),
+    ]);
+
+    $newDelivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => hash('sha256', $newStart->toIso8601String()),
+        'status' => 'pending',
+        'attempts' => 0,
+        'starts_at' => $newStart,
+        'available_at' => now('UTC'),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:retry-booking-notification', [
+        'deliveryId' => $oldDelivery->getKey(),
+        '--reason' => 'The booking moved and the new reminder is already staged.',
+    ])->assertExitCode(1);
+
+    expect($oldDelivery->fresh()->status)->toBe('skipped')
+        ->and($newDelivery->fresh()->status)->toBe('pending')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+});
+
 test('manual retry refuses to send a reminder after the appointment has passed', function (): void {
     $booking = reminderTestBooking('reminder-command-manual-retry-expired');
     $delivery = BookingNotificationDelivery::query()->create([

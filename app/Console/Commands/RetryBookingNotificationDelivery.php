@@ -97,10 +97,19 @@ final class RetryBookingNotificationDelivery extends Command
 
             if (!$stillEligible) {
                 if (!$booking->starts_at->equalTo($delivery->starts_at)) {
-                    DB::table('bookings')
-                        ->where('id', $booking->getKey())
-                        ->where('tenant_id', $delivery->tenant_id)
-                        ->update(['reminder_sent_at' => null]);
+                    $currentDeliveryKey = hash('sha256', $booking->starts_at->utc()->toIso8601String());
+                    $currentReminderAlreadyStaged = BookingNotificationDelivery::withoutGlobalScopes()
+                        ->where('booking_id', $delivery->booking_id)
+                        ->where('kind', 'reminder')
+                        ->where('delivery_key', $currentDeliveryKey)
+                        ->exists();
+
+                    if (!$currentReminderAlreadyStaged) {
+                        DB::table('bookings')
+                            ->where('id', $booking->getKey())
+                            ->where('tenant_id', $delivery->tenant_id)
+                            ->update(['reminder_sent_at' => null]);
+                    }
                 }
 
                 $delivery->forceFill([
