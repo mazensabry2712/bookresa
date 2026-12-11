@@ -27,14 +27,11 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Symfony\Component\Process\Process;
-use Throwable;
 
 $projectRoot = dirname(__DIR__, 2);
 
@@ -48,7 +45,7 @@ require $projectRoot.'/vendor/autoload.php';
 function mariadbConcurrencyEnvironment(): array
 {
     if (getenv('BOOKRESA_TEST_DB_DRIVER') !== 'mariadb') {
-        throw new RuntimeException('Concurrency tests require BOOKRESA_TEST_DB_DRIVER=mariadb.');
+        throw new \RuntimeException('Concurrency tests require BOOKRESA_TEST_DB_DRIVER=mariadb.');
     }
 
     $host = trim((string) getenv('BOOKRESA_MARIADB_TEST_HOST'));
@@ -58,16 +55,16 @@ function mariadbConcurrencyEnvironment(): array
     $password = (string) (getenv('BOOKRESA_MARIADB_TEST_PASSWORD') ?: '');
 
     if (!in_array($host, ['127.0.0.1', '::1'], true)) {
-        throw new RuntimeException('Concurrency tests are restricted to loopback MariaDB hosts.');
+        throw new \RuntimeException('Concurrency tests are restricted to loopback MariaDB hosts.');
     }
 
     if (preg_match('/\Abookresa_test_[a-z0-9_]+\z/i', $database) !== 1
         || preg_match('/\Abookresa_test_[a-z0-9_]+\z/i', $username) !== 1) {
-        throw new RuntimeException('Concurrency tests require a dedicated bookresa_test_* database and user.');
+        throw new \RuntimeException('Concurrency tests require a dedicated bookresa_test_* database and user.');
     }
 
     if (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535 || $password === '') {
-        throw new RuntimeException('A valid local MariaDB port and non-empty disposable test password are required.');
+        throw new \RuntimeException('A valid local MariaDB port and non-empty disposable test password are required.');
     }
 
     $environment = [
@@ -120,7 +117,7 @@ function waitForConcurrencyMarker(string $path, int $timeoutSeconds = 30): void
 
     while (!is_file($path)) {
         if (microtime(true) >= $deadline) {
-            throw new RuntimeException('Timed out waiting for a concurrency synchronization marker.');
+            throw new \RuntimeException('Timed out waiting for a concurrency synchronization marker.');
         }
 
         usleep(10_000);
@@ -209,7 +206,7 @@ function runConcurrencyWorker(
             );
 
             if (!$invoice instanceof WorkspaceFeatureInvoice) {
-                throw new RuntimeException('A concurrent invoice worker returned no invoice.');
+                throw new \RuntimeException('A concurrent invoice worker returned no invoice.');
             }
 
             emitConcurrencyResult([
@@ -226,7 +223,7 @@ function runConcurrencyWorker(
             ]);
 
             if ($exitCode !== 0) {
-                throw new RuntimeException('The booking notification outbox dispatcher returned a failure exit code.');
+                throw new \RuntimeException('The booking notification outbox dispatcher returned a failure exit code.');
             }
 
             emitConcurrencyResult([
@@ -244,7 +241,7 @@ function runConcurrencyWorker(
             $secondId = (int) $payload['second_id'];
 
             if (preg_match('/\Abookresa_deadlock_[a-f0-9]{12}\z/', $table) !== 1) {
-                throw new RuntimeException('Invalid temporary deadlock probe table name.');
+                throw new \RuntimeException('Invalid temporary deadlock probe table name.');
             }
 
             DB::transaction(function () use (
@@ -263,7 +260,7 @@ function runConcurrencyWorker(
                     ->first();
 
                 if ($first === null) {
-                    throw new RuntimeException('The first deadlock probe row is missing.');
+                    throw new \RuntimeException('The first deadlock probe row is missing.');
                 }
 
                 file_put_contents($firstLockPath, 'locked', LOCK_EX);
@@ -275,7 +272,7 @@ function runConcurrencyWorker(
                     ->first();
 
                 if ($second === null) {
-                    throw new RuntimeException('The second deadlock probe row is missing.');
+                    throw new \RuntimeException('The second deadlock probe row is missing.');
                 }
 
                 DB::table($table)->whereIn('id', [1, 2])->increment('hits');
@@ -289,8 +286,8 @@ function runConcurrencyWorker(
             exit(0);
         }
 
-        throw new RuntimeException('Unknown concurrency worker mode.');
-    } catch (Throwable $exception) {
+        throw new \RuntimeException('Unknown concurrency worker mode.');
+    } catch (\Throwable $exception) {
         fwrite(STDERR, get_class($exception).': '.$exception->getMessage().PHP_EOL);
         emitConcurrencyResult([
             'result' => 'error',
@@ -319,7 +316,7 @@ function runConcurrentWorkers(
     $directory = storage_path('framework/testing/mariadb-concurrency-'.bin2hex(random_bytes(8)));
 
     if (!mkdir($directory, 0700, true) && !is_dir($directory)) {
-        throw new RuntimeException('Could not create the temporary concurrency-test directory.');
+        throw new \RuntimeException('Could not create the temporary concurrency-test directory.');
     }
 
     $startBarrier = $directory.'/start';
@@ -368,14 +365,14 @@ function runConcurrentWorkers(
                 $process = $worker['process'];
 
                 if (!$process->isRunning() && !is_file($worker['ready'])) {
-                    throw new RuntimeException(
+                    throw new \RuntimeException(
                         'A concurrency worker exited before becoming ready: '.$process->getErrorOutput().$process->getOutput(),
                     );
                 }
             }
 
             if (microtime(true) >= $readyDeadline) {
-                throw new RuntimeException('Concurrency workers did not reach the start barrier in time.');
+                throw new \RuntimeException('Concurrency workers did not reach the start barrier in time.');
             }
 
             usleep(20_000);
@@ -393,14 +390,14 @@ function runConcurrentWorkers(
                     $process = $worker['process'];
 
                     if (!$process->isRunning() && !is_file($worker['first_lock'])) {
-                        throw new RuntimeException(
+                        throw new \RuntimeException(
                             'A deadlock worker exited before acquiring its first row lock: '.$process->getErrorOutput().$process->getOutput(),
                         );
                     }
                 }
 
                 if (microtime(true) >= $lockDeadline) {
-                    throw new RuntimeException('Deadlock workers did not acquire their first row locks in time.');
+                    throw new \RuntimeException('Deadlock workers did not acquire their first row locks in time.');
                 }
 
                 usleep(10_000);
@@ -417,7 +414,7 @@ function runConcurrentWorkers(
             $process->wait();
 
             if (!$process->isSuccessful()) {
-                throw new RuntimeException(
+                throw new \RuntimeException(
                     'Concurrency worker failed: '.$process->getErrorOutput().$process->getOutput(),
                 );
             }
@@ -431,13 +428,13 @@ function runConcurrentWorkers(
             }
 
             if ($resultLine === null) {
-                throw new RuntimeException('A concurrency worker did not emit its structured result.');
+                throw new \RuntimeException('A concurrency worker did not emit its structured result.');
             }
 
             $result = json_decode($resultLine, true, 512, JSON_THROW_ON_ERROR);
 
             if (!is_array($result) || ($result['result'] ?? null) === 'error') {
-                throw new RuntimeException('A concurrency worker returned an invalid result.');
+                throw new \RuntimeException('A concurrency worker returned an invalid result.');
             }
 
             $results[] = $result;
@@ -504,7 +501,7 @@ try {
     bootConcurrencyApplication($projectRoot);
 
     if (config('database.default') !== 'mariadb') {
-        throw new RuntimeException('Laravel did not boot with the explicit MariaDB test connection.');
+        throw new \RuntimeException('Laravel did not boot with the explicit MariaDB test connection.');
     }
 
     $connection = DB::connection();
@@ -522,7 +519,7 @@ try {
         || (string) $metadata->collation !== 'utf8mb4_unicode_ci'
         || (string) $metadata->database_name !== $databaseEnvironment['DB_DATABASE']
     ) {
-        throw new RuntimeException('The concurrency harness requires the exact disposable MariaDB 12.3.4/InnoDB/utf8mb4 test connection.');
+        throw new \RuntimeException('The concurrency harness requires the exact disposable MariaDB 12.3.4/InnoDB/utf8mb4 test connection.');
     }
 
     if (
@@ -533,7 +530,7 @@ try {
         || !Schema::hasTable('workspace_feature_selections')
         || !Schema::hasTable('jobs')
     ) {
-        throw new RuntimeException('The complete Candidate migrations must run before the concurrency harness.');
+        throw new \RuntimeException('The complete Candidate migrations must run before the concurrency harness.');
     }
 
     $workerEnvironment = array_merge(
@@ -638,7 +635,7 @@ try {
         || ($rejectedBookings[0]['reason'] ?? null) !== __('app.booking_ui.selected_time_unavailable')
         || $slotBookingCount !== 1
     ) {
-        throw new RuntimeException('Multi-process booking contention did not produce exactly one accepted booking and one expected slot-conflict rejection.');
+        throw new \RuntimeException('Multi-process booking contention did not produce exactly one accepted booking and one expected slot-conflict rejection.');
     }
 
     $bookingId = (int) $createdBookings[0]['booking_id'];
@@ -720,7 +717,7 @@ try {
         ->count();
 
     if (count($invoiceIds) !== 1 || $invoiceIds[0] < 1 || $invoiceCount !== 1) {
-        throw new RuntimeException('Concurrent invoice generation created more than one invoice or returned inconsistent IDs.');
+        throw new \RuntimeException('Concurrent invoice generation created more than one invoice or returned inconsistent IDs.');
     }
 
     echo "PASS multi-process invoice idempotency: four workers returned one invoice ID.\n";
@@ -768,14 +765,14 @@ try {
         || $queuedDeliveryJobs->count() !== 1
         || count($outboxResults) !== 2
     ) {
-        throw new RuntimeException('Concurrent Outbox dispatch did not produce exactly one fresh-token queued job.');
+        throw new \RuntimeException('Concurrent Outbox dispatch did not produce exactly one fresh-token queued job.');
     }
 
     echo "PASS multi-process Outbox claim: one fresh-token job queued from two dispatchers.\n";
 
     $deadlockTable = 'bookresa_deadlock_'.$suffix;
 
-    Schema::create($deadlockTable, function (Blueprint $table): void {
+    Schema::create($deadlockTable, function (\Illuminate\Database\Schema\Blueprint $table): void {
         $table->unsignedTinyInteger('id')->primary();
         $table->unsignedInteger('hits')->default(0);
     });
@@ -812,14 +809,14 @@ try {
         || count(array_filter($deadlockAttempts, static fn (int $attempts): bool => $attempts > 1)) < 1
         || $deadlockHits !== [2, 2]
     ) {
-        throw new RuntimeException('The controlled InnoDB deadlock was not recovered by Laravel transaction retries.');
+        throw new \RuntimeException('The controlled InnoDB deadlock was not recovered by Laravel transaction retries.');
     }
 
     echo 'PASS real InnoDB deadlock: two transactions committed; callback attempts were '
         .implode(', ', $deadlockAttempts).".\n";
 
     echo "\nAll MariaDB multi-process concurrency checks passed.\n";
-} catch (Throwable $exception) {
+} catch (\Throwable $exception) {
     fwrite(STDERR, get_class($exception).': '.$exception->getMessage().PHP_EOL);
     exit(1);
 }
