@@ -343,3 +343,35 @@ test('Kashier gateway refuses to record a refund until the cumulative amount rec
     expect(fn () => app(KashierGateway::class)->refundPayment('session-unreconciled-refund', 12500))
         ->toThrow(RuntimeException::class, 'cumulative amount could not be reconciled');
 });
+
+
+test('Kashier gateway maps a declined payment session to failed', function (): void {
+    kashierConfig();
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-declined/payment' => Http::response([
+            'data' => [
+                'sessionId' => 'session-declined',
+                'status' => 'FAILED',
+            ],
+        ], 200),
+    ]);
+
+    $result = app(KashierGateway::class)->verifyPayment('session-declined');
+
+    expect($result->status)->toBe(PaymentStatus::Failed)
+        ->and($result->paidAt)->toBeNull();
+});
+
+test('Kashier gateway fails closed when payment verification returns a provider timeout', function (): void {
+    kashierConfig();
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-timeout/payment' => Http::response([
+            'message' => 'Upstream gateway timeout',
+        ], 504),
+    ]);
+
+    expect(fn () => app(KashierGateway::class)->verifyPayment('session-timeout'))
+        ->toThrow(RuntimeException::class, 'Payment verification failed.');
+});

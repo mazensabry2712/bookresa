@@ -44,7 +44,7 @@ The above describes the existing feature-billing implementation baseline, not th
 
 Plan and Subscription records remain for the system-managed onboarding trial, historical billing and compatibility. The 14-day trial is not a normal selectable paid package. The current trial starts after workspace onboarding is completed; verify the actual production start/end dates before quoting them to a prospect.
 
-The public \`/pricing\` route currently uses \`PublicPricingController\`, which loads active selectable Plan records, and \`resources/views/public/site.blade.php\` renders those plan cards. This is a legacy presentation path and does not yet express the current feature-selection model. It is a **public launch blocker** to resolve before publishing new paid prices: either redesign the page around the actual Feature Catalog and approved prices, or keep the page non-promotional until the correct offers are ready.
+In the Candidate, the \`/pricing\` route deliberately passes an empty Plan collection from \`PublicPricingController\`. \`resources/views/public/site.blade.php\` therefore sets robots to \`noindex,follow\` and shows the non-promotional holding copy with a Contact CTA; the old plan-card markup remains only as compatibility markup and is not fed selectable legacy Plan rows. This prevents stale legacy Plan prices from being presented as current offers. Keep the page non-promotional and noindex until the industry catalogue contains approved sellable prices and tax/terms are signed off. Then replace the temporary holding page with a bilingual industry/feature catalogue and verify its responsive RTL/LTR presentation.
 
 ### 2.3 Registered does not mean sellable
 
