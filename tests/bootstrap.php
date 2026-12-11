@@ -112,6 +112,18 @@ if ($testDatabaseDriver === 'mariadb') {
         throw new RuntimeException('The disposable MariaDB database name, character set or collation does not match the required test configuration; no migrations were run.');
     }
 
+    // RefreshDatabase may rebuild the selected schema. Refuse any pre-existing
+    // objects so a misconfigured test run cannot erase data from a reused DB.
+    $existingObjects = (int) $pdo->query(
+        'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()',
+    )->fetchColumn();
+
+    if ($existingObjects !== 0) {
+        throw new RuntimeException(
+            'The disposable MariaDB test database is not empty. Recreate the dedicated bookresa_test_* database before running tests; no migrations were run.',
+        );
+    }
+
     $pdo = null;
 
     $environment = array_merge($environment, [
