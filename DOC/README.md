@@ -54,7 +54,7 @@ The documents serve different purposes:
 | [33 — Booking Notification Outbox Operations](33-BOOKING-NOTIFICATION-OUTBOX-OPERATIONS.md) | Durable per-channel outbox, `bookresa-live` worker lane, retries, scheduler and safe recovery |
 | [34 — Commercial Release Closure](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) | Release-candidate source status, finance/legal decisions, Kashier and production acceptance gates |
 | [35 — Release Readiness Audit](35-RELEASE-READINESS-AUDIT-2026-12-11.md) | Code-review findings, verified fixes, documentation corrections and outstanding production Go/No-Go gates |
-| [36 — MariaDB 12.3.4 Integration Tests](36-MYSQL-INTEGRATION-TESTS-AND-RUNBOOK.md) | Production database engine evidence, opt-in local MariaDB test configuration, safety guards and Herd PowerShell runner |
+| [36 — MariaDB 12.3.4 Integration Tests](36-MARIADB-12.3.4-INTEGRATION-TESTS-AND-RUNBOOK.md) | Production database engine evidence, opt-in local MariaDB test configuration, safety guards and Herd PowerShell runner |
 
 ## Latest source release-candidate checkpoint — 2026-12-11
 
