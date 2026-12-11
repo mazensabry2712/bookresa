@@ -1,0 +1,88 @@
+# BookResa — Release Readiness Audit — 2026-12-11
+
+**Repository:** `mazensabry2712/bookresa`  
+**Candidate branch:** `codex/commercial-release-closure-2026-12-10`  
+**Base:** `main` at `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`  
+**Application-code revision audited:** `949d0076658908c868716ce7ce7282a4c0a8644a`  
+**CI:** [run 48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) — **860 passed, 1 skipped, 5,442 assertions**, 44.72 seconds. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
+
+This audit reviews the release-candidate source and the documentation that describes it. It does not claim that the candidate has been merged, deployed, migrated or verified against Hostinger production.
+
+## 1. Defects found and corrected in this review
+
+| Finding | Correction | Verification |
+|---|---|---|
+| A terminally failed reminder channel could be reopened by the hourly staging command after an operator manually retried its sibling channel. | Reminder staging now treats an existing `failed` delivery as terminal. Manual retry reopens only the specific delivery ID selected by the operator. | Regression test: `manual retry of one channel does not reopen another terminally failed channel`; included in CI run 48680274707. |
+| Deactivating an industry to stop new signups also blocked pricing quotes for existing workspaces at renewal. | The quote service now blocks inactive industries for new-workspace quotes while allowing renewal quotes for existing customers, subject to an effective renewal-scope price. | Regression test: `deactivating an industry blocks new quotes but preserves existing renewal quotes`; included in CI run 48680274707. |
+| The rollback and release status had become inconsistent across the implementation checklist, product documents, ERD, execution plan and release closure. | Updated the source-of-truth addenda, marked older checkpoints as historical, and aligned the legacy-write, publication/rollback and operational boundaries. | Documentation changes are linked from DOC/README and summarized in this audit. |
+
+The industry-catalog rollback workflow remains a new Draft, never a reactivation of old price rows. It still requires validation, renewal-impact replay, independent Maker–Checker approval and separate atomic publication.
+
+## 2. P0 gates before production release
+
+### A. MySQL/InnoDB verification
+
+**Not yet satisfied.** Current CI uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). That does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, unique constraints, row locks, deadlock handling or transaction behavior.
+
+Required: add a MySQL integration/concurrency test lane matching the Hostinger major version and exercise the actual migration set, booking slot contention, duplicate invoice generation/settlement, outbox claims, commercial catalog publish/rollback locks and FK/unique behavior. This is separate from a successful SQLite CI run.
+
+### B. Production migrations and schema
+
+**Not yet satisfied.** The last documented read-only production audit was on 2026-12-08 and covered 77 migration files and 43 expected tables at that time. The current candidate includes later commercial-governance migrations and `2026_12_10_000001_create_booking_notification_deliveries_table.php`.
+
+Required: take and verify a fresh backup, compare the exact candidate migration list with Hostinger `migrate:status`, inspect schema/index/FK state without writes, reconcile partial DDL, and only then schedule reviewed migrations in an approved window. Do not infer applied status from source or CI.
+
+### C. Queue, scheduler and legacy backlog
+
+**Not yet production-verified.** New reminders use the isolated `bookresa-live` lane. Hostinger must prove the one-minute Laravel scheduler invocation and the dedicated worker (when the queue driver is database/redis). The old `default` backlog recorded in the last production audit contained 16 jobs (8 `BookingNotification`, 6 `BusinessBookingNotification`, 2 `SupportReplyNotification`).
+
+Required: classify each old job individually; record why it is safe to process, discard or leave untouched. Verify worker cadence, scheduler cadence, due-command results, failure alerts and outbox status counts. Do not blindly retry the 16 legacy jobs.
+
+### D. Recovery
+
+**Not yet evidenced.** Rehearse database and private-file restoration together on an isolated target, verify application boot, tenant isolation and file integrity. Never test restore by overwriting live production storage or the live database.
+
+### E. Kashier and funds flow
+
+**Not yet end-to-end verified.** The opt-in Kashier Sandbox smoke test is the one skipped test in CI. No provider transaction is claimed.
+
+Required: sandbox success, decline, timeout, duplicate, late settlement, retry, full/partial refund and chargeback scenarios, with signature, merchant, amount, currency and invoice ownership checks; reconcile provider records to internal Payment/Invoice/entitlement state with Finance.
+
+### F. Commercial approval
+
+**Not yet approved.** Finance/Product/Legal must approve real industry base prices, optional module prices, currencies, billing periods, effective dates, complimentary policies, group discounts, renewal treatment, tax/VAT, invoice wording, cancellation, proration, dunning, refund and chargeback policy. No live prices should be invented or activated by default.
+
+Commission policy also requires explicit approval: rates, eligible sources, acquisition/renewal attribution windows, overrides, payout timing and refund treatment. Do not turn on existing config defaults simply because they exist.
+
+### G. Customer journey
+
+**Source exists; production journey remains unverified.** Signup accepts a server-calculated quote and terms and creates a 14-day trial; it does not charge the customer at signup. When the first post-trial invoice becomes due, the customer must initiate payment. The full Arabic/English and RTL/LTR browser journey through onboarding, trial, invoice, hosted payment, settlement, duplicate settlement and refund must be smoke-tested against a controlled tenant before paid launch.
+
+## 3. P1 product and policy decisions
+
+- **Industry deactivation:** current source now prevents new workspaces from quoting an inactive industry while existing workspaces can renew using effective renewal prices. Product/Finance must still define a sunset and migration process when renewal prices are removed or a whole industry is retired.
+- **Global module deactivation:** define how existing customers using a globally disabled module are migrated, grandfathered or sunset. A global disable cannot silently strand paid entitlements or financial history.
+- **Automatic charging:** off-session automatic card charging is not implemented by this release. The current workflow requires the customer to initiate invoice payment; do not market automatic renewal charging until implemented and provider-tested.
+- **Billing lifecycle:** mid-cycle proration, cancellation timing, price-change notice, grace/dunning, partial refund and chargeback rules require explicit policy and implementation/acceptance.
+- **Vertical completeness:** a registered module key is not proof of a finished specialist workflow. Validate clinics, dental, salons, barbers, gyms and training centers against their actual service, staff/resource, billing, customer and operational requirements.
+
+## 4. P2 roadmap — do not market as shipped
+
+Smart Configuration Recipes, CRM-linked Custom Offers and redemption, module dependency/conflict graph, bundles, trusted usage/capacity metering, safe industry switching and read-only pricing intelligence remain roadmap capabilities. WhatsApp Business/AI also needs completed Meta Tech Provider onboarding and real-number inbound-to-booking E2E before it can be represented as activated.
+
+## 5. Documentation corrections made
+
+- **DOC/README:** current code/CI checkpoint updated; 2026-12-09 snapshot relabelled historical.
+- **DOC/15:** current candidate and CI evidence updated; SQLite-only CI vs MySQL/InnoDB verification gap made explicit.
+- **DOC/29:** rollback/publication status and legacy direct-write controls corrected; launch roadmap aligned to source vs production proof.
+- **DOC/30 and DOC/31:** current addenda added/updated; older 2026-12-09 checkpoints clearly marked historical rather than silently deleted.
+- **DOC/32:** delivery ledger updated with the per-channel retry and inactive-industry renewal fixes.
+- **DOC/33:** the independent-channel retry rule now explicitly states that retrying one channel never reopens a failed sibling.
+- **DOC/34:** latest CI SHA/count and the MySQL verification gap recorded.
+- **DOC/03:** the older ERD statement that publication/rollback were not wired is marked historical and superseded by the candidate source status.
+
+## 6. Release decision
+
+**Source/CI status: green for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`. Production Go/No-Go: not approved yet.**
+
+Do not merge or deploy until the MySQL verification, exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.
