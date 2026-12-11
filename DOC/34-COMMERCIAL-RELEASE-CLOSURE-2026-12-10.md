@@ -1,13 +1,12 @@
 # Commercial Release Closure — 2026-12-11
 
-**Release candidate:** \`codex/commercial-release-closure-2026-12-10\`  
-**Base main:** \`1f562bdfc91c6a0c062a58dc56eecf64a92b823b\`  
-**Latest reminder-reliability candidate:** \`262111df2ccbc92c0ec28f502045e2a5a789d8e0\`. ${testLine}  
-**Earlier application-code CI checkpoint:** GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed. This is CI evidence only; the branch has not been merged or deployed.
+**Release candidate:** `codex/commercial-release-closure-2026-12-10`  
+**Base main:** `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`  
+**Latest candidate code revision:** `262111df2ccbc92c0ec28f502045e2a5a789d8e0`. GitHub Actions [run 48868128446](https://github.com/mazensabry2712/bookresa/actions/runs/48868128446) passed: **863 passed, 1 skipped, 5,460 assertions**. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. The skipped test is the opt-in Kashier Sandbox smoke test; no provider transaction is claimed.
 
-**Earlier candidate test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped and 5,442 assertions** in 40.93 seconds. This validates the regular SQLite suite, static analysis, formatting, dependency audit and production build. The opt-in MariaDB-specific test was not executed; it remains a separate local acceptance gate.
+**Database acceptance boundary:** Run 48868128446 used the normal SQLite configuration. The guarded MariaDB 12.3.4 integration suite and real multi-process concurrency/deadlock tests have not run. The production MariaDB server version was verified by a read-only SSH metadata query only; this is not a production schema or migration audit.
 
-**Earlier candidate revision with MariaDB harness:** `08bdf58059cf707c4b56f013057391be305e5503`; CI run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804) passed **860 passed, 1 skipped and 5,442 assertions** in 27.53 seconds. PHPStan, syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run is SQLite-only; the MariaDB 12.3.4 integration suite has not yet been executed.
+**Earlier CI checkpoints:** application revision `949d0076658908c868716ce7ce7282a4c0a8644a` (run 48680274707), test-harness revision `cc3a1b0e585906818df20334d28f092a5254eb99` (run 48685205654), and MariaDB-harness revision `08bdf58059cf707c4b56f013057391be305e5503` (run 48686845804) each passed their regular SQLite CI suite. These are historical checkpoints superseded by the latest run above.
 
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
@@ -20,7 +19,7 @@ This document separates implemented code from commercial decisions, provider tes
 | Legacy pricing writes | Direct legacy industry-price writes reject; old Plan edits redirect to governance; global module metadata editor cannot alter commercial state; direct global-price writes reject | CI route checks passed; deployed UI smoke test remains |
 | Feature Invoice commission | Observer skips Feature Invoice payables; invoice settlement records commission only after confirming that exact payment owns the invoice; commission service independently verifies ownership | CI passed; signed global and representative commission policy approval remains |
 | Duplicate settlement | Second successful payment is preserved and flagged on Payment/invoice, audit logged and shown in platform Payments; no duplicate entitlement or commission | CI passed; Finance/provider reconciliation and manual refund/correction decision remain; no automatic refund |
-| Booking notifications | Durable per-channel outbox, `bookresa-live` isolation, future-appointment revalidation, moved-booking claim protection, fresh-token outbox retries and audited manual retry | Latest candidate CI run 48868128446 passed; local MariaDB schema/multi-process verification, production migration, Cron/worker proof and legacy-job disposition remain |
+| Booking notifications | Durable per-channel outbox, `bookresa-live` isolation, future-appointment revalidation, moved-booking claim protection, fresh-token outbox retries and audited manual retry | CI run 48868128446 passed (863 passed, 1 skipped, 5,460 assertions); local MariaDB schema/multi-process verification, production migration, Cron/worker proof and legacy-job disposition remain |
 | Invoice reconciliation | A failed invoice/account operation is reported without blocking later accounts | CI passed; production command verification and log/alert ownership remain |
 | Kashier | Existing signed webhook/return and amount/currency/merchant/order reconciliation remain | Sandbox success/decline/timeout/duplicate/late-settlement/partial/full-refund matrix and funds-flow sign-off |
 | Recovery | No production restore action performed | Isolated database **and** private-file restore rehearsal |
@@ -68,7 +67,7 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 ## 6. Truth boundary
 
 - **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch, including industry catalog rollback-as-new-version.
-- **Application code CI verified:** revision `949d0076658908c868716ce7ce7282a4c0a8644a`, run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707), passed with **860 passed, 1 skipped and 5,442 assertions**. The later candidate test-harness revision `cc3a1b0e585906818df20334d28f092a5254eb99` also passed complete regular CI on run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) with the same test totals. Both runs use SQLite; neither is evidence of a MariaDB execution. The one reported skipped test is the opt-in Kashier Sandbox smoke test; no live provider request is claimed.
+- **Latest code CI verified:** revision `262111df2ccbc92c0ec28f502045e2a5a789d8e0`, run [48868128446](https://github.com/mazensabry2712/bookresa/actions/runs/48868128446): **863 passed, 1 skipped, 5,460 assertions**. The run is SQLite-only; it is not evidence of MariaDB execution. The one skipped test is the opt-in Kashier Sandbox smoke test; no real provider request or payment is claimed.
 - **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, rollback publication on production, restore drill or live provider transaction was performed by this work.
 - **Commercial/legal approval:** actual price book, commission policy and tax treatment remain pending.
 - **Recovery evidence:** no database/private-file restore drill is claimed.
