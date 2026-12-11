@@ -3,6 +3,7 @@
 **Created:** 2026-12-11  
 **Production database observed over SSH:** MariaDB Server 12.3.4, InnoDB, utf8mb4, utf8mb4_unicode_ci.  
 **Scope:** local MariaDB integration testing from Windows PowerShell 5.1 using Laravel Herd.  
+**Acceptance status:** Hostinger's server version was read-only verified over SSH; the local MariaDB 12.3.4 test suite has not yet been executed.  
 **Safety:** this runbook is for a disposable local test database only. It is not a production migration or Hostinger runbook.
 
 ## 1. What this adds
