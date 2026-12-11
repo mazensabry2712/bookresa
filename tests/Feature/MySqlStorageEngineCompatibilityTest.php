@@ -55,12 +55,15 @@ if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mysql') {
             SQL,
         )->aggregate;
 
-        $serverVersion = (string) DB::selectOne('SELECT VERSION() AS server_version')->server_version;
+        $serverMetadata = DB::selectOne('SELECT VERSION() AS server_version, @@version_comment AS server_flavor');
+        $serverVersion = (string) $serverMetadata->server_version;
+        $serverFlavor = (string) $serverMetadata->server_flavor;
 
         expect($nonInnoDbTables)->toBe([])
             ->and($nonUtf8mb4Tables)->toBe([])
             ->and($foreignKeyCount)->toBeGreaterThan(0)
             ->and($uniqueConstraintCount)->toBeGreaterThan(0)
-            ->and($serverVersion)->not->toBeEmpty();
+            ->and($serverVersion)->not->toBeEmpty()
+            ->and($serverFlavor)->not->toBeEmpty();
     });
 }
