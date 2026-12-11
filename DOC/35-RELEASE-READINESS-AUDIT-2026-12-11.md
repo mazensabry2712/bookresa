@@ -8,6 +8,8 @@
 
 **Latest guarded test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; CI run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. This run used the normal SQLite configuration; MySQL-specific assertions remain unexecuted.
 
+**Latest MariaDB-harness candidate revision:** `08bdf58059cf707c4b56f013057391be305e5503`; CI run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804) passed **860 passed, 1 skipped, 5,442 assertions** in 27.53 seconds. The run uses SQLite and does not exercise MariaDB-specific PDO checks or migrations.
+
 This audit reviews the release-candidate source and the documentation that describes it. It does not claim that the candidate has been merged, deployed, migrated or verified against Hostinger production.
 
 ## 1. Defects found and corrected in this review
