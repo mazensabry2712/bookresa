@@ -336,9 +336,13 @@ test('billing notification command warns the workspace owner about expiry', func
         'pricing_snapshot' => [],
     ]);
 
+    // The scheduled command starts without a tenant; the job must resolve its own tenant.
+    app(CurrentTenant::class)->clear();
+
     expect(Artisan::call('bookresa:send-billing-notifications'))->toBe(0);
 
     Notification::assertSentTo($owner, SubscriptionExpiryNotification::class);
+    expect(app(CurrentTenant::class)->get())->toBeNull();
 });
 
 test('billing notification command explains when the free trial is about to end', function (): void {
