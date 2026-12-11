@@ -318,6 +318,62 @@ test('manual retry reopens one failed reminder only when its booking remains eli
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
 });
 
+test('manual retry of one channel does not reopen another terminally failed channel', function (): void {
+    $booking = reminderTestBooking('reminder-command-independent-channel-retry');
+    $deliveryKey = hash('sha256', $booking->starts_at->toIso8601String());
+
+    $databaseDelivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => $deliveryKey,
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $booking->starts_at,
+        'available_at' => now('UTC')->subHour(),
+        'dispatched_at' => now('UTC')->subHour(),
+        'last_error' => 'Database channel exhausted its automatic retries.',
+    ]);
+    $mailDelivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'mail',
+        'delivery_key' => $deliveryKey,
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $booking->starts_at,
+        'available_at' => now('UTC')->subHour(),
+        'dispatched_at' => now('UTC')->subHour(),
+        'last_error' => 'Mail channel exhausted its automatic retries.',
+    ]);
+
+    app(CurrentTenant::class)->run($booking->tenant, fn () => $booking->forceFill([
+        'reminder_sent_at' => now('UTC')->subHour(),
+    ])->save());
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:retry-booking-notification', [
+        'deliveryId' => $mailDelivery->getKey(),
+        '--reason' => 'Support verified the mail transport recovered.',
+    ])->assertExitCode(0);
+
+    expect($mailDelivery->fresh()->status)->toBe('pending')
+        ->and($mailDelivery->fresh()->attempts)->toBe(0)
+        ->and($databaseDelivery->fresh()->status)->toBe('failed')
+        ->and($databaseDelivery->fresh()->attempts)->toBe(10);
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    expect($mailDelivery->fresh()->status)->toBe('pending')
+        ->and($databaseDelivery->fresh()->status)->toBe('failed')
+        ->and($databaseDelivery->fresh()->attempts)->toBe(10)
+        ->and(BookingNotificationDelivery::query()
+            ->where('booking_id', $booking->getKey())
+            ->count())->toBe(2);
+});
+
 test('manual retry refuses a failed reminder after the booking has been moved', function (): void {
     $booking = reminderTestBooking('reminder-command-manual-retry-stale');
     $delivery = BookingNotificationDelivery::query()->create([
