@@ -180,7 +180,7 @@ function runConcurrencyWorker(
                     'result' => 'created',
                     'booking_id' => (int) $booking->getKey(),
                 ]);
-            } catch (RuntimeException $exception) {
+            } catch (\RuntimeException $exception) {
                 $expectedRejection = __('app.booking_ui.selected_time_unavailable');
 
                 if ($exception->getMessage() !== $expectedRejection) {
