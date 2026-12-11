@@ -96,7 +96,11 @@ It does **not** by itself prove:
 
 Those remain separate release gates. Record the local server output, exact candidate commit, full command output and test totals. A SQLite CI pass is not a MariaDB pass, and a local MariaDB pass is not proof that production has been migrated.
 
-## 7. Failure handling
+## 7. CI validation boundary
+
+Candidate revision `08bdf58059cf707c4b56f013057391be305e5503` passed GitHub Actions run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804): **860 passed, 1 skipped, 5,442 assertions** in 27.53 seconds. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run used the normal SQLite configuration; the opt-in MariaDB suite was not executed. It validates the unchanged default suite and source formatting only, not MariaDB 12.3.4 compatibility.
+
+## 8. Failure handling
 
 - If the runner rejects the host or database/user name, correct the local disposable test setup; do not weaken the guards.
 - If `pdo_mysql` is missing, enable it for the exact Herd PHP CLI selected by the runner.
