@@ -33,7 +33,7 @@ if ($testDatabaseDriver === 'mysql') {
         throw new RuntimeException('The pdo_mysql PHP extension is required for the opt-in MySQL test suite.');
     }
 
-    if (! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+    if (! in_array($host, ['127.0.0.1', '::1'], true)) {
         throw new RuntimeException('MySQL tests are restricted to a local database host. Remote and production hosts are blocked.');
     }
 
@@ -45,8 +45,12 @@ if ($testDatabaseDriver === 'mysql') {
         throw new RuntimeException('BOOKRESA_MYSQL_TEST_PORT must be a valid TCP port.');
     }
 
-    if ($username === '') {
-        throw new RuntimeException('BOOKRESA_MYSQL_TEST_USERNAME must identify a dedicated local test user.');
+    if (preg_match('/\\Abookresa_test_[a-z0-9_]+\\z/i', $username) !== 1) {
+        throw new RuntimeException('MySQL tests require a dedicated user named bookresa_test_*; root and application users are blocked.');
+    }
+
+    if ($password === '') {
+        throw new RuntimeException('BOOKRESA_MYSQL_TEST_PASSWORD must contain a unique local test-user password.');
     }
 
     $environment = array_merge($environment, [
