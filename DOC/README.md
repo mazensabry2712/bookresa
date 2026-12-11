@@ -53,21 +53,22 @@ The documents serve different purposes:
 | [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
 | [33 — Booking Notification Outbox Operations](33-BOOKING-NOTIFICATION-OUTBOX-OPERATIONS.md) | Durable per-channel outbox, `bookresa-live` worker lane, retries, scheduler and safe recovery |
 | [34 — Commercial Release Closure](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) | Release-candidate source status, finance/legal decisions, Kashier and production acceptance gates |
+| [35 — Release Readiness Audit](35-RELEASE-READINESS-AUDIT-2026-12-11.md) | Code-review findings, verified fixes, documentation corrections and outstanding production Go/No-Go gates |
 
 ## Latest source release-candidate checkpoint — 2026-12-11
 
 - Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. The latest comparison shows the candidate ahead of main with no divergence; no open pull request was found.
-- **Application-code revision:** `b6d83557f3392162e1930c9ef9afd1902e7e329f`. CI [run 48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) passed: **858 passed, 1 skipped, 5,429 assertions** (41.31 seconds); PHPStan, PHP syntax scan, Pint, npm audit and Vite production build all passed. The skipped test is the opt-in real Kashier Sandbox smoke test; no live provider request or transaction is claimed.
-- The source branch includes server-quoted public onboarding and trial acceptance, governed catalog pricing writes, **industry-catalog rollback as a newly reviewed Draft with effective-dated new row identities**, invoice commission-settlement guards, duplicate-settlement Finance Review, and the booking-notification outbox with audited manual retry.
+- **Application-code revision:** `949d0076658908c868716ce7ce7282a4c0a8644a`. GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and the Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed.
+- This audit added two regression fixes: reminder staging preserves a failed sibling channel when another channel is manually retried; existing tenants can still receive renewal quotes after an industry is deactivated to new workspaces. Industry catalog rollback remains a new reviewed Draft with new effective-dated row identities.
 - The candidate is **not merged or deployed**. No production migration, queue/Cron change, provider transaction or restore drill is claimed. The last production evidence remains the read-only checkpoint dated 2026-12-08 in DOC/17.
 - DOC/34 is the release-candidate authority for code scope and outstanding approvals. DOC/33 governs booking-notification operations. DOC/15 and DOC/32 contain earlier dated inventories and must be read with this checkpoint.
 
-## Latest operational checkpoint — 2026-12-09
+## Historical source and operational snapshot — 2026-12-09 (superseded by the release-candidate checkpoint above)
 
 ### Source and CI
 - Latest application-code baseline: `cc7c4bc609ac5553d565001cb3f640cfe871917d`.
 - GitHub Actions CI run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) passed: **858 passed, 1 skipped, 5,340 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
-- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance. Global module pricing has transactional publication, append-only publication events, model-enforced lifecycle transitions and rollback-as-new-version. Industry catalogs now also have atomic four-section publication, append-only events and previous-version superseding; industry rollback-as-new-version remains open.
+- Historical state at this 2026-12-09 snapshot: industry rollback-as-new-version had not yet been implemented. The 2026-12-11 release-candidate checkpoint above supersedes that statement; industry rollback is now implemented and CI-verified on the candidate branch.
 - No new commercial migrations in this scope are confirmed applied to production. Global price activation is source/CI-verified only; public hosted onboarding/checkout, Finance/legal price approval and Kashier E2E remain open.
 
 ### Production — last independently checked 2026-12-08
