@@ -3544,8 +3544,9 @@ final class CommercialCatalogVersionService
             $value = $rule['value_minor'] ?? null;
             $percentage = $rule['percentage_basis_points'] ?? null;
             $validValue = match ($type) {
-                'fixed_final_price', 'fixed_discount' => $value !== null && (int) $value >= 0 && $percentage === null,
-                'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage <= 10000 && $value === null,
+                'fixed_final_price' => $value !== null && (int) $value > 0 && $percentage === null,
+                'fixed_discount' => $value !== null && (int) $value >= 0 && $percentage === null,
+                'percentage_discount' => $percentage !== null && (int) $percentage >= 0 && (int) $percentage < 10000 && $value === null,
                 default => false,
             };
 
