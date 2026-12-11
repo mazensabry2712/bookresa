@@ -2,7 +2,7 @@
 
 **Release candidate:** \`codex/commercial-release-closure-2026-12-10\`  
 **Base main:** \`1f562bdfc91c6a0c062a58dc56eecf64a92b823b\`  
-**CI status:** GitHub Actions run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) on application-code revision `b6d83557f3392162e1930c9ef9afd1902e7e329f` passed: **858 passed, 1 skipped, 5,429 assertions** (41.31 seconds). PHPStan, PHP syntax scan, Pint, npm audit and the Vite production build all passed. The skipped test is the opt-in real Kashier Sandbox smoke test; no live provider request or transaction is claimed. This is CI evidence only; the branch has not been merged or deployed.
+**CI status:** GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed. This is CI evidence only; the branch has not been merged or deployed.
 
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
@@ -15,7 +15,7 @@ This document separates implemented code from commercial decisions, provider tes
 | Legacy pricing writes | Direct legacy industry-price writes reject; old Plan edits redirect to governance; global module metadata editor cannot alter commercial state; direct global-price writes reject | CI route checks passed; deployed UI smoke test remains |
 | Feature Invoice commission | Observer skips Feature Invoice payables; invoice settlement records commission only after confirming that exact payment owns the invoice; commission service independently verifies ownership | CI passed; signed global and representative commission policy approval remains |
 | Duplicate settlement | Second successful payment is preserved and flagged on Payment/invoice, audit logged and shown in platform Payments; no duplicate entitlement or commission | CI passed; Finance/provider reconciliation and manual refund/correction decision remain; no automatic refund |
-| Booking notifications | Durable per-channel outbox, `bookresa-live` queue isolation, status/time revalidation, retry leases, audited manual retry and operations runbook; terminal failures stay claimed until an audited manual retry | CI passed; migration, queue worker where required, Hostinger scheduler/Cron confirmation and monitoring remain; classify legacy jobs individually |
+| Booking notifications | Durable per-channel outbox, `bookresa-live` queue isolation, status/time revalidation, retry leases, audited manual retry and operations runbook; hourly staging skips terminally failed channel rows even when a sibling channel is manually retried | CI passed on run 48680274707; migration, MySQL schema review, queue worker where required, Hostinger scheduler/Cron confirmation and monitoring remain; classify legacy jobs individually |
 | Invoice reconciliation | A failed invoice/account operation is reported without blocking later accounts | CI passed; production command verification and log/alert ownership remain |
 | Kashier | Existing signed webhook/return and amount/currency/merchant/order reconciliation remain | Sandbox success/decline/timeout/duplicate/late-settlement/partial/full-refund matrix and funds-flow sign-off |
 | Recovery | No production restore action performed | Isolated database **and** private-file restore rehearsal |
@@ -36,6 +36,9 @@ No commission rate is approved by this branch. Do not silently enable the existi
 
 ## 4. Queue and migration boundary
 
+**Database-engine verification gap:** current CI uses in-memory SQLite (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). It does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, row-lock behavior, deadlocks or concurrency. Add and pass a MySQL integration/concurrency lane matching the Hostinger major version, then perform the separate read-only production schema audit before migration.
+
+
 New booking reminder jobs are sent only to \`bookresa-live\`; do not share this worker with the legacy \`default\` backlog. The previous production evidence recorded 16 legacy jobs: 8 \`BookingNotification\`, 6 \`BusinessBookingNotification\`, 2 \`SupportReplyNotification\`. They were not retried or deleted. Re-inspect and classify each before acting.
 
 The candidate adds \`2026_12_10_000001_create_booking_notification_deliveries_table.php\`. The last known read-only production audit, before this migration was added, reported eight commercial-governance migrations pending. Assuming no intervening production deployment, the candidate adds one more pending migration. Re-run \`migrate:status\` and inspect the exact schema before any migration operation.
@@ -44,11 +47,11 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 
 ## 5. Required production acceptance sequence
 
-1. Freeze the candidate SHA and compare it with the deployed Hostinger checkout. The latest source/CI-verified candidate revision is `b6d83557f3392162e1930c9ef9afd1902e7e329f`; re-run CI whenever the candidate changes.
+1. Freeze the candidate SHA and compare it with the deployed Hostinger checkout. The latest CI-verified application-code revision is `949d0076658908c868716ce7ce7282a4c0a8644a`; re-run CI whenever candidate source changes.
 2. Take and verify a current database backup; include private uploads/storage.
 3. Run a fresh read-only migration/status and schema audit for the exact candidate; confirm no partial DDL.
 4. Restore the database and private files to an isolated target; verify integrity, application boot and tenant files.
-5. Preserve successful CI evidence for implementation revision `b6d83557f3392162e1930c9ef9afd1902e7e329f` (run 48676566614: 858 passed, 1 skipped, 5,429 assertions). Re-run CI whenever candidate source changes before merge or deployment.
+5. Preserve successful CI evidence for implementation revision `949d0076658908c868716ce7ce7282a4c0a8644a` (run 48680274707: 860 passed, 1 skipped, 5,442 assertions). Re-run CI whenever candidate source changes before merge or deployment.
 6. Complete Kashier sandbox and funds-flow reconciliation with the provider and Finance.
 7. Configure only Finance-approved price-book versions; independently approve, publish and verify publication events.
 8. Approve the commission agreement and payout controls.
@@ -60,7 +63,7 @@ See DOC/33 for worker configuration, scheduler cadence, SQL diagnostics and manu
 ## 6. Truth boundary
 
 - **Implemented in source:** the workstreams in Section 1 exist on this release-candidate branch, including industry catalog rollback-as-new-version.
-- **CI verified:** yes for implementation revision `b6d83557f3392162e1930c9ef9afd1902e7e329f`; run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614) passed with 858 tests, 1 skipped and 5,429 assertions. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. The one skipped test is the opt-in real Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
+- **CI verified:** yes for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`; run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) passed with **860 passed, 1 skipped and 5,442 assertions**. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. The one skipped test is the opt-in Kashier Sandbox smoke test; `KASHIER_E2E=true` and sandbox credentials are required to run it. No live provider request is claimed.
 - **Production verified:** not yet; no merge, deployment, migration, queue/Cron change, rollback publication on production, restore drill or live provider transaction was performed by this work.
 - **Commercial/legal approval:** actual price book, commission policy and tax treatment remain pending.
 - **Recovery evidence:** no database/private-file restore drill is claimed.
