@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
@@ -405,7 +406,7 @@ test('pricing rejects group-price rules that reduce a payable subscription to ze
         ]);
 
         expect(fn () => $pricing->quote($businessType, [], 'EGP', 'monthly'))
-            ->toThrow(\Illuminate\Validation\ValidationException::class);
+            ->toThrow(ValidationException::class);
 
         $rule->delete();
     }
@@ -435,7 +436,7 @@ test('pricing rejects group-price rules that reduce a payable subscription to ze
         CarbonImmutable::now('UTC'),
         false,
         [$snapshotRule],
-    ))->toThrow(\Illuminate\Validation\ValidationException::class);
+    ))->toThrow(ValidationException::class);
 });
 
 test('the quote simulator previews a server-calculated total without creating an invoice', function (): void {
