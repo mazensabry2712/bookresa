@@ -788,3 +788,39 @@ test('industry invoice reprices paid add-ons from the effective renewal catalog'
         ->and($baseLine)->not->toBeNull()
         ->and($baseLine->amount_minor)->toBe(40000);
 });
+
+test('deactivating an industry blocks new quotes but preserves existing renewal quotes', function (): void {
+    [$tenant] = workspaceInvoiceGenerationTenant('Existing Workspace Industry Renewal');
+    $businessType = BusinessType::query()->findOrFail($tenant->business_type_id);
+    $now = CarbonImmutable::now('UTC')->startOfSecond();
+
+    $renewalPrice = BusinessTypePrice::query()->create([
+        'business_type_id' => $businessType->getKey(),
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'amount_minor' => 42000,
+        'is_complimentary' => false,
+        'application_scope' => 'renewals',
+        'is_active' => true,
+        'starts_at' => $now->subDay(),
+    ]);
+
+    $businessType->forceFill(['is_active' => false])->save();
+    $businessType->refresh();
+
+    $pricing = app(WorkspaceConfigurationPricingService::class);
+    $renewalQuote = $pricing->quote(
+        $businessType,
+        [],
+        'EGP',
+        'monthly',
+        $now,
+        true,
+    );
+
+    expect($renewalQuote['base_price']['id'])->toBe($renewalPrice->getKey())
+        ->and($renewalQuote['base_price']['amount_minor'])->toBe(42000)
+        ->and(fn () => $pricing->quote($businessType, [], 'EGP', 'monthly', $now))
+        ->toThrow(\Illuminate\Validation\ValidationException::class);
+});
+
