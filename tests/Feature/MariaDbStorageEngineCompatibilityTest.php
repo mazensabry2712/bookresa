@@ -35,7 +35,7 @@ if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mariadb') {
         $expectedVersion = (string) getenv('BOOKRESA_MARIADB_EXPECTED_VERSION');
 
         expect($expectedVersion)->not->toBeEmpty()
-            ->and((string) $server->server_version)->toStartWith($expectedVersion.'-MariaDB')
+            ->and(str_starts_with((string) $server->server_version, $expectedVersion.'-MariaDB'))->toBeTrue()
             ->and(stripos((string) $server->server_flavor, 'MariaDB'))->not->toBeFalse()
             ->and(strcasecmp((string) $server->default_storage_engine, 'InnoDB'))->toBe(0)
             ->and($server->server_charset)->toBe('utf8mb4')
