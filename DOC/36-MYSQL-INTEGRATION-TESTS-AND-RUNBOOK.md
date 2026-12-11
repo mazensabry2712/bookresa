@@ -12,7 +12,7 @@
 - `scripts/testing/run-mysql-tests.ps1` is a Windows PowerShell 5.1 runner that checks the Herd PHP CLI and the same local-host/database-name restrictions before invoking Pest.
 - `tests/Feature/MySqlStorageEngineCompatibilityTest.php` verifies that migrated tables use InnoDB and utf8mb4 collations and that the migrated schema contains foreign keys and unique constraints.
 
-The runner executes the Unit and Feature suites against the selected MySQL database. The MySQL-only InnoDB/utf8mb4/foreign-key assertion is registered inside the Feature suite only when the MySQL test configuration is active. Tests using Laravel `RefreshDatabase` may create or rebuild tables and roll back test data. The database must be empty and disposable.
+The runner executes the Unit and Feature suites against the selected MySQL database. The MySQL-only InnoDB/utf8mb4/foreign-key/unique-constraint assertion is registered inside the Feature suite only when the MySQL test configuration is active. Tests using Laravel `RefreshDatabase` may create or rebuild tables and roll back test data. The database must be empty and disposable.
 
 ## 2. Match the Hostinger database engine first
 
@@ -79,7 +79,11 @@ It does **not** by itself prove:
 
 Those remain separate release gates. Record the local server version, exact candidate commit, command output and test totals before treating this as acceptance evidence. A SQLite CI pass is not a substitute for this run, and a local MySQL pass is not proof that production has been migrated.
 
-## 6. Failure handling
+## 6. CI validation boundary
+
+The candidate test-harness source revision `cc3a1b0e585906818df20334d28f092a5254eb99` passed GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654): **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. This is the regular CI run with the default SQLite configuration. The MySQL-only compatibility test is conditionally not registered in that run, so the run validates the unchanged default suite and source formatting but is **not** a MySQL pass. Execute this runbook on a version-matched local MySQL/MariaDB instance to close the database-engine test gate.
+
+## 7. Failure handling
 
 - If the script rejects the host or database name, do not weaken the guard. Correct the local test connection instead.
 - If `pdo_mysql` is missing, enable it for the exact Herd PHP CLI selected by the runner.
