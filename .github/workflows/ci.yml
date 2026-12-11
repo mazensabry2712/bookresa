@@ -9,6 +9,10 @@ on:
     branches:
       - main
       - codex/commercial-release-closure-2026-12-10
+    paths-ignore:
+      - 'DOC/**'
+      - '*.md'
+      - '**/*.md'
   pull_request:
     branches:
       - main
