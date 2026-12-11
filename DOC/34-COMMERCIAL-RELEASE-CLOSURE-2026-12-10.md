@@ -6,6 +6,8 @@
 
 **Latest candidate test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped and 5,442 assertions** in 40.93 seconds. This validates the regular SQLite suite, static analysis, formatting, dependency audit and production build. The opt-in MySQL-specific test was not executed; it remains a separate local acceptance gate.
 
+**Latest candidate revision with MariaDB harness:** `08bdf58059cf707c4b56f013057391be305e5503`; CI run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804) passed **860 passed, 1 skipped and 5,442 assertions** in 27.53 seconds. PHPStan, syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run is SQLite-only; the MariaDB 12.3.4 integration suite has not yet been executed.
+
 This document separates implemented code from commercial decisions, provider tests and production evidence.
 
 ## 1. Candidate implementation
@@ -38,7 +40,7 @@ No commission rate is approved by this branch. Do not silently enable the existi
 
 ## 4. Queue and migration boundary
 
-**Database-engine verification gap:** current CI still uses in-memory SQLite (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). A read-only Hostinger SSH query confirmed MariaDB Server 12.3.4, InnoDB and `utf8mb4_unicode_ci` server defaults. A guarded local harness using Laravel's `mariadb` driver is available through `phpunit.mariadb.xml` and `scripts/testing/run-mariadb-tests.ps1`; see DOC/36. It has not yet been executed. Pass the suite on local MariaDB 12.3.4, add real multi-process concurrency coverage, then perform the separate read-only production schema audit before migration.
+**Database-engine verification gap:** current CI still uses in-memory SQLite (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). A read-only Hostinger SSH query confirmed MariaDB Server 12.3.4, InnoDB and `utf8mb4_unicode_ci` server defaults. A guarded local harness using Laravel's `mariadb` driver is available through `phpunit.mariadb.xml` and `scripts/testing/run-mariadb-tests.ps1`; see DOC/36. It performs PDO version/engine/database/collation checks before any test migration and has not yet been executed. Pass the suite on local MariaDB 12.3.4, add real multi-process concurrency coverage, then perform the separate read-only production schema audit before migration.
 
 
 New booking reminder jobs are sent only to \`bookresa-live\`; do not share this worker with the legacy \`default\` backlog. The previous production evidence recorded 16 legacy jobs: 8 \`BookingNotification\`, 6 \`BusinessBookingNotification\`, 2 \`SupportReplyNotification\`. They were not retried or deleted. Re-inspect and classify each before acting.
