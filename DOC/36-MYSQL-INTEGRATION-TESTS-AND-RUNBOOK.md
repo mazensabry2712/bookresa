@@ -8,7 +8,7 @@
 
 - `phpunit.mysql.xml` is a separate opt-in PHPUnit/Pest configuration. The existing `phpunit.xml` and default test behavior remain SQLite in-memory.
 - `tests/bootstrap.php` selects MySQL only when `BOOKRESA_TEST_DB_DRIVER=mysql` is explicitly supplied.
-- The bootstrap rejects non-local database hosts, rejects database names outside `bookresa_test_*`, requires `pdo_mysql` and a named test user, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
+- The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both the database and dedicated database user to match `bookresa_test_*`, requires a non-empty unique local password and `pdo_mysql`, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
 - `scripts/testing/run-mysql-tests.ps1` is a Windows PowerShell 5.1 runner that checks the Herd PHP CLI and the same local-host/database-name restrictions before invoking Pest.
 - `tests/Feature/MySqlStorageEngineCompatibilityTest.php` verifies that migrated tables use InnoDB and utf8mb4 collations and that the migrated schema contains foreign keys and unique constraints.
 
