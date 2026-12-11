@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Console\Commands\DispatchBookingNotificationOutbox;
 use App\Domain\Billing\Enums\WorkspaceFeatureBillingAccountStatus;
 use App\Domain\Billing\Enums\WorkspaceFeatureSelectionStatus;
 use App\Domain\Billing\Models\WorkspaceFeatureBillingAccount;
@@ -28,7 +27,6 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -217,7 +215,7 @@ function runConcurrencyWorker(
         }
 
         if ($mode === 'outbox') {
-            $exitCode = Artisan::call(DispatchBookingNotificationOutbox::class, [
+            $exitCode = Artisan::call('bookresa:dispatch-booking-notification-outbox', [
                 '--limit' => 20,
             ]);
 
