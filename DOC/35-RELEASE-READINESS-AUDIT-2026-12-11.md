@@ -24,11 +24,11 @@ The industry-catalog rollback workflow remains a new Draft, never a reactivation
 
 ### A. MySQL/InnoDB verification
 
-**Not yet satisfied.** Current CI still uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). That does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, unique constraints, row locks, deadlock handling or transaction behavior.
+**Not yet satisfied.** Current CI still uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). On 2026-12-11, a read-only SSH metadata query confirmed the production engine is MariaDB Server `12.3.4-MariaDB-log`, with InnoDB, utf8mb4 and utf8mb4_unicode_ci server defaults. This does not verify the production tables' actual engines/collations, migration state, foreign keys, indexes, row locks, deadlocks or transaction behavior.
 
 A guarded, opt-in local MySQL harness is now present: `phpunit.mysql.xml`, an explicit MySQL branch in `tests/bootstrap.php`, `tests/Feature/MySqlStorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mysql-tests.ps1`. The bootstrap blocks non-loopback hosts and requires a disposable local database and dedicated user named `bookresa_test_*`, with a non-empty local password; the default SQLite path is unchanged. See DOC/36.
 
-**The new MySQL harness has not yet been executed.** The P0 gate remains open until the local server's database family/major version is matched to Hostinger, the complete Unit/Feature/MySQL suite passes, and real multi-process tests exercise booking slot contention, duplicate invoice generation/settlement, outbox claims, catalog publish/rollback locks and deadlock recovery. This is separate from a successful SQLite CI run.
+**The new MariaDB harness has not yet been executed.** The P0 gate remains open until a local MariaDB 12.3.4 server passes the complete Unit/Feature suite and real multi-process tests exercise booking slot contention, duplicate invoice generation/settlement, outbox claims, catalog publish/rollback locks and deadlock recovery. This is separate from a successful SQLite CI run.
 
 ### B. Production migrations and schema
 
