@@ -184,6 +184,12 @@ function runConcurrencyWorker(
                     'booking_id' => (int) $booking->getKey(),
                 ]);
             } catch (RuntimeException $exception) {
+                $expectedRejection = __('app.booking_ui.selected_time_unavailable');
+
+                if ($exception->getMessage() !== $expectedRejection) {
+                    throw $exception;
+                }
+
                 emitConcurrencyResult([
                     'result' => 'rejected',
                     'reason' => $exception->getMessage(),
@@ -626,8 +632,13 @@ try {
         ->where('starts_at', $bookingStart->setTimezone('UTC')->format('Y-m-d H:i:s'))
         ->count();
 
-    if (count($createdBookings) !== 1 || count($rejectedBookings) !== 1 || $slotBookingCount !== 1) {
-        throw new RuntimeException('Multi-process booking contention did not produce exactly one accepted booking.');
+    if (
+        count($createdBookings) !== 1
+        || count($rejectedBookings) !== 1
+        || ($rejectedBookings[0]['reason'] ?? null) !== __('app.booking_ui.selected_time_unavailable')
+        || $slotBookingCount !== 1
+    ) {
+        throw new RuntimeException('Multi-process booking contention did not produce exactly one accepted booking and one expected slot-conflict rejection.');
     }
 
     $bookingId = (int) $createdBookings[0]['booking_id'];
