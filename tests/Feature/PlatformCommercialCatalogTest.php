@@ -376,6 +376,68 @@ test('pricing engine uses the admin-configured industry rule and module availabi
         ->and($quote['final_total_minor'])->toBe(60000);
 });
 
+test('pricing rejects group-price rules that reduce a payable subscription to zero', function (): void {
+    $businessType = commercialCatalogType();
+    commercialCatalogSeedBasePrice($businessType, ['amount' => '500.00']);
+    $pricing = app(WorkspaceConfigurationPricingService::class);
+
+    $ruleCases = [
+        [BusinessTypePriceRuleType::FixedFinalPrice, 0, null],
+        [BusinessTypePriceRuleType::FixedDiscount, 50000, null],
+        [BusinessTypePriceRuleType::PercentageDiscount, null, 10000],
+    ];
+
+    foreach ($ruleCases as [$type, $valueMinor, $percentageBasisPoints]) {
+        $rule = BusinessTypePriceRule::query()->create([
+            'business_type_id' => $businessType->getKey(),
+            'name' => 'Zero-value test rule',
+            'configuration_key' => '*',
+            'module_keys' => [],
+            'rule_type' => $type,
+            'value_minor' => $valueMinor,
+            'percentage_basis_points' => $percentageBasisPoints,
+            'currency' => 'EGP',
+            'billing_period' => 'monthly',
+            'application_scope' => 'both',
+            'priority' => 100,
+            'is_active' => true,
+            'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        ]);
+
+        expect(fn () => $pricing->quote($businessType, [], 'EGP', 'monthly'))
+            ->toThrow(\Illuminate\Validation\ValidationException::class);
+
+        $rule->delete();
+    }
+
+    $snapshotRule = [
+        'name' => 'Zero-value snapshot rule',
+        'configuration_key' => '*',
+        'module_keys' => [],
+        'rule_type' => BusinessTypePriceRuleType::FixedDiscount->value,
+        'value_minor' => 50000,
+        'percentage_basis_points' => null,
+        'currency' => 'EGP',
+        'billing_period' => 'monthly',
+        'application_scope' => 'both',
+        'priority' => 100,
+        'is_active' => true,
+        'starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        'ends_at' => null,
+    ];
+
+    expect(fn () => $pricing->quoteFromSnapshots(
+        $businessType,
+        50000,
+        [],
+        'EGP',
+        'monthly',
+        CarbonImmutable::now('UTC'),
+        false,
+        [$snapshotRule],
+    ))->toThrow(\Illuminate\Validation\ValidationException::class);
+});
+
 test('the quote simulator previews a server-calculated total without creating an invoice', function (): void {
     $admin = commercialCatalogAdmin();
     $businessType = commercialCatalogType();
