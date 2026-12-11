@@ -32,7 +32,7 @@ if (getenv('BOOKRESA_TEST_DB_DRIVER') === 'mysql') {
             ->all();
 
         $nonUtf8mb4Tables = collect($tables)
-            ->filter(fn (object $table): bool => ! str_starts_with(strtolower((string) $table->table_collation), 'utf8mb4_'))
+            ->filter(fn (object $table): bool => !str_starts_with(strtolower((string) $table->table_collation), 'utf8mb4_'))
             ->pluck('table_name')
             ->values()
             ->all();
