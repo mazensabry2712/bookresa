@@ -19,16 +19,17 @@ This audit reviews the release-candidate source and the documentation that descr
 | A terminally failed reminder channel could be reopened by the hourly staging command after an operator manually retried its sibling channel. | Reminder staging now treats an existing `failed` delivery as terminal. Manual retry reopens only the specific delivery ID selected by the operator. | Regression test: `manual retry of one channel does not reopen another terminally failed channel`; included in CI run 48680274707. |
 | Deactivating an industry to stop new signups also blocked pricing quotes for existing workspaces at renewal. | The quote service now blocks inactive industries for new-workspace quotes while allowing renewal quotes for existing customers, subject to an effective renewal-scope price. | Regression test: `deactivating an industry blocks new quotes but preserves existing renewal quotes`; included in CI run 48680274707. |
 | The rollback and release status had become inconsistent across the implementation checklist, product documents, ERD, execution plan and release closure. | Updated the source-of-truth addenda, marked older checkpoints as historical, and aligned the legacy-write, publication/rollback and operational boundaries. | Documentation changes are linked from DOC/README and summarized in this audit. |
+| A delayed reminder job or manual retry could send after the appointment had passed; moving a booking could also leave the previous reminder claim held. | Delivery and manual retry now require a future appointment. Stale deliveries after a move release the old reminder claim so the new appointment can be staged. The outbox dispatcher is the single retry owner after channel failure. | Added regression coverage for late queue execution, expired manual retry, moved-booking claim release and dispatcher re-dispatch. CI result pending for this revision. |
 
 The industry-catalog rollback workflow remains a new Draft, never a reactivation of old price rows. It still requires validation, renewal-impact replay, independent Maker–Checker approval and separate atomic publication.
 
 ## 2. P0 gates before production release
 
-### A. MySQL/InnoDB verification
+### A. MariaDB/InnoDB verification
 
 **Not yet satisfied.** Current CI still uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). On 2026-12-11, a read-only SSH metadata query confirmed the production engine is MariaDB Server `12.3.4-MariaDB-log`, with InnoDB, utf8mb4 and utf8mb4_unicode_ci server defaults. This does not verify the production tables' actual engines/collations, migration state, foreign keys, indexes, row locks, deadlocks or transaction behavior.
 
-A guarded, opt-in local MySQL harness is now present: `phpunit.mysql.xml`, an explicit MySQL branch in `tests/bootstrap.php`, `tests/Feature/MySqlStorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mysql-tests.ps1`. The bootstrap blocks non-loopback hosts and requires a disposable local database and dedicated user named `bookresa_test_*`, with a non-empty local password; the default SQLite path is unchanged. See DOC/36.
+A guarded, opt-in local MariaDB harness is now present: `phpunit.mariadb.xml`, an explicit MariaDB branch in `tests/bootstrap.php`, `tests/Feature/MariaDbStorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mariadb-tests.ps1`. The bootstrap blocks non-loopback hosts and requires a disposable local database and dedicated user named `bookresa_test_*`, with a non-empty local password; the default SQLite path is unchanged. See DOC/36.
 
 **The new MariaDB harness has not yet been executed.** The P0 gate remains open until a local MariaDB 12.3.4 server passes the complete Unit/Feature suite and real multi-process tests exercise booking slot contention, duplicate invoice generation/settlement, outbox claims, catalog publish/rollback locks and deadlock recovery. This is separate from a successful SQLite CI run.
 
@@ -79,12 +80,12 @@ Smart Configuration Recipes, CRM-linked Custom Offers and redemption, module dep
 ## 5. Documentation corrections made
 
 - **DOC/README:** current code/CI checkpoint updated; 2026-12-09 snapshot relabelled historical.
-- **DOC/15:** current candidate and CI evidence updated; SQLite-only CI vs MySQL/InnoDB verification gap made explicit.
+- **DOC/15:** current candidate and CI evidence updated; SQLite-only CI vs MariaDB/InnoDB verification gap made explicit.
 - **DOC/29:** rollback/publication status and legacy direct-write controls corrected; launch roadmap aligned to source vs production proof.
 - **DOC/30 and DOC/31:** current addenda added/updated; older 2026-12-09 checkpoints clearly marked historical rather than silently deleted.
 - **DOC/32:** delivery ledger updated with the per-channel retry and inactive-industry renewal fixes.
 - **DOC/33:** the independent-channel retry rule now explicitly states that retrying one channel never reopens a failed sibling.
-- **DOC/34:** latest CI SHA/count and the MySQL verification gap recorded.
+- **DOC/34:** latest CI SHA/count and the MariaDB verification gap recorded.
 - **DOC/36:** guarded local MySQL integration-test setup, execution instructions and evidence boundary added; it does not claim a MySQL pass.
 - **DOC/03:** the older ERD statement that publication/rollback were not wired is marked historical and superseded by the candidate source status.
 
@@ -92,4 +93,4 @@ Smart Configuration Recipes, CRM-linked Custom Offers and redemption, module dep
 
 **Source/CI status: green for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`. Production Go/No-Go: not approved yet.**
 
-Do not merge or deploy until the guarded MySQL suite has passed on a Hostinger-version-matched local server, real concurrency/deadlock tests are recorded, and the exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.
+Do not merge or deploy until the guarded MariaDB suite has passed on a Hostinger-version-matched local server, real concurrency/deadlock tests are recorded, and the exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.

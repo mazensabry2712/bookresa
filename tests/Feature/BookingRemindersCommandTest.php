@@ -211,7 +211,9 @@ test('booking notification outbox keeps channel successes separate when dispatch
     Notification::assertNothingSent();
 });
 
-test('notification channel failure immediately releases only that outbox channel for retry', function (): void {
+test('notification channel failure returns only that channel to the outbox retry loop', function (): void {
+    Queue::fake();
+
     $booking = reminderTestBooking('reminder-command-channel-send-failure');
     app(CurrentTenant::class)->clear();
 
@@ -225,8 +227,19 @@ test('notification channel failure immediately releases only that outbox channel
 
     $delivery->forceFill([
         'status' => 'queued',
+        'attempts' => 1,
         'dispatch_token' => $token,
         'dispatched_at' => now('UTC'),
+    ])->save();
+
+    $mailDelivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'mail')
+        ->firstOrFail();
+    $mailDelivery->forceFill([
+        'status' => 'sent',
+        'sent_at' => now('UTC'),
+        'dispatch_token' => null,
     ])->save();
 
     Notification::shouldReceive('sendNow')
@@ -238,14 +251,26 @@ test('notification channel failure immediately releases only that outbox channel
         'dispatchToken' => $token,
     ]);
 
-    expect(fn () => $job->handle(app(CurrentTenant::class)))
-        ->toThrow(RuntimeException::class);
+    $job->handle(app(CurrentTenant::class));
 
     expect($delivery->fresh()->status)->toBe('pending')
         ->and($delivery->fresh()->dispatch_token)->toBeNull()
         ->and($delivery->fresh()->last_error)->toContain('Database notification storage unavailable.')
         ->and($delivery->fresh()->available_at->greaterThan(now('UTC')))->toBeTrue()
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
+
+    $retryTime = CarbonImmutable::now('UTC')->addMinutes(3);
+    CarbonImmutable::setTestNow($retryTime);
+    Carbon::setTestNow($retryTime);
+
+    $this->artisan('bookresa:dispatch-booking-notification-outbox')
+        ->assertExitCode(0);
+
+    expect($delivery->fresh()->status)->toBe('queued')
+        ->and($delivery->fresh()->attempts)->toBe(2)
+        ->and($delivery->fresh()->dispatch_token)->not->toBeNull();
+
+    Queue::assertPushed(DeliverBookingNotification::class, 1);
 });
 
 test('stale booking reminder delivery is skipped after the booking time changes', function (): void {
@@ -278,7 +303,45 @@ test('stale booking reminder delivery is skipped after the booking time changes'
     ])->handle(app(CurrentTenant::class));
 
     expect($delivery->fresh()->status)->toBe('skipped')
-        ->and($delivery->fresh()->last_error)->toContain('no longer eligible');
+        ->and($delivery->fresh()->last_error)->toContain('no longer eligible')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+
+    Notification::assertNothingSent();
+});
+
+
+test('booking reminder delivery is skipped when queue processing starts after the appointment', function (): void {
+    Notification::fake();
+
+    $booking = reminderTestBooking('reminder-command-appointment-already-passed');
+    app(CurrentTenant::class)->clear();
+
+    $this->artisan('bookresa:send-booking-reminders')->assertExitCode(0);
+
+    $delivery = BookingNotificationDelivery::query()
+        ->where('booking_id', $booking->getKey())
+        ->where('channel', 'database')
+        ->firstOrFail();
+    $token = (string) Str::uuid();
+
+    $delivery->forceFill([
+        'status' => 'queued',
+        'dispatch_token' => $token,
+        'dispatched_at' => now('UTC'),
+    ])->save();
+
+    $lateProcessingTime = CarbonImmutable::now('UTC')->addHours(25);
+    CarbonImmutable::setTestNow($lateProcessingTime);
+    Carbon::setTestNow($lateProcessingTime);
+
+    app(DeliverBookingNotification::class, [
+        'deliveryId' => (int) $delivery->getKey(),
+        'dispatchToken' => $token,
+    ])->handle(app(CurrentTenant::class));
+
+    expect($delivery->fresh()->status)->toBe('skipped')
+        ->and($delivery->fresh()->last_error)->toContain('no longer eligible')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
 
     Notification::assertNothingSent();
 });
@@ -389,6 +452,7 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
 
     Booking::withoutGlobalScopes()->whereKey($booking->getKey())->update([
         'starts_at' => CarbonImmutable::now('UTC')->addHours(48),
+        'reminder_sent_at' => now('UTC'),
     ]);
 
     app(CurrentTenant::class)->clear();
@@ -401,6 +465,43 @@ test('manual retry refuses a failed reminder after the booking has been moved', 
     expect($delivery->fresh()->status)->toBe('skipped')
         ->and($delivery->fresh()->last_error)->toContain('no longer eligible')
         ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->toBeNull();
+});
+
+
+test('manual retry refuses to send a reminder after the appointment has passed', function (): void {
+    $booking = reminderTestBooking('reminder-command-manual-retry-expired');
+    $delivery = BookingNotificationDelivery::query()->create([
+        'tenant_id' => $booking->tenant_id,
+        'booking_id' => $booking->getKey(),
+        'kind' => 'reminder',
+        'channel' => 'database',
+        'delivery_key' => hash('sha256', $booking->starts_at->toIso8601String()),
+        'status' => 'failed',
+        'attempts' => 10,
+        'starts_at' => $booking->starts_at,
+        'available_at' => now('UTC')->subHour(),
+        'dispatched_at' => now('UTC')->subHour(),
+        'last_error' => 'Automatic retry limit reached.',
+    ]);
+
+    Booking::withoutGlobalScopes()->whereKey($booking->getKey())->update([
+        'reminder_sent_at' => now('UTC')->subHour(),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $lateRetryTime = CarbonImmutable::now('UTC')->addHours(25);
+    CarbonImmutable::setTestNow($lateRetryTime);
+    Carbon::setTestNow($lateRetryTime);
+
+    $this->artisan('bookresa:retry-booking-notification', [
+        'deliveryId' => $delivery->getKey(),
+        '--reason' => 'Appointment is already over; keep the old reminder closed.',
+    ])->assertExitCode(1);
+
+    expect($delivery->fresh()->status)->toBe('skipped')
+        ->and($delivery->fresh()->last_error)->toContain('time has passed')
+        ->and(Booking::withoutGlobalScopes()->findOrFail($booking->getKey())->reminder_sent_at)->not->toBeNull();
 });
 
 test('outbox dispatch retry exhaustion does not automatically reopen the reminder claim', function (): void {

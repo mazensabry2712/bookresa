@@ -89,20 +89,28 @@ final class RetryBookingNotificationDelivery extends Command
                     ->exists();
 
             $stillEligible = $booking->starts_at->equalTo($delivery->starts_at)
+                && $booking->starts_at->isAfter(now('UTC'))
                 && (
                     $booking->status === BookingStatus::Confirmed
                     || ($booking->status === BookingStatus::Rescheduled && $hasConfirmedHistory)
                 );
 
             if (!$stillEligible) {
+                if (!$booking->starts_at->equalTo($delivery->starts_at)) {
+                    DB::table('bookings')
+                        ->where('id', $booking->getKey())
+                        ->where('tenant_id', $delivery->tenant_id)
+                        ->update(['reminder_sent_at' => null]);
+                }
+
                 $delivery->forceFill([
                     'status' => 'skipped',
                     'claimed_at' => null,
                     'dispatch_token' => null,
-                    'last_error' => 'Manual retry rejected because the booking changed or is no longer eligible.',
+                    'last_error' => 'Manual retry rejected because the booking time has passed, changed, or is no longer eligible.',
                 ])->save();
 
-                $this->error('The booking changed or is no longer eligible. The delivery was marked skipped.');
+                $this->error('The booking time has passed, changed, or is no longer eligible. The delivery was marked skipped.');
 
                 return false;
             }

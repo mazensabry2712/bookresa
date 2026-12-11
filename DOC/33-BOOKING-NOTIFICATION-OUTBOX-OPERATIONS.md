@@ -11,7 +11,7 @@
 3. \`bookresa:dispatch-booking-notification-outbox\` claims eligible rows with a random dispatch token and dispatches \`DeliverBookingNotification\` to \`bookresa-live\`.
 4. The job reloads the booking in its tenant context and rechecks the current booking status and start time before sending. Old reminders are marked \`skipped\`.
 5. Each channel has an independent row and retry state. A failed mail channel does not requeue a successful database channel, and a failed database channel is not reopened when mail is manually retried.
-6. When the automatic outbox/queue retry ceiling is reached, the delivery becomes `failed` and the booking reminder claim remains held. The hourly reminder scan must not reopen any existing terminally failed channel row, even when another channel is manually retried and the booking claim is cleared. Only the audited `bookresa:retry-booking-notification` operation returns the specified delivery ID to `pending` and clears the booking claim after checking the current booking state/time.
+6. The queue job performs one delivery attempt. A channel/provider exception is reported and the row returns to `pending`; the durable Outbox Dispatcher is the sole retry loop and issues a fresh dispatch token on the next eligible pass. This avoids retrying a stale Laravel queue payload after its token has been cleared. After ten outbox dispatch attempts, the row becomes `failed` and the booking reminder claim remains held. The hourly reminder scan must not reopen an existing terminally failed channel row, even when its sibling is manually retried. Only the audited `bookresa:retry-booking-notification` operation reopens the selected delivery ID after checking that the appointment has not passed.
 
 The outbox is **at-least-once**, not an exactly-once guarantee for external mail delivery. A process can stop after a remote mail provider accepts a message but before the local row is marked sent. Such a message may be retried after its lease expires. Provider-side idempotency is not available for ordinary SMTP delivery.
 
@@ -22,7 +22,7 @@ New booking reminder jobs are sent only to \`bookresa-live\`. Do not add \`defau
 When \`QUEUE_CONNECTION\` is \`database\` or \`redis\`, run a worker for the new lane. A Hostinger Cron example, using the production PHP binary and project root, is:
 
 \`\`\`cron
-* * * * * cd ~/domains/bookresa.com/public_html && /opt/alt/php84/usr/bin/php artisan queue:work --queue=bookresa-live --stop-when-empty --max-time=50 --timeout=45 --tries=3 --sleep=1 >/dev/null 2>&1
+* * * * * cd ~/domains/bookresa.com/public_html && /opt/alt/php84/usr/bin/php artisan queue:work --queue=bookresa-live --stop-when-empty --max-time=50 --timeout=45 --tries=1 --sleep=1 >/dev/null 2>&1
 \`\`\`
 
 The \`--max-time=50\` limit is intended to let the worker exit before the next one-minute cron tick. Use the application's configured default queue connection. If the configured queue driver is \`sync\`, jobs execute inline and a separate worker is not needed.

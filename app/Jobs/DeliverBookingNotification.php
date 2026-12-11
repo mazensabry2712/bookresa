@@ -22,10 +22,8 @@ final class DeliverBookingNotification implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
-
-    /** @var array<int, int> */
-    public array $backoff = [30, 120, 300];
+    // The durable outbox owns delivery retries; each queue job handles one attempt.
+    public int $tries = 1;
 
     public function __construct(
         public readonly int $deliveryId,
@@ -78,6 +76,10 @@ final class DeliverBookingNotification implements ShouldQueue
                 ->first();
 
             if (!$booking instanceof Booking || !$this->bookingIsStillReminderEligible($booking, $delivery)) {
+                if ($booking instanceof Booking && !$booking->starts_at->equalTo($delivery->starts_at)) {
+                    $this->releaseBookingReminderClaim($delivery);
+                }
+
                 $this->markSkipped('Booking was cancelled, changed, or is no longer eligible.');
 
                 return;
@@ -136,7 +138,9 @@ final class DeliverBookingNotification implements ShouldQueue
                         'updated_at' => now('UTC'),
                     ]);
 
-                throw $exception;
+                // Return control to the outbox dispatcher instead of retrying this stale
+                // queue payload with a dispatch token that has already been cleared.
+                report($exception);
             }
         });
     }
@@ -169,7 +173,10 @@ final class DeliverBookingNotification implements ShouldQueue
         Booking $booking,
         BookingNotificationDelivery $delivery,
     ): bool {
-        if (!$booking->starts_at->equalTo($delivery->starts_at)) {
+        if (
+            !$booking->starts_at->equalTo($delivery->starts_at)
+            || !$booking->starts_at->isAfter(now('UTC'))
+        ) {
             return false;
         }
 
@@ -184,6 +191,14 @@ final class DeliverBookingNotification implements ShouldQueue
         return $booking->statusHistory->contains(
             static fn ($history): bool => $history->to_status === BookingStatus::Confirmed->value,
         );
+    }
+
+    private function releaseBookingReminderClaim(BookingNotificationDelivery $delivery): void
+    {
+        DB::table('bookings')
+            ->where('id', $delivery->booking_id)
+            ->where('tenant_id', $delivery->tenant_id)
+            ->update(['reminder_sent_at' => null]);
     }
 
     private function markSkipped(string $reason): void
