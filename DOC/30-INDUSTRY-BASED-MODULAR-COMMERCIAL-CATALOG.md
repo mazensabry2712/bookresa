@@ -1,9 +1,11 @@
 # BookResa — Industry-Based Modular Commercial Catalog & Pricing Control
 
+> **Current release-candidate implementation addendum — 2026-12-11:** Candidate application revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) with **860 passed, 1 skipped, 5,442 assertions**; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. The candidate includes mandatory industry-base invoicing, renewal re-pricing, draft-based industry/global catalog governance, controlled publication and rollback-as-new-version. This audit also fixed the rule that deactivating an industry blocks new-workspace pricing quotes while allowing existing-workspace renewal quotes, and fixed per-channel reminder retry isolation. **Production remains unverified:** no approved live price book, no fresh MySQL migration/locking audit, no Kashier sandbox matrix, and no Hostinger queue/Cron or restore proof. The release gates in DOC/17, DOC/29 and DOC/35 remain mandatory.
+
 **Decision status:** Approved product direction captured from founder requirements  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical product and technical design for industry-based subscription pricing  
-**Implementation status:** The catalog, pricing engine, industry eligibility, customer quote preview and mandatory industry-base invoice lifecycle are implemented in GitHub main with focused automated regression coverage. This is source-code status only; production prices, migration deployment, live Kashier E2E and commercial release readiness remain separate gates.  
+**Implementation status:** The catalog, pricing engine, industry eligibility, customer quote preview and mandatory industry-base invoice lifecycle are implemented in source with focused automated regression coverage. The current release-candidate addendum above is authoritative for the latest code/CI state; production approval is separate. This is source-code status only; production prices, migration deployment, live Kashier E2E and commercial release readiness remain separate gates.  
 **Related references:** DOC/00, DOC/01, DOC/07, DOC/15, DOC/17, DOC/23, DOC/24 and DOC/31
 
 This document defines the intended BookResa commercial model. It supersedes earlier descriptions that treated individual paid-feature selection without a mandatory industry base subscription as the final customer-facing pricing model. Existing entitlement and feature-billing code remains a reusable technical foundation, but the target customer billing journey must follow this document.
@@ -284,9 +286,11 @@ The WorkspaceConfigurationPricingService is the source of truth for quote calcul
 - A globally disabled module cannot be newly selected or granted through ordinary catalog flows. Emergency handling for customers already using it must preserve records and follow a controlled migration.
 - Industry-specific availability and entitlement checks must be enforced server-side on every protected operation, not only by hiding menu items.
 
-## 6.3 Implementation checkpoint — 2026-12-09
+## 6.3 Historical implementation checkpoint — 2026-12-09
 
-The following engineering capabilities are implemented on GitHub main and covered by focused source tests:
+**Historical status note:** This section records the implementation state on 2026-12-09 and is superseded by the release-candidate addendum at the top of this document. Controlled catalog publication and rollback-as-new-version are now implemented and CI-verified on the candidate, but have not been deployed or production-verified.
+
+The following engineering capabilities were implemented in source at that checkpoint and covered by focused tests:
 
 - Versioned per-industry base prices, including effective dates, currency/period, application scope and explicit complimentary reasons.
 - Per-industry module availability rules and runtime entitlement precedence for Included, Optional Paid, Optional Free, Admin Only and Unavailable; core modules remain Included.
