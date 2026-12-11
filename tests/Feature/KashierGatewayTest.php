@@ -4,6 +4,7 @@ use App\Domain\Payment\Data\PaymentRequest;
 use App\Domain\Payment\Enums\PaymentStatus;
 use App\Infrastructure\Payments\Kashier\KashierGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
@@ -372,5 +373,5 @@ test('Kashier gateway fails closed when payment verification returns a provider 
     ]);
 
     expect(fn () => app(KashierGateway::class)->verifyPayment('session-timeout'))
-        ->toThrow(\Illuminate\Http\Client\RequestException::class);
+        ->toThrow(RequestException::class);
 });
