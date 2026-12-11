@@ -333,9 +333,18 @@ final class KashierGateway implements PaymentGateway
         $config = $this->platformSettings->kashierConfig();
         $this->assertConfigured($config, ['secret_key']);
 
-        $response = $this->client()
-            ->withHeaders(['Authorization' => $config['secret_key']])
-            ->get('/v3/payment/sessions/'.rawurlencode($providerReference).'/payment');
+        try {
+            $response = $this->client()
+                ->withHeaders(['Authorization' => $config['secret_key']])
+                ->get('/v3/payment/sessions/'.rawurlencode($providerReference).'/payment');
+        } catch (Throwable $exception) {
+            report($exception);
+
+            throw new RuntimeException(
+                'Payment verification is temporarily unavailable.',
+                previous: $exception,
+            );
+        }
 
         if ($response->failed()) {
             report(new RuntimeException(
