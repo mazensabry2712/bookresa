@@ -18,7 +18,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 uses(RefreshDatabase::class);
 
@@ -75,7 +74,6 @@ function reminderTestBooking(string $slug): Booking
         'booking_reference' => 'BR-REMINDER-'.strtoupper(substr(sha1($slug), 0, 8)),
     ]);
 }
-
 
 test('booking reminders include previously confirmed reschedules and exclude unconfirmed reschedules', function (): void {
     Notification::fake();
@@ -198,7 +196,7 @@ test('booking notification outbox keeps channel successes separate when dispatch
     $dispatcher = Mockery::mock(\Illuminate\Contracts\Bus\Dispatcher::class);
     $dispatcher->shouldReceive('dispatch')
         ->once()
-        ->andThrow(new RuntimeException('Queue backend temporarily unavailable.'));
+        ->andThrow(new \RuntimeException('Queue backend temporarily unavailable.'));
     $this->app->instance(\Illuminate\Contracts\Bus\Dispatcher::class, $dispatcher);
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
@@ -211,7 +209,6 @@ test('booking notification outbox keeps channel successes separate when dispatch
 
     Notification::assertNothingSent();
 });
-
 
 test('notification channel failure immediately releases only that outbox channel for retry', function (): void {
     $booking = reminderTestBooking('reminder-command-channel-send-failure');
@@ -233,7 +230,7 @@ test('notification channel failure immediately releases only that outbox channel
 
     Notification::shouldReceive('sendNow')
         ->once()
-        ->andThrow(new RuntimeException('Database notification storage unavailable.'));
+        ->andThrow(new \RuntimeException('Database notification storage unavailable.'));
 
     $job = app(DeliverBookingNotification::class, [
         'deliveryId' => (int) $delivery->getKey(),
@@ -241,7 +238,7 @@ test('notification channel failure immediately releases only that outbox channel
     ]);
 
     expect(fn () => $job->handle(app(CurrentTenant::class)))
-        ->toThrow(RuntimeException::class);
+        ->toThrow(\RuntimeException::class);
 
     expect($delivery->fresh()->status)->toBe('pending')
         ->and($delivery->fresh()->dispatch_token)->toBeNull()
@@ -284,7 +281,6 @@ test('stale booking reminder delivery is skipped after the booking time changes'
 
     Notification::assertNothingSent();
 });
-
 
 test('manual retry reopens one failed reminder only when its booking remains eligible', function (): void {
     $booking = reminderTestBooking('reminder-command-manual-retry');
@@ -463,7 +459,7 @@ test('failed reminder job remains terminal until an audited manual retry', funct
         'dispatchToken' => $token,
     ]);
 
-    $job->failed(new RuntimeException('Queue is temporarily unavailable.'));
+    $job->failed(new \RuntimeException('Queue is temporarily unavailable.'));
 
     expect($delivery->fresh()->status)->toBe('failed')
         ->and($delivery->fresh()->last_error)->toContain('Queue is temporarily unavailable.')
