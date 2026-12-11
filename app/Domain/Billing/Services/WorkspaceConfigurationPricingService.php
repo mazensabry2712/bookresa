@@ -378,6 +378,8 @@ final class WorkspaceConfigurationPricingService
             $regularTotalMinor,
         );
 
+        $this->rejectZeroPayableTotal($regularTotalMinor, $finalTotalMinor);
+
         return [
             'schema_version' => 1,
             'pricing_model' => 'industry_based_modular',
