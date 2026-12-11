@@ -27,11 +27,11 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -57,7 +57,7 @@ function mariadbConcurrencyEnvironment(): array
     $username = trim((string) getenv('BOOKRESA_MARIADB_TEST_USERNAME'));
     $password = (string) (getenv('BOOKRESA_MARIADB_TEST_PASSWORD') ?: '');
 
-    if (! in_array($host, ['127.0.0.1', '::1'], true)) {
+    if (!in_array($host, ['127.0.0.1', '::1'], true)) {
         throw new RuntimeException('Concurrency tests are restricted to loopback MariaDB hosts.');
     }
 
@@ -66,7 +66,7 @@ function mariadbConcurrencyEnvironment(): array
         throw new RuntimeException('Concurrency tests require a dedicated bookresa_test_* database and user.');
     }
 
-    if (! ctype_digit($port) || (int) $port < 1 || (int) $port > 65535 || $password === '') {
+    if (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535 || $password === '') {
         throw new RuntimeException('A valid local MariaDB port and non-empty disposable test password are required.');
     }
 
@@ -118,7 +118,7 @@ function waitForConcurrencyMarker(string $path, int $timeoutSeconds = 30): void
 {
     $deadline = microtime(true) + $timeoutSeconds;
 
-    while (! is_file($path)) {
+    while (!is_file($path)) {
         if (microtime(true) >= $deadline) {
             throw new RuntimeException('Timed out waiting for a concurrency synchronization marker.');
         }
@@ -130,7 +130,7 @@ function waitForConcurrencyMarker(string $path, int $timeoutSeconds = 30): void
 /**
  * Emit a machine-readable result without printing credentials or database URLs.
  *
- * @param array<string, mixed> $result
+ * @param  array<string, mixed>  $result
  */
 function emitConcurrencyResult(array $result): void
 {
@@ -140,7 +140,7 @@ function emitConcurrencyResult(array $result): void
 /**
  * Execute one worker after the parent releases its barrier.
  *
- * @param array<string, mixed> $payload
+ * @param  array<string, mixed>  $payload
  */
 function runConcurrencyWorker(
     string $projectRoot,
@@ -208,7 +208,7 @@ function runConcurrencyWorker(
                 CarbonImmutable::now('UTC'),
             );
 
-            if (! $invoice instanceof WorkspaceFeatureInvoice) {
+            if (!$invoice instanceof WorkspaceFeatureInvoice) {
                 throw new RuntimeException('A concurrent invoice worker returned no invoice.');
             }
 
@@ -305,8 +305,8 @@ function runConcurrencyWorker(
 /**
  * Start multiple independent PHP processes and release them together.
  *
- * @param array<int, array<string, mixed>> $payloads
- * @param array<string, string> $workerEnvironment
+ * @param  array<int, array<string, mixed>>  $payloads
+ * @param  array<string, string>  $workerEnvironment
  * @return array<int, array<string, mixed>>
  */
 function runConcurrentWorkers(
@@ -318,7 +318,7 @@ function runConcurrentWorkers(
 ): array {
     $directory = storage_path('framework/testing/mariadb-concurrency-'.bin2hex(random_bytes(8)));
 
-    if (! mkdir($directory, 0700, true) && ! is_dir($directory)) {
+    if (!mkdir($directory, 0700, true) && !is_dir($directory)) {
         throw new RuntimeException('Could not create the temporary concurrency-test directory.');
     }
 
@@ -367,7 +367,7 @@ function runConcurrentWorkers(
                 /** @var Process $process */
                 $process = $worker['process'];
 
-                if (! $process->isRunning() && ! is_file($worker['ready'])) {
+                if (!$process->isRunning() && !is_file($worker['ready'])) {
                     throw new RuntimeException(
                         'A concurrency worker exited before becoming ready: '.$process->getErrorOutput().$process->getOutput(),
                     );
@@ -392,7 +392,7 @@ function runConcurrentWorkers(
                     /** @var Process $process */
                     $process = $worker['process'];
 
-                    if (! $process->isRunning() && ! is_file($worker['first_lock'])) {
+                    if (!$process->isRunning() && !is_file($worker['first_lock'])) {
                         throw new RuntimeException(
                             'A deadlock worker exited before acquiring its first row lock: '.$process->getErrorOutput().$process->getOutput(),
                         );
@@ -416,7 +416,7 @@ function runConcurrentWorkers(
             $process = $worker['process'];
             $process->wait();
 
-            if (! $process->isSuccessful()) {
+            if (!$process->isSuccessful()) {
                 throw new RuntimeException(
                     'Concurrency worker failed: '.$process->getErrorOutput().$process->getOutput(),
                 );
@@ -436,7 +436,7 @@ function runConcurrentWorkers(
 
             $result = json_decode($resultLine, true, 512, JSON_THROW_ON_ERROR);
 
-            if (! is_array($result) || ($result['result'] ?? null) === 'error') {
+            if (!is_array($result) || ($result['result'] ?? null) === 'error') {
                 throw new RuntimeException('A concurrency worker returned an invalid result.');
             }
 
@@ -477,7 +477,7 @@ if (($argv[1] ?? null) === '--worker') {
     $mode = (string) ($argv[2] ?? '');
     $payload = json_decode(base64_decode((string) ($argv[3] ?? ''), true) ?: '', true, 512, JSON_THROW_ON_ERROR);
 
-    if (! is_array($payload)) {
+    if (!is_array($payload)) {
         fwrite(STDERR, 'Worker payload must be a JSON object.'.PHP_EOL);
         exit(2);
     }
@@ -515,7 +515,7 @@ try {
     );
 
     if (
-        ! str_starts_with((string) $metadata->version, '12.3.4-MariaDB')
+        !str_starts_with((string) $metadata->version, '12.3.4-MariaDB')
         || stripos((string) $metadata->flavor, 'MariaDB') === false
         || strcasecmp((string) $metadata->engine, 'InnoDB') !== 0
         || (string) $metadata->charset !== 'utf8mb4'
@@ -526,12 +526,12 @@ try {
     }
 
     if (
-        ! Schema::hasTable('bookings')
-        || ! Schema::hasTable('booking_locks')
-        || ! Schema::hasTable('booking_notification_deliveries')
-        || ! Schema::hasTable('workspace_feature_invoices')
-        || ! Schema::hasTable('workspace_feature_selections')
-        || ! Schema::hasTable('jobs')
+        !Schema::hasTable('bookings')
+        || !Schema::hasTable('booking_locks')
+        || !Schema::hasTable('booking_notification_deliveries')
+        || !Schema::hasTable('workspace_feature_invoices')
+        || !Schema::hasTable('workspace_feature_selections')
+        || !Schema::hasTable('jobs')
     ) {
         throw new RuntimeException('The complete Candidate migrations must run before the concurrency harness.');
     }
@@ -775,7 +775,7 @@ try {
 
     $deadlockTable = 'bookresa_deadlock_'.$suffix;
 
-    Schema::create($deadlockTable, function (Illuminate\Database\Schema\Blueprint $table): void {
+    Schema::create($deadlockTable, function (Blueprint $table): void {
         $table->unsignedTinyInteger('id')->primary();
         $table->unsignedInteger('hits')->default(0);
     });
