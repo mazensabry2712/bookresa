@@ -488,4 +488,3 @@ test('temporary Kashier verification outage leaves payment processing and return
     expect($freshPayment->status)->toBe(PaymentStatus::Processing)
         ->and($freshBooking->payment_status)->toBe(BookingPaymentStatus::Unpaid);
 });
-
