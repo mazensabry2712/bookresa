@@ -14,6 +14,7 @@ use App\Jobs\DeliverBookingNotification;
 use App\Notifications\BookingNotification;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -193,11 +194,11 @@ test('booking notification outbox keeps channel successes separate when dispatch
         'dispatch_token' => null,
     ])->save();
 
-    $dispatcher = Mockery::mock(\Illuminate\Contracts\Bus\Dispatcher::class);
+    $dispatcher = Mockery::mock(Dispatcher::class);
     $dispatcher->shouldReceive('dispatch')
         ->once()
         ->andThrow(new RuntimeException('Queue backend temporarily unavailable.'));
-    $this->app->instance(\Illuminate\Contracts\Bus\Dispatcher::class, $dispatcher);
+    $this->app->instance(Dispatcher::class, $dispatcher);
 
     $this->artisan('bookresa:dispatch-booking-notification-outbox')
         ->assertExitCode(1);
