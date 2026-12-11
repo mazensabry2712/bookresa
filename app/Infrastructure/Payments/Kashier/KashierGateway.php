@@ -337,7 +337,7 @@ final class KashierGateway implements PaymentGateway
             $response = $this->client()
                 ->withHeaders(['Authorization' => $config['secret_key']])
                 ->get('/v3/payment/sessions/'.rawurlencode($providerReference).'/payment');
-        } catch (Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
 
             throw new RuntimeException(
