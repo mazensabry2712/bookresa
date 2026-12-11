@@ -22,6 +22,7 @@ use App\Domain\Service\Actions\CreateService;
 use App\Domain\Service\Models\Service;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
+use App\Jobs\DeliverBookingNotification;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\BusinessTypeSeeder;
@@ -758,7 +759,7 @@ try {
             $payload = json_decode((string) $job->payload, true);
 
             return is_array($payload)
-                && ($payload['displayName'] ?? null) === App\Jobs\DeliverBookingNotification::class;
+                && ($payload['displayName'] ?? null) === DeliverBookingNotification::class;
         });
 
     if (
