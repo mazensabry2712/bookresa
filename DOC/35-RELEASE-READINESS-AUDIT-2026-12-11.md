@@ -22,9 +22,11 @@ The industry-catalog rollback workflow remains a new Draft, never a reactivation
 
 ### A. MySQL/InnoDB verification
 
-**Not yet satisfied.** Current CI uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). That does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, unique constraints, row locks, deadlock handling or transaction behavior.
+**Not yet satisfied.** Current CI still uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). That does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, unique constraints, row locks, deadlock handling or transaction behavior.
 
-Required: add a MySQL integration/concurrency test lane matching the Hostinger major version and exercise the actual migration set, booking slot contention, duplicate invoice generation/settlement, outbox claims, commercial catalog publish/rollback locks and FK/unique behavior. This is separate from a successful SQLite CI run.
+A guarded, opt-in local MySQL harness is now present: `phpunit.mysql.xml`, an explicit MySQL branch in `tests/bootstrap.php`, `tests/MySql/StorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mysql-tests.ps1`. The bootstrap blocks remote hosts and requires a disposable local database named `bookresa_test_*`; the default SQLite path is unchanged. See DOC/36.
+
+**The new MySQL harness has not yet been executed.** The P0 gate remains open until the local server's database family/major version is matched to Hostinger, the complete Unit/Feature/MySQL suite passes, and real multi-process tests exercise booking slot contention, duplicate invoice generation/settlement, outbox claims, catalog publish/rollback locks and deadlock recovery. This is separate from a successful SQLite CI run.
 
 ### B. Production migrations and schema
 
@@ -79,10 +81,11 @@ Smart Configuration Recipes, CRM-linked Custom Offers and redemption, module dep
 - **DOC/32:** delivery ledger updated with the per-channel retry and inactive-industry renewal fixes.
 - **DOC/33:** the independent-channel retry rule now explicitly states that retrying one channel never reopens a failed sibling.
 - **DOC/34:** latest CI SHA/count and the MySQL verification gap recorded.
+- **DOC/36:** guarded local MySQL integration-test setup, execution instructions and evidence boundary added; it does not claim a MySQL pass.
 - **DOC/03:** the older ERD statement that publication/rollback were not wired is marked historical and superseded by the candidate source status.
 
 ## 6. Release decision
 
 **Source/CI status: green for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`. Production Go/No-Go: not approved yet.**
 
-Do not merge or deploy until the MySQL verification, exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.
+Do not merge or deploy until the guarded MySQL suite has passed on a Hostinger-version-matched local server, real concurrency/deadlock tests are recorded, and the exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.
