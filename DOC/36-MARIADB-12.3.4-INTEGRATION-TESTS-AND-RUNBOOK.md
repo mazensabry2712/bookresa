@@ -35,7 +35,7 @@ This is a server-metadata check only. It did not inspect the migration table, ea
 
 ## 3. Prepare a matching local MariaDB instance
 
-Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. On this Windows workstation, keep the existing MySQL80 service on port 3306 untouched; use the proposed side-by-side MariaDB service `MariaDBBookResa1234` on port `3307` with its own data directory. Do not select an installer upgrade of MySQL. The official [MariaDB downloads page](https://mariadb.com/downloads/) offers Community Server 12.3.4 and a Windows 64-bit download option; select that exact release rather than the latest 13.x line. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
+Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. For the proposed side-by-side Windows setup, keep the existing MySQL80 service on port 3306 untouched; install MariaDB as `MariaDBBookResa1234` on port `3307` with its own data directory. This MariaDB service is not installed yet. Do not select an installer upgrade of MySQL. The official [MariaDB downloads page](https://mariadb.com/downloads/) offers Community Server 12.3.4 and a Windows 64-bit download option; select that exact release rather than the latest 13.x line. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
 
 ```sql
 SELECT
