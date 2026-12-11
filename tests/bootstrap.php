@@ -25,7 +25,7 @@ $environment = [
 
 if ($testDatabaseDriver === 'mariadb') {
     $host = trim((string) getenv('BOOKRESA_MARIADB_TEST_HOST'));
-    $port = trim((string) (getenv('BOOKRESA_MARIADB_TEST_PORT') ?: '3306'));
+    $port = trim((string) (getenv('BOOKRESA_MARIADB_TEST_PORT') ?: '3307'));
     $database = trim((string) getenv('BOOKRESA_MARIADB_TEST_DATABASE'));
     $username = trim((string) getenv('BOOKRESA_MARIADB_TEST_USERNAME'));
     $password = (string) (getenv('BOOKRESA_MARIADB_TEST_PASSWORD') ?: '');

@@ -48,7 +48,7 @@ try {
     $Port = ([string]$env:BOOKRESA_MARIADB_TEST_PORT).Trim()
 
     if ([string]::IsNullOrWhiteSpace($Port)) {
-        $Port = '3306'
+        $Port = '3307'
     }
 
     if (@('127.0.0.1', '::1') -notcontains $HostName) {

@@ -31,7 +31,11 @@ On 2026-12-11, the user ran a PHP bootstrap over Hostinger SSH from `~/domains/b
 | `@@character_set_server` | `utf8mb4` |
 | `@@collation_server` | `utf8mb4_unicode_ci` |
 
-This is a server-metadata check only. It did not inspect the migration table, each existing table's engine/collation, indexes, foreign keys, current deployed source SHA or partial DDL. The broader production schema/migration audit remains the 2026-12-08 snapshot in DOC/17 until a fresh read-only audit is performed.
+The expanded read-only audit at 2026-12-11 20:53 UTC also confirmed all 91 observed base tables use InnoDB and `utf8mb4_unicode_ci`; it counted 153 foreign-key columns across 67 tables and 579 index entries across 91 indexed tables. Migration history contained 92 rows with latest batch 16. Eight commercial migrations were pending on production; this Candidate adds the ninth outbox migration. Production counts were 7 tenants, 12 business types, 10 modules and 14 bookings. The four workspace feature-billing tables each had zero rows. The new industry-price tables, commercial/global version and publication tables, and `booking_notification_deliveries` were absent. The existing bookings composite unique key `(id, tenant_id)` and invoice-line selection FK/unique key were present. These are read-only schema observations, not proof that Candidate migrations have run or that MariaDB transaction concurrency passes.
+
+Scheduler and worker logs showed approximately one-minute invocations from 20:37–20:54 UTC on 2026-12-11; invoice generation ran successfully at 20:50 UTC and the dedicated worker reported an empty queue. Sixteen historic `default` jobs remained. This short log window does not prove long-term monitoring or settle those jobs.
+
+An encrypted production backup was created as `bookresa-prod-20261211T210128Z`; 91 CREATE TABLE statements and encrypted file/database archive integrity checks passed. No restore drill has been performed. The backup passphrase was exposed in the conversation, so this copy must not be treated as the final protected recovery copy: rotate the key, create a fresh backup, retain an off-host copy and test restore to an isolated target.
 
 ## 3. Prepare a matching local MariaDB instance
 
@@ -99,7 +103,7 @@ Those remain separate release gates. Record the local server output, exact candi
 
 ## 7. CI validation boundary
 
-Latest candidate revision `262111df2ccbc92c0ec28f502045e2a5a789d8e0` passed GitHub Actions run [48868128446](https://github.com/mazensabry2712/bookresa/actions/runs/48868128446): **863 passed, 1 skipped, 5,460 assertions**. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run used the normal SQLite configuration; the opt-in MariaDB suite was not executed. It validates the default application suite, not MariaDB 12.3.4 compatibility.
+Latest candidate revision `7af487352e347d8904b2c3b035f0e4ead57e65cd` passed GitHub Actions run [48878596134](https://github.com/mazensabry2712/bookresa/actions/runs/48878596134): **864 passed, 1 skipped, 5,464 assertions in 44.93 seconds**. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run used the normal SQLite configuration; the opt-in MariaDB suite was not executed. It validates the default application suite, not MariaDB 12.3.4 compatibility.
 
 ## 8. Failure handling
 
