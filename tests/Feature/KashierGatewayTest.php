@@ -372,5 +372,5 @@ test('Kashier gateway fails closed when payment verification returns a provider 
     ]);
 
     expect(fn () => app(KashierGateway::class)->verifyPayment('session-timeout'))
-        ->toThrow(RuntimeException::class);
+        ->toThrow(\Illuminate\Http\Client\RequestException::class);
 });
