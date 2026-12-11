@@ -5,7 +5,7 @@
 **Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
 **Latest application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`).  
-**Production evidence last checked:** 2026-12-08. No 2026-12-09 commercial-governance deployment or production migration audit is claimed.
+**Full schema/operational evidence last checked:** 2026-12-08. **Narrow database-engine metadata rechecked:** 2026-12-11 over SSH. No 2026-12-09 commercial-governance deployment or production migration audit is claimed.
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
