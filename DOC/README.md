@@ -54,12 +54,14 @@ The documents serve different purposes:
 | [33 — Booking Notification Outbox Operations](33-BOOKING-NOTIFICATION-OUTBOX-OPERATIONS.md) | Durable per-channel outbox, `bookresa-live` worker lane, retries, scheduler and safe recovery |
 | [34 — Commercial Release Closure](34-COMMERCIAL-RELEASE-CLOSURE-2026-12-10.md) | Release-candidate source status, finance/legal decisions, Kashier and production acceptance gates |
 | [35 — Release Readiness Audit](35-RELEASE-READINESS-AUDIT-2026-12-11.md) | Code-review findings, verified fixes, documentation corrections and outstanding production Go/No-Go gates |
+| [36 — Guarded MySQL Integration Tests](36-MYSQL-INTEGRATION-TESTS-AND-RUNBOOK.md) | Opt-in local MySQL test configuration, safety guards, Herd PowerShell runner and InnoDB schema checks |
 
 ## Latest source release-candidate checkpoint — 2026-12-11
 
 - Candidate branch: `codex/commercial-release-closure-2026-12-10`, based on main commit `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. The latest comparison shows the candidate ahead of main with no divergence; no open pull request was found.
 - **Application-code revision:** `949d0076658908c868716ce7ce7282a4c0a8644a`. GitHub Actions run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) on application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed: **860 passed, 1 skipped, 5,442 assertions** (44.72 seconds). PHPStan, PHP syntax scan, Pint, npm audit and the Vite production build all passed. The one skipped test is the opt-in Kashier Sandbox smoke test; no live provider request or payment transaction is claimed.
 - This audit added two regression fixes: reminder staging preserves a failed sibling channel when another channel is manually retried; existing tenants can still receive renewal quotes after an industry is deactivated to new workspaces. Industry catalog rollback remains a new reviewed Draft with new effective-dated row identities.
+- A guarded local MySQL test harness is now available in DOC/36. It has **not yet been executed**; the default CI still uses SQLite, and MySQL/InnoDB remains a release gate until the local server is version-matched to Hostinger and the complete run passes.
 - The candidate is **not merged or deployed**. No production migration, queue/Cron change, provider transaction or restore drill is claimed. The last production evidence remains the read-only checkpoint dated 2026-12-08 in DOC/17.
 - DOC/34 is the release-candidate authority for code scope and outstanding approvals. DOC/33 governs booking-notification operations. DOC/15 and DOC/32 contain earlier dated inventories and must be read with this checkpoint.
 
