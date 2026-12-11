@@ -1,12 +1,32 @@
 # BookResa — Production Readiness Runbook
 
-**Production evidence snapshot:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)  
+**Full production schema/operational evidence snapshot:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)  
+**Narrow database-engine metadata check:** 2026-12-11 over SSH; MariaDB Server 12.3.4, InnoDB, utf8mb4, utf8mb4_unicode_ci. This did not refresh migration/schema evidence.  
 **Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
 **Latest application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
 **Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`).  
 **Production evidence last checked:** 2026-12-08. No 2026-12-09 commercial-governance deployment or production migration audit is claimed.
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
+
+## Narrow read-only database-engine metadata check — 2026-12-11
+
+The user supplied the following Hostinger SSH result from the production application directory `~/domains/bookresa.com/public_html`, using the PHP 8.4 CLI binary `/opt/alt/php84/usr/bin/php`. The Laravel application was bootstrapped to use its configured database connection and executed a metadata-only `SELECT`:
+
+| Metadata | Observed value |
+|---|---|
+| `VERSION()` | `12.3.4-MariaDB-log` |
+| `@@version_comment` | `MariaDB Server` |
+| `@@default_storage_engine` | `InnoDB` |
+| `@@character_set_server` | `utf8mb4` |
+| `@@collation_server` | `utf8mb4_unicode_ci` |
+
+The query completed and returned to the shell prompt. No production data, schema, migration, queue, payment or configuration was changed by this check.
+
+**Evidence boundary:** this establishes the production server family/version and server defaults only. It does not refresh the 2026-12-08 migration/schema audit, inspect every production table's storage engine/collation, verify foreign keys or indexes, or establish which candidate commit is deployed. Keep the full schema/migration acceptance gate open until a fresh read-only audit is separately recorded.
+
+The local integration harness therefore targets MariaDB 12.3.4 through Laravel's `mariadb` connection with InnoDB and `utf8mb4_unicode_ci`. Never point the `RefreshDatabase` test runner at Hostinger production; it may rebuild tables. See DOC/36.
+
 
 ## Source-code checkpoint after the production audit — 2026-12-09
 
