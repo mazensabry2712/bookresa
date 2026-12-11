@@ -47,7 +47,7 @@ final class WorkspaceConfigurationPricingService
 
         // Deactivation closes the catalog to new workspaces, but must not strand
         // existing tenants whose already-contracted industry still needs renewal pricing.
-        if (! $businessType->is_active && ! $forRenewal) {
+        if (!$businessType->is_active && !$forRenewal) {
             $this->reject('business_type', 'This business industry is not available for new workspaces.');
         }
 
@@ -55,7 +55,7 @@ final class WorkspaceConfigurationPricingService
             $this->reject('currency', 'A valid three-letter billing currency is required.');
         }
 
-        if (! $period instanceof PlanBillingPeriod) {
+        if (!$period instanceof PlanBillingPeriod) {
             $this->reject('billing_period', 'The selected billing period is not supported.');
         }
 
@@ -69,7 +69,7 @@ final class WorkspaceConfigurationPricingService
 
         if (
             ((int) $basePrice->amount_minor === 0
-                && (! $basePrice->is_complimentary || blank($basePrice->reason)))
+                && (!$basePrice->is_complimentary || blank($basePrice->reason)))
             || ((int) $basePrice->amount_minor > 0 && $basePrice->is_complimentary)
         ) {
             throw new LogicException('A zero-price industry base must be explicitly marked complimentary and include an administrative reason.');
@@ -112,7 +112,7 @@ final class WorkspaceConfigurationPricingService
         $pricedSelections = [];
 
         foreach ($selectedModules as $module) {
-            if (! $module->is_active) {
+            if (!$module->is_active) {
                 $this->reject('modules', 'An inactive module cannot be selected.');
             }
 
@@ -120,8 +120,8 @@ final class WorkspaceConfigurationPricingService
 
             if (
                 $module->business_type_restricted
-                && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
-                && ! ($moduleRule instanceof BusinessTypeModuleRule)
+                && !in_array((int) $module->getKey(), $eligibleModuleIds, true)
+                && !($moduleRule instanceof BusinessTypeModuleRule)
             ) {
                 $this->reject('modules', 'A selected module is not available for this business industry.');
             }
@@ -136,7 +136,7 @@ final class WorkspaceConfigurationPricingService
                 $moduleRule,
             );
 
-            if (! in_array($availability, [
+            if (!in_array($availability, [
                 BusinessTypeModuleAvailability::OptionalPaid,
                 BusinessTypeModuleAvailability::OptionalFree,
             ], true)) {
@@ -312,7 +312,7 @@ final class WorkspaceConfigurationPricingService
             $this->reject('currency', 'A valid three-letter billing currency is required.');
         }
 
-        if (! $period instanceof PlanBillingPeriod) {
+        if (!$period instanceof PlanBillingPeriod) {
             $this->reject('billing_period', 'The selected billing period is not supported.');
         }
 
@@ -473,8 +473,8 @@ final class WorkspaceConfigurationPricingService
 
             if (
                 $module->business_type_restricted
-                && ! in_array((int) $module->getKey(), $eligibleModuleIds, true)
-                && ! ($moduleRule instanceof BusinessTypeModuleRule)
+                && !in_array((int) $module->getKey(), $eligibleModuleIds, true)
+                && !($moduleRule instanceof BusinessTypeModuleRule)
             ) {
                 continue;
             }
@@ -700,23 +700,23 @@ final class WorkspaceConfigurationPricingService
                 throw new LogicException('A catalog group-price rule snapshot must be an object.');
             }
 
-            $rule = new BusinessTypePriceRule();
+            $rule = new BusinessTypePriceRule;
             $rule->forceFill($attributes);
 
             if (
-                ! $rule->is_active
-                || ! in_array($rule->configuration_key, [$configurationKey, '*'], true)
+                !$rule->is_active
+                || !in_array($rule->configuration_key, [$configurationKey, '*'], true)
                 || strtoupper((string) $rule->currency) !== $currency
                 || (string) $rule->billing_period !== $period->value
             ) {
                 continue;
             }
 
-            if (! ($rule->starts_at instanceof CarbonInterface)) {
+            if (!($rule->starts_at instanceof CarbonInterface)) {
                 throw new LogicException('A catalog group-price rule snapshot must include a valid effective start date.');
             }
 
-            if ($rule->ends_at !== null && ! ($rule->ends_at instanceof CarbonInterface)) {
+            if ($rule->ends_at !== null && !($rule->ends_at instanceof CarbonInterface)) {
                 throw new LogicException('A catalog group-price rule snapshot contains an invalid effective end date.');
             }
 
@@ -771,7 +771,7 @@ final class WorkspaceConfigurationPricingService
                 && $rule->value_minor === null,
         };
 
-        if (! $valid) {
+        if (!$valid) {
             throw new LogicException('The configured group-price rule has an invalid value for its rule type.');
         }
     }
@@ -835,7 +835,7 @@ final class WorkspaceConfigurationPricingService
 
         foreach ($moduleIds as $moduleId) {
             if (
-                (! is_int($moduleId) && ! (is_string($moduleId) && ctype_digit($moduleId)))
+                (!is_int($moduleId) && !(is_string($moduleId) && ctype_digit($moduleId)))
                 || (int) $moduleId < 1
             ) {
                 $this->reject('modules', 'The selected module list contains an invalid module identifier.');
