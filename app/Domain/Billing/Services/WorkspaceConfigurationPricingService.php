@@ -51,7 +51,7 @@ final class WorkspaceConfigurationPricingService
             $this->reject('business_type', 'This business industry is not available for new workspaces.');
         }
 
-        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+        if (!preg_match('/^[A-Z]{3}$/', $currency)) {
             $this->reject('currency', 'A valid three-letter billing currency is required.');
         }
 
@@ -308,7 +308,7 @@ final class WorkspaceConfigurationPricingService
             throw new LogicException('A base subscription snapshot cannot have a negative amount.');
         }
 
-        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+        if (!preg_match('/^[A-Z]{3}$/', $currency)) {
             $this->reject('currency', 'A valid three-letter billing currency is required.');
         }
 
@@ -688,7 +688,7 @@ final class WorkspaceConfigurationPricingService
         bool $forRenewal,
         array $priceRuleSnapshots,
     ): ?BusinessTypePriceRule {
-        if (! array_is_list($priceRuleSnapshots)) {
+        if (!array_is_list($priceRuleSnapshots)) {
             throw new LogicException('Catalog group-price rules must be provided as a list.');
         }
 
@@ -696,7 +696,7 @@ final class WorkspaceConfigurationPricingService
         $rules = [];
 
         foreach ($priceRuleSnapshots as $attributes) {
-            if (! is_array($attributes)) {
+            if (!is_array($attributes)) {
                 throw new LogicException('A catalog group-price rule snapshot must be an object.');
             }
 
