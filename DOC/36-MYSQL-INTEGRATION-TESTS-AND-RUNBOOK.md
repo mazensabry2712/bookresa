@@ -1,22 +1,38 @@
-# BookResa — Guarded MySQL Integration Test Runbook
+# BookResa — MariaDB 12.3.4 Integration Tests
 
 **Created:** 2026-12-11  
-**Scope:** local MySQL/MariaDB integration test execution from Windows PowerShell 5.1 using Laravel Herd.  
+**Production database observed over SSH:** MariaDB Server 12.3.4, InnoDB, utf8mb4, utf8mb4_unicode_ci.  
+**Scope:** local MariaDB integration testing from Windows PowerShell 5.1 using Laravel Herd.  
 **Safety:** this runbook is for a disposable local test database only. It is not a production migration or Hostinger runbook.
 
 ## 1. What this adds
 
-- `phpunit.mysql.xml` is a separate opt-in PHPUnit/Pest configuration. The existing `phpunit.xml` and default test behavior remain SQLite in-memory.
-- `tests/bootstrap.php` selects MySQL only when `BOOKRESA_TEST_DB_DRIVER=mysql` is explicitly supplied.
-- The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both the database and dedicated database user to match `bookresa_test_*`, requires a non-empty unique local password and `pdo_mysql`, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
-- `scripts/testing/run-mysql-tests.ps1` is a Windows PowerShell 5.1 runner that checks the Herd PHP CLI and the same local-host/database-name restrictions before invoking Pest.
-- `tests/Feature/MySqlStorageEngineCompatibilityTest.php` verifies that migrated tables use InnoDB and utf8mb4 collations and that the migrated schema contains foreign keys and unique constraints.
+- `phpunit.mariadb.xml` is a separate opt-in PHPUnit/Pest configuration. The default `phpunit.xml` continues to force SQLite in-memory.
+- `tests/bootstrap.php` selects MariaDB only when `BOOKRESA_TEST_DB_DRIVER=mariadb` is explicitly supplied.
+- The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both database and dedicated user names to match `bookresa_test_*`, requires a non-empty local password and `pdo_mysql`, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
+- Laravel connects through its explicit `mariadb` driver, not the generic `mysql` driver.
+- `tests/Feature/MariaDbStorageEngineCompatibilityTest.php` checks the exact MariaDB 12.3.4 version family, MariaDB server flavor, InnoDB default and per-table engine, server/database/table charset and collation, plus foreign-key and unique-constraint presence.
+- `scripts/testing/run-mariadb-tests.ps1` is a Windows PowerShell 5.1 runner using the established Herd PHP CLI path.
 
-The runner executes the Unit and Feature suites against the selected MySQL database. The MySQL-only InnoDB/utf8mb4/foreign-key/unique-constraint assertion is registered inside the Feature suite only when the MySQL test configuration is active. Tests using Laravel `RefreshDatabase` may create or rebuild tables and roll back test data. The database must be empty and disposable.
+The runner executes Unit and Feature suites against the selected MariaDB database. Laravel `RefreshDatabase` may create, rebuild and roll back test tables. The database must be empty and disposable. Never use the Hostinger production connection.
 
-## 2. Match the Hostinger database engine first
+## 2. Production engine evidence
 
-Before choosing a local server version, inspect the actual Hostinger database metadata through phpMyAdmin using this read-only query:
+On 2026-12-11, the user ran a PHP bootstrap over Hostinger SSH from `~/domains/bookresa.com/public_html` using `/opt/alt/php84/usr/bin/php`. The read-only query returned:
+
+| Metadata | Observed value |
+|---|---|
+| `VERSION()` | `12.3.4-MariaDB-log` |
+| `@@version_comment` | `MariaDB Server` |
+| `@@default_storage_engine` | `InnoDB` |
+| `@@character_set_server` | `utf8mb4` |
+| `@@collation_server` | `utf8mb4_unicode_ci` |
+
+This is a server-metadata check only. It did not inspect the migration table, each existing table's engine/collation, indexes, foreign keys, current deployed source SHA or partial DDL. The broader production schema/migration audit remains the 2026-12-08 snapshot in DOC/17 until a fresh read-only audit is performed.
+
+## 3. Prepare a matching local MariaDB instance
+
+Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
 
 ```sql
 SELECT
@@ -27,11 +43,11 @@ SELECT
     @@collation_server AS server_collation;
 ```
 
-Record the output privately. Use a local MySQL or MariaDB installation with the same database family and compatible major version. MySQL and MariaDB must not be treated as interchangeable version labels. This query reads server metadata only; it does not change production data or schema.
+The suite rejects a server version that does not start with `12.3.4-MariaDB`, and verifies the schema/table collation is exactly `utf8mb4_unicode_ci`.
 
-## 3. Create a disposable local test database
+## 4. Create a disposable local test database and user
 
-In the local database administration tool (not Hostinger production), create a dedicated empty database and user. Example for a local MySQL instance:
+Run this only in your **local** MariaDB administration tool, never in Hostinger production:
 
 ```sql
 CREATE DATABASE `bookresa_test_local`
@@ -45,47 +61,43 @@ GRANT ALL PRIVILEGES ON `bookresa_test_local`.*
     TO 'bookresa_test_runner'@'127.0.0.1';
 ```
 
-Use a unique local password. Do not reuse the BookResa production username/password, and do not create these test objects on the production database.
+Do not use the production username/password or a local root/application account. The runner and bootstrap both require the database and user names to start with `bookresa_test_`.
 
-## 4. Run from PowerShell 5.1
+## 5. Run from Windows PowerShell 5.1
 
-From the BookResa repository, set the local connection values in the current PowerShell window. The password is not printed by the runner:
+From the BookResa repository, set the disposable local connection values:
 
 ```powershell
-$env:BOOKRESA_MYSQL_TEST_HOST = '127.0.0.1'
-$env:BOOKRESA_MYSQL_TEST_PORT = '3306'
-$env:BOOKRESA_MYSQL_TEST_DATABASE = 'bookresa_test_local'
-$env:BOOKRESA_MYSQL_TEST_USERNAME = 'bookresa_test_runner'
-$env:BOOKRESA_MYSQL_TEST_PASSWORD = 'REPLACE_WITH_YOUR_LOCAL_TEST_PASSWORD'
+$env:BOOKRESA_MARIADB_TEST_HOST = '127.0.0.1'
+$env:BOOKRESA_MARIADB_TEST_PORT = '3306'
+$env:BOOKRESA_MARIADB_TEST_DATABASE = 'bookresa_test_local'
+$env:BOOKRESA_MARIADB_TEST_USERNAME = 'bookresa_test_runner'
+$env:BOOKRESA_MARIADB_TEST_PASSWORD = 'REPLACE_WITH_YOUR_LOCAL_TEST_PASSWORD'
 
-.\scripts\testing\run-mysql-tests.ps1
+.\scripts\testing\run-mariadb-tests.ps1
 ```
 
-The runner uses the established Herd PHP CLI path:
+The runner uses:
 `%USERPROFILE%\.config\herd\bin\php.bat`.
 
-It restores its temporary `BOOKRESA_*` environment variables after execution. The PHP bootstrap separately enforces the local-host and `bookresa_test_*` checks, so bypassing the PowerShell runner does not bypass the main safety boundary.
+The password is never printed. The script restores its temporary `BOOKRESA_*` environment variables after execution. The PHP bootstrap independently enforces the loopback-IP, dedicated database/user, password and `pdo_mysql` checks, so bypassing the PowerShell runner does not bypass the core safety boundary.
 
-## 5. What a pass proves — and what it does not
+## 6. What a pass proves — and what it does not
 
-A successful run proves the current migration/test suite can execute on the selected local MySQL-compatible server and that the resulting schema passes the InnoDB, utf8mb4 and foreign-key assertions.
+A successful run proves the current Unit/Feature migration/test suite runs on the exact MariaDB 12.3.4 version family and that the resulting schema passes the InnoDB, utf8mb4_unicode_ci, foreign-key and unique-constraint assertions.
 
 It does **not** by itself prove:
 
-- the local database family/version exactly matches Hostinger;
-- real multi-process booking contention, duplicate invoice/settlement races, outbox claim races, deadlock recovery or catalog publish/rollback locking;
-- the Hostinger production schema matches the candidate migrations;
+- real multi-process booking-slot contention, duplicate invoice/settlement races, outbox claim races, commercial publish/rollback locks or deadlock recovery;
+- the Hostinger production migration table and schema match the candidate;
 - production queue/Cron behavior, Kashier funds flow, backups or restore procedures.
 
-Those remain separate release gates. Record the local server version, exact candidate commit, command output and test totals before treating this as acceptance evidence. A SQLite CI pass is not a substitute for this run, and a local MySQL pass is not proof that production has been migrated.
-
-## 6. CI validation boundary
-
-The candidate test-harness source revision `cc3a1b0e585906818df20334d28f092a5254eb99` passed GitHub Actions run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654): **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed. This is the regular CI run with the default SQLite configuration. The MySQL-only compatibility test is conditionally not registered in that run, so the run validates the unchanged default suite and source formatting but is **not** a MySQL pass. Execute this runbook on a version-matched local MySQL/MariaDB instance to close the database-engine test gate.
+Those remain separate release gates. Record the local server output, exact candidate commit, full command output and test totals. A SQLite CI pass is not a MariaDB pass, and a local MariaDB pass is not proof that production has been migrated.
 
 ## 7. Failure handling
 
-- If the script rejects the host or database name, do not weaken the guard. Correct the local test connection instead.
+- If the runner rejects the host or database/user name, correct the local disposable test setup; do not weaken the guards.
 - If `pdo_mysql` is missing, enable it for the exact Herd PHP CLI selected by the runner.
-- If migrations or tests fail on MySQL, preserve the first complete exception and SQLSTATE, fix the underlying schema/query/test portability issue, and rerun the complete suite.
-- Never point this runner at Hostinger or another remote database. The test suite is allowed to rebuild its dedicated database.
+- If the server version is not MariaDB 12.3.4, do not change the expected version to make the test green. Use a matching local server or record the version mismatch and keep the gate open.
+- If migrations/tests fail, preserve the first complete exception and SQLSTATE, fix the schema/query/test portability issue, and rerun the complete suite.
+- Never point this runner at Hostinger or another remote database. `RefreshDatabase` is allowed to rebuild the dedicated test database.
