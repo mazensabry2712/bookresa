@@ -10,7 +10,8 @@
 
 - `phpunit.mariadb.xml` is a separate opt-in PHPUnit/Pest configuration. The default `phpunit.xml` continues to force SQLite in-memory.
 - `tests/bootstrap.php` selects MariaDB only when `BOOKRESA_TEST_DB_DRIVER=mariadb` is explicitly supplied.
-- The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both database and dedicated user names to match `bookresa_test_*`, requires a non-empty local password and `pdo_mysql`, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
+- Before Laravel boots or runs migrations, the bootstrap opens a direct PDO preflight connection and validates MariaDB 12.3.4, MariaDB server flavor, InnoDB, database identity, utf8mb4 and utf8mb4_unicode_ci. A mismatch stops before `RefreshDatabase` can touch tables.
+- The bootstrap accepts only loopback IPs (`127.0.0.1` or `::1`), requires both database and dedicated user names to match `bookresa_test_*`, requires a non-empty local password and `pdo_mysql`, and clears `DB_URL` and `DB_SOCKET` so inherited connection settings cannot redirect the test connection.
 - Laravel connects through its explicit `mariadb` driver, not the generic `mysql` driver.
 - `tests/Feature/MariaDbStorageEngineCompatibilityTest.php` checks the exact MariaDB 12.3.4 version family, MariaDB server flavor, InnoDB default and per-table engine, server/database/table charset and collation, plus foreign-key and unique-constraint presence.
 - `scripts/testing/run-mariadb-tests.ps1` is a Windows PowerShell 5.1 runner using the established Herd PHP CLI path.
@@ -33,7 +34,7 @@ This is a server-metadata check only. It did not inspect the migration table, ea
 
 ## 3. Prepare a matching local MariaDB instance
 
-Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
+Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. The official [MariaDB downloads page](https://mariadb.com/downloads/) offers Community Server 12.3.4 and a Windows 64-bit download option; select that exact release rather than the latest 13.x line. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
 
 ```sql
 SELECT
@@ -81,7 +82,7 @@ $env:BOOKRESA_MARIADB_TEST_PASSWORD = 'REPLACE_WITH_YOUR_LOCAL_TEST_PASSWORD'
 The runner uses:
 `%USERPROFILE%\.config\herd\bin\php.bat`.
 
-The password is never printed. The script restores its temporary `BOOKRESA_*` environment variables after execution. The PHP bootstrap independently enforces the loopback-IP, dedicated database/user, password and `pdo_mysql` checks, so bypassing the PowerShell runner does not bypass the core safety boundary.
+The password is never printed. The script restores its temporary `BOOKRESA_*` environment variables after execution. The PHP bootstrap independently enforces loopback-IP, dedicated database/user, password and `pdo_mysql` checks, then validates server version/engine/database collation over PDO **before Laravel migrations run**. Bypassing the PowerShell runner does not bypass these safety checks.
 
 ## 6. What a pass proves — and what it does not
 
