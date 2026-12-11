@@ -10,9 +10,9 @@
 - `tests/bootstrap.php` selects MySQL only when `BOOKRESA_TEST_DB_DRIVER=mysql` is explicitly supplied.
 - The bootstrap rejects non-local database hosts, rejects database names outside `bookresa_test_*`, requires `pdo_mysql` and a named test user, and clears `DB_URL` so an inherited URL cannot redirect the test connection.
 - `scripts/testing/run-mysql-tests.ps1` is a Windows PowerShell 5.1 runner that checks the Herd PHP CLI and the same local-host/database-name restrictions before invoking Pest.
-- `tests/MySql/StorageEngineCompatibilityTest.php` verifies that migrated tables use InnoDB and utf8mb4 collations and that the migrated schema contains real foreign keys.
+- `tests/Feature/MySqlStorageEngineCompatibilityTest.php` verifies that migrated tables use InnoDB and utf8mb4 collations and that the migrated schema contains real foreign keys.
 
-The runner executes Unit, Feature and MySQL-specific suites against the selected MySQL database. Tests using Laravel `RefreshDatabase` may create or rebuild tables and roll back test data. The database must be empty and disposable.
+The runner executes the Unit and Feature suites against the selected MySQL database. The MySQL-only InnoDB/utf8mb4/foreign-key assertion is registered inside the Feature suite only when the MySQL test configuration is active. Tests using Laravel `RefreshDatabase` may create or rebuild tables and roll back test data. The database must be empty and disposable.
 
 ## 2. Match the Hostinger database engine first
 
