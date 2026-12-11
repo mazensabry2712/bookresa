@@ -38,7 +38,7 @@ No commission rate is approved by this branch. Do not silently enable the existi
 
 ## 4. Queue and migration boundary
 
-**Database-engine verification gap:** current CI still uses in-memory SQLite (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). A guarded local MySQL harness is now available through `phpunit.mysql.xml` and `scripts/testing/run-mysql-tests.ps1`; see DOC/36. It is not yet executed and does not prove Hostinger compatibility, row-lock behavior, deadlocks or concurrent requests. Match the local database family/major version to Hostinger, pass the full MySQL suite, add real multi-process concurrency coverage, then perform the separate read-only production schema audit before migration.
+**Database-engine verification gap:** current CI still uses in-memory SQLite (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). A read-only Hostinger SSH query confirmed MariaDB Server 12.3.4, InnoDB and `utf8mb4_unicode_ci` server defaults. A guarded local harness using Laravel's `mariadb` driver is available through `phpunit.mariadb.xml` and `scripts/testing/run-mariadb-tests.ps1`; see DOC/36. It has not yet been executed. Pass the suite on local MariaDB 12.3.4, add real multi-process concurrency coverage, then perform the separate read-only production schema audit before migration.
 
 
 New booking reminder jobs are sent only to \`bookresa-live\`; do not share this worker with the legacy \`default\` backlog. The previous production evidence recorded 16 legacy jobs: 8 \`BookingNotification\`, 6 \`BusinessBookingNotification\`, 2 \`SupportReplyNotification\`. They were not retried or deleted. Re-inspect and classify each before acting.
