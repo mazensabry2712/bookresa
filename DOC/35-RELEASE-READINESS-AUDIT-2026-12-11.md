@@ -6,6 +6,8 @@
 **Application-code revision audited:** `949d0076658908c868716ce7ce7282a4c0a8644a`  
 **CI:** [run 48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) — **860 passed, 1 skipped, 5,442 assertions**, 44.72 seconds. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
 
+**Latest guarded test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; CI run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. This run used the normal SQLite configuration; MySQL-specific assertions remain unexecuted.
+
 This audit reviews the release-candidate source and the documentation that describes it. It does not claim that the candidate has been merged, deployed, migrated or verified against Hostinger production.
 
 ## 1. Defects found and corrected in this review
@@ -24,7 +26,7 @@ The industry-catalog rollback workflow remains a new Draft, never a reactivation
 
 **Not yet satisfied.** Current CI still uses an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`). That does not verify MySQL/InnoDB migration DDL, foreign keys, indexes, collation, unique constraints, row locks, deadlock handling or transaction behavior.
 
-A guarded, opt-in local MySQL harness is now present: `phpunit.mysql.xml`, an explicit MySQL branch in `tests/bootstrap.php`, `tests/Feature/MySqlStorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mysql-tests.ps1`. The bootstrap blocks remote hosts and requires a disposable local database named `bookresa_test_*`; the default SQLite path is unchanged. See DOC/36.
+A guarded, opt-in local MySQL harness is now present: `phpunit.mysql.xml`, an explicit MySQL branch in `tests/bootstrap.php`, `tests/Feature/MySqlStorageEngineCompatibilityTest.php`, and the Herd PowerShell runner `scripts/testing/run-mysql-tests.ps1`. The bootstrap blocks non-loopback hosts and requires a disposable local database and dedicated user named `bookresa_test_*`, with a non-empty local password; the default SQLite path is unchanged. See DOC/36.
 
 **The new MySQL harness has not yet been executed.** The P0 gate remains open until the local server's database family/major version is matched to Hostinger, the complete Unit/Feature/MySQL suite passes, and real multi-process tests exercise booking slot contention, duplicate invoice generation/settlement, outbox claims, catalog publish/rollback locks and deadlock recovery. This is separate from a successful SQLite CI run.
 
