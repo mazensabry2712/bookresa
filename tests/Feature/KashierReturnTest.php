@@ -379,3 +379,113 @@ test('signed Kashier return verifies a module purchase server-side before granti
     Http::assertSent(fn ($request): bool => $request->url() === 'https://test-api.kashier.io/v3/payment/sessions/session-return-paid-addon-001/payment'
         && $request->header('Authorization')[0] === 'secret-key');
 });
+
+test('temporary Kashier verification outage leaves payment processing and returns the customer to booking confirmation', function (): void {
+    $tenant = Tenant::query()->create([
+        'slug' => 'return-timeout-clinic',
+        'status' => TenantStatus::Active,
+    ]);
+
+    app(CurrentTenant::class)->set($tenant);
+
+    BusinessProfile::query()->create([
+        'tenant_id' => $tenant->id,
+        'name' => ['en' => 'Return Timeout Clinic', 'ar' => 'عيادة تعذر التحقق'],
+        'timezone' => 'Africa/Cairo',
+    ]);
+
+    $service = app(CreateService::class)->handle([
+        'name' => ['en' => 'Consultation', 'ar' => 'استشارة'],
+        'price_minor' => 20000,
+        'currency' => 'EGP',
+        'duration_minutes' => 30,
+    ]);
+
+    $customer = Customer::query()->create([
+        'name' => 'Timeout Customer',
+        'phone' => '01000000876',
+        'normalized_phone' => '20100000876',
+        'email' => 'timeout@example.test',
+    ]);
+
+    $booking = Booking::query()->create([
+        'customer_id' => $customer->id,
+        'service_id' => $service->id,
+        'starts_at' => now()->addDay()->setTime(10, 0)->utc(),
+        'ends_at' => now()->addDay()->setTime(10, 30)->utc(),
+        'block_ends_at' => now()->addDay()->setTime(10, 30)->utc(),
+        'status' => BookingStatus::Pending,
+        'payment_status' => BookingPaymentStatus::Unpaid,
+        'booking_reference' => 'BR-RETURN-TIMEOUT-001',
+    ]);
+
+    $payment = Payment::query()->create([
+        'payable_type' => $booking->getMorphClass(),
+        'payable_id' => $booking->id,
+        'reference' => 'PAY-RETURN-TIMEOUT-001',
+        'provider' => 'kashier',
+        'provider_reference' => 'session-return-timeout-001',
+        'amount_minor' => 20000,
+        'currency' => 'EGP',
+        'status' => PaymentStatus::Processing,
+        'checkout_url' => 'https://payments.kashier.io/session/session-return-timeout-001?mode=test',
+        'metadata' => [
+            'connected_account_merchant_id' => 'MID-RETURN-TIMEOUT',
+        ],
+    ]);
+
+    config([
+        'bookresa.payments.kashier' => [
+            'mode' => 'test',
+            'base_url' => 'https://test-api.kashier.io',
+            'merchant_id' => 'MID-RETURN-TIMEOUT',
+            'api_key' => 'api-key',
+            'secret_key' => 'secret-key',
+            'merchant_redirect' => null,
+            'server_webhook' => 'https://example.test/webhooks/kashier',
+            'max_failure_attempts' => 3,
+            'allowed_methods' => 'card,wallet',
+            'display' => 'en',
+            'expire_minutes' => 30,
+            'enable_3ds' => true,
+        ],
+    ]);
+
+    $query = [
+        'paymentStatus' => 'SUCCESS',
+        'merchantOrderId' => $payment->reference,
+        'orderReference' => 'TEST-ORD-RETURN-TIMEOUT-001',
+        'orderId' => 'order-return-timeout-001',
+        'merchantId' => 'MID-RETURN-TIMEOUT',
+        'transactionId' => 'TX-RETURN-TIMEOUT-001',
+        'amount' => '200',
+        'currency' => 'EGP',
+        'mode' => 'test',
+    ];
+
+    $query['signature'] = app(KashierRedirectVerifier::class)->sign($query, 'api-key');
+
+    Http::fake([
+        'https://test-api.kashier.io/v3/payment/sessions/session-return-timeout-001/payment' => Http::response([
+            'message' => 'Upstream gateway timeout',
+        ], 504),
+    ]);
+
+    app(CurrentTenant::class)->clear();
+
+    $response = $this->get(route('payments.kashier.return').'?'.http_build_query($query));
+
+    $freshPayment = Payment::withoutGlobalScopes()->findOrFail($payment->id);
+    $freshBooking = Booking::withoutGlobalScopes()->findOrFail($booking->id);
+
+    $response
+        ->assertRedirect(URL::signedRoute('public.booking.canonical.confirmation', [
+            'tenant' => $tenant->slug,
+            'booking' => $booking->booking_reference,
+        ]))
+        ->assertSessionHas('payment_notice', 'Payment is being verified.');
+
+    expect($freshPayment->status)->toBe(PaymentStatus::Processing)
+        ->and($freshBooking->payment_status)->toBe(BookingPaymentStatus::Unpaid);
+});
+
