@@ -1,6 +1,6 @@
 # BookResa — Premium Catalog Studio, Smart Workspace Builder & Commercial Growth Layer
 
-> **Release-candidate implementation checkpoint — 2026-12-11:** Industry-scoped rollback-as-new-version is implemented and CI-verified on revision `b6d83557f3392162e1930c9ef9afd1902e7e329f`, run [48676566614](https://github.com/mazensabry2712/bookresa/actions/runs/48676566614): 858 passed, 1 skipped, 5,429 assertions. A superseded published catalog is integrity-checked against its immutable publication event and copied into a new Draft. Current active/future price rows are deactivated only in the Draft; target base/module prices and group rules are restored as new effective-dated rows with new identities; historical price rows are never reactivated. Module availability is restored by module key while the platform-wide module snapshot remains current. The Draft still requires validation, read-only renewal-impact replay, independent Maker–Checker review and separate atomic publication. It has not been deployed or exercised against production; release monitoring/reconciliation and production gates remain open.
+> **Release-candidate implementation checkpoint — 2026-12-11:** Candidate revision `949d0076658908c868716ce7ce7282a4c0a8644a` passed CI run [48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707): **860 passed, 1 skipped, 5,442 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed. Industry rollback-as-new-version restores a checksummed historical publication into a new Draft with new effective-dated price rows; it never reactivates history and still requires validation, fresh renewal-impact replay, independent Maker–Checker approval and separate atomic publication. The review also fixed terminal reminder retry isolation between database/mail channels and preserved existing-tenant renewal pricing when an industry is deactivated to new workspaces. This is source/CI evidence only. No MySQL production test, deployment, production migration, queue/Cron proof, provider transaction or restore drill is claimed. See DOC/35 for the full Go/No-Go audit.
 
 **Decision status:** Product expansion approved for documentation and roadmap planning  
 **Decision date:** 2026-12-08  
@@ -665,7 +665,7 @@ The first operational slice of Catalog Studio and the workspace pricing experien
 
 Latest source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1 skipped, 4,763 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
 
-### Not implemented / not a live commercial release
+### Historical not-implemented snapshot — 2026-12-09 (superseded by the release-candidate checkpoint above)
 
 - Controlled publication: project an approved, validated snapshot to all affected live pricing tables in one transaction; recheck source/baseline checksums and version; record an immutable publication event; and support monitoring plus rollback as a new version. Maker/checker approval exists, but approval does not activate live prices.
 - Platform-wide global module-price versioning and a separate approval boundary. Industry-specific pricing is draft-managed; global module prices can affect every industry and must not be published through one industry's candidate.
@@ -673,7 +673,7 @@ Latest source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1
 - Smart Configuration Recipes, CRM-linked Custom Offers and one-time redemption, module dependency/conflict graph and bundles, trusted capacity/usage metering, safe industry switching, and read-only Pricing Intelligence.
 - Production commercial data and migrations: the 2026-12-08 read-only production audit found no module-price, tenant-entitlement or feature-billing records. The new commercial catalog scope has not been verified as deployed/applied to production, and actual industry base/add-on prices still require approval.
 - Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E, production scheduler evidence, backup restore drill, and finance/legal approval for tax, refunds, chargebacks and the platform funds flow.
-- Legacy direct-write Catalog Studio forms remain a separate live-writing path. Before broad commercial use, explicitly restrict/retire those paths or label and authorize them as controlled emergency operations so administrators do not confuse them with Draft-only editing.
+- Historical state at the 2026-12-09 checkpoint: legacy direct-write Catalog Studio forms were a separate live-writing path. On the current release candidate, direct controller actions reject these writes; only compatibility route aliases remain. Remove those aliases after the deployed UI smoke test confirms no old form still calls them.
 
 Do not enable live commercial collection until approved production prices, reviewed migrations, controlled publication, the customer checkout journey, provider E2E, scheduler/restore evidence and finance/legal policy are complete. DOC/15 is the implementation checklist and DOC/17 is the production/release evidence source.
 
@@ -874,4 +874,4 @@ DOC/30 remains the canonical source for the core commercial pricing rules. This 
 
 - CI run 3508 on the latest pricing-governance code passed: 833 tests passed, 1 skipped, 5,110 assertions.
 - The run includes draft-only module availability, industry-specific module price add/replace, group-price add/replace/deactivate and cross-section validation that group rules only target optional-paid modules in the same snapshot.
-- Live pricing tables remain unchanged by Draft editing. Approval remains a review decision only; controlled publication/rollback and global module-price governance are not implemented.
+- Historical state at the 2026-12-09 checkpoint: approval did not publish, and controlled publication/rollback were not implemented at that time. The current release-candidate addendum above supersedes this status; publication and rollback are now source/CI-verified, but not production-verified.
