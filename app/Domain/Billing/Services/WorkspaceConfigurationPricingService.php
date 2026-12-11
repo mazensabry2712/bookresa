@@ -45,7 +45,9 @@ final class WorkspaceConfigurationPricingService
             ? $billingPeriod
             : PlanBillingPeriod::tryFrom(trim($billingPeriod));
 
-        if (! $businessType->is_active) {
+        // Deactivation closes the catalog to new workspaces, but must not strand
+        // existing tenants whose already-contracted industry still needs renewal pricing.
+        if (! $businessType->is_active && ! $forRenewal) {
             $this->reject('business_type', 'This business industry is not available for new workspaces.');
         }
 
