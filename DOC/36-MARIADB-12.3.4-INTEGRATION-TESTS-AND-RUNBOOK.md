@@ -35,7 +35,7 @@ This is a server-metadata check only. It did not inspect the migration table, ea
 
 ## 3. Prepare a matching local MariaDB instance
 
-Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. The official [MariaDB downloads page](https://mariadb.com/downloads/) offers Community Server 12.3.4 and a Windows 64-bit download option; select that exact release rather than the latest 13.x line. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
+Install/run a **local MariaDB 12.3.4** server, not a generic MySQL server. On this Windows workstation, keep the existing MySQL80 service on port 3306 untouched; use the proposed side-by-side MariaDB service `MariaDBBookResa1234` on port `3307` with its own data directory. Do not select an installer upgrade of MySQL. The official [MariaDB downloads page](https://mariadb.com/downloads/) offers Community Server 12.3.4 and a Windows 64-bit download option; select that exact release rather than the latest 13.x line. Configure it with InnoDB and utf8mb4. Before testing, confirm the local server reports the expected version and flavor:
 
 ```sql
 SELECT
@@ -72,7 +72,7 @@ From the BookResa repository, set the disposable local connection values:
 
 ```powershell
 $env:BOOKRESA_MARIADB_TEST_HOST = '127.0.0.1'
-$env:BOOKRESA_MARIADB_TEST_PORT = '3306'
+$env:BOOKRESA_MARIADB_TEST_PORT = '3307'
 $env:BOOKRESA_MARIADB_TEST_DATABASE = 'bookresa_test_local'
 $env:BOOKRESA_MARIADB_TEST_USERNAME = 'bookresa_test_runner'
 $env:BOOKRESA_MARIADB_TEST_PASSWORD = 'REPLACE_WITH_YOUR_LOCAL_TEST_PASSWORD'
@@ -99,7 +99,7 @@ Those remain separate release gates. Record the local server output, exact candi
 
 ## 7. CI validation boundary
 
-Candidate revision `08bdf58059cf707c4b56f013057391be305e5503` passed GitHub Actions run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804): **860 passed, 1 skipped, 5,442 assertions** in 27.53 seconds. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run used the normal SQLite configuration; the opt-in MariaDB suite was not executed. It validates the unchanged default suite and source formatting only, not MariaDB 12.3.4 compatibility.
+Latest candidate revision `262111df2ccbc92c0ec28f502045e2a5a789d8e0` passed GitHub Actions run [48868128446](https://github.com/mazensabry2712/bookresa/actions/runs/48868128446): **863 passed, 1 skipped, 5,460 assertions**. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. This run used the normal SQLite configuration; the opt-in MariaDB suite was not executed. It validates the default application suite, not MariaDB 12.3.4 compatibility.
 
 ## 8. Failure handling
 

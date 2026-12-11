@@ -3,10 +3,10 @@
 **Repository:** `mazensabry2712/bookresa`  
 **Candidate branch:** `codex/commercial-release-closure-2026-12-10`  
 **Base:** `main` at `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`  
-**Application-code revision audited:** `949d0076658908c868716ce7ce7282a4c0a8644a`  
-**CI:** [run 48680274707](https://github.com/mazensabry2712/bookresa/actions/runs/48680274707) — **860 passed, 1 skipped, 5,442 assertions**, 44.72 seconds. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
+**Latest application-code revision audited:** `262111df2ccbc92c0ec28f502045e2a5a789d8e0`  
+**CI:** [run 48868128446](https://github.com/mazensabry2712/bookresa/actions/runs/48868128446) — **863 passed, 1 skipped, 5,460 assertions**. PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed. The skipped test is the opt-in Kashier Sandbox smoke test.
 
-**Latest guarded test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; CI run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. This run used the normal SQLite configuration; MySQL-specific assertions remain unexecuted.
+**Latest guarded test-harness revision:** `cc3a1b0e585906818df20334d28f092a5254eb99`; CI run [48685205654](https://github.com/mazensabry2712/bookresa/actions/runs/48685205654) passed **860 passed, 1 skipped, 5,442 assertions** in 40.93 seconds. This run used the normal SQLite configuration; MariaDB-specific assertions remain unexecuted.
 
 **Latest MariaDB-harness candidate revision:** `08bdf58059cf707c4b56f013057391be305e5503`; CI run [48686845804](https://github.com/mazensabry2712/bookresa/actions/runs/48686845804) passed **860 passed, 1 skipped, 5,442 assertions** in 27.53 seconds. The run uses SQLite and does not exercise MariaDB-specific PDO checks or migrations.
 
@@ -19,7 +19,7 @@ This audit reviews the release-candidate source and the documentation that descr
 | A terminally failed reminder channel could be reopened by the hourly staging command after an operator manually retried its sibling channel. | Reminder staging now treats an existing `failed` delivery as terminal. Manual retry reopens only the specific delivery ID selected by the operator. | Regression test: `manual retry of one channel does not reopen another terminally failed channel`; included in CI run 48680274707. |
 | Deactivating an industry to stop new signups also blocked pricing quotes for existing workspaces at renewal. | The quote service now blocks inactive industries for new-workspace quotes while allowing renewal quotes for existing customers, subject to an effective renewal-scope price. | Regression test: `deactivating an industry blocks new quotes but preserves existing renewal quotes`; included in CI run 48680274707. |
 | The rollback and release status had become inconsistent across the implementation checklist, product documents, ERD, execution plan and release closure. | Updated the source-of-truth addenda, marked older checkpoints as historical, and aligned the legacy-write, publication/rollback and operational boundaries. | Documentation changes are linked from DOC/README and summarized in this audit. |
-| A delayed reminder job or manual retry could send after the appointment had passed; moving a booking could also leave the previous reminder claim held. | Delivery and manual retry now require a future appointment. Stale deliveries after a move release the old reminder claim so the new appointment can be staged. The outbox dispatcher is the single retry owner after channel failure. | Added regression coverage for late queue execution, expired manual retry, moved-booking claim release and dispatcher re-dispatch. CI result pending for this revision. |
+| A delayed reminder job or manual retry could send after the appointment had passed; moving a booking could also leave the previous reminder claim held. | Delivery and manual retry now require a future appointment. A stale moved-booking delivery releases the old claim only if no new-start reminder is already staged. The outbox dispatcher is the sole retry owner after channel failure. | Verified by CI run 48868128446 on `262111df2ccbc92c0ec28f502045e2a5a789d8e0`: 863 passed, 1 skipped, 5,460 assertions. Regression coverage includes late queue execution, expired manual retry, reschedule claim preservation and fresh-token dispatcher retry. |
 
 The industry-catalog rollback workflow remains a new Draft, never a reactivation of old price rows. It still requires validation, renewal-impact replay, independent Maker–Checker approval and separate atomic publication.
 
@@ -86,11 +86,11 @@ Smart Configuration Recipes, CRM-linked Custom Offers and redemption, module dep
 - **DOC/32:** delivery ledger updated with the per-channel retry and inactive-industry renewal fixes.
 - **DOC/33:** the independent-channel retry rule now explicitly states that retrying one channel never reopens a failed sibling.
 - **DOC/34:** latest CI SHA/count and the MariaDB verification gap recorded.
-- **DOC/36:** guarded local MySQL integration-test setup, execution instructions and evidence boundary added; it does not claim a MySQL pass.
+- **DOC/36:** guarded local MariaDB integration-test setup, execution instructions and evidence boundary added; it does not claim a MariaDB pass.
 - **DOC/03:** the older ERD statement that publication/rollback were not wired is marked historical and superseded by the candidate source status.
 
 ## 6. Release decision
 
-**Source/CI status: green for application-code revision `949d0076658908c868716ce7ce7282a4c0a8644a`. Production Go/No-Go: not approved yet.**
+**Source/CI status: green for candidate revision `262111df2ccbc92c0ec28f502045e2a5a789d8e0` (863 passed, 1 skipped, 5,460 assertions). Production Go/No-Go: not approved yet.**
 
 Do not merge or deploy until the guarded MariaDB suite has passed on a Hostinger-version-matched local server, real concurrency/deadlock tests are recorded, and the exact production schema audit, queue/scheduler proof, legacy-job disposition, isolated restore rehearsal, provider sandbox matrix and Finance/Product/Legal approvals above have recorded evidence. Keep DOC/17 as the authority for production observations; update it only after those observations actually occur.

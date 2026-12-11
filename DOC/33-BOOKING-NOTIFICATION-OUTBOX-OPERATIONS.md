@@ -9,7 +9,7 @@
 1. \`bookresa:send-booking-reminders\` finds confirmed bookings due within the configured window. A rescheduled booking is eligible only when its status history contains a previous \`confirmed\` transition.
 2. The command atomically claims the booking by setting \`bookings.reminder_sent_at\`, then creates one outbox row per supported channel. The unique key is booking + kind + channel + the SHA-256 key of the booking start time.
 3. \`bookresa:dispatch-booking-notification-outbox\` claims eligible rows with a random dispatch token and dispatches \`DeliverBookingNotification\` to \`bookresa-live\`.
-4. The job reloads the booking in its tenant context and rechecks the current booking status and start time before sending. Old reminders are marked \`skipped\`.
+4. The job reloads the booking in its tenant context and rechecks the current booking status, unchanged start time and that the appointment is still in the future before sending. Delayed jobs for past appointments are marked \`skipped\`. If the booking was moved, the stale delivery is skipped and the old reminder claim is released only when no delivery for the new start time has already been staged.
 5. Each channel has an independent row and retry state. A failed mail channel does not requeue a successful database channel, and a failed database channel is not reopened when mail is manually retried.
 6. The queue job performs one delivery attempt. A channel/provider exception is reported and the row returns to `pending`; the durable Outbox Dispatcher is the sole retry loop and issues a fresh dispatch token on the next eligible pass. This avoids retrying a stale Laravel queue payload after its token has been cleared. After ten outbox dispatch attempts, the row becomes `failed` and the booking reminder claim remains held. The hourly reminder scan must not reopen an existing terminally failed channel row, even when its sibling is manually retried. Only the audited `bookresa:retry-booking-notification` operation reopens the selected delivery ID after checking that the appointment has not passed.
 
@@ -82,7 +82,7 @@ A manual retry requires a specific delivery ID and an incident note:
 php artisan bookresa:retry-booking-notification 123 --reason="Mail transport recovered; provider logs checked."
 \`\`\`
 
-The command accepts only \`failed\` reminder deliveries on supported channels. It locks the outbox row and booking, then rechecks the unchanged booking start time and current eligibility. A changed or ineligible booking is marked \`skipped\`; it is never re-sent as an obsolete reminder. Successful manual retries are audit logged.
+The command accepts only \`failed\` reminder deliveries on supported channels. It locks the outbox row and booking, then rechecks the unchanged start time, that the appointment is still in the future and current eligibility. A passed appointment is marked \`skipped\` without reopening the claim. If the appointment moved, the old delivery is marked \`skipped\`; the old claim is released only if no outbox row for the new start time already exists. This preserves a newer reminder claim during concurrent operations. Successful manual retries are audit logged.
 
 ## Deployment gate
 
