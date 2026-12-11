@@ -116,7 +116,7 @@ final class SendBookingReminders extends Command
                                     'delivery_key' => $deliveryKey,
                                 ]);
 
-                                if ($delivery->exists && in_array($delivery->status, ['sent', 'skipped', 'pending', 'queued', 'processing'], true)) {
+                                if ($delivery->exists && in_array($delivery->status, ['sent', 'skipped', 'pending', 'queued', 'processing', 'failed'], true)) {
                                     continue;
                                 }
 
