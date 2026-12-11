@@ -16,6 +16,7 @@ $environment = [
     'DB_CONNECTION' => 'sqlite',
     'DB_DATABASE' => ':memory:',
     'DB_URL' => '',
+    'DB_SOCKET' => '',
     'CACHE_STORE' => 'array',
     'SESSION_DRIVER' => 'array',
     'QUEUE_CONNECTION' => 'sync',
@@ -28,6 +29,7 @@ if ($testDatabaseDriver === 'mariadb') {
     $database = trim((string) getenv('BOOKRESA_MARIADB_TEST_DATABASE'));
     $username = trim((string) getenv('BOOKRESA_MARIADB_TEST_USERNAME'));
     $password = (string) (getenv('BOOKRESA_MARIADB_TEST_PASSWORD') ?: '');
+    $expectedVersion = (string) (getenv('BOOKRESA_MARIADB_EXPECTED_VERSION') ?: '12.3.4');
 
     if (! extension_loaded('pdo_mysql')) {
         throw new RuntimeException('The pdo_mysql PHP extension is required for the opt-in MariaDB test suite.');
@@ -53,6 +55,65 @@ if ($testDatabaseDriver === 'mariadb') {
         throw new RuntimeException('BOOKRESA_MARIADB_TEST_PASSWORD must contain a unique local test-user password.');
     }
 
+    if (preg_match('/\A[0-9]+\.[0-9]+\.[0-9]+\z/', $expectedVersion) !== 1) {
+        throw new RuntimeException('BOOKRESA_MARIADB_EXPECTED_VERSION must be a semantic server version such as 12.3.4.');
+    }
+
+    // Validate the server and disposable database before Laravel or RefreshDatabase can run migrations.
+    $dsn = sprintf(
+        'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+        $host,
+        $port,
+        $database,
+    );
+
+    $pdo = new PDO($dsn, $username, $password, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_TIMEOUT => 5,
+    ]);
+
+    $server = $pdo->query(
+        'SELECT VERSION() AS server_version, @@version_comment AS server_flavor, '.
+        '@@default_storage_engine AS default_storage_engine, '.
+        '@@character_set_server AS server_charset, '.
+        '@@collation_server AS server_collation, DATABASE() AS database_name',
+    )->fetch();
+
+    $databaseMetadata = $pdo->query(
+        'SELECT DEFAULT_CHARACTER_SET_NAME AS database_charset, '.
+        'DEFAULT_COLLATION_NAME AS database_collation '.
+        'FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()',
+    )->fetch();
+
+    if (! is_array($server) || ! is_array($databaseMetadata)) {
+        throw new RuntimeException('Unable to read MariaDB server and database metadata before tests.');
+    }
+
+    if (! str_starts_with((string) $server['server_version'], $expectedVersion.'-MariaDB')) {
+        throw new RuntimeException('MariaDB test server version mismatch. Expected MariaDB '.$expectedVersion.'; no migrations were run.');
+    }
+
+    if (stripos((string) $server['server_flavor'], 'MariaDB') === false) {
+        throw new RuntimeException('The test endpoint is not identified as MariaDB; no migrations were run.');
+    }
+
+    if (strcasecmp((string) $server['default_storage_engine'], 'InnoDB') !== 0) {
+        throw new RuntimeException('The MariaDB server default storage engine is not InnoDB; no migrations were run.');
+    }
+
+    if (
+        (string) $server['server_charset'] !== 'utf8mb4'
+        || (string) $server['server_collation'] !== 'utf8mb4_unicode_ci'
+        || (string) $databaseMetadata['database_charset'] !== 'utf8mb4'
+        || (string) $databaseMetadata['database_collation'] !== 'utf8mb4_unicode_ci'
+        || (string) $server['database_name'] !== $database
+    ) {
+        throw new RuntimeException('The disposable MariaDB database name, character set or collation does not match the required test configuration; no migrations were run.');
+    }
+
+    $pdo = null;
+
     $environment = array_merge($environment, [
         'DB_CONNECTION' => 'mariadb',
         'DB_HOST' => $host,
@@ -62,8 +123,9 @@ if ($testDatabaseDriver === 'mariadb') {
         'DB_PASSWORD' => $password,
         'DB_CHARSET' => 'utf8mb4',
         'DB_COLLATION' => 'utf8mb4_unicode_ci',
-        // Never allow an inherited DB_URL to redirect the test connection.
+        // Never allow inherited URLs or sockets to redirect the test connection.
         'DB_URL' => '',
+        'DB_SOCKET' => '',
     ]);
 } elseif ($testDatabaseDriver !== 'sqlite') {
     throw new RuntimeException('Unsupported test database driver. Use SQLite by default or the explicit MariaDB test configuration.');
