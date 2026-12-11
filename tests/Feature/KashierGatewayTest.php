@@ -344,7 +344,6 @@ test('Kashier gateway refuses to record a refund until the cumulative amount rec
         ->toThrow(RuntimeException::class, 'cumulative amount could not be reconciled');
 });
 
-
 test('Kashier gateway maps a declined payment session to failed', function (): void {
     kashierConfig();
 
