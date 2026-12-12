@@ -1,6 +1,6 @@
 # BookResa — Demo Workspace Showcase
 
-**Status:** Source and CI verified; production rollout pending  
+**Status:** Production data enrichment completed; authenticated screen-by-screen and denied-write acceptance pending  
 **Application source commit:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
 **CI:** [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — **859 passed, 1 skipped, 5,387 assertions**  
 **Reserved public tenant:** `bookresa-demo-salon`  
