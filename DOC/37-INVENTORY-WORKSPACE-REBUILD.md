@@ -1,8 +1,9 @@
 # BookResa — Inventory Workspace Rebuild
 
-**Status:** Source and CI verified on main; production deployment and visual acceptance pending  
+**Status:** Source, automated inventory acceptance tests and CI verified on main; production deployment and visual acceptance pending  
 **Source application commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
-**CI run:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**UI refactor CI:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions.  
+**Regression test commit:** `6f472de5ee93b799af1abad15f83542215472f8b`; **CI:** [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) — 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.  
 **Production:** not deployed; last verified checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`.
 
 ## 1. Goal
@@ -74,14 +75,15 @@ These require their own models, state transitions, tenant authorization, immutab
 
 ## 7. Acceptance checklist
 
-- [x] CI passes on the exact application source commit: 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
-- [ ] Authorized workspace user can open Overview, Products, Categories, each stock operation page, Movement History and Stock Health.
-- [ ] Product and Category list screens do not embed create/edit forms.
-- [ ] Product details do not embed stock mutation forms or writable movement history.
-- [ ] Receipt, issue and count adjustment each have a distinct page and preserve the existing domain action protections.
-- [ ] Duplicate submissions do not change stock twice.
-- [ ] An issue above the available balance is rejected without creating a movement.
-- [ ] Cross-tenant product/category/movement access is denied.
+- [x] UI refactor CI passes on application commit `68e7aa389fc9a5d905d0f41a22cff337b807d186`: 861 passed, 1 skipped, 5,408 assertions.
+- [x] Inventory regression test CI passes on commit `6f472de5ee93b799af1abad15f83542215472f8b`: 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [x] Authorized workspace owner can open Overview, Products, Categories, product/category forms, each stock operation page, Movement History and Stock Health in automated tests.
+- [x] Product and Category list screens do not embed create/edit forms.
+- [x] Product details do not embed stock receipt, issue or count-adjustment forms.
+- [x] Receipt, issue and count adjustment each have a distinct page and use the existing protected stock domain action.
+- [x] Duplicate submissions with the same idempotency key do not change stock twice.
+- [x] An issue above the available balance is rejected without creating a movement.
+- [x] Automated tests deny cross-tenant product route binding and stock posting. Cross-tenant category and movement-page cases remain to be tested.
 - [x] Automated Demo-viewer tests prove read-only pages render and stock-operation/category-mutation screens return forbidden.
 - [ ] Complete the live authenticated Demo viewer visual/permission review after deployment.
 - [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
