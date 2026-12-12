@@ -161,7 +161,7 @@ test('owner can view and manage business scheduling', function (): void {
         ->and(BusinessBreak::query()->count())->toBe(1)
         ->and(BusinessHoliday::query()->count())->toBe(1)
         ->and(SpecialWorkingHour::query()->count())->toBe(1)
-        ->and(BusinessWorkingHour::query()->where('day_of_week', DayOfWeek::Monday->value)->first()->opens_at)->toBe('09:00');
+        ->and(substr((string) BusinessWorkingHour::query()->where('day_of_week', DayOfWeek::Monday->value)->first()->opens_at, 0, 5))->toBe('09:00');
 });
 
 test('each staff member has a separate weekly schedule that can be edited independently', function (): void {
