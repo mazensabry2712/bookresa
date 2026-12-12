@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** `main`  
-**Latest application source commit:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
-**Latest source CI:** [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Latest application source commit:** `56fa58d6b167093287971bd9778c6a677f0b8649`  
+**Latest source CI:** [run 49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) — 861 passed, 1 skipped, 5,398 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
 **Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
@@ -26,6 +26,17 @@ This file tracks source implementation. Production proof is in DOC/17 and DOC/33
 - [ ] Approve live base/module price book and Finance/legal collection/refund/tax policies before commercial activation.
 - [ ] Verify Meta onboarding and real-number WhatsApp E2E; confirm whether a production LLM provider has been integrated (local Ollama/Qwen experimentation alone is not production integration).
 - [ ] Add MySQL/MariaDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
+
+## Industry registry expansion — source and CI verified (2026-12-12)
+
+- [x] Expand the source `BusinessTypeSeeder` from 12 to 18 industry entries: Physiotherapy Center, Veterinary Clinic, Spa & Wellness, Nutrition & Dietetics, Automotive Service and Home Services were added.
+- [x] Keep the same six shared core modules as the onboarding baseline for all 18 entries; no specialist vertical workflow or per-industry optional-module mapping is implied by registration.
+- [x] Preserve Super Admin deactivation choices when rerunning the seeder; automated regression coverage verifies new entries and inactive-type preservation.
+- [x] Verify CI run [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591): **861 passed, 1 skipped, 5,398 assertions**; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed.
+- [ ] Deploy source commit `56fa58d6b167093287971bd9778c6a677f0b8649` and separately audit/approve any production seeding. The latest verified production checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` predates this registry update; production visibility of all 18 entries is unverified.
+- [ ] Do not run `BusinessTypeSeeder` in production without a read-only current-row/activation audit and an approved rollout plan.
+
+See [DOC/36 — Industry Capability Coverage & Module Roadmap](36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) for the exact industry matrix and missing workflows.
 
 ## Demo workspace showcase — source, CI and production enrichment verified (2026-12-12)
 
