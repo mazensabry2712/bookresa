@@ -2,6 +2,10 @@
 
 ## Current delivery checkpoint — 2026-12-12
 
+### Inventory workspace page separation
+
+The main source now separates the Inventory dashboard, product catalog, category list/forms, stock operation forms, movement ledger and Stock Health report into independent pages. The refactor reuses the current inventory schema/action; immutable stock movements, tenant-scoped queries, role permissions and transaction-safe balance updates remain authoritative. Supplier procurement, purchase orders, multiple warehouses/transfers, batch/expiry and POS/repair-parts integration remain roadmap items. CI and production deployment must be recorded against the exact inventory source commit before claiming release readiness. DOC/37 is the detailed page map and remaining-capabilities reference.
+
 ### Latest source and vertical catalog state
 
 The latest application source on `main` is `56fa58d6b167093287971bd9778c6a677f0b8649`; CI [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed with **861 passed, 1 skipped, 5,398 assertions**. The source registers 18 business types and 10 module keys (six core defaults plus four optional catalog entries). The same six core defaults are assigned to all 18 business types; specialist vertical workflows and industry-specific optional-module mappings are not implied. The latest verified production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, so the 18-entry source update is not yet production-verified. DOC/36 is the canonical vertical capability/gap matrix.
