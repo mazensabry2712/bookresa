@@ -157,9 +157,6 @@ final class EnrichBookResaDemoWorkspace extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * @return int
-     */
     private function syncDemoModules(Tenant $tenant): int
     {
         $allowed = (array) config('bookresa.demo.modules', config('bookresa.modules.core', []));
@@ -265,7 +262,7 @@ final class EnrichBookResaDemoWorkspace extends Command
         foreach ($definitions as $key => $definition) {
             $customer = Customer::query()->where('email', $definition['email'])->first();
 
-            if ($customer !== null && ! (bool) data_get($customer->metadata, 'demo_record', false)) {
+            if ($customer !== null && !(bool) data_get($customer->metadata, 'demo_record', false)) {
                 throw new RuntimeException("Reserved demo customer email [{$definition['email']}] belongs to a non-demo record.");
             }
 
@@ -342,7 +339,7 @@ final class EnrichBookResaDemoWorkspace extends Command
         foreach ($definitions as [$reference, $offset, $time, $customerKey, $serviceKey, $staffIndex, $status, $method]) {
             $booking = Booking::query()->where('booking_reference', $reference)->first();
 
-            if ($booking !== null && ! str_contains((string) $booking->notes, 'DEMO SAMPLE ONLY')) {
+            if ($booking !== null && !str_contains((string) $booking->notes, 'DEMO SAMPLE ONLY')) {
                 throw new RuntimeException("Reserved demo booking reference [{$reference}] is not marked as a demo record.");
             }
 
@@ -447,7 +444,7 @@ final class EnrichBookResaDemoWorkspace extends Command
                 || $payment->payable_type !== (new Booking)->getMorphClass()
                 || $payment->provider !== 'demo'
                 || $payment->status !== $status
-                || ! (bool) data_get($payment->metadata, 'demo_record', false)
+                || !(bool) data_get($payment->metadata, 'demo_record', false)
             ) {
                 throw new RuntimeException("Reserved demo payment reference [{$paymentReference}] is already in use by another record.");
             }
@@ -482,7 +479,7 @@ final class EnrichBookResaDemoWorkspace extends Command
                     || $existing->type !== $type
                     || (int) $existing->amount_minor !== (int) $amountMinor
                     || $existing->currency !== (string) $booking->service_currency_snapshot
-                    || ! str_contains((string) $existing->notes, 'DEMO SAMPLE ONLY')
+                    || !str_contains((string) $existing->notes, 'DEMO SAMPLE ONLY')
                 ) {
                     throw new RuntimeException("Reserved demo cash reference [{$externalReference}] is attached to another booking.");
                 }

@@ -209,7 +209,6 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->assertForbidden();
 });
 
-
 test('it enriches the existing demo with a complete, labelled and repeatable showcase dataset', function (): void {
     $this->artisan('bookresa:demo-provision')->assertExitCode(0);
 

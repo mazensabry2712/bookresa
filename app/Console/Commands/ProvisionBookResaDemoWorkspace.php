@@ -340,7 +340,7 @@ final class ProvisionBookResaDemoWorkspace extends Command
                 'is_closed' => $isClosed,
             ]);
 
-            if (! $isClosed) {
+            if (!$isClosed) {
                 BusinessBreak::query()->create([
                     'tenant_id' => $tenant->getKey(),
                     'day_of_week' => $day->value,
