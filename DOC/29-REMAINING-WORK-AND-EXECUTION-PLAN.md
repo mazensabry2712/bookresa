@@ -1,5 +1,11 @@
 # BookResa — Remaining Work & Step-by-Step Execution Plan
 
+## Inventory workspace source delivery — 2026-12-12
+
+Application source commit `68e7aa389fc9a5d905d0f41a22cff337b807d186` separates the Inventory overview, Products, Categories, product/category forms, stock receipt, issue, adjustment, Movement History and Stock Health report. CI [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) passed: 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+
+The UI refactor reuses the existing schema and protected stock movement action; it adds no migration and does not change production stock data. It is **not deployed**. Production remains on the separately verified checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. See DOC/37 and DOC/17.
+
 ## Latest production release checkpoint — 2026-12-12
 
 - **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. Hostinger uses a detached-HEAD checkout. This includes application source `b5b4379e6875628a37f8899a22b8f605629469ff` plus documentation updates.
@@ -19,8 +25,8 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** main  
-**Latest application source commit verified in CI:** `56fa58d6b167093287971bd9778c6a677f0b8649`  
-**Latest application CI:** [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) — 861 passed, 1 skipped, 5,398 assertions  
+**Latest application source commit verified in CI:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
+**Latest application CI:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions  
 **Latest documentation CI before this update:** [49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834) — successful on documentation commit `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f`  
 **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; Demo enrichment completed successfully and homepage returned HTTP 200. The preceding release applied nine migrations and migration-history count is 101; no migration was run for Demo enrichment. See DOC/33 and DOC/34.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
