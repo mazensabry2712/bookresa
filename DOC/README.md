@@ -67,7 +67,7 @@ The enrichment is data-only; no migration, payment provider call, customer email
 ## Latest operational checkpoint — 2026-12-12
 
 ### Source and CI
-- Latest application source commit: `56fa58d6b167093287971bd9778c6a677f0b8649`; code CI [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed: **861 passed, 1 skipped, 5,398 assertions**, with PHPStan, syntax, Pint, npm audit and Vite build passing. This registry update is not deployed; production remains at the separately verified checkout in DOC/33.
+- Latest application source commit: `68e7aa389fc9a5d905d0f41a22cff337b807d186`; code CI [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) passed: **861 passed, 1 skipped, 5,408 assertions**, with PHPStan, syntax, Pint, npm audit and Vite build passing. The 18-industry registry and Inventory page refactor are source/CI verified but not deployed; production remains at the separately verified checkout in DOC/33.
 - Latest main documentation commit at this checkpoint: `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; documentation CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) passed.
 - Commercial source contains the industry catalog, base/add-on pricing, group-price rules, quote engine and invoice lifecycle. Production prices are not approved or published; public self-serve onboarding/checkout and named Smart Bundle offers remain implementation work. See DOC/30, DOC/31 and DOC/35.
 
