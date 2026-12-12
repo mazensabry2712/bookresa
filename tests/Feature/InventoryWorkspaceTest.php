@@ -4,7 +4,9 @@ use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Inventory\Models\InventoryCategory;
 use App\Domain\Inventory\Models\InventoryProduct;
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryStockMovement;
+use App\Domain\Inventory\Models\InventoryWarehouseStock;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Tenant\Models\Tenant;
@@ -82,6 +84,12 @@ function inventoryTestProduct(Tenant $tenant, string $sku = 'INV-TEST-001', stri
         ]);
 
         $product->forceFill(['stock_on_hand' => $stock])->save();
+        $warehouse = app(EnsureDefaultInventoryWarehouse::class)->handle();
+        InventoryWarehouseStock::query()->create([
+            'warehouse_id' => $warehouse->getKey(),
+            'product_id' => $product->getKey(),
+            'stock_on_hand' => $stock,
+        ]);
 
         return $product->fresh();
     });
