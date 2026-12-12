@@ -52,8 +52,8 @@ jobs:
       - name: PHPStan static analysis
         run: vendor/bin/phpstan analyse --memory-limit=2G
 
-      - name: PHP and test-runner syntax scan
-        run: find app scripts/testing -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: PHP application, test and runner syntax scan
+        run: find app scripts/testing tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Pint changed PHP files
         shell: bash
