@@ -1,9 +1,9 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Database\\Schema\\Blueprint;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
 
 return new class extends Migration
 {
@@ -33,16 +33,16 @@ return new class extends Migration
                 ->after('discount_minor');
         });
 
+        // The old composite unique index supports both invoice_id and selection_id
+        // foreign keys on MariaDB. Drop both constraints before replacing that index.
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
-            // MariaDB will not drop an index while a foreign key still depends on it.
-            // Remove the FK first, then replace the old invoice/selection uniqueness rule.
+            $table->dropForeign(['invoice_id']);
             $table->dropForeign(['selection_id']);
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->dropUnique('workspace_feature_invoice_line_selection_unique');
             $table->foreignId('selection_id')->nullable()->change();
-            $table->foreign('selection_id')
-                ->references('id')
-                ->on('workspace_feature_selections')
-                ->restrictOnDelete();
 
             $table->string('line_type', 32)->default('module_addon');
             $table->string('line_key', 160)->nullable();
@@ -78,6 +78,22 @@ return new class extends Migration
                 ['invoice_id', 'line_key'],
                 'workspace_feature_invoice_line_key_unique',
             );
+            $table->index(
+                'selection_id',
+                'workspace_feature_invoice_lines_selection_idx',
+            );
+        });
+
+        // Recreate the original delete behavior after the replacement indexes exist.
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->foreign('invoice_id')
+                ->references('id')
+                ->on('workspace_feature_invoices')
+                ->cascadeOnDelete();
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
         });
     }
 
@@ -96,18 +112,38 @@ return new class extends Migration
         }
 
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
-            $table->dropUnique('workspace_feature_invoice_line_key_unique');
+            $table->dropForeign(['invoice_id']);
+            $table->dropForeign(['selection_id']);
             $table->dropForeign('wfil_type_price_fk');
             $table->dropForeign('wfil_bt_module_price_fk');
-            $table->dropForeign(['selection_id']);
-            $table->dropColumn(['line_type', 'line_key', 'business_type_price_id', 'business_type_module_price_id']);
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->dropUnique('workspace_feature_invoice_line_key_unique');
+            $table->dropIndex('workspace_feature_invoice_lines_selection_idx');
+            $table->dropColumn([
+                'line_type',
+                'line_key',
+                'business_type_price_id',
+                'business_type_module_price_id',
+            ]);
             $table->foreignId('selection_id')
                 ->nullable(false)
                 ->change();
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->unique(
                 ['invoice_id', 'selection_id'],
                 'workspace_feature_invoice_line_selection_unique',
             );
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->foreign('invoice_id')
+                ->references('id')
+                ->on('workspace_feature_invoices')
+                ->cascadeOnDelete();
             $table->foreign('selection_id')
                 ->references('id')
                 ->on('workspace_feature_selections')
