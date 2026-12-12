@@ -19,9 +19,9 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** main  
-**Latest application source commit verified in CI:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
-**Latest application CI:** [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions  
-**Latest documentation CI:** [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) — successful on the 7de02d documentation checkpoint  
+**Latest application source commit verified in CI:** `56fa58d6b167093287971bd9778c6a677f0b8649`  
+**Latest application CI:** [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) — 861 passed, 1 skipped, 5,398 assertions  
+**Latest documentation CI before this update:** [49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834) — successful on documentation commit `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f`  
 **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; Demo enrichment completed successfully and homepage returned HTTP 200. The preceding release applied nine migrations and migration-history count is 101; no migration was run for Demo enrichment. See DOC/33 and DOC/34.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
@@ -33,6 +33,12 @@ The public Demo workspace was previously too sparse and enabled module keys with
 
 **Production data enrichment completed:** checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` was verified against `origin/main`; `bookresa:demo-enrich --no-interaction` completed; caches were rebuilt; homepage returned HTTP 200. No migration or data reset was run. Authenticated viewer screen and denied-write acceptance remain open. See DOC/34 for exact counts and evidence.
 
+
+## Source update — 18-industry registry (2026-12-12)
+
+Application commit `56fa58d6b167093287971bd9778c6a677f0b8649` expands the source `BusinessTypeSeeder` from 12 to 18 business types. CI [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed with 861 passed, 1 skipped and 5,398 assertions. The six new entries are Physiotherapy Center, Veterinary Clinic, Spa & Wellness, Nutrition & Dietetics, Automotive Service and Home Services. All 18 still receive the same six core defaults; specialist workflows and per-industry optional-module eligibility are not created by this seeder update. The deployed production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; the new source update is not deployed or seeded in production. See DOC/36 for the complete capability matrix and build phases.
+
+Add the vertical capability roadmap as a tracked product workstream: after the base booking and commercial release gates, implement complete reusable vertical capabilities in the sequence defined in DOC/36. Do not create customer-facing paid offers or claim vertical readiness merely from registry entries.
 
 ## Historical production E2E checkpoint — 2026-12-08
 
