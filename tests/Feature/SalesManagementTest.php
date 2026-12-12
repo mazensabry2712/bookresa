@@ -1226,7 +1226,7 @@ test('duplicate successful feature invoice settlement is not commissionable and 
     $firstPayment = salesManagementSettleFeatureInvoice(
         $tenant,
         $invoice,
-        'PAY-SALES-FEATURE-FIRST-SETTLEMENT',
+        'PAY-SALES-FEAT-FIRST',
         CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
     );
 
@@ -1284,7 +1284,7 @@ test('a disabled feature invoice commission source does not turn the first subsc
     $featureInvoicePayment = salesManagementSettleFeatureInvoice(
         $tenant,
         $featureInvoice,
-        'PAY-SALES-FEATURE-SOURCE-DISABLED',
+        'PAY-SALES-FEAT-SRC-OFF',
         CarbonImmutable::parse('2026-12-04 10:00:00', 'UTC'),
     );
 
