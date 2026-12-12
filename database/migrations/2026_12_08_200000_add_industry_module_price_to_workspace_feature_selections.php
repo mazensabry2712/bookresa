@@ -11,8 +11,11 @@ return new class extends Migration
         Schema::table('workspace_feature_selections', function (Blueprint $table): void {
             $table->foreignId('business_type_module_price_id')
                 ->nullable()
-                ->after('module_price_id')
-                ->constrained('business_type_module_prices')
+                ->after('module_price_id');
+
+            $table->foreign('business_type_module_price_id', 'wfs_bt_module_price_fk')
+                ->references('id')
+                ->on('business_type_module_prices')
                 ->nullOnDelete();
         });
     }
@@ -20,7 +23,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('workspace_feature_selections', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('business_type_module_price_id');
+            $table->dropForeign('wfs_bt_module_price_fk');
+            $table->dropColumn('business_type_module_price_id');
         });
     }
 };
