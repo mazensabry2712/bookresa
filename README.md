@@ -85,20 +85,21 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) — ordered remaining-work backlog, verified production baseline, execution phases and acceptance criteria.
 - [DOC/34-DEMO-WORKSPACE-SHOWCASE.md](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) — public Demo data scope, safe enrichment command, read-only behavior and production rollout.
 - [DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md](DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) — approved industry-based packaging, named Smart Bundle requirements, customer journey, Egypt launch strategy and commercial release gates.
+- [DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md](DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) — all 18 source-registered industries, the 10 current module keys, specialist workflow gaps and phased module roadmap.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
 ## Latest source CI and production checkpoint — 2026-12-12
 
 ### Latest application source and CI
-The latest application source commit is `b5b4379e6875628a37f8899a22b8f605629469ff` on `main`. GitHub Actions [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed:
+The latest application source commit is `56fa58d6b167093287971bd9778c6a677f0b8649` on `main`. GitHub Actions [run 49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed:
 
-- **859 passed**
+- **861 passed**
 - **1 skipped**
-- **5,387 assertions**
+- **5,398 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-The application source includes the curated Demo showcase enrichment; the production checkout was subsequently verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`.
+This source update registers 18 business types. The six additions are source/CI verified but are not part of the latest verified production checkout. The production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Documentation HEAD `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f` passed docs CI [run 49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834).
 
 ### Latest verified production
 The latest verified production checkout is `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. The preceding application release applied nine migrations and brought migration-history rows to 101; no migration was run for Demo enrichment. Core data spot checks from that release remained at 14 users, 7 tenants and 14 bookings. For Demo rollout, caches were rebuilt and `https://bookresa.com/` returned HTTP 200.
