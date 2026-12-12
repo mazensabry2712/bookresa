@@ -31,7 +31,6 @@ final class InventoryWarehouseController
             ->withCount([
                 'stocks as stocked_products_count' => fn (Builder $query): Builder => $query->where('stock_on_hand', '>', 0),
             ])
-            ->withSum('stocks as total_units_on_hand', 'stock_on_hand')
             ->orderByDesc('id')
             ->paginate(20);
 

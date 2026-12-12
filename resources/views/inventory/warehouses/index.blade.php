@@ -49,15 +49,9 @@ $localized = static fn (?array $value): string => (string) (data_get($value, app
                     </div>
                 </div>
                 <p class="mt-2 min-h-5 text-sm text-slate-500">{{ collect([$warehouse->city, $warehouse->address])->filter()->join(' · ') ?: '—' }}</p>
-                <div class="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-                    <div>
-                        <p class="text-xs text-slate-500">{{ __('app.inventory_ui.warehouse_stocked_products') }}</p>
-                        <p class="mt-1 text-xl font-extrabold tabular-nums">{{ number_format($warehouse->stocked_products_count) }}</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-slate-500">{{ __('app.inventory_ui.warehouse_total_units') }}</p>
-                        <p class="mt-1 text-xl font-extrabold tabular-nums">{{ number_format((float) ($warehouse->total_units_on_hand ?? 0), 3) }}</p>
-                    </div>
+                <div class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <p class="text-xs text-slate-500">{{ __('app.inventory_ui.warehouse_stocked_products') }}</p>
+                    <p class="mt-1 text-xl font-extrabold tabular-nums">{{ number_format($warehouse->stocked_products_count) }}</p>
                 </div>
                 <div class="mt-auto flex gap-2 pt-5">
                     <a href="{{ route('inventory.warehouses.show', ['tenant' => $tenant->slug, 'warehouse' => $warehouse]) }}" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-brand-indigo px-3 text-sm font-bold text-white">{{ __('app.inventory_ui.view') }} {{ __('app.inventory_ui.warehouse_balance') }}</a>
