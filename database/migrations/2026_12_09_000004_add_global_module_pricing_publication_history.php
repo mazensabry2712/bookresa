@@ -23,9 +23,10 @@ return new class extends Migration
                 ->unique()
                 ->constrained('global_module_pricing_versions')
                 ->restrictOnDelete();
-            $table->foreignId('previous_published_version_id')
-                ->nullable()
-                ->constrained('global_module_pricing_versions')
+            $table->foreignId('previous_published_version_id')->nullable();
+            $table->foreign('previous_published_version_id', 'gmp_events_prev_version_fk')
+                ->references('id')
+                ->on('global_module_pricing_versions')
                 ->nullOnDelete();
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('event_type', 24);
