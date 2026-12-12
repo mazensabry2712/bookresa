@@ -729,7 +729,7 @@ test('overdue invoice reconciliation isolates one failed invoice and continues w
     $failFirstInvoiceAudit = true;
 
     DB::connection()->beforeExecuting(
-        static function (string $query, array $bindings) use ($firstInvoice, &$failFirstInvoiceAudit): void {
+        static function (string $query, array $bindings) use ($firstInvoice, & $failFirstInvoiceAudit): void {
             $normalizedQuery = strtolower($query);
             $normalizedBindings = array_map(static fn ($binding): string => (string) $binding, $bindings);
 
