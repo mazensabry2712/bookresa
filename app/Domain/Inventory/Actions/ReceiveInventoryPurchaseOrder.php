@@ -18,6 +18,7 @@ final class ReceiveInventoryPurchaseOrder
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly RecordInventoryStockMovement $recordMovement,
+        private readonly ResolveInventoryWarehouse $resolveWarehouse,
     ) {}
 
     /**
@@ -44,12 +45,16 @@ final class ReceiveInventoryPurchaseOrder
 
         ksort($lines, SORT_NUMERIC);
 
-        $payloadHash = hash('sha256', json_encode([
+        $receiptPayload = [
             'purchase_order_id' => (int) $purchaseOrder->getKey(),
             'lines' => $lines,
             'supplier_delivery_reference' => $data['supplier_delivery_reference'] ?? null,
             'notes' => $data['notes'] ?? null,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        ];
+        if (array_key_exists('warehouse_id', $data)) {
+            $receiptPayload['warehouse_id'] = (int) $data['warehouse_id'];
+        }
+        $payloadHash = hash('sha256', json_encode($receiptPayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 
         return DB::transaction(function () use (
             $purchaseOrder,
@@ -96,9 +101,13 @@ final class ReceiveInventoryPurchaseOrder
                 ]);
             }
 
+            $warehouse = $this->resolveWarehouse->handle(
+                isset($data['warehouse_id']) ? (int) $data['warehouse_id'] : null,
+            );
             $receiptNumber = 'GRN-'.now()->format('ymdHis').'-'.Str::upper(Str::random(6));
             $receipt = InventoryPurchaseOrderReceipt::query()->create([
                 'purchase_order_id' => $lockedOrder->getKey(),
+                'warehouse_id' => $warehouse->getKey(),
                 'receipt_number' => $receiptNumber,
                 'idempotency_key' => $idempotencyKey,
                 'payload_hash' => $payloadHash,
@@ -135,6 +144,7 @@ final class ReceiveInventoryPurchaseOrder
 
                 $movement = $this->recordMovement->handle($product, [
                     'type' => 'receipt',
+                    'warehouse_id' => $warehouse->getKey(),
                     'quantity' => $quantity,
                     'idempotency_key' => (string) Str::uuid(),
                     'external_reference' => $receiptNumber,

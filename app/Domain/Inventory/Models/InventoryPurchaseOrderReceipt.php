@@ -18,7 +18,7 @@ class InventoryPurchaseOrderReceipt extends Model
     use BelongsToTenant;
 
     protected $fillable = [
-        'tenant_id', 'purchase_order_id', 'receipt_number', 'idempotency_key',
+        'tenant_id', 'purchase_order_id', 'warehouse_id', 'receipt_number', 'idempotency_key',
         'payload_hash', 'supplier_delivery_reference', 'received_at', 'received_by', 'notes',
     ];
 
@@ -32,6 +32,7 @@ class InventoryPurchaseOrderReceipt extends Model
         static::updating(static function (self $receipt): never {
             throw new LogicException('Purchase-order receipts are immutable.');
         });
+
         static::deleting(static function (self $receipt): never {
             throw new LogicException('Purchase-order receipts cannot be deleted.');
         });
@@ -41,6 +42,12 @@ class InventoryPurchaseOrderReceipt extends Model
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(InventoryPurchaseOrder::class, 'purchase_order_id');
+    }
+
+    /** @return BelongsTo<InventoryWarehouse, $this> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(InventoryWarehouse::class, 'warehouse_id');
     }
 
     /** @return HasMany<InventoryPurchaseOrderReceiptLine, $this> */

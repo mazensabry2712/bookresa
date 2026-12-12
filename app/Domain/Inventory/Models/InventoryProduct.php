@@ -30,18 +30,8 @@ class InventoryProduct extends Model
     use HasFactory;
 
     protected $fillable = [
-        'tenant_id',
-        'category_id',
-        'name',
-        'description',
-        'sku',
-        'barcode',
-        'unit',
-        'cost_minor',
-        'selling_price_minor',
-        'currency',
-        'reorder_level',
-        'is_active',
+        'tenant_id', 'category_id', 'name', 'description', 'sku', 'barcode',
+        'unit', 'cost_minor', 'selling_price_minor', 'currency', 'reorder_level', 'is_active',
     ];
 
     protected function casts(): array
@@ -67,6 +57,12 @@ class InventoryProduct extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(InventoryStockMovement::class, 'product_id');
+    }
+
+    /** @return HasMany<InventoryWarehouseStock, $this> */
+    public function warehouseStocks(): HasMany
+    {
+        return $this->hasMany(InventoryWarehouseStock::class, 'product_id');
     }
 
     public function isOutOfStock(): bool

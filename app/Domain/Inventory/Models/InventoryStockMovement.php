@@ -15,6 +15,7 @@ use LogicException;
  * @property int $id
  * @property int $tenant_id
  * @property int $product_id
+ * @property int|null $warehouse_id
  * @property int|null $recorded_by
  * @property string $reference
  * @property string $idempotency_key
@@ -23,6 +24,8 @@ use LogicException;
  * @property string $quantity_delta
  * @property string $quantity_before
  * @property string $quantity_after
+ * @property string $warehouse_quantity_before
+ * @property string $warehouse_quantity_after
  * @property array<string, mixed> $product_name_snapshot
  * @property string $sku_snapshot
  * @property int|null $unit_cost_minor
@@ -37,23 +40,11 @@ class InventoryStockMovement extends Model
     use HasFactory;
 
     protected $fillable = [
-        'tenant_id',
-        'product_id',
-        'recorded_by',
-        'reference',
-        'idempotency_key',
-        'payload_hash',
-        'movement_type',
-        'quantity_delta',
-        'quantity_before',
-        'quantity_after',
-        'product_name_snapshot',
-        'sku_snapshot',
-        'unit_cost_minor',
-        'currency',
-        'external_reference',
-        'notes',
-        'recorded_at',
+        'tenant_id', 'product_id', 'warehouse_id', 'recorded_by', 'reference',
+        'idempotency_key', 'payload_hash', 'movement_type', 'quantity_delta',
+        'quantity_before', 'quantity_after', 'warehouse_quantity_before',
+        'warehouse_quantity_after', 'product_name_snapshot', 'sku_snapshot',
+        'unit_cost_minor', 'currency', 'external_reference', 'notes', 'recorded_at',
     ];
 
     protected function casts(): array
@@ -63,6 +54,8 @@ class InventoryStockMovement extends Model
             'quantity_delta' => 'decimal:3',
             'quantity_before' => 'decimal:3',
             'quantity_after' => 'decimal:3',
+            'warehouse_quantity_before' => 'decimal:3',
+            'warehouse_quantity_after' => 'decimal:3',
             'product_name_snapshot' => 'array',
             'unit_cost_minor' => 'integer',
             'recorded_at' => 'immutable_datetime',
@@ -84,6 +77,12 @@ class InventoryStockMovement extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(InventoryProduct::class, 'product_id');
+    }
+
+    /** @return BelongsTo<InventoryWarehouse, $this> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(InventoryWarehouse::class, 'warehouse_id');
     }
 
     /** @return BelongsTo<User, $this> */
