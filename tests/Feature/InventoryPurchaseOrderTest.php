@@ -130,6 +130,12 @@ test('purchase order is created as a draft and approval does not change stock', 
     $product = purchaseOrderTestProduct($tenant);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.create', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee('name="supplier_id"', false)
+        ->assertSee('data-add-purchase-line', false);
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('inventory.purchase-orders.store', ['tenant' => $tenant->slug]), purchaseOrderPayload($supplier, $product))
         ->assertRedirect()->assertSessionHasNoErrors();
 
@@ -139,6 +145,17 @@ test('purchase order is created as a draft and approval does not change stock', 
         ->and($order->lines)->toHaveCount(1)
         ->and((string) $order->lines[0]->ordered_quantity)->toBe('10.000')
         ->and((string) app(CurrentTenant::class)->run($tenant, fn () => InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand))->toBe('0.000');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.show', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertOk()
+        ->assertSeeText($order->order_number)
+        ->assertSeeText('Purchase order product');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.edit', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertOk()
+        ->assertSee('data-purchase-lines', false);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('inventory.purchase-orders.approve', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
@@ -164,6 +181,12 @@ test('purchase order supports partial receipts, immutable movement links and fin
         ->post(route('inventory.purchase-orders.approve', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
         ->assertRedirect();
 
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.receive', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertOk()
+        ->assertSee('name="idempotency_key"', false)
+        ->assertSee('name="lines[0][quantity]"', false);
+
     $line = app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderLine::query()->firstOrFail());
     $firstReceipt = purchaseOrderReceiptPayload($line, '4.000', (string) Str::uuid(), 'DELIVERY-001');
 
@@ -177,6 +200,13 @@ test('purchase order supports partial receipts, immutable movement links and fin
         ->toBe('4.000')
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->count()))->toBe(1)
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderReceipt::query()->count()))->toBe(1);
+
+    $receipt = app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderReceipt::query()->firstOrFail());
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.show', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertOk()
+        ->assertSeeText($receipt->receipt_number)
+        ->assertSeeText('DELIVERY-001');
 
     $movement = app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->firstOrFail());
     expect($movement->unit_cost_minor)->toBe(12550)
@@ -201,6 +231,12 @@ test('purchase order supports partial receipts, immutable movement links and fin
         ->toBe('10.000')
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->count()))->toBe(2)
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderReceiptLine::query()->count()))->toBe(2);
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.show', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertOk()
+        ->assertSeeText('DELIVERY-001')
+        ->assertSeeText('DELIVERY-002');
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('inventory.purchase-orders.receipts.store', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]), [
