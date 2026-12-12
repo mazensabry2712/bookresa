@@ -42,6 +42,10 @@ try {
         throw 'The dedicated phpunit.mariadb.xml configuration is missing.'
     }
 
+    if (-not (Test-Path -LiteralPath 'scripts/testing/run-mariadb-concurrency.php')) {
+        throw 'The multi-process MariaDB concurrency harness is missing.'
+    }
+
     $HostName = ([string]$env:BOOKRESA_MARIADB_TEST_HOST).Trim()
     $Database = ([string]$env:BOOKRESA_MARIADB_TEST_DATABASE).Trim()
     $Username = ([string]$env:BOOKRESA_MARIADB_TEST_USERNAME).Trim()
@@ -100,7 +104,17 @@ try {
     }
 
     Write-Host ''
-    Write-Host 'MariaDB 12.3.4 integration suite passed.'
+    Write-Host 'MariaDB Unit/Feature suite passed.'
+    Write-Host ''
+    Write-Host 'Running real multi-process booking, invoice, Outbox and InnoDB deadlock checks...'
+
+    & $Php 'scripts/testing/run-mariadb-concurrency.php'
+    if ($LASTEXITCODE -ne 0) {
+        throw "MariaDB concurrency checks failed with exit code $LASTEXITCODE."
+    }
+
+    Write-Host ''
+    Write-Host 'All MariaDB 12.3.4 integration and concurrency checks passed.'
 }
 catch {
     Write-Error $_
