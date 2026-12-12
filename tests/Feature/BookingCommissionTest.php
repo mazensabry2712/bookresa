@@ -227,7 +227,7 @@ test('online payment commission reconciliation is capped per booking across retr
 
     expect($first?->commission_amount_minor)->toBe(2000)
         ->and($second?->commission_amount_minor)->toBe(0)
-        ->and(BookingCommission::query()->where('booking_commission_allocation_id', $allocation->id)->sum('commission_amount_minor'))->toBe(2000)
+        ->and((int) BookingCommission::query()->where('booking_commission_allocation_id', $allocation->id)->sum('commission_amount_minor'))->toBe(2000)
         ->and(BookingCommission::query()->where('booking_commission_allocation_id', $allocation->id)->count())->toBe(2);
 
     $firstPayment->forceFill([
@@ -237,8 +237,8 @@ test('online payment commission reconciliation is capped per booking across retr
     app(SyncBookingCommission::class)->handle($firstPayment->fresh());
 
     expect((int) BookingCommission::query()->where('booking_commission_allocation_id', $allocation->id)->sum('commission_amount_minor'))->toBe(2000)
-        ->and(BookingCommission::query()->where('payment_id', $firstPayment->id)->value('commission_amount_minor'))->toBe(1500)
-        ->and(BookingCommission::query()->where('payment_id', $secondPayment->id)->value('commission_amount_minor'))->toBe(500);
+        ->and((int) (int) BookingCommission::query()->where('payment_id', $firstPayment->id)->value('commission_amount_minor'))->toBe(1500)
+        ->and((int) (int) BookingCommission::query()->where('payment_id', $secondPayment->id)->value('commission_amount_minor'))->toBe(500);
 
     $firstPayment->forceFill([
         'status' => PaymentStatus::Refunded,
