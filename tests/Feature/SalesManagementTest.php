@@ -1169,7 +1169,7 @@ test('sales admins can create effective-dated commission policy versions without
 });
 
 test('feature invoice payments earn commission only when the active policy enables that payment source', function (): void {
-    $representative = salesManagementRepresentative('BR-FEATURE-INVOICE-COMMISSION');
+    $representative = salesManagementRepresentative('BR-FEAT-INV-COMM');
     $tenant = salesManagementWorkspace('sales-feature-invoice-workspace', 'feature-invoice@example.test');
     $owner = User::factory()->create(['email' => 'feature-invoice@example.test']);
     app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
@@ -1212,7 +1212,7 @@ test('feature invoice payments earn commission only when the active policy enabl
 test('duplicate successful feature invoice settlement is not commissionable and remains visible for finance review', function (): void {
     salesManagementApprovedCommissionPolicy(1500, 500, true, true);
 
-    $representative = salesManagementRepresentative('BR-FEATURE-DUPLICATE-SETTLEMENT');
+    $representative = salesManagementRepresentative('BR-FEAT-DUP-SETTLE');
     $tenant = salesManagementWorkspace('sales-feature-invoice-duplicate', 'feature-duplicate@example.test');
     $owner = User::factory()->create(['email' => 'feature-duplicate@example.test']);
     app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
@@ -1270,7 +1270,7 @@ test('duplicate successful feature invoice settlement is not commissionable and 
 test('a disabled feature invoice commission source does not turn the first subscription charge into a renewal', function (): void {
     salesManagementApprovedCommissionPolicy(2500, 1000, true, false);
 
-    $representative = salesManagementRepresentative('BR-FEATURE-INVOICE-SOURCE-DISABLED');
+    $representative = salesManagementRepresentative('BR-FEAT-INV-SRC-DISABLED');
     $tenant = salesManagementWorkspace('sales-feature-invoice-source-disabled', 'feature-source-disabled@example.test');
     $owner = User::factory()->create(['email' => 'feature-source-disabled@example.test']);
     app(CaptureSalesReferral::class)->capture($representative->referral_code, $tenant, $owner);
