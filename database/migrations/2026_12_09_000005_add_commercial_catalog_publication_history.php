@@ -22,9 +22,10 @@ return new class extends Migration
                 ->unique()
                 ->constrained('commercial_catalog_versions')
                 ->restrictOnDelete();
-            $table->foreignId('previous_published_version_id')
-                ->nullable()
-                ->constrained('commercial_catalog_versions')
+            $table->foreignId('previous_published_version_id')->nullable();
+            $table->foreign('previous_published_version_id', 'cc_events_prev_version_fk')
+                ->references('id')
+                ->on('commercial_catalog_versions')
                 ->nullOnDelete();
             $table->foreignId('actor_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('event_type', 24);
