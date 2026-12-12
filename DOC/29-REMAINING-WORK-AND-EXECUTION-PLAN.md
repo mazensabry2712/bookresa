@@ -492,3 +492,29 @@ BookResa is ready for a controlled commercial release only when all applicable i
 **Current next task (2026-12-12):** re-check the legacy default queue and scheduler/worker status read-only, complete database and uploaded/private-file restore drills, then run the real Kashier sandbox matrix. The nine migrations released on 2026-12-12 have already been applied and verified; do not repeat the old pending-migration instructions without a new migration-status audit.
 
 See DOC/33 for the exact release and DOC/17 for the full production evidence boundary.
+
+## Commercial packaging and Smart Bundle execution decision — 2026-12-12
+
+The final customer-facing packaging decision is now recorded in [DOC/35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md). DOC/30 remains the pricing/invoice source of truth. This is an approved product direction, not a statement that named bundles, public checkout or live prices are already delivered.
+
+### Approved model
+
+- Mandatory industry base subscription with industry-defined included capabilities.
+- Optional individual paid add-ons.
+- Named Smart Bundles as curated configurations of compatible optional modules, priced through existing exact BusinessTypePriceRule rules and WorkspaceConfigurationPricingService.
+- Custom Offers as a later controlled sales feature.
+- Admin Grants as internal, auditable entitlements rather than retail products.
+- One consolidated invoice and one server-side pricing source. No second plan or pricing engine.
+
+### Ordered remaining work
+
+1. Restrict or retire the legacy direct-write Industry Catalog routes before broad commercial operations; use detached drafts, validation, independent Maker–Checker approval and controlled publication.
+2. Implement industry-catalog rollback-as-new-version while retaining immutable historical versions and publication events.
+3. Obtain approved Finance/legal price book and billing policies; complete Kashier sandbox end-to-end collection/refund acceptance.
+4. Implement a versioned named Smart Bundle offer layer and customer picker. Reuse the existing pricing engine; do not mistake an exact group-price rule for a delivered bundle product. Prevent discount stacking, duplicate module selection and double charging.
+5. Connect public onboarding and Pricing to the published catalog: industry → included capabilities → bundle/add-ons → server quote → accepted terms → workspace/trial → consolidated invoice/hosted payment.
+6. Pilot with approximately 10–15 qualified Salon/Barber businesses as a learning cohort; measure activation, first booking, trial-to-paid, add-on demand, support cost, gross margin and retention before expanding to Clinics/other verticals.
+
+Do not configure or publish live prices, open paid self-serve checkout or promise automatic recurring collection until the relevant Finance/legal, provider and production acceptance gates have evidence. Preserve Plan, Subscription, ModulePurchase, tenant_modules, entitlements and financial history where still required; no destructive legacy cleanup is part of this workstream.
+
+See DOC/35 for customer-facing rules and release acceptance; DOC/30 for pricing calculations and immutable invoice invariants; DOC/31 for premium administration and customer experience.
