@@ -118,53 +118,102 @@ return new class extends Migration
             );
         }
 
-        // Resolve actual names because historical schemas may not have every expected FK.
-        /** @param list<string> $columns */
-        $dropForeignKeysForColumns = static function (string $tableName, array $columns): void {
-            if (Schema::hasTable($tableName)) {
-                foreach (Schema::getForeignKeys($tableName) as $foreignKey) {
-                    $foreignKeyColumns = $foreignKey['columns'] ?? [];
-                    $name = $foreignKey['name'] ?? null;
-                    $dropName = is_string($name) && $name !== '' ? $name : $foreignKeyColumns;
+        $indexExists = static function (string $tableName, string $indexName): bool {
+            if (! Schema::hasTable($tableName)) {
+                return false;
+            }
 
-                    if (count(array_intersect($columns, $foreignKeyColumns)) > 0 && $dropName !== []) {
-                        Schema::table($tableName, function (Blueprint $table) use ($dropName): void {
-                            $table->dropForeign($dropName);
-                        });
-                    }
+            foreach (Schema::getIndexes($tableName) as $index) {
+                if (($index['name'] ?? null) === $indexName) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        $dropIndexIfExists = static function (string $tableName, string $indexName) use ($indexExists): void {
+            if ($indexExists($tableName, $indexName)) {
+                Schema::table($tableName, function (Blueprint $table) use ($indexName): void {
+                    $table->dropIndex($indexName);
+                });
+            }
+        };
+
+        $dropColumnsIfExist = static function (string $tableName, array $columns): void {
+            if (! Schema::hasTable($tableName)) {
+                return;
+            }
+
+            $existingColumns = array_values(array_filter(
+                $columns,
+                static fn (string $column): bool => Schema::hasColumn($tableName, $column),
+            ));
+
+            if ($existingColumns !== []) {
+                Schema::table($tableName, function (Blueprint $table) use ($existingColumns): void {
+                    $table->dropColumn($existingColumns);
+                });
+            }
+        };
+
+        // Historical and partially rolled-back schemas may have different FK names.
+        $dropForeignKeysForColumns = static function (string $tableName, array $columns): void {
+            if (! Schema::hasTable($tableName)) {
+                return;
+            }
+
+            foreach (Schema::getForeignKeys($tableName) as $foreignKey) {
+                $foreignKeyColumns = $foreignKey['columns'] ?? [];
+                $name = $foreignKey['name'] ?? null;
+                $dropName = is_string($name) && $name !== '' ? $name : $foreignKeyColumns;
+
+                if (count(array_intersect($columns, $foreignKeyColumns)) > 0 && $dropName !== []) {
+                    Schema::table($tableName, function (Blueprint $table) use ($dropName): void {
+                        $table->dropForeign($dropName);
+                    });
                 }
             }
         };
 
-        $dropForeignKeysForColumns('workspace_feature_invoice_lines', [
+        $linesTable = 'workspace_feature_invoice_lines';
+
+        $dropForeignKeysForColumns($linesTable, [
             'invoice_id',
             'selection_id',
             'business_type_price_id',
             'business_type_module_price_id',
         ]);
 
-        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
-            $table->dropUnique('workspace_feature_invoice_line_key_unique');
-            $table->dropIndex('workspace_feature_invoice_lines_selection_idx');
-            $table->dropColumn([
-                'line_type',
-                'line_key',
-                'business_type_price_id',
-                'business_type_module_price_id',
-            ]);
-            $table->foreignId('selection_id')
-                ->nullable(false)
-                ->change();
-        });
+        $dropIndexIfExists($linesTable, 'workspace_feature_invoice_line_key_unique');
+        $dropIndexIfExists($linesTable, 'workspace_feature_invoice_lines_selection_idx');
 
-        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
-            $table->unique(
-                ['invoice_id', 'selection_id'],
-                'workspace_feature_invoice_line_selection_unique',
-            );
-        });
+        $dropColumnsIfExist($linesTable, [
+            'line_type',
+            'line_key',
+            'business_type_price_id',
+            'business_type_module_price_id',
+        ]);
 
-        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+        if (Schema::hasColumn($linesTable, 'selection_id')) {
+            Schema::table($linesTable, function (Blueprint $table): void {
+                $table->foreignId('selection_id')
+                    ->nullable(false)
+                    ->change();
+            });
+        }
+
+        if (! $indexExists($linesTable, 'workspace_feature_invoice_line_selection_unique')) {
+            Schema::table($linesTable, function (Blueprint $table): void {
+                $table->unique(
+                    ['invoice_id', 'selection_id'],
+                    'workspace_feature_invoice_line_selection_unique',
+                );
+            });
+        }
+
+        // Restore missing original relationships after their supporting index exists.
+        Schema::table($linesTable, function (Blueprint $table): void {
             $table->foreign('invoice_id')
                 ->references('id')
                 ->on('workspace_feature_invoices')
@@ -175,23 +224,18 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('workspace_feature_invoices', function (Blueprint $table): void {
-            $table->dropColumn('adjustment_minor');
-        });
+        $dropColumnsIfExist('workspace_feature_invoices', ['adjustment_minor']);
 
-        $dropForeignKeysForColumns('workspace_feature_billing_accounts', [
+        $accountsTable = 'workspace_feature_billing_accounts';
+
+        $dropForeignKeysForColumns($accountsTable, ['business_type_price_id']);
+        $dropIndexIfExists($accountsTable, 'workspace_feature_base_subscription_due_idx');
+        $dropColumnsIfExist($accountsTable, [
             'business_type_price_id',
+            'base_subscription_status',
+            'billing_period',
+            'base_price_snapshot',
+            'base_grace_ends_at',
         ]);
-
-        Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
-            $table->dropIndex('workspace_feature_base_subscription_due_idx');
-            $table->dropColumn([
-                'business_type_price_id',
-                'base_subscription_status',
-                'billing_period',
-                'base_price_snapshot',
-                'base_grace_ends_at',
-            ]);
-        });
     }
 };
