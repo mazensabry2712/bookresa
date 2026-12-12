@@ -80,6 +80,7 @@
                                 ['route' => 'inventory.index', 'active_routes' => ['inventory.index'], 'label' => __('app.inventory_ui.overview'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.products.index', 'active_routes' => ['inventory.products.*'], 'label' => __('app.inventory_ui.products'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.categories.index', 'active_routes' => ['inventory.categories.*'], 'label' => __('app.inventory_ui.categories'), 'permission' => 'inventory.view', 'module' => 'inventory'],
+                                ['route' => 'inventory.suppliers.index', 'active_routes' => ['inventory.suppliers.*'], 'label' => __('app.inventory_ui.suppliers'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.movements.index', 'active_routes' => ['inventory.movements.*'], 'label' => __('app.inventory_ui.movement_history'), 'permission' => 'inventory.reports.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.reports.index', 'active_routes' => ['inventory.reports.*'], 'label' => __('app.inventory_ui.reports'), 'permission' => 'inventory.reports.view', 'module' => 'inventory'],
                             ],

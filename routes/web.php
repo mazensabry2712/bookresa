@@ -19,6 +19,7 @@ use App\Http\Controllers\CustomerPortal\CustomerPortalClaimController;
 use App\Http\Controllers\CustomerPortal\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\InventoryController;
+use App\Http\Controllers\Inventory\InventorySupplierController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Onboarding\BusinessOnboardingController;
 use App\Http\Controllers\Payment\KashierReturnController;
@@ -473,6 +474,17 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
             ->whereNumber('category')
             ->middleware('permission:inventory.categories.manage')
             ->name('categories.destroy');
+
+        Route::get('/suppliers', [InventorySupplierController::class, 'index'])->middleware('permission:inventory.view')->name('suppliers.index');
+        Route::get('/suppliers/create', [InventorySupplierController::class, 'create'])->middleware('permission:inventory.products.manage')->name('suppliers.create');
+        Route::post('/suppliers', [InventorySupplierController::class, 'store'])->middleware('permission:inventory.products.manage')->name('suppliers.store');
+        Route::get('/suppliers/{supplier}/edit', [InventorySupplierController::class, 'edit'])->whereNumber('supplier')->middleware('permission:inventory.products.manage')->name('suppliers.edit');
+        Route::put('/suppliers/{supplier}', [InventorySupplierController::class, 'update'])->whereNumber('supplier')->middleware('permission:inventory.products.manage')->name('suppliers.update');
+        Route::get('/suppliers/{supplier}', [InventorySupplierController::class, 'show'])->whereNumber('supplier')->middleware('permission:inventory.view')->name('suppliers.show');
+        Route::post('/suppliers/{supplier}/contacts', [InventorySupplierController::class, 'storeContact'])->whereNumber('supplier')->middleware('permission:inventory.products.manage')->name('suppliers.contacts.store');
+        Route::put('/suppliers/{supplier}/contacts/{contact}', [InventorySupplierController::class, 'updateContact'])->whereNumber('supplier')->whereNumber('contact')->middleware('permission:inventory.products.manage')->name('suppliers.contacts.update');
+        Route::delete('/suppliers/{supplier}/contacts/{contact}', [InventorySupplierController::class, 'destroyContact'])->whereNumber('supplier')->whereNumber('contact')->middleware('permission:inventory.products.manage')->name('suppliers.contacts.destroy');
+        Route::post('/suppliers/{supplier}/prices', [InventorySupplierController::class, 'storePrice'])->whereNumber('supplier')->middleware('permission:inventory.products.manage')->name('suppliers.prices.store');
 
         Route::get('/stock/{type}', [InventoryController::class, 'stockForm'])
             ->whereIn('type', ['receipt', 'issue', 'adjustment'])
