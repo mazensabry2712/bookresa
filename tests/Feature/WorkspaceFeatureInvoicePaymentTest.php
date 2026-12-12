@@ -727,24 +727,44 @@ test('overdue invoice reconciliation isolates one failed invoice and continues w
 
     // Trigger a genuine persistence failure for the first invoice's audit row.
     // The domain transaction for that invoice must roll back while processing continues.
-    DB::unprepared(sprintf(
-        "CREATE TRIGGER fail_first_overdue_audit BEFORE INSERT ON activity_log
-         WHEN NEW.subject_id = %d AND NEW.description = 'workspace.feature_invoice_past_due'
-         BEGIN SELECT RAISE(ABORT, 'Simulated audit storage failure for one invoice.'); END",
-        (int) $firstInvoice->getKey(),
-    ));
+    $triggerSql = match (DB::connection()->getDriverName()) {
+        'sqlite' => sprintf(
+            "CREATE TRIGGER fail_first_overdue_audit BEFORE INSERT ON activity_log
+             WHEN NEW.subject_id = %d AND NEW.description = 'workspace.feature_invoice_past_due'
+             BEGIN SELECT RAISE(ABORT, 'Simulated audit storage failure for one invoice.'); END",
+            (int) $firstInvoice->getKey(),
+        ),
+        'mysql', 'mariadb' => sprintf(
+            "CREATE TRIGGER fail_first_overdue_audit BEFORE INSERT ON activity_log
+             FOR EACH ROW
+             BEGIN
+                 IF NEW.subject_id = %d AND NEW.description = 'workspace.feature_invoice_past_due' THEN
+                     SIGNAL SQLSTATE '45000'
+                         SET MESSAGE_TEXT = 'Simulated audit storage failure for one invoice.';
+                 END IF;
+             END",
+            (int) $firstInvoice->getKey(),
+        ),
+        default => throw new LogicException('The audit failure test requires SQLite, MySQL or MariaDB.'),
+    };
 
-    $failed = 0;
-    $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($now, $failed);
+    DB::unprepared($triggerSql);
 
-    expect($marked)->toBe(1)
-        ->and($failed)->toBe(1)
-        ->and($firstInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
-        ->and($firstSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
-        ->and($firstAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Active)
-        ->and(data_get($firstInvoice->fresh()->metadata, 'past_due_marked_at'))->toBeNull()
-        ->and($secondInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
-        ->and(data_get($secondInvoice->fresh()->metadata, 'past_due_marked_at'))->not->toBeNull()
-        ->and($secondSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
-        ->and($secondAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue);
+    try {
+        $failed = 0;
+        $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($now, $failed);
+
+        expect($marked)->toBe(1)
+            ->and($failed)->toBe(1)
+            ->and($firstInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+            ->and($firstSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PendingInvoice)
+            ->and($firstAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::Active)
+            ->and(data_get($firstInvoice->fresh()->metadata, 'past_due_marked_at'))->toBeNull()
+            ->and($secondInvoice->fresh()->status)->toBe(WorkspaceFeatureInvoiceStatus::Open)
+            ->and(data_get($secondInvoice->fresh()->metadata, 'past_due_marked_at'))->not->toBeNull()
+            ->and($secondSelection->fresh()->status)->toBe(WorkspaceFeatureSelectionStatus::PastDue)
+            ->and($secondAccount->fresh()->status)->toBe(WorkspaceFeatureBillingAccountStatus::PastDue);
+    } finally {
+        DB::unprepared('DROP TRIGGER IF EXISTS fail_first_overdue_audit');
+    }
 });
