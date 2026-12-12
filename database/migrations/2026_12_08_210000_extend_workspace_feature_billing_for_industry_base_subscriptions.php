@@ -34,8 +34,10 @@ return new class extends Migration
         });
 
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
-            $table->dropUnique('workspace_feature_invoice_line_selection_unique');
+            // MariaDB will not drop an index while a foreign key still depends on it.
+            // Remove the FK first, then replace the old invoice/selection uniqueness rule.
             $table->dropForeign(['selection_id']);
+            $table->dropUnique('workspace_feature_invoice_line_selection_unique');
             $table->foreignId('selection_id')->nullable()->change();
             $table->foreign('selection_id')
                 ->references('id')
@@ -102,14 +104,14 @@ return new class extends Migration
             $table->foreignId('selection_id')
                 ->nullable(false)
                 ->change();
-            $table->foreign('selection_id')
-                ->references('id')
-                ->on('workspace_feature_selections')
-                ->restrictOnDelete();
             $table->unique(
                 ['invoice_id', 'selection_id'],
                 'workspace_feature_invoice_line_selection_unique',
             );
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
         });
 
         Schema::table('workspace_feature_invoices', function (Blueprint $table): void {
