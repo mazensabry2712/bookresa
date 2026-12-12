@@ -2,14 +2,14 @@
 
 ## Latest production release checkpoint — 2026-12-12
 
-- **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. Hostinger uses a detached-HEAD checkout. This includes the application source `b5b4379e6875628a37f8899a22b8f605629469ff` and documentation updates.
-- **CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) completed successfully on this exact application commit: **858 passed, 1 skipped, 5,340 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload all passed.
+- **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. Hostinger uses a detached-HEAD checkout. This includes application source `b5b4379e6875628a37f8899a22b8f605629469ff` plus documentation updates.
+- **Application CI:** [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed on the application source: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, syntax, Pint, npm audit, Vite build and artifact upload passed.
+- **Documentation CI:** [run 48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) passed for the then-current documentation checkpoint.
 - **Production runtime:** Hostinger, PHP CLI 8.4.28, MariaDB 12.3.4; application root `~/domains/bookresa.com/public_html`.
-- **Database migrations:** nine pending migrations were applied successfully with `php artisan migrate --force --no-interaction`; production migration-history row count moved from 92 to **101**. The nine migration names and preserved legacy-history note are recorded in DOC/33. No migration rollback was run.
-- **Post-migration schema checks:** the new industry pricing, trial-rule, catalog-version/publication-history and global-pricing-version/publication-history tables were present. The sales-commission ledger repair migration completed.
-- **Preserved application data:** pre/post deployment spot checks showed users **14**, tenants **7**, bookings **14**; no production seeding or data reset was performed.
-- **Release operations:** maintenance mode was exited; `optimize:clear`, `config:cache` and `view:cache` completed; a queue restart signal was sent.
-- **HTTP smoke:** `https://bookresa.com/` returned **HTTP 200** after deployment.
+- **Database migrations:** the preceding application release applied nine migrations; production migration-history rows reached **101**. The exact release and schema evidence are recorded in DOC/33. No migration was run for the later Demo enrichment.
+- **Demo enrichment:** the production command `bookresa:demo-enrich --no-interaction` completed successfully, Laravel caches were rebuilt and the homepage returned **HTTP 200**. Exact showcase and preserved pre-existing row counts are in DOC/34.
+- **Preserved application data:** preceding release spot checks showed users **14**, tenants **7**, bookings **14**; no production data reset was performed for the Demo enrichment.
+- **Pre-deploy database backup:** `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz` (65 KB); `gzip -t` passed; SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. It has not yet passed a restore drill.
 
 **Evidence boundary:** this proves the stated commit, CI run, migration execution, schema checks, data spot checks and homepage response only. It does **not** prove a successful authenticated workspace journey, new booking, real Kashier payment/refund, catalog publication with approved prices, WhatsApp activation, worker/scheduler cadence, or database/file restore. Those remain open until separately observed.
 
@@ -20,9 +20,9 @@
 **Snapshot date:** 2026-12-12  
 **Source branch:** main  
 **Latest application source commit verified in CI:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
-**Latest application CI:** [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload passed  
-**Latest documentation CI:** [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) — successful on commit `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`  
-**Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; the Demo enrichment command completed successfully and the homepage returned HTTP 200. Nine migrations were applied in the preceding application release and migration-history count is 101; no migration was run for Demo enrichment. See DOC/33 and DOC/34.  
+**Latest application CI:** [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions  
+**Latest documentation CI:** [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) — successful on the 7de02d documentation checkpoint  
+**Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; Demo enrichment completed successfully and homepage returned HTTP 200. The preceding release applied nine migrations and migration-history count is 101; no migration was run for Demo enrichment. See DOC/33 and DOC/34.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
