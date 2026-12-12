@@ -7,11 +7,11 @@
 | Item | Verified result |
 |---|---|
 | Candidate branch | `codex/commercial-release-closure-2026-12-10` |
-| Exact CI-verified SHA | `793ef20d00ed3039420d14ed5a018908dcfe81fb` |
-| GitHub Actions | [Run 48915509313](https://github.com/mazensabry2712/bookresa/actions/runs/48915509313) — completed successfully |
+| Exact CI-verified SHA | `ea40638151d51027b1c06a5dbb09682459fc5e0f` |
+| GitHub Actions | [Run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079) — completed successfully |
 | Test totals | **867 passed, 1 skipped, 5,476 assertions** |
 | Static analysis | PHPStan passed |
-| PHP syntax | `app/` syntax scan passed |
+| PHP syntax | `app/` and `scripts/testing/` syntax scan passed |
 | Formatting | Pint changed-file check passed |
 | Dependency/build checks | Composer validation/install, npm audit and Vite production build passed |
 | CI database | SQLite in-memory only; one `test` job |
@@ -21,7 +21,7 @@ The last CI run verifies the exact source SHA above. The test report contains on
 
 ## Branch and repository boundary
 
-- GitHub comparison on 2026-12-12: candidate is **260 commits ahead and 0 behind** `main`.
+- GitHub comparison on 2026-12-12: candidate is **271 commits ahead and 0 behind** `main`.
 - GitHub `main` remains `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`; it was not changed by this work.
 - No pull request exists for this candidate branch as of this checkpoint.
 - Candidate changes remain on the release-candidate branch. No merge, production deployment, production migration, queue retry, Cron change, provider transaction or price publication was performed.
@@ -31,7 +31,7 @@ The last CI run verifies the exact source SHA above. The test report contains on
 
 Production was last independently inspected read-only on **2026-12-11**. That audit observed Hostinger MariaDB `12.3.4-MariaDB-log`, InnoDB and `utf8mb4_unicode_ci`. This is evidence about the inspected production server/schema at that time, not a transaction/concurrency test.
 
-The candidate still contains a guarded, opt-in local MariaDB 12.3.4 harness:
+The candidate still contains a guarded, opt-in local MariaDB 12.3.4 harness. The Windows Herd runner `scripts/testing/run-mariadb-tests.ps1` now performs both stages in one invocation: the complete Unit/Feature suite, then the independent-process concurrency harness. CI syntax-checks the PHP concurrency script, but the Windows runner itself has not yet been executed on the user's local MariaDB instance. The harness files are:
 
 - `phpunit.mariadb.xml` and the explicit guarded branch in `tests/bootstrap.php`;
 - `scripts/testing/run-mariadb-tests.ps1` for Windows PowerShell 5.1 and Herd;
