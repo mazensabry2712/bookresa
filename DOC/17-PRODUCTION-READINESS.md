@@ -32,6 +32,13 @@
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
+## Demo showcase source update — not yet production-deployed (2026-12-12)
+
+The current main source contains the additive `bookresa:demo-enrich` command and curated demo module allowlist at `b5b4379e6875628a37f8899a22b8f605629469ff`. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed with **859 passed, 1 skipped, 5,387 assertions**. No production deployment or data enrichment is claimed for this change yet.
+
+The release contains no database migration. After deploying the source, back up the current database, run the command once against the existing reserved public demo tenant, and verify the expected dataset/read-only screens using DOC/34. Do not run `bookresa:demo-provision` on an existing demo tenant and do not treat simulated payment/cash/inventory rows as real money or business transactions.
+
+
 ## Historical checkpoint warning
 
 All production-state statements below that refer to 2026-12-06 through 2026-12-09 are preserved as dated evidence. Their “pending migration”, detached-HEAD and “not deployed” wording describes those earlier checkpoints only. The current deployment and applied migration state is the 2026-12-12 checkpoint at the top of this file and DOC/33. Never run a migration or queue action solely because an older section says it was pending.

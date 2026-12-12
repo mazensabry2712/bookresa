@@ -52,12 +52,24 @@ The documents serve different purposes:
 | [31 — Premium Catalog Studio & Commercial Growth](31-PREMIUM-CATALOG-STUDIO-AND-COMMERCIAL-GROWTH.md) | Draft/validation/impact/Maker–Checker Catalog Studio, public workspace builder, smart configuration recipes, CRM-linked offers, dependencies, usage add-ons, industry switching and pricing intelligence |
 | [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
 | [33 — 2026-12-12 Production Release Checkpoint](33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) | Exact production commit, CI run, migrations, deployment evidence, backup fingerprint and outstanding acceptance gates |
+| [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
+
+## Demo workspace showcase — source and CI update (2026-12-12)
+
+The latest source commit `b5b4379e6875628a37f8899a22b8f605629469ff` adds an additive, repeatable showcase enrichment for the reserved `bookresa-demo-salon` workspace. CI [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities), Vite build and artifact upload passed.
+
+The existing production Demo workspace has **not** been enriched yet. The current production release remains `0a1fb9f` until the new source is deployed and `php artisan bookresa:demo-enrich` is run. The command is idempotent, adds only clearly labelled demo data, creates no migrations, does not call Kashier or send customer mail, and does not reset/delete any existing demo records.
+
+The curated showcase has 8 services, 2 existing staff, 8 customers, 18 bookings, 6 inventory products, 12 stock movements, 3 simulated non-paid payment attempts, 4 sample cash-ledger movements and 3 in-app demo notifications. It enables the six core modules plus Payments and Inventory; it deliberately disables Invoices and Branches because those workspace workflows should not be advertised as complete until implemented.
+
+See [DOC/34 — Demo Workspace Showcase](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) for data scope, safeguards, deployment command and acceptance checks.
 
 ## Latest operational checkpoint — 2026-12-12
 
 ### Source and CI
-- Main application commit: `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`.
-- GitHub Actions [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed: **858 passed, 1 skipped, 5,340 assertions**; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload succeeded.
+- Latest source commit: `b5b4379e6875628a37f8899a22b8f605629469ff`.
+- GitHub Actions [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload succeeded.
+- The Demo showcase enrichment is included in this source and CI run, but is not yet deployed; see DOC/34.
 - The source contains the commercial catalogue and global pricing governance implementation/schema. The deployment does not itself configure or approve live prices, publish a customer price book or complete public paid checkout.
 
 ### Production — deployed 2026-12-12
@@ -68,7 +80,7 @@ The documents serve different purposes:
 - Pre-deploy backup: `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; 65 KB, gzip test passed, SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. Restore drill remains open.
 - The 16 historical `default` jobs were last counted on 2026-12-08; re-check their current status read-only. Scheduler/worker cadence, database/private-file restore, Kashier sandbox E2E, Meta activation, wider browser/accessibility/load QA and Finance/legal price approval remain open.
 
-The 2026-12-07 and 2026-12-09 snapshots below are retained as historical evidence, not as current production state. DOC/33 is the exact release record; DOC/17 owns production proof; DOC/15 owns implementation status; DOC/29 owns the ordered remaining work; DOC/32 owns consolidated status.
+The 2026-12-07 and 2026-12-09 snapshots below are retained as historical evidence, not as current production state. The production release remains `0a1fb9f` until the separate Demo showcase change is deployed. DOC/33 is the exact release record; DOC/17 owns production proof; DOC/15 owns implementation status; DOC/29 owns the ordered remaining work; DOC/32 owns consolidated status.
 
 The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 

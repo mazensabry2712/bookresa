@@ -64,6 +64,10 @@ Do not copy production secrets into source control or commit .env.
 
 Do not run local seeders or destructive test commands against a production database.
 
+## Demo workspace
+
+The public demo is a read-only showcase, not a claim that every registered module is complete. The current source has a curated dataset for booking, customers, services, staff, calendar, notifications, simulated payment attempts and inventory. Invoices and branches remain excluded from the demo until their workspace workflows are complete. The current showcase update is source/CI-verified but is not yet deployed to production; see [DOC/34](DOC/34-DEMO-WORKSPACE-SHOWCASE.md).
+
 ## Architecture and documentation
 
 The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
@@ -79,6 +83,7 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/15-IMPLEMENTATION-CHECKLIST.md](DOC/15-IMPLEMENTATION-CHECKLIST.md) — implemented code scope and outstanding tasks.
 - [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md) — operational and production release gates.
 - [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) — ordered remaining-work backlog, verified production baseline, execution phases and acceptance criteria.
+- [DOC/34-DEMO-WORKSPACE-SHOWCASE.md](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) — public Demo data scope, safe enrichment command, read-only behavior and production rollout.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
@@ -102,6 +107,16 @@ The pre-deploy database backup is `~/backups/bookresa/bookresa-pre-deploy-202612
 The production check does not claim authenticated dashboard/booking E2E, real Kashier sandbox transactions/refunds, catalog price publication, WhatsApp activation, verified scheduler/worker cadence or database/private-file restoration. The 16 legacy `default` queue jobs were last observed on 2026-12-08; their post-deploy status must be checked read-only before any actions.
 
 See [DOC/33](DOC/33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) for the exact deployment record and migration list; [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production gates; [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered work plan; and [DOC/32](DOC/32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) for status ownership.
+
+## Demo workspace showcase — source and CI update (2026-12-12)
+
+The latest source commit `b5b4379e6875628a37f8899a22b8f605629469ff` adds an additive, repeatable showcase enrichment for the reserved `bookresa-demo-salon` workspace. CI [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities), Vite build and artifact upload passed.
+
+The existing production Demo workspace has **not** been enriched yet. The current production release remains `0a1fb9f` until the new source is deployed and `php artisan bookresa:demo-enrich` is run. The command is idempotent, adds only clearly labelled demo data, creates no migrations, does not call Kashier or send customer mail, and does not reset/delete any existing demo records.
+
+The curated showcase has 8 services, 2 existing staff, 8 customers, 18 bookings, 6 inventory products, 12 stock movements, 3 simulated non-paid payment attempts, 4 sample cash-ledger movements and 3 in-app demo notifications. It enables the six core modules plus Payments and Inventory; it deliberately disables Invoices and Branches because those workspace workflows should not be advertised as complete until implemented.
+
+See [DOC/34 — Demo Workspace Showcase](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) for data scope, safeguards, deployment command and acceptance checks.
 
 ## Repository workflow
 

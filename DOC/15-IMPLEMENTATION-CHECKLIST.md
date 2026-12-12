@@ -26,6 +26,25 @@ This file tracks source implementation. Production proof is in DOC/17 and DOC/33
 - [ ] Verify Meta onboarding and real-number WhatsApp E2E; confirm whether a production LLM provider has been integrated (local Ollama/Qwen experimentation alone is not production integration).
 - [ ] Add MySQL/MariaDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
 
+## Demo workspace showcase — source/CI verified, production rollout pending (2026-12-12)
+
+- [x] Replace “enable every active registry key” in Demo provisioning with an explicit showcase allowlist.
+- [x] Keep six core modules plus Payments and Inventory enabled; keep Invoices and Branches disabled in the demo until their complete workspace workflows exist.
+- [x] Add the idempotent `bookresa:demo-enrich` command for the existing reserved public demo workspace.
+- [x] Add eight services, eight sample customers and ten additional sample bookings (18 total expected).
+- [x] Add six inventory products and twelve immutable sample stock movements through the inventory domain action.
+- [x] Add three simulated payment attempts (Failed, Cancelled, Pending only); no Paid demo payment and no provider call.
+- [x] Add four clearly labelled cash collection/refund ledger movements through the normal cash-ledger action.
+- [x] Add three in-app demo notifications, including low-stock, and suppress mutation/read-action controls for the demo viewer.
+- [x] Keep the demo viewer read-only; protect product creation and cash-ledger write attempts with permissions/middleware.
+- [x] Add automated coverage for exact dataset counts, second-run idempotency, route visibility and write denial.
+- [x] CI run [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, syntax, Pint, npm audit, Vite build and artifact upload passed.
+- [ ] Deploy source commit `b5b4379e6875628a37f8899a22b8f605629469ff` to Hostinger and run `php artisan bookresa:demo-enrich` once against the existing public demo workspace.
+- [ ] Verify inventory, stock movement history, payments, booking cash ledger, notifications and reports in the real demo viewer account after deployment.
+
+**Important:** source/CI verification does not mean the production demo data has already been enriched. Do not run the original provisioner against the existing tenant and do not run migrations for this change. Full operating details are in DOC/34.
+
+
 ## Historical Customer Portal production verification — 2026-12-08
 
 - Application source commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; deployed production release commit: `e30e21dc35ad14fc181cf208565b6efe34067ab6`. Production is on `main), clean and matched the approved `origin/main` head at deployment.

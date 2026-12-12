@@ -26,6 +26,13 @@
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
 
+## Immediate source release task — expand existing public Demo (2026-12-12)
+
+The public Demo workspace was previously too sparse and enabled module keys without complete workspace workflows. The latest source `b5b4379e6875628a37f8899a22b8f605629469ff` now provides an explicit eight-module showcase and idempotent `bookresa:demo-enrich` command. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: 859 passed, 1 skipped, 5,387 assertions.
+
+**Not yet live on production:** the current Hostinger release remains `0a1fb9f`. Deploy the source, create a fresh database backup, run the enrichment command once for `bookresa-demo-salon`, then validate the viewer's inventory, payments, cash-ledger, notifications, bookings and reports screens. No migrations are required. See DOC/34 for the procedure and safeguards.
+
+
 ## Historical production E2E checkpoint — 2026-12-08
 
 The Customer Portal's core booking-to-account journey was completed on Hostinger production at `e30e21dc35ad14fc181cf208565b6efe34067ab6` using a clearly labelled demo booking, not a real customer's data.

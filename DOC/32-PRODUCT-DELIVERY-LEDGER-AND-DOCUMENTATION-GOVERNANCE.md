@@ -22,6 +22,13 @@ Older dated tables and snapshots below remain useful as history and must not be 
 
 This document is the executive delivery ledger. It is a navigation and consistency layer, not a replacement for detailed technical specifications, test plans or production runbooks. When this ledger and a detailed document disagree, the latest dated evidence in the designated source-of-truth document wins; update this ledger in the same documentation change.
 
+## Demo workspace delivery update — source verified, production rollout pending (2026-12-12)
+
+The main application source `b5b4379e6875628a37f8899a22b8f605629469ff` adds a curated, read-only Demo showcase and idempotent enrichment command. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: 859 passed, 1 skipped, 5,387 assertions. Expected showcase coverage: eight services, eight customers, eighteen bookings, six inventory products, twelve stock movements, three simulated non-paid payment attempts, four cash-ledger movements and three in-app notifications.
+
+The source explicitly enables six core modules plus Payments and Inventory, not every registered optional module. Invoices and Branches remain disabled in the demo because the workspace-facing workflows are incomplete. The production data has not yet been enriched; the source must be deployed and the command run before marking the demo rollout production verified. See DOC/34.
+
+
 ## 1. The four truth states
 
 Never compress these states into one green “done” label.
