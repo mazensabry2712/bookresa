@@ -1,3 +1,7 @@
+## Supplier master data source and CI update — 2026-12-13
+
+Commit `67c3cde0db9db6174ebdcf308e4caa30cf615f8b` adds supplier records, contact management and append-only product purchase-price history. GitHub Actions [run 49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed: **869 passed, 1 skipped, 5,513 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed. The source migration is not deployed or applied in production. Purchase orders and partial receiving remain the next inventory phase. See DOC/38.
+
 # BookResa
 
 **BookResa** is a multi-tenant SaaS booking and business-operations platform for service businesses. Each business operates in an isolated workspace with its own services, staff, schedule, customers, bookings, subscription and permissions.
@@ -87,6 +91,7 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md](DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) — approved industry-based packaging, named Smart Bundle requirements, customer journey, Egypt launch strategy and commercial release gates.
 - [DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md](DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) — all 18 source-registered industries, the 10 current module keys, specialist workflow gaps and phased module roadmap.
 - [DOC/37-INVENTORY-WORKSPACE-REBUILD.md](DOC/37-INVENTORY-WORKSPACE-REBUILD.md) — separate Inventory pages, permissions, movement ledger safeguards and remaining warehouse/procurement roadmap.
+- [DOC/38-INVENTORY-SUPPLIER-MASTER-DATA.md](DOC/38-INVENTORY-SUPPLIER-MASTER-DATA.md) — supplier directory, supplier contacts, tenant isolation and dated product purchase-price history.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 

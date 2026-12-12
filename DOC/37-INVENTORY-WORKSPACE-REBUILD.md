@@ -25,11 +25,11 @@ Inventory should behave as a dedicated workspace with clear page ownership. Prod
 | Movement history | inventory.movements.index | Searchable, date-filtered, append-only stock ledger |
 | Stock health reports | inventory.reports.index | Low-stock and out-of-stock exceptions plus estimated stock value by currency |
 
-The shared in-area navigation exposes Overview, Products, Categories, Movements and Reports. The main workspace sidebar also exposes these as separate links, subject to the relevant permissions.
+The shared in-area navigation exposes Overview, Products, Categories, Suppliers, Movements and Reports. The main workspace sidebar also exposes these as separate links, subject to the relevant permissions.
 
 ## 3. Data and safety boundary
 
-The page-separation work reuses the existing inventory categories, products and stock movement tables. It does not require a schema migration and must not seed, delete, reset or rewrite existing tenant inventory records.
+The page-separation work reuses the existing inventory categories, products and stock movement tables. The separate Supplier Master Data phase adds supplier, contact and dated supplier-price tables through migration `2026_12_13_000001_create_inventory_supplier_tables.php`. The migration is additive and must not seed, delete, reset or rewrite existing tenant inventory records.
 
 The existing RecordInventoryStockMovement domain action remains the only stock-balance writer for the new UI. It continues to provide:
 - transaction and product-row locking;
@@ -50,6 +50,8 @@ The old POST endpoint for product-level movements remains available for backward
 - Issue: inventory.stock.issue.
 - Count adjustment: inventory.stock.adjust.
 - Movement history and Stock Health reports: inventory.reports.view.
+- Supplier directory and supplier profiles: inventory.view.
+- Supplier records, contact management and purchase-price history entries: inventory.products.manage.
 - All routes retain authentication, email verification, tenant resolution, Inventory module entitlement and demo read-only middleware.
 
 The Demo viewer can inspect the permitted read-only pages. It must not open category mutation or stock-operation pages, submit stock changes or create products.
@@ -61,7 +63,6 @@ Each page owns one primary task, has its own heading and contextual explanation,
 ## 6. Remaining inventory capabilities — not included in this release
 
 The page-separation work does not create or imply:
-- supplier master records, supplier contacts or supplier price history;
 - purchase orders, partial receiving, supplier invoice matching or procurement approvals;
 - multiple physical warehouses/stock locations or inter-warehouse transfers;
 - formal stock-count sessions with line-by-line reconciliation and variance approval;
@@ -71,9 +72,13 @@ The page-separation work does not create or imply:
 - automated reorder suggestions or replenishment planning;
 - FIFO/weighted-average costing, accounting valuation or COGS reporting.
 
-These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features.
+These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is now covered separately by DOC/38; it does not implement purchase orders or receiving.
 
-## 7. Acceptance checklist
+## 7. Supplier master data phase
+
+Supplier directory, supplier profiles, multiple contacts and product-specific dated purchase price history are implemented in source. Supplier codes are unique per tenant; contact and price rows carry tenant IDs and composite tenant-safe foreign keys. Price entries are recorded in integer minor currency units, keep their currency and effective date, and are append-only through application model guards (there is no edit/delete route). Saving a supplier price does not change the product cost or on-hand balance. Details and acceptance evidence are in DOC/38.
+
+## 8. Acceptance checklist
 
 - [x] UI refactor CI passes on application commit `68e7aa389fc9a5d905d0f41a22cff337b807d186`: 861 passed, 1 skipped, 5,408 assertions.
 - [x] Inventory regression test CI passes on commit `6f472de5ee93b799af1abad15f83542215472f8b`: 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
@@ -87,5 +92,7 @@ These require their own models, state transitions, tenant authorization, immutab
 - [x] Automated Demo-viewer tests prove read-only pages render and stock-operation/category-mutation screens return forbidden.
 - [ ] Complete the live authenticated Demo viewer visual/permission review after deployment.
 - [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
+- [x] Supplier master-data source implementation and regression tests pass CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308): 869 passed, 1 skipped, 5,513 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [ ] Supplier migration deployment and authenticated Arabic/English responsive visual acceptance are recorded separately.
 - [ ] Production deployment and authenticated acceptance are recorded separately.
 

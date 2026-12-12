@@ -592,3 +592,18 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Industry-catalog rollback-as-new-version and production reconciliation.
 - [ ] Controlled, transactional publication and rollback for industry-scoped catalog versions and every supported industry pricing table.
 - [ ] Finance review of representative production billing records, production migration review, and Kashier end-to-end validation.
+
+
+### Inventory Supplier Master Data — 2026-12-13
+
+- [x] Add tenant-scoped supplier records with per-workspace unique supplier codes and business/legal identity, tax number, email, phone, WhatsApp, website and address fields.
+- [x] Add multiple supplier contact records with primary/active state and contact channels.
+- [x] Add product-specific, currency-aware, effective-dated purchase-price history, with supplier SKU, minimum order quantity and lead time.
+- [x] Preserve supplier price history as append-only through application model guards; no price edit/delete routes are exposed.
+- [x] Add bilingual supplier directory, create/edit form, supplier profile, contact management and price-history screens.
+- [x] Enforce tenant boundaries through tenant-scoped models, tenant-safe composite foreign keys and tests for cross-tenant product/supplier/contact access.
+- [x] Prove Demo Viewer can read supplier profiles but cannot mutate supplier data.
+- [x] CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308): **869 passed, 1 skipped, 5,513 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite build passed.
+- [ ] Apply migration `2026_12_13_000001_create_inventory_supplier_tables` only through a separately reviewed production release; this source phase did not deploy or run migrations in production.
+- [ ] Complete authenticated visual acceptance for Arabic RTL, English LTR, responsive breakpoints and dark mode.
+- [ ] Next inventory phase: Purchase Orders and partial receiving; see DOC/29 and DOC/38.

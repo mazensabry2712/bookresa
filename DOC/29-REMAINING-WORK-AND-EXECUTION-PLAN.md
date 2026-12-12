@@ -539,3 +539,16 @@ The final customer-facing packaging decision is now recorded in [DOC/35 — Comm
 Do not configure or publish live prices, open paid self-serve checkout or promise automatic recurring collection until the relevant Finance/legal, provider and production acceptance gates have evidence. Preserve Plan, Subscription, ModulePurchase, tenant_modules, entitlements and financial history where still required; no destructive legacy cleanup is part of this workstream.
 
 See DOC/35 for customer-facing rules and release acceptance; DOC/30 for pricing calculations and immutable invoice invariants; DOC/31 for premium administration and customer experience.
+
+
+## Inventory execution update — supplier master data — 2026-12-13
+
+The first missing inventory phase, Supplier Master Data, is now implemented on `main` and CI-verified in commit `67c3cde0db9db6174ebdcf308e4caa30cf615f8b`. CI [run 49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed: **869 tests passed, 1 skipped, 5,513 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.
+
+Delivered scope: supplier directory/search/status, supplier profile and business/legal/contact/address fields, multiple supplier contacts with one primary contact, product-specific dated purchase-price history, bilingual screens, tenant-scoped models/queries, composite tenant-safe foreign keys and read-only Demo Viewer coverage. Price entries are append-only through application model guards; adding a price does not alter product stock or cost. The schema migration is `2026_12_13_000001_create_inventory_supplier_tables.php`.
+
+**Release boundary:** source and CI only. This phase has not been deployed and its migration has not been executed against production. No production supplier records or inventory balances were changed.
+
+**Next inventory phase:** purchase orders and partial receiving, linked to the existing `RecordInventoryStockMovement` action so receiving creates controlled stock receipts rather than direct balance writes. That phase must add supplier invoice/reference matching, purchase-order states, partial quantities, duplicate protection, tenant-safe authorization, concurrency handling, audit trail and regression tests. Supplier master data does not mean purchase orders or receiving are complete.
+
+See DOC/38 for the supplier data model and workflow boundary; DOC/37 for the wider inventory workspace acceptance checklist. The separate operational/financial release gates earlier in this document remain open and are not closed by this inventory change.

@@ -1,3 +1,7 @@
+## Inventory Supplier Master Data — source and CI checkpoint (2026-12-13)
+
+Supplier Master Data is implemented on `main` at `67c3cde0db9db6174ebdcf308e4caa30cf615f8b`. CI [run 49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed: **869 passed, 1 skipped, 5,513 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. The release adds suppliers, contacts and dated product purchase-price history. It has **not** been deployed and the migration has **not** been run against production. See DOC/38.
+
 # BookResa — Documentation
 
 BookResa is a multi-tenant SaaS platform for service businesses. This folder contains the product specification, architecture, feature references, implementation tracking and production runbooks.

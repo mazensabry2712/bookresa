@@ -471,3 +471,8 @@ Manual external-transfer workflow:
 Legacy direct-payout endpoints have been removed from the Sales controller/routes so a Finance user cannot mark items paid through the old single-item path without the proof/review workflow. Historical payout rows are retained with status `transferred`.
 
 This is an auditable manual payout workflow, not an automated bank transfer. Do not treat a proof upload as a provider confirmation. Kashier payout API credentials, Transfer permission, outbound IP allow-list, webhook endpoint configuration and sandbox evidence are separate gates. Production migration and manual Finance smoke tests are still required.
+
+
+## Inventory Supplier Master Data source boundary — 2026-12-13
+
+The Supplier Master Data implementation is present on source `main` at `67c3cde0db9db6174ebdcf308e4caa30cf615f8b`; CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed with 869 tests, 1 skipped and 5,513 assertions. The additive migration `2026_12_13_000001_create_inventory_supplier_tables` is committed but has not been run on production as part of this work. No production supplier data, stock balances or inventory ledger rows were changed. Production rollout requires a separate reviewed release and migration verification. See DOC/38.
