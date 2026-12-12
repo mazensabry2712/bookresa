@@ -7,11 +7,11 @@
 | Item | Verified result |
 |---|---|
 | Candidate branch | `codex/commercial-release-closure-2026-12-10` |
-| Exact CI-verified SHA | `ea40638151d51027b1c06a5dbb09682459fc5e0f` |
-| GitHub Actions | [Run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079) — completed successfully |
+| Exact CI-verified SHA | `41d181bedb5de00eabce4cf6690daebd28a24ef2` |
+| GitHub Actions | [Run 48917787419](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079) — completed successfully |
 | Test totals | **867 passed, 1 skipped, 5,476 assertions** |
 | Static analysis | PHPStan passed |
-| PHP syntax | `app/` and `scripts/testing/` syntax scan passed |
+| PHP syntax | `app/`, `scripts/testing/` and `tests/` syntax scan passed |
 | Formatting | Pint changed-file check passed |
 | Dependency/build checks | Composer validation/install, npm audit and Vite production build passed |
 | CI database | SQLite in-memory only; one `test` job |
@@ -21,7 +21,7 @@ The last CI run verifies the exact source SHA above. The test report contains on
 
 ## Branch and repository boundary
 
-- GitHub comparison on 2026-12-12: candidate is **271 commits ahead and 0 behind** `main`.
+- GitHub comparison on 2026-12-12: candidate is **287 commits ahead and 0 behind** `main`.
 - GitHub `main` remains `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`; it was not changed by this work.
 - No pull request exists for this candidate branch as of this checkpoint.
 - Candidate changes remain on the release-candidate branch. No merge, production deployment, production migration, queue retry, Cron change, provider transaction or price publication was performed.
@@ -30,6 +30,19 @@ The last CI run verifies the exact source SHA above. The test report contains on
 ## Database-engine verification
 
 Production was last independently inspected read-only on **2026-12-11**. That audit observed Hostinger MariaDB `12.3.4-MariaDB-log`, InnoDB and `utf8mb4_unicode_ci`. This is evidence about the inspected production server/schema at that time, not a transaction/concurrency test.
+
+The developer's local phpMyAdmin output on 2026-12-12 identifies **MySQL Community Server 8.0.46**, InnoDB, server charset `utf8mb4`, server collation `utf8mb4_0900_ai_ci`. This is a different database engine from production MariaDB and must not be called a MariaDB match.
+
+A separate guarded secondary MySQL 8.0.46 path has now been added:
+
+- `phpunit.mysql.xml` and a MySQL-specific branch in `tests/bootstrap.php`;
+- `scripts/testing/run-mysql-tests.ps1` using Windows PowerShell 5.1 and Herd;
+- `tests/Feature/MySqlStorageEngineCompatibilityTest.php`, which checks the MySQL identity, InnoDB, utf8mb4, database/table collation, foreign keys and unique constraints;
+- [DOC/38](38-MYSQL-8.0.46-SECONDARY-COMPATIBILITY-TESTS.md) with safe setup instructions.
+
+The MySQL bootstrap allows only loopback connections and a dedicated empty `bookresa_test_*` database/user, and verifies exact server identity/version/collation before migrations. It explicitly rejects `edubook_db`, remote hosts and non-empty schemas. The test database is configured with `utf8mb4_unicode_ci` to align with production's database collation even though the MySQL server default is `utf8mb4_0900_ai_ci`.
+
+**MySQL 8.0.46 suite acceptance: not run.** The new files passed the current SQLite CI syntax/format/test checks, but no local MySQL test database has been created and no MySQL Unit/Feature suite has run. This is supplementary compatibility evidence only; it does not replace MariaDB 12.3.4 or its independent-process concurrency/deadlock checks.
 
 The candidate still contains a guarded, opt-in local MariaDB 12.3.4 harness. The Windows Herd runner `scripts/testing/run-mariadb-tests.ps1` now performs both stages in one invocation: the complete Unit/Feature suite, then the independent-process concurrency harness. CI syntax-checks the PHP concurrency script, but the Windows runner itself has not yet been executed on the user's local MariaDB instance. The harness files are:
 
@@ -57,10 +70,11 @@ Re-check live checkout, `migrate:status`, schema/index/FK state, queue counts an
 ## Remaining release gates — ordered
 
 ### P0 — Database and recovery
-1. Run the guarded full Unit/Feature suite on local MariaDB 12.3.4 against a freshly recreated, empty `bookresa_test_*` database.
-2. Run the multi-process booking-slot, duplicate invoice, outbox claim and real InnoDB deadlock checks; preserve the complete output.
-3. Create a fresh encrypted production backup with a new private passphrase, copy it off-host and restore both database and private files to an isolated target. Verify database objects/data, private assets and application boot without touching live production.
-4. Re-audit the exact nine candidate migrations against the restored/current production schema and migration table. Review all column/index/FK changes and any partial DDL before scheduling an approved migration window. Never run `migrate --force` as a diagnostic.
+1. Create only the dedicated local `bookresa_test_local` database/user described in DOC/38, then run the MySQL 8.0.46 secondary Unit/Feature suite. Never use `edubook_db`.
+2. Run the guarded full Unit/Feature suite on local MariaDB 12.3.4 against a freshly recreated, empty `bookresa_test_*` database.
+3. Run the MariaDB multi-process booking-slot, duplicate invoice, Outbox claim and real InnoDB deadlock checks; preserve the complete output.
+4. Create a fresh encrypted production backup with a new private passphrase, copy it off-host and restore both database and private files to an isolated target. Verify database objects/data, private assets and application boot without touching live production.
+5. Re-audit the exact nine candidate migrations against the restored/current production schema and migration table. Review all column/index/FK changes and any partial DDL before scheduling an approved migration window. Never run `migrate --force` as a diagnostic.
 
 ### P0 — Payments and commercial authorization
 5. Complete the real Kashier Sandbox matrix: success, decline, timeout, duplicate notification, late settlement, full/partial refund and reconciliation. Confirm signature, merchant/order ownership, amount and currency against the saved payable. A test double or skipped smoke test is not provider evidence.
@@ -79,12 +93,13 @@ Re-check live checkout, `migrate:status`, schema/index/FK state, queue counts an
 
 ## Release decision
 
-**NO-GO for merge/deployment at this checkpoint.** Source and SQLite CI are green; MariaDB acceptance, recovery, live provider, commercial/legal approval, production operations and browser acceptance remain open.
+**NO-GO for merge/deployment at this checkpoint.** Source and SQLite CI are green; the local MySQL 8.0.46 suite and exact MariaDB 12.3.4/concurrency acceptance remain open, along with recovery, live provider, commercial/legal approval, production operations and browser acceptance.
 
 ## Source-of-truth rules
 
 - DOC/37: latest source/CI and ordered release gates.
 - DOC/34–DOC/35: implementation and audit history, with this checkpoint superseding their older CI counts.
 - DOC/36: local MariaDB 12.3.4 runner and safety instructions.
+- DOC/38: secondary local MySQL 8.0.46 compatibility runner and safety instructions.
 - DOC/17: production observations only; update only after fresh production evidence.
 - DOC/33: notification outbox and worker operations.
