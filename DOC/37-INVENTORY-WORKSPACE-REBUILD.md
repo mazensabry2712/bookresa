@@ -1,8 +1,9 @@
 # BookResa — Inventory Workspace Rebuild
 
-**Status:** Source implementation on main; CI and production deployment are separate release gates  
-**Source application commit:** f978097ae87231335a2b32eb039acf9a9a2f7fc2  
-**CI run:** 49033545032 (result pending at the time of this documentation update)
+**Status:** Source and CI verified on main; production deployment and visual acceptance pending  
+**Source application commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
+**CI run:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Production:** not deployed; last verified checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`.
 
 ## 1. Goal
 
@@ -73,7 +74,7 @@ These require their own models, state transitions, tenant authorization, immutab
 
 ## 7. Acceptance checklist
 
-- [ ] CI passes on the exact application source commit.
+- [x] CI passes on the exact application source commit: 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
 - [ ] Authorized workspace user can open Overview, Products, Categories, each stock operation page, Movement History and Stock Health.
 - [ ] Product and Category list screens do not embed create/edit forms.
 - [ ] Product details do not embed stock mutation forms or writable movement history.
@@ -81,7 +82,8 @@ These require their own models, state transitions, tenant authorization, immutab
 - [ ] Duplicate submissions do not change stock twice.
 - [ ] An issue above the available balance is rejected without creating a movement.
 - [ ] Cross-tenant product/category/movement access is denied.
-- [ ] Demo viewer can read permitted views but cannot open stock-operation/category-mutation screens or submit writes.
+- [x] Automated Demo-viewer tests prove read-only pages render and stock-operation/category-mutation screens return forbidden.
+- [ ] Complete the live authenticated Demo viewer visual/permission review after deployment.
 - [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
 - [ ] Production deployment and authenticated acceptance are recorded separately.
 
