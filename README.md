@@ -93,14 +93,14 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 ## Latest source CI and production checkpoint — 2026-12-12
 
 ### Latest application source and CI
-The latest application source commit is `56fa58d6b167093287971bd9778c6a677f0b8649` on `main`. GitHub Actions [run 49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed:
+The latest application source commit is `68e7aa389fc9a5d905d0f41a22cff337b807d186` on `main`. GitHub Actions [run 49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) passed:
 
 - **861 passed**
 - **1 skipped**
-- **5,398 assertions**
+- **5,408 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-This source update registers 18 business types. The six additions are source/CI verified but are not part of the latest verified production checkout. The production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Previous documentation checkpoint `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f` passed docs CI [run 49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834); the later documentation refresh adds DOC/36 and is tracked by the newest main docs CI run.
+The source includes the 18-industry registry and the Inventory page-separation refactor. These are source/CI verified but are not part of the latest verified production checkout. The production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Documentation CI for the previous index checkpoint passed [run 49033689283](https://github.com/mazensabry2712/bookresa/actions/runs/49033689283); this documentation refresh records the exact inventory source and acceptance boundary.
 
 ### Latest verified production
 The latest verified production checkout is `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. The preceding application release applied nine migrations and brought migration-history rows to 101; no migration was run for Demo enrichment. Core data spot checks from that release remained at 14 users, 7 tenants and 14 bookings. For Demo rollout, caches were rebuilt and `https://bookresa.com/` returned HTTP 200.
