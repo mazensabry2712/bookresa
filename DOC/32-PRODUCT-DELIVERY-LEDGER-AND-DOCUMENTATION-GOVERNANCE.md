@@ -80,7 +80,7 @@ Specialist workflows still require deliberate product implementation and accepta
 Do not make paid commercial activation dependent on assumptions. The release path is:
 
 1. **P0 operations:** disposition the 16 legacy default-queue jobs individually without blindly retrying them; prove scheduler cadence and each due command's outcome; complete database and uploaded/private-file restore drills.
-2. **Release schema review:** compare the exact candidate migrations with the last audited production schema. The 2026-12-08 audit covered 77 then-current source migration files; later changes require a fresh read-only migration/schema audit before deployment.
+2. **Release schema review:** the nine pending migrations in the 2026-12-12 release have been applied and verified (101 migration-history rows). Preserve the 15 unmatched legacy migration-history names. For every future release, compare the exact candidate migration set with the current production schema using a fresh read-only audit; do not re-run historical migrations.
 3. **Commercial governance:** implement industry-catalog rollback-as-new-version, release monitoring/reconciliation and production verification. Both global pricing and industry-scoped catalogs now have controlled, atomic, CI-verified publication and immutable publication events.
 4. **Finance and pricing:** configure and independently approve real industry base prices, module prices, currencies, billing periods, effective-date semantics, proration, cancellations, tax/invoice policy, dunning, refunds and chargebacks.
 5. **Payment acceptance:** complete Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund matrix against the consolidated invoice lifecycle, with amount/currency/merchant/signature verification.
@@ -90,9 +90,9 @@ Do not make paid commercial activation dependent on assumptions. The release pat
 
 The detailed task owners/steps and acceptance criteria are in DOC/29; operational release controls are in DOC/17.
 
-## 4. Production evidence boundary
+## 4. Historical production evidence boundary — 2026-12-08
 
-The latest production checkpoint remains dated 2026-12-08. It verified the Customer Portal demo journey BR-277993, selected route/auth results, customer/owner emails, live queue drain for that journey, claim-link expiry/replay responses, and a read-only schema/migration audit.
+The 2026-12-08 checkpoint below was the latest production evidence at that time. It verified the Customer Portal demo journey BR-277993, selected route/auth results, customer/owner emails, live queue drain for that journey, claim-link expiry/replay responses, and a read-only schema/migration audit. It is superseded for current deployment state by the 2026-12-12 release checkpoint at the top of this document and DOC/33.
 
 The 2026-12-08 migration audit found 92 migration-history rows, with all 77 source migration files then present marked Ran and zero pending; 15 historical migration names had no matching current source file and were retained. All 43 expected application tables existed. This is historical evidence for that exact source snapshot. It is not a verification of later commercial migrations and is not a database/file restore drill.
 

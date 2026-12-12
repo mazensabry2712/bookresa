@@ -32,7 +32,12 @@
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
-## Source-code checkpoint after the production audit — 2026-12-09
+## Historical checkpoint warning
+
+All production-state statements below that refer to 2026-12-06 through 2026-12-09 are preserved as dated evidence. Their “pending migration”, detached-HEAD and “not deployed” wording describes those earlier checkpoints only. The current deployment and applied migration state is the 2026-12-12 checkpoint at the top of this file and DOC/33. Never run a migration or queue action solely because an older section says it was pending.
+
+
+## Historical source-code checkpoint — 2026-12-09 (pre-release)
 
 The repository advanced after the last verified Hostinger checkpoint. Application-code commit `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1` passed CI run 3508 (833 passed, 1 skipped, 5,110 assertions). The changes after that application-code commit through the previously inspected `main` head were documentation-only; the source-to-main comparison listed only DOC/15 and DOC/31.
 
@@ -46,7 +51,7 @@ Before any release of this source:
 
 ## Historical production verification checkpoint — 2026-12-08
 
-This is the latest verified Hostinger production checkpoint and supersedes earlier production-state statements below wherever the evidence differs.
+This was the latest verified Hostinger production checkpoint as of 2026-12-08. It is historical and is superseded for current deployment and migration state by the 2026-12-12 checkpoint at the top of this document.
 
 - **Production checkout:** `main`, clean working tree at the last verified checkpoint, commit `59a43cc95fdc9e421a4a485904842283d6b8d8a8`, a documentation-only descendant of application-code commit `ed3e6826eb428197ed4a522cced17a98b81f3f06`. The checkout matched `origin/main` at that checkpoint. Later documentation commits were made on GitHub after this production checkpoint and have not been claimed as deployed.
 - **Runtime:** Laravel 13.32.0 and PHP 8.4.28 were observed on Hostinger.
@@ -142,7 +147,7 @@ This checkpoint verifies the application release and entitlement schema migratio
 
 A later documentation-only commit may advance GitHub `main` without changing this deployed application-code baseline. Inspect changed files and the deployed SHA before the next application deployment.
 
-## Current source-code status
+## Historical source-code status — before 2026-12-12
 
 - Monthly booking allocation is per workspace/calendar month and is assigned on a booking's first transition to confirmed. The allocation stores timezone, ordinal, allowance, enabled flag, rate and booking amount/currency snapshot.
 - Default policy values in code: 1,000 free qualifying bookings per workspace/month and 10% commission rate. The commission feature has an independent enable switch and is off by default.
@@ -187,11 +192,11 @@ Select cache/queue drivers only after confirming host support. Redis is recommen
 A green CI run is necessary but does not replace this gate.
 
 
-## Current workspace Feature Billing release gate — 2026-12-07
+## Historical workspace Feature Billing release gate — 2026-12-07 (superseded by 2026-12-12 deployment)
 
 **Current GitHub main source:** application-code baseline `7fb57cd1578f5cfeaf50b7a597068957434114d9`; documentation/source head `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`. CI run [47860743191](https://github.com/mazensabry2712/bookresa/actions/runs/47860743191) passed with **714 passed, 1 skipped and 4,116 assertions**; documentation follow-up CI [47861251209](https://github.com/mazensabry2712/bookresa/actions/runs/47861251209) also passed. PHPStan, full PHP syntax, Pint, npm audit (**0 vulnerabilities**) and Vite production build passed. The focused local billing/ledger suites reported **21 passed and 159 assertions** at the current documentation/source head.
 
-**Production status:** the verified Hostinger application checkout remains `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (see the latest production verification checkpoint above). The current Feature Catalog and consolidated invoice application changes are not confirmed as deployed. Migration `2026_12_07_120000_create_workspace_feature_billing_tables.php` is a new pending production migration; do not run it until this release gate is reviewed and approved.
+**Production status as of 2026-12-07 (historical):** the then-verified Hostinger checkout was `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. This statement is superseded by the 2026-12-12 production release at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`. Do not treat the old pending-migration statements in this section as current instructions; see DOC/33 for the nine migrations applied on 2026-12-12 and the current migration count of 101.
 
 ### New schema and data impact
 
@@ -335,19 +340,19 @@ The cash ledger records manual receipts and transfers; it is not double-entry ac
 Do not mark an item complete because a config file, route or migration exists. Record evidence from the actual deployed environment.
 
 
-## Modular entitlement production boundary — updated 2026-12-07
+## Historical modular entitlement production boundary — 2026-12-07
 
 **Verified deployed entitlement foundation and legacy purchase schema:** production records migration `2026_12_06_212442_create_modular_entitlement_tables` as Ran in batch 12 and migration `2026_12_07_000001_create_module_purchases_table` as Ran in batch 13. The `module_purchases` table and its 18 columns were verified on the 2026-12-07 production checkpoint. This migration is not the current pending release migration.
 
-**Implemented in GitHub source, not yet production-deployed:** the current Super Admin catalog controls, Free/Paid Workspace Feature Catalog, per-workspace Admin Grants, expiry processing, consolidated feature billing, entitlement financial traceability and the current feature invoice payment workflow. New customer feature purchases use `WorkspaceFeatureSelection` + `WorkspaceFeatureInvoice`; the legacy `ModulePurchase` payable remains for historical records and payments initiated before its customer route was retired.
+**Source state recorded on 2026-12-07 (historical):** the Super Admin catalog controls, Free/Paid Workspace Feature Catalog, per-workspace Admin Grants, expiry processing, consolidated feature billing, entitlement financial traceability and feature invoice payment workflow were implemented in source at that checkpoint. New customer feature purchases use `WorkspaceFeatureSelection` + `WorkspaceFeatureInvoice`; the legacy `ModulePurchase` payable remains for historical records and payments initiated before its customer route was retired.
 
-**Current production migration pending:** `2026_12_07_120000_create_workspace_feature_billing_tables.php`. It creates `workspace_feature_billing_accounts`, `workspace_feature_selections`, `workspace_feature_invoices` and `workspace_feature_invoice_lines`. Production must not be assumed to contain these four tables until the approved release procedure applies and verifies this migration.
+**Historical pending-migration note from 2026-12-07:** `2026_12_07_120000_create_workspace_feature_billing_tables.php` was listed as pending at that checkpoint. The production schema was subsequently audited and the remaining release migrations were applied on 2026-12-12. Use the current migration status and DOC/33; do not run or retry this old migration based on the historical note.
 
 Do not enable live paid feature sales yet. The new Feature Billing application source and migration are not confirmed deployed, real Kashier sandbox E2E evidence is outstanding, actual module prices/business-type policy require approval, and tax/legal invoice, grace/dunning, partial-refund/chargeback and add-on revenue reporting policies remain open.
 
-The latest verified production checkout remains detached at `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`, matching the documented production checkpoint. Inspect the actual Hostinger branch/HEAD/worktree before any deployment; do not reset or overwrite detached-HEAD/server changes.
+At the 2026-12-07 checkpoint the production checkout was detached at `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. This is historical; the 2026-12-12 deployment verified a clean `main` checkout at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`.
 
-The production backup archive was integrity-checked before earlier migrations, but a restore to a separate database has not been evidenced. Create a fresh backup and complete a separate-database restore drill before applying the current Feature Billing migration.
+The earlier backup was integrity-checked but not restored. A newer pre-deploy backup was created on 2026-12-12 and passed gzip/checksum validation; it still requires a separate-database restore drill (DOC/33).
 
 ## Super Admin module catalog release gate — 2026-12-06
 
@@ -396,14 +401,14 @@ This validates the focused application test paths only. It does not replace the 
 
 **Source implementation:** current main adds effective-dated global commission policy versions, optional per-representative acquisition/renewal rate overrides, policy snapshots on each newly earned commission, subscription and feature-invoice payment-source eligibility switches, polymorphic payable references, and a Finance payout ledger with partial allocations and payout history.
 
-**New production migrations pending:**
+**Historical pre-release migration list — captured 2026-12-07; superseded by the 2026-12-12 migration run:**
 - `2026_12_08_000001_create_sales_commission_policies_and_payouts.php` extends `sales_commissions`, adds effective-dated policy and payout ledger tables, and migrates previously-paid commission rows into legacy payout records.
 - `2026_12_08_000002_add_sales_representative_portal_access.php` adds an optional verified-user binding and an administrator-controlled portal-access switch to sales representatives.
 - `2026_12_08_000003_create_sales_representative_payables.php` adds approved positive manual payable entries and their full/partial Finance settlement allocations.
 
-None of these migrations has been verified as applied on Hostinger. Do not run this migration in production until the current source has a passing full CI run and the release checklist below is completed.
+At the time of this 2026-12-07 note, these migrations were listed as pending. The 2026-12-12 release subsequently applied the nine then-pending application migrations and recorded all current source migrations as Ran (101 migration-history rows including 15 preserved legacy names). Do not run or retry this historical list without a fresh read-only `migrate:status` and schema audit.
 
-**CI status as of 2026-12-07:** the first full run exposed a migration boot failure caused by a redundant global `RuntimeException` import; it was removed in commit `f7b2fb2d856ff669ab93656e082c22e710e7d916`. The later workflow attempt for `2f1c64795e4128d9c25da9ced90b6541c34ec78b` ended with `startup_failure` before any job ran, and the latest source commit `28aee094074f956439e7927adfb75691988d1b20` has no completed CI result (commit status pending). **This release is not CI-verified.** Run the full suite, PHPStan, Pint, syntax checks and build on the exact release SHA, and obtain a green CI run before deploying any of the three migrations.
+**Historical CI status as of 2026-12-07 (superseded):** the first full run exposed a migration boot failure caused by a redundant global `RuntimeException` import; it was removed in commit `f7b2fb2d856ff669ab93656e082c22e710e7d916`. The later workflow attempt for `2f1c64795e4128d9c25da9ced90b6541c34ec78b` ended with `startup_failure` before any job ran, and the latest source commit `28aee094074f956439e7927adfb75691988d1b20` has no completed CI result (commit status pending). **This release is not CI-verified.** Run the full suite, PHPStan, Pint, syntax checks and build on the exact release SHA, and obtain a green CI run before deploying any of the three migrations.
 
 Before production migration/deploy:
 1. Pull the exact reviewed main SHA locally and run the complete test suite, PHPStan, PHP syntax scan and Pint; obtain a green CI run for the exact commit.

@@ -649,7 +649,7 @@ The premium catalog layer is not complete until tests and operational evidence d
 29. Arabic/English, RTL/LTR, mobile/desktop and accessibility behavior passes QA.
 30. Every commercial capability has automated regression coverage and production release evidence before live use.
 
-## 15.1 Implementation checkpoint — 2026-12-09
+## 15.1 Historical implementation checkpoint — 2026-12-09 (superseded by 2026-12-12 source/release)
 
 ### Implemented on GitHub main
 
@@ -668,15 +668,15 @@ The first operational slice of Catalog Studio and the workspace pricing experien
 - Verified payment settlement validates the whole invoice amount/currency before fulfilling base and paid add-on entitlements; overdue/grace handling and full-refund reversal are covered by source tests.
 - New Catalog Studio mutations are permission-protected, effective-dated, audited and deactivated rather than deleted.
 
-Latest source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1 skipped, 4,763 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit and Vite production build passed.
+Historical source CI on 2026-12-09: GitHub Actions run 48194963413 — 801 passed, 1 skipped, 4,763 assertions. The later application release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` passed CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) with 858 passed, 1 skipped and 5,340 assertions.
 
 ### Not implemented / not a live commercial release
 
-- Controlled publication: project an approved, validated snapshot to all affected live pricing tables in one transaction; recheck source/baseline checksums and version; record an immutable publication event; and support monitoring plus rollback as a new version. Maker/checker approval exists, but approval does not activate live prices.
-- Platform-wide global module-price versioning and a separate approval boundary. Industry-specific pricing is draft-managed; global module prices can affect every industry and must not be published through one industry's candidate.
+- Industry catalog rollback-as-new-version and publication monitoring/reconciliation remain open. Industry publication itself is now implemented in source with independent approval, locked revalidation, atomic projection, immutable publication events and superseding of the previous Published version. Do not confuse source publication capability with actual live publication of an approved price book.
+- Platform-wide global module-price versioning, separate approval and rollback-as-new-version are implemented in source and CI-verified. Actual production price configuration and a live approved publication remain open.
 - Complete customer onboarding and hosted checkout for the final industry/module/group-price configuration. A server-backed quote preview exists, but the full public acceptance and live payment journey remains a release task.
 - Smart Configuration Recipes, CRM-linked Custom Offers and one-time redemption, module dependency/conflict graph and bundles, trusted capacity/usage metering, safe industry switching, and read-only Pricing Intelligence.
-- Production commercial data and migrations: the 2026-12-08 read-only production audit found no module-price, tenant-entitlement or feature-billing records. The new commercial catalog scope has not been verified as deployed/applied to production, and actual industry base/add-on prices still require approval.
+- The 2026-12-08 audit found no module-price, tenant-entitlement or feature-billing rows. The nine pending schema migrations were applied in the 2026-12-12 production release (DOC/33), but this did not configure or approve actual base/add-on prices or create a successful paid customer journey.
 - Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E, production scheduler evidence, backup restore drill, and finance/legal approval for tax, refunds, chargebacks and the platform funds flow.
 - Legacy direct-write Catalog Studio forms remain a separate live-writing path. Before broad commercial use, explicitly restrict/retire those paths or label and authorize them as controlled emergency operations so administrators do not confuse them with Draft-only editing.
 
@@ -694,7 +694,7 @@ The 14-day workspace trial now follows the industry catalog instead of granting 
 - An approved trial add-on receives temporary entitlement ending at the trial boundary; the selected price remains captured for the first consolidated invoice.
 - Existing active subscriptions and previously captured trial snapshots are not rewritten by this change.
 
-This is a source-level implementation slice, not a production release. The applicable migrations must be reviewed/applied through the approved deployment process; real Kashier settlement/refund E2E, scheduler execution and the finance/legal gates remain release blockers.
+The applicable schema migrations were applied in the 2026-12-12 release (DOC/33). This does not prove a real Kashier settlement/refund E2E, scheduler execution, configured live prices or completion of finance/legal gates.
 
 ## 16. Decisions still required
 
@@ -732,6 +732,11 @@ Do not invent prices for these capabilities. DOC/24's Egyptian market anchors re
 | Industry Switch | Controlled migration of an existing workspace to a different business type |
 
 DOC/30 remains the canonical source for the core commercial pricing rules. This DOC/31 is the canonical source for the premium administration, configuration, offer, dependency, capacity, switching and pricing-intelligence expansion. DOC/15 records implementation state, DOC/17 records production evidence, and DOC/29 orders the delivery work.
+
+
+## Historical implementation log notice
+
+The dated implementation entries below record development progress as it was observed on 2026-12-09. Newer source and deployment evidence above supersedes any older “not yet implemented”, “CI pending” or “not production-deployed” statement where the newer checkpoint explicitly records completion. Remaining gaps are summarized in the current section at the top and DOC/15, DOC/17, DOC/29 and DOC/32.
 
 
 ## 2026-12-09 — Snapshot capture service checkpoint

@@ -17,11 +17,11 @@
 
 
 
-**Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
+**Snapshot date:** 2026-12-12  
 **Source branch:** main  
-**Latest application-code commit verified in CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
-**Application CI run:** [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed  
-**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The latest commercial-governance code has not been confirmed deployed.  
+**Latest application-code commit verified in CI:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Application CI run:** [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload passed  
+**Latest deployed production checkout:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (2026-12-12). Nine pending migrations were applied and the migration-history count is 101; see DOC/33 for exact evidence and limits.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
@@ -63,9 +63,9 @@ Still not implemented / not approved for live release:
 
 Industry and global Draft editors do not write live pricing tables. Global module direct price create/deactivate endpoints are blocked; direct global pricing-mode changes are no longer accepted in the legacy Global Modules editor. Global module pricing has a controlled atomic publisher, append-only publication events and rollback-as-new-version. Industry Catalog Studio now also has controlled atomic publication: after maker/checker approval and a separate publisher, it rechecks source and financial impact under locks, projects mandatory base prices, module availability, industry module prices and group-price rules in one transaction, records an append-only event and supersedes the previous Published version. Industry rollback-as-new-version is still open. The older industry Catalog Studio direct live-write routes remain a separate write surface and must be retired or explicitly restricted before broad commercial use.
 
-### Current production boundary
+### Production boundary recorded on 2026-12-09 (historical; superseded)
 
-The last verified Hostinger evidence remains the 2026-12-08 checkpoint in DOC/17. The 2026-12-08 audit found 77/77 then-current source migration files Ran, but this does not verify migrations added or changed after that audit. The source commit above has not been claimed as deployed, and no production price configuration, paid catalog activation or Kashier collection is claimed.
+The statement in this subsection described the position on 2026-12-09 only. The later 2026-12-12 release deployed `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` and applied the nine pending migrations. The deployment does not approve production prices, publish a live catalog, prove paid checkout or prove Kashier collection; those commercial gates remain open.
 
 ## 1. Status rules
 
@@ -79,7 +79,7 @@ Use these meanings consistently:
 
 A task is complete only when its acceptance evidence is recorded. Never mark a business capability complete solely because a module key is registered.
 
-## 2. Verified baseline — 2026-12-08
+## 2. Historical verified baseline — 2026-12-08
 
 ### 2.1 Source and automated verification
 
@@ -267,7 +267,7 @@ Current scheduled command list includes:
 
 Verify each command's required production tables before its due time. In particular, feature-invoice generation depends on the workspace feature-billing schema. Inspect Laravel logs around every scheduled run and record the command's actual effect. “No scheduled commands are ready to run” is normal when no task is due and does not prove that due tasks succeed.
 
-## 6. Phase 3 — Production migration audit
+## 6. Phase 3 — Production migration audit and recovery (migration application complete; restore evidence pending)
 
 **Read-only migration and schema audit completed on 2026-12-08.** No migration command was run to change production.
 
@@ -282,17 +282,17 @@ Verified evidence:
 - Workspace feature-billing tables were present but empty; module pricing, tenant entitlements and legacy module purchase records were empty at the time of the audit.
 - The audit verified schema presence and selected referential integrity only. It did not verify a database restore, live payment collection, scheduler operation or commercial readiness.
 
-The 15 historical migration names without current source files are recorded in DOC/17. Do not delete migration-history records, drop retained legacy tables or re-run old migrations as part of this review.
+The 2026-12-12 deployment subsequently applied all nine pending migrations: migration history increased from 92 to 101, all current source migration files were recorded as Ran, and the new catalog/pricing/trial-rule/publication-history schema was verified. The 15 historical migration names without current source files were preserved. See DOC/33 for the exact nine names and release proof.
 
 ### Remaining recovery work
 
-1. Keep a fresh database backup and checksum for the next approved application release.
-2. Restore the backup into a separate database and prove the application can read the restored schema.
-3. Verify uploaded and private files are included in a separate recovery/restore exercise.
-4. Keep the production migration audit evidence and any future migration set tied to the exact source commit.
-5. Do not run broad production migrations or seeders without a reviewed release plan and explicit approval.
+1. Restore the 2026-12-12 production backup to a separate database and prove that the restored schema can be read.
+2. Restore uploaded/private files into an isolated target and verify representative file access.
+3. Reconcile the 15 preserved historical migration names to their original project/schema provenance without deleting or rewriting history.
+4. Keep future migration audits tied to the exact candidate source SHA; no current migration is to be re-run merely because this historical plan once called it pending.
+5. Do not run production seeders, destructive resets or blanket queue retries as part of recovery.
 
-The schema audit is complete; the database and file restore drill remains open.
+**Migration application is complete for the 2026-12-12 release. Database and file restore drills and legacy migration provenance reconciliation remain open.**
 
 ## 7. Phase 4 — Kashier and financial end-to-end verification
 

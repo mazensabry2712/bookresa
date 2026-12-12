@@ -291,7 +291,7 @@ The WorkspaceConfigurationPricingService is the source of truth for quote calcul
 - A globally disabled module cannot be newly selected or granted through ordinary catalog flows. Emergency handling for customers already using it must preserve records and follow a controlled migration.
 - Industry-specific availability and entitlement checks must be enforced server-side on every protected operation, not only by hiding menu items.
 
-## 6.3 Implementation checkpoint — 2026-12-09
+## 6.3 Historical implementation checkpoint — 2026-12-09 (superseded by 2026-12-12 release)
 
 The following engineering capabilities are implemented on GitHub main and covered by focused source tests:
 
@@ -312,11 +312,11 @@ The following engineering capabilities are implemented on GitHub main and covere
 This is not a production-ready commercial release:
 
 - Production base prices, currencies and billing periods are not configured or approved; the 2026-12-08 read-only audit found no module prices or live feature-billing records.
-- The source migration extending feature-billing tables for base subscription snapshots/lines and invoice adjustments has not been verified as applied in production.
+- The schema migrations extending workspace feature billing and adding industry/catalog/global-price publication history were applied in the 2026-12-12 production release; see DOC/33. Their presence does not prove live commercial data or a successful paid workflow.
 - Public signup/onboarding is not yet a self-serve industry configurator or checkout. The public Pricing route is intentionally non-promotional, remains noindex and stays out of the sitemap until a real catalog is published.
 - Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E, actual Hostinger scheduler execution and restore drill remain unverified.
 - Tax/VAT presentation, partial refunds/chargebacks, mid-cycle proration, cancellation timing, price-change notice and existing-trial migration require explicit product/finance/legal decisions.
-- Immutable catalog Draft → Validation → Preview → Approval → Publish → Rollback is not yet implemented; current catalog rows are audited/effective-dated but are not a complete published catalog version system.
+- Draft, validation, preview, independent approval, controlled publish and immutable publication history are implemented in source and CI-verified. Industry-catalog rollback-as-new-version remains a source gap; live production price publication remains unapproved.
 
 Do not treat source implementation, tests or table existence as approval to collect live money.
 ## 7. Legacy plan and public pricing transition
@@ -325,7 +325,7 @@ The legacy Plan/Subscription domain may remain for the existing 14-day trial, hi
 
 It must not remain the source of public commercial packages after the industry-based catalog is released.
 
-The public pricing route is currently kept non-promotional until the industry catalog is published. Source changes on 2026-12-09 remove legacy Plan records from its controller, keep the page noindex, exclude it from the sitemap and provide clear Arabic/English copy describing the industry-based model without displaying unapproved prices. This source change is not production deployment confirmation.
+The public pricing route remains non-promotional/noindex until an approved industry catalog is published. The 2026-12-09 source change that removes legacy Plan cards and keeps the page noindex was included in the 2026-12-12 deployed application release; a separate Pricing-route/browser smoke result is not claimed.
 
 ### Production audit findings — 2026-12-08
 

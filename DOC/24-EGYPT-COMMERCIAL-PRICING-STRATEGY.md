@@ -4,12 +4,17 @@
 **Market:** Egypt  
 **First launch segment:** Beauty salons and barbershops  
 **Commercial owner:** Founder / Business Development  
-**Research snapshot:** 2026-12-07  
+**Research snapshot:** 2026-12-07 (historical market research; revalidate vendor prices before use)  
 **Product reference:** Core industry-based commercial model in DOC/30; premium Catalog Studio and commercial growth roadmap in DOC/31
 
 This document separates confirmed product behavior, recommended commercial policy and unvalidated pricing hypotheses. It is not authorization to change production prices, enable paid modules or publish new offers.
 
 **Commercial architecture update — 2026-12-08:** DOC/30 is now the authoritative product-pricing model. BookResa will charge a mandatory industry base subscription plus selected paid add-ons, with Super Admin control over per-industry/module pricing and the final price of a configured module group. The market anchors in this document remain research hypotheses only; they are not approved base prices, module prices, group prices or public offers. The older feature-only billing description below documents the implementation baseline and must not override DOC/30.
+
+## Product implementation update — 2026-12-12
+
+The 2026-12-12 application release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` is deployed to Hostinger and its nine pending migrations were applied. The current public Pricing route no longer receives legacy Plan records and remains non-promotional/noindex until an approved industry catalog is published. This is a code/deployment checkpoint, not proof of an approved price book, a separate Pricing-page browser acceptance test, public self-serve checkout, or live payment collection. DOC/30 and DOC/33 are authoritative for the current catalog and production boundary.
+
 
 ## 1. Executive decisions
 

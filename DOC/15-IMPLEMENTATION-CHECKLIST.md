@@ -251,7 +251,7 @@ See DOC/30 for the core pricing model, DOC/31 for premium experience requirement
 
 - [x] Public Home page and shared public navigation/footer.
 - [x] About, Features and Solutions pages with distinct page-specific content/layouts.
-- [x] Pricing page backed by active plans, configured prices and active modules (not hard-coded sample pricing).
+- [x] Public Pricing route is non-promotional/noindex and does not expose legacy Plan cards while the approved industry price book and self-serve checkout are pending.
 - [x] Contact page with server-side validation, honeypot field, throttling and notification to the configured support inbox.
 - [x] Arabic/English public copy and page metadata for the public content pages.
 - [ ] Configure a valid `support_email` in Admin → Settings and verify production mail delivery before treating contact submissions as operational leads.
@@ -259,16 +259,18 @@ See DOC/30 for the core pricing model, DOC/31 for premium experience requirement
 
 ## QA and repository CI
 
-Latest successful full CI: [run 47725519952](https://github.com/mazensabry2712/bookresa/actions/runs/47725519952) on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045`.
+Latest successful application CI: [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) on deployed application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`.
 
-- [x] Pest suite: **674 passed / 1 skipped / 3,826 assertions**
+- [x] Pest suite: **858 passed / 1 skipped / 5,340 assertions**
 - [x] PHPStan static analysis
 - [x] PHP syntax scan
 - [x] Changed-file Pint check
-- [x] npm audit with high-severity threshold
-- [x] Vite production build
+- [x] npm audit (**0 vulnerabilities**)
+- [x] Vite production build and artifact upload
 - [x] Tenant isolation and role/permission tests included in the suite
-- [ ] Verify a CI run for the latest documentation-only production-status correction (the application code is unchanged)
+- [ ] Dedicated MySQL/MariaDB CI service job for migrations, foreign keys, locking and concurrency semantics
+- [ ] Composer security audit
+- [ ] Verify the documentation-only follow-up workflow for commit `7ffb8792abe4527f736d67c3844b5c2e777ced01` after it completes
 - [ ] Full-repository Pint cleanliness (CI checks changed PHP files, not every legacy file)
 - [ ] Browser/device QA across desktop and mobile, including the new marketing pages
 - [ ] Full Arabic/English content review
@@ -277,9 +279,12 @@ Latest successful full CI: [run 47725519952](https://github.com/mazensabry2712/b
 - [ ] Accessibility review with keyboard/screen reader
 - [ ] Load/concurrency testing against production-like MySQL and queue infrastructure
 
-The successful CI run verifies the application-code baseline through the paid add-on implementation. The latest documentation-only commits do not change PHP or frontend application code; a new CI run is tracking the current documentation head.
+The successful CI run verifies application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`. It does not establish MySQL/MariaDB engine coverage, real provider E2E, restore readiness or broad browser/accessibility acceptance.
 
-## Production-only gates
+## Historical production-only gates — 2026-12-07 (superseded by the 2026-12-12 release)
+
+The checklist below records the release state at the earlier 2026-12-07 checkpoint. For current production actions and open gates use the 2026-12-12 checklist at the top of this file and DOC/33; do not use old SHAs or old pending-migration statements as current instructions.
+
 
 - [x] Confirm production deployed SHA and runtime: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`, Laravel `13.32.0`, PHP `8.4.28`, `APP_ENV=production`, `APP_DEBUG=false`, maintenance mode off
 - [x] Create a fresh pre-migration database dump outside the web root and verify its SHA-256 and gzip integrity
