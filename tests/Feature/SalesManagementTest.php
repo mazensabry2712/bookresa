@@ -167,7 +167,6 @@ function salesManagementCharge(
     ]));
 }
 
-
 function salesManagementFeatureInvoice(
     Tenant $tenant,
     int $amountMinor,
