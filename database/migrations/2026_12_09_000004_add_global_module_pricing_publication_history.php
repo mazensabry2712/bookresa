@@ -13,11 +13,18 @@ return new class extends Migration
 
     public function up(): void
     {
-        $this->ensureColumn(self::VERSIONS_TABLE, 'published_by_user_id', static function (Blueprint $table): void {
-            $table->unsignedBigInteger('published_by_user_id')
-                ->nullable()
-                ->after('approved_by_user_id');
-        });
+        if (!Schema::hasColumn(self::VERSIONS_TABLE, 'published_by_user_id')) {
+            Schema::table(self::VERSIONS_TABLE, static function (Blueprint $table): void {
+                $table->unsignedBigInteger('published_by_user_id')
+                    ->nullable()
+                    ->after('approved_by_user_id');
+
+                $table->foreign('published_by_user_id', 'gmp_versions_published_by_fk')
+                    ->references('id')
+                    ->on('users')
+                    ->nullOnDelete();
+            });
+        }
 
         $this->ensureColumn(self::VERSIONS_TABLE, 'published_at', static function (Blueprint $table): void {
             $table->timestamp('published_at')->nullable()->after('approved_at');
@@ -44,6 +51,24 @@ return new class extends Migration
                 $table->char('source_checksum', 64);
                 $table->text('reason')->nullable();
                 $table->timestamp('occurred_at');
+
+                $table->unique('version_id', 'gmp_pub_event_version_unique');
+                $table->index(['event_type', 'occurred_at'], 'gmp_pub_events_type_date_idx');
+
+                $table->foreign('version_id', 'gmp_pub_event_version_fk')
+                    ->references('id')
+                    ->on(self::VERSIONS_TABLE)
+                    ->restrictOnDelete();
+
+                $table->foreign('previous_published_version_id', 'gmp_pub_event_previous_fk')
+                    ->references('id')
+                    ->on(self::VERSIONS_TABLE)
+                    ->nullOnDelete();
+
+                $table->foreign('actor_user_id', 'gmp_pub_event_actor_fk')
+                    ->references('id')
+                    ->on('users')
+                    ->nullOnDelete();
             });
         }
 
