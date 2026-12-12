@@ -66,7 +66,7 @@ The enrichment is data-only; no migration, payment provider call, customer email
 ## Latest operational checkpoint — 2026-12-12
 
 ### Source and CI
-- Latest application source commit: `b5b4379e6875628a37f8899a22b8f605629469ff`; code CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**, with PHPStan, syntax, Pint, npm audit and Vite build passing.
+- Latest application source commit: `56fa58d6b167093287971bd9778c6a677f0b8649`; code CI [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed: **861 passed, 1 skipped, 5,398 assertions**, with PHPStan, syntax, Pint, npm audit and Vite build passing. This registry update is not deployed; production remains at the separately verified checkout in DOC/33.
 - Latest main documentation commit at this checkpoint: `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; documentation CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) passed.
 - Commercial source contains the industry catalog, base/add-on pricing, group-price rules, quote engine and invoice lifecycle. Production prices are not approved or published; public self-serve onboarding/checkout and named Smart Bundle offers remain implementation work. See DOC/30, DOC/31 and DOC/35.
 
@@ -91,7 +91,7 @@ The 2026-12-07 repository snapshot below is historical and is retained as a poin
 - Registered module catalogue remains six core keys (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional keys (`payments`, `invoices`, `inventory`, `branches`). Registration is not proof of a complete vertical workflow.
 - Core workspace operations remain included. Customers select optional features individually through Features & Billing; paid selections are grouped into one consolidated invoice per workspace/cycle.
 - The 14-day onboarding trial is retained. Admin Grants provide no-charge access and stop future paid renewal for the same feature while preserving existing invoice history.
-- The Demo workspace enables all globally active registered modules for no-charge, read-only exploration.
+- The Demo workspace enables a curated eight-module allowlist: six core modules plus Payments and Inventory. Invoices and Branches are intentionally disabled pending complete workflow acceptance; the viewer remains read-only.
 - Plan, Subscription and ModulePurchase records remain for legacy history and already-started payment reconciliation. Customer-facing legacy plan mutations and standalone ModulePurchase checkout now redirect to Features & Billing.
 - Workspace feature-billing tables/models, selection/invoice services, scheduled issuance/cancellation, and Kashier signed return/webhook reconciliation are implemented in source and covered by CI. The source migration is `2026_12_07_120000_create_workspace_feature_billing_tables.php`.
 - **Production release boundary:** the current feature-billing application changes and new migration are not confirmed as deployed/applied on production. The previously verified Hostinger release remains the historical production baseline recorded in DOC/17. Do not treat the main branch or CI as proof of production deployment.
