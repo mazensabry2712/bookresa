@@ -768,7 +768,6 @@ test('a payment without an effective policy converts the lead but cannot be recl
         ->and(SalesCommission::query()->count())->toBe(1);
 });
 
-
 test('a trial lead moves to the ended state when its trial subscription expires', function (): void {
     $representative = salesManagementRepresentative('BR-TRIAL-END');
     $tenant = salesManagementWorkspace('sales-trial-ended-workspace', 'trial-ended@example.test');
@@ -1209,9 +1208,6 @@ test('feature invoice payments earn commission only when the active policy enabl
         ->and($commission->amount_minor)->toBe(1500)
         ->and(data_get($commission->metadata, 'policy_snapshot.feature_invoices_enabled'))->toBeTrue();
 });
-
-
-
 
 test('duplicate successful feature invoice settlement is not commissionable and remains visible for finance review', function (): void {
     salesManagementApprovedCommissionPolicy(1500, 500, true, true);
