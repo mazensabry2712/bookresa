@@ -118,9 +118,25 @@ return new class extends Migration
             );
         }
 
-        // Constraint names can differ between historical schemas and releases.
-        // Inspect the live schema and drop only foreign keys that actually exist.
-        $this->dropForeignKeysForColumns('workspace_feature_invoice_lines', [
+        // Resolve actual names because historical schemas may not have every expected FK.
+        /** @param list<string> $columns */
+        $dropForeignKeysForColumns = static function (string $tableName, array $columns): void {
+            if (Schema::hasTable($tableName)) {
+                foreach (Schema::getForeignKeys($tableName) as $foreignKey) {
+                    $foreignKeyColumns = $foreignKey['columns'] ?? [];
+                    $name = $foreignKey['name'] ?? null;
+                    $dropName = is_string($name) && $name !== '' ? $name : $foreignKeyColumns;
+
+                    if (count(array_intersect($columns, $foreignKeyColumns)) > 0 && $dropName !== []) {
+                        Schema::table($tableName, function (Blueprint $table) use ($dropName): void {
+                            $table->dropForeign($dropName);
+                        });
+                    }
+                }
+            }
+        };
+
+        $dropForeignKeysForColumns('workspace_feature_invoice_lines', [
             'invoice_id',
             'selection_id',
             'business_type_price_id',
@@ -163,7 +179,7 @@ return new class extends Migration
             $table->dropColumn('adjustment_minor');
         });
 
-        $this->dropForeignKeysForColumns('workspace_feature_billing_accounts', [
+        $dropForeignKeysForColumns('workspace_feature_billing_accounts', [
             'business_type_price_id',
         ]);
 
@@ -177,34 +193,5 @@ return new class extends Migration
                 'base_grace_ends_at',
             ]);
         });
-    }
-
-    /**
-     * Drop foreign keys by their actual schema metadata, not an assumed generated name.
-     *
-     * @param  list<string>  $columns
-     */
-    private function dropForeignKeysForColumns(string $tableName, array $columns): void
-    {
-        if (! Schema::hasTable($tableName)) {
-            return;
-        }
-
-        foreach (Schema::getForeignKeys($tableName) as $foreignKey) {
-            $foreignKeyColumns = $foreignKey['columns'] ?? [];
-            $name = $foreignKey['name'] ?? null;
-
-            if (
-                ! is_string($name)
-                || $name === ''
-                || array_intersect($columns, $foreignKeyColumns) === []
-            ) {
-                continue;
-            }
-
-            Schema::table($tableName, function (Blueprint $table) use ($name): void {
-                $table->dropForeign($name);
-            });
-        }
     }
 };
