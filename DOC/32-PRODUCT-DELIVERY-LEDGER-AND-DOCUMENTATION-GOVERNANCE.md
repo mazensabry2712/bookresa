@@ -2,7 +2,7 @@
 
 ## Current delivery checkpoint — 2026-12-12
 
-The production release is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`, with successful CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) (858 passed, 1 skipped, 5,340 assertions). Nine pending migrations completed and production migration-history rows increased from 92 to 101. The pre-deploy backup, exact migration list, runtime, data spot checks, cache/maintenance actions and homepage HTTP 200 are recorded in DOC/33.
+The latest verified production release is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`; its CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed (858 passed, 1 skipped, 5,340 assertions). Nine pending migrations completed and production migration-history rows increased from 92 to 101. The latest application source is now `b5b4379e6875628a37f8899a22b8f605629469ff`, verified by CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) (859 passed, 1 skipped, 5,387 assertions); it includes the expanded Demo showcase but is not yet deployed. The pre-deploy backup, exact migration list, runtime, data spot checks, cache/maintenance actions and homepage HTTP 200 are recorded in DOC/33.
 
 Current boundaries:
 - **Production verified:** deployed commit, completed migrations, expected new schema objects, unchanged users/tenants/bookings spot checks, maintenance exit/cache rebuild/queue restart signal, and homepage HTTP 200.

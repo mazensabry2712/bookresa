@@ -2,8 +2,9 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** `main`  
-**Application/deployed commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
-**Latest CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.
+**Latest application source commit:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
+**Latest source CI:** [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Latest verified deployed production commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (the Demo showcase source update is not deployed yet).
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
 

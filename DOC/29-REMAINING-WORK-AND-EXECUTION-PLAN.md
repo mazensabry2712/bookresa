@@ -19,9 +19,9 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** main  
-**Latest application-code commit verified in CI:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
-**Application CI run:** [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload passed  
-**Latest deployed production checkout:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (2026-12-12). Nine pending migrations were applied and the migration-history count is 101; see DOC/33 for exact evidence and limits.  
+**Latest application source commit verified in CI:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
+**Latest application CI:** [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload passed  
+**Latest deployed production checkout:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (2026-12-12). Nine pending migrations were applied and the migration-history count is 101; the new Demo showcase source has not been deployed yet. See DOC/33 and DOC/34.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.

@@ -89,24 +89,26 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 ## Latest source CI and production checkpoint — 2026-12-12
 
-### Source and CI
-The current application commit is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`. GitHub Actions [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed on this exact commit:
+### Latest application source and CI
+The latest application source commit is `b5b4379e6875628a37f8899a22b8f605629469ff` on `main`. GitHub Actions [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed:
 
-- **858 passed**
+- **859 passed**
 - **1 skipped**
-- **5,340 assertions**
+- **5,387 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-This CI run is repository evidence, not a payment, provider, restore or full browser acceptance test.
+This source release includes the curated Demo showcase enrichment, but it is not deployed to Hostinger yet.
 
-### Production
-The same commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` was deployed to Hostinger on 2026-12-12. Nine pending migrations completed; production migration-history rows increased from 92 to 101. The database spot checks remained at 14 users, 7 tenants and 14 bookings. Caches were rebuilt, maintenance mode was disabled, a queue restart signal was sent, and `https://bookresa.com/` returned HTTP 200.
+### Latest verified production
+The currently deployed application commit is still `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (deployed 2026-12-12). Nine migrations completed on that release; migration-history rows are 101. Core data spot checks remained at 14 users, 7 tenants and 14 bookings. Caches were rebuilt, maintenance mode was disabled, a queue restart signal was sent, and `https://bookresa.com/` returned HTTP 200.
 
 The pre-deploy database backup is `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; its gzip integrity test passed and SHA-256 is `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. A separate restore drill is still outstanding.
 
-The production check does not claim authenticated dashboard/booking E2E, real Kashier sandbox transactions/refunds, catalog price publication, WhatsApp activation, verified scheduler/worker cadence or database/private-file restoration. The 16 legacy `default` queue jobs were last observed on 2026-12-08; their post-deploy status must be checked read-only before any actions.
+**Demo rollout:** the new showcase code is CI-verified but the existing live `bookresa-demo-salon` data has not yet been enriched. Deploy the latest `main` source and run `php artisan bookresa:demo-enrich` only after a fresh backup. See DOC/34.
 
-See [DOC/33](DOC/33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) for the exact deployment record and migration list; [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production gates; [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered work plan; and [DOC/32](DOC/32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) for status ownership.
+The production checkpoint does not claim authenticated full-workspace E2E, real Kashier sandbox transactions/refunds, live catalog price publication, WhatsApp activation, verified scheduler/worker cadence or database/private-file restoration.
+
+See [DOC/33](DOC/33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) for the exact production deployment record; [DOC/34](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) for the Demo rollout; [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production gates; and [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered work plan.
 
 ## Demo workspace showcase — source and CI update (2026-12-12)
 
