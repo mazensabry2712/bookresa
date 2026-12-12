@@ -119,7 +119,7 @@ return new class extends Migration
         }
 
         $indexExists = static function (string $tableName, string $indexName): bool {
-            if (! Schema::hasTable($tableName)) {
+            if (!Schema::hasTable($tableName)) {
                 return false;
             }
 
@@ -141,7 +141,7 @@ return new class extends Migration
         };
 
         $dropColumnsIfExist = static function (string $tableName, array $columns): void {
-            if (! Schema::hasTable($tableName)) {
+            if (!Schema::hasTable($tableName)) {
                 return;
             }
 
@@ -159,7 +159,7 @@ return new class extends Migration
 
         // Historical and partially rolled-back schemas may have different FK names.
         $dropForeignKeysForColumns = static function (string $tableName, array $columns): void {
-            if (! Schema::hasTable($tableName)) {
+            if (!Schema::hasTable($tableName)) {
                 return;
             }
 
@@ -203,7 +203,7 @@ return new class extends Migration
             });
         }
 
-        if (! $indexExists($linesTable, 'workspace_feature_invoice_line_selection_unique')) {
+        if (!$indexExists($linesTable, 'workspace_feature_invoice_line_selection_unique')) {
             Schema::table($linesTable, function (Blueprint $table): void {
                 $table->unique(
                     ['invoice_id', 'selection_id'],
