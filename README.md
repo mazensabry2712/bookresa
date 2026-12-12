@@ -86,6 +86,7 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/34-DEMO-WORKSPACE-SHOWCASE.md](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) — public Demo data scope, safe enrichment command, read-only behavior and production rollout.
 - [DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md](DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) — approved industry-based packaging, named Smart Bundle requirements, customer journey, Egypt launch strategy and commercial release gates.
 - [DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md](DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) — all 18 source-registered industries, the 10 current module keys, specialist workflow gaps and phased module roadmap.
+- [DOC/37-INVENTORY-WORKSPACE-REBUILD.md](DOC/37-INVENTORY-WORKSPACE-REBUILD.md) — separate Inventory pages, permissions, movement ledger safeguards and remaining warehouse/procurement roadmap.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
