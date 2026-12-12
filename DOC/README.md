@@ -1,4 +1,4 @@
-> **Current release checkpoint — 2026-12-12:** Source code SHA `793ef20d00ed3039420d14ed5a018908dcfe81fb` passed [GitHub Actions run 48915509313](https://github.com/mazensabry2712/bookresa/actions/runs/48915509313): **867 passed, 1 skipped, 5,476 assertions**. PHPStan, syntax, Pint, npm audit and Vite build passed. CI is SQLite-only; the MariaDB 12.3.4 integration and multi-process gates are opt-in local checks and remain unrun. See DOC/37 for the current release decision and ordered gates. No merge, deployment or production migration occurred.
+> **Current release checkpoint — 2026-12-12:** Source code SHA `ea40638151d51027b1c06a5dbb09682459fc5e0f` passed [GitHub Actions run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079): **867 passed, 1 skipped, 5,476 assertions**. PHPStan, PHP/script syntax scan, Pint, npm audit and Vite build passed. CI is SQLite-only; the guarded MariaDB 12.3.4 suite and multi-process runner remain local acceptance gates and have not been executed on the local server. See DOC/37 for the current release decision and ordered gates. No merge, deployment or production migration occurred.
 
 # BookResa — Documentation
 
@@ -62,9 +62,9 @@ The documents serve different purposes:
 ## Latest source release-candidate checkpoint — 2026-12-12
 
 - Current release status and exact evidence are maintained in [DOC/37](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md).
-- Exact source-code SHA verified by CI: `793ef20d00ed3039420d14ed5a018908dcfe81fb`; GitHub Actions [run 48915509313](https://github.com/mazensabry2712/bookresa/actions/runs/48915509313) passed **867 tests, 1 skipped, 5,476 assertions**. PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.
-- The workflow intentionally contains one SQLite test job; MariaDB was removed from GitHub Actions. The separate guarded local MariaDB 12.3.4 suite and multi-process checks remain available in DOC/36 but have not been accepted.
-- Candidate source is separate from `main`. No merge, pull request, deployment, production migration, queue/Cron change, provider transaction, commercial price publication or restore drill is claimed.
+- Exact source-code SHA verified by CI: `ea40638151d51027b1c06a5dbb09682459fc5e0f`; GitHub Actions [run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079) passed **867 tests, 1 skipped, 5,476 assertions** in 42.61 seconds. PHPStan, PHP syntax for application and testing scripts, Pint, npm audit and Vite production build passed.
+- The workflow intentionally contains one SQLite test job; MariaDB was removed from GitHub Actions. The guarded local MariaDB 12.3.4 runner now executes the full Unit/Feature suite followed by multi-process booking, invoice, Outbox and deadlock checks. This local runner has not yet been executed on the user's local MariaDB instance.
+- At the exact CI-verified source SHA, candidate was 271 commits ahead / 0 behind `main` (`1f562bdfc91c6a0c062a58dc56eecf64a92b823b`). Later changes in this release checkpoint work are documentation-only. No merge, pull request, deployment, production migration, queue/Cron change, provider transaction, commercial price publication or restore drill is claimed.
 - Hostinger observations in DOC/17 and DOC/35 are historical as of their recorded audit date; perform a fresh read-only check before any production operation.
 
 ## Historical source and operational snapshot — 2026-12-09 (superseded by the release-candidate checkpoint above)
