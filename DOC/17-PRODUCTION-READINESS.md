@@ -1,5 +1,9 @@
 # BookResa — Production Readiness Runbook
 
+## Main-source industry registry update — not deployed (2026-12-12)
+
+GitHub `main` now contains application source commit `56fa58d6b167093287971bd9778c6a677f0b8649`, which expands `BusinessTypeSeeder` to 18 business-type entries. Its CI run [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed with **861 passed, 1 skipped, 5,398 assertions**; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed. This is source/CI evidence only. The latest verified Hostinger checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, which predates this change. Do not claim the six new entries are present in production, and do not run `BusinessTypeSeeder` there without a read-only audit and approved rollout. No production migration or seeder was run for this source change. See DOC/36.
+
 ## Latest production release checkpoint — 2026-12-12
 
 - **Deployed branch / commit:** `main` / `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (`0a1fb9f`). Production checkout was verified clean and exactly matched `origin/main` at deployment.
