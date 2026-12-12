@@ -55,6 +55,7 @@ The documents serve different purposes:
 | [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
 | [35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) | Approved commercial packaging, bundle rules, customer journey, Egypt pilot strategy, release gates and legacy transition policy |
 | [36 — Industry Capability Coverage & Module Roadmap](36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) | Canonical 18-industry registry, 10-module source baseline, vertical capability gaps, proposed shared modules, phased build sequence and module release checklist |
+| [37 — Inventory Workspace Rebuild](37-INVENTORY-WORKSPACE-REBUILD.md) | Independent Inventory pages, route and permission map, immutable stock action safeguards, and clearly scoped inventory capabilities still missing |
 
 ## Demo workspace showcase — production enrichment verified (2026-12-12)
 
