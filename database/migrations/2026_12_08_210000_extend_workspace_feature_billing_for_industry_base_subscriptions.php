@@ -10,9 +10,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
-            $table->foreignId('business_type_price_id')
-                ->nullable()
-                ->constrained('business_type_prices')
+            $table->foreignId('business_type_price_id')->nullable();
+            $table->foreign('business_type_price_id', 'wfb_type_price_fk')
+                ->references('id')
+                ->on('business_type_prices')
                 ->nullOnDelete();
 
             $table->string('base_subscription_status', 24)->nullable();
@@ -43,14 +44,16 @@ return new class extends Migration
 
             $table->string('line_type', 32)->default('module_addon');
             $table->string('line_key', 160)->nullable();
-            $table->foreignId('business_type_price_id')
-                ->nullable()
-                ->constrained('business_type_prices')
+            $table->foreignId('business_type_price_id')->nullable();
+            $table->foreign('business_type_price_id', 'wfil_type_price_fk')
+                ->references('id')
+                ->on('business_type_prices')
                 ->nullOnDelete();
 
-            $table->foreignId('business_type_module_price_id')
-                ->nullable()
-                ->constrained('business_type_module_prices')
+            $table->foreignId('business_type_module_price_id')->nullable();
+            $table->foreign('business_type_module_price_id', 'wfil_bt_module_price_fk')
+                ->references('id')
+                ->on('business_type_module_prices')
                 ->nullOnDelete();
         });
 
@@ -92,8 +95,8 @@ return new class extends Migration
 
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->dropUnique('workspace_feature_invoice_line_key_unique');
-            $table->dropForeign(['business_type_price_id']);
-            $table->dropForeign(['business_type_module_price_id']);
+            $table->dropForeign('wfil_type_price_fk');
+            $table->dropForeign('wfil_bt_module_price_fk');
             $table->dropForeign(['selection_id']);
             $table->dropColumn(['line_type', 'line_key', 'business_type_price_id', 'business_type_module_price_id']);
             $table->foreignId('selection_id')
@@ -115,7 +118,7 @@ return new class extends Migration
 
         Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
             $table->dropIndex('workspace_feature_base_subscription_due_idx');
-            $table->dropForeign(['business_type_price_id']);
+            $table->dropForeign('wfb_type_price_fk');
             $table->dropColumn([
                 'business_type_price_id',
                 'base_subscription_status',
