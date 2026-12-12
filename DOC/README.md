@@ -11,7 +11,7 @@ The documents serve different purposes:
 - **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
-- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience; DOC/35 governs customer-facing packaging, Smart Bundles and go-to-market.
+- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience; DOC/35 governs customer-facing packaging, Smart Bundles and go-to-market; DOC/36 maps all 18 source-registered industries to their current capability gaps and phased module roadmap.
 
 ## Document index
 
@@ -54,6 +54,7 @@ The documents serve different purposes:
 | [33 — 2026-12-12 Production Release Checkpoint](33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) | Exact production commit, CI run, migrations, deployment evidence, backup fingerprint and outstanding acceptance gates |
 | [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
 | [35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) | Approved commercial packaging, bundle rules, customer journey, Egypt pilot strategy, release gates and legacy transition policy |
+| [36 — Industry Capability Coverage & Module Roadmap](36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) | Canonical 18-industry registry, 10-module source baseline, vertical capability gaps, proposed shared modules, phased build sequence and module release checklist |
 
 ## Demo workspace showcase — production enrichment verified (2026-12-12)
 
