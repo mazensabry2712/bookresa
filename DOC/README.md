@@ -6,12 +6,12 @@ BookResa is a multi-tenant SaaS platform for service businesses. This folder con
 
 The documents serve different purposes:
 
-- **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the industry-based commercial model; DOC/31 defines the premium catalog, customer configurator and commercial growth experience. Requirements are not proof that every feature is implemented.
+- **Product intent:** DOC/00 and DOC/01 describe overall requirements. DOC/30 is the canonical source for the industry-based commercial model; DOC/31 defines the premium catalog administration and customer experience; DOC/35 records the approved packaging, Smart Bundle and go-to-market decisions. Requirements are not proof that every feature is implemented.
 - **Technical design:** DOC/02–DOC/14 explain architecture and domain behavior.
 - **Implementation status:** DOC/15 is the code-level checklist and must reflect the current main branch.
 - **Production status:** DOC/17 records operational verification. CI success alone does not mark production items complete.
 - **Frontend design contract:** DOC/18 describes the Blade/Tailwind UX direction.
-- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience.
+- **Payment and platform details:** DOC/19–DOC/23 contain focused implementation/runbook notes; DOC/23 documents the module/entitlement foundation; DOC/30 governs the core industry-based commercial model; DOC/31 governs its premium administration and customer experience; DOC/35 governs customer-facing packaging, Smart Bundles and go-to-market.
 
 ## Document index
 
@@ -53,6 +53,7 @@ The documents serve different purposes:
 | [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
 | [33 — 2026-12-12 Production Release Checkpoint](33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) | Exact production commit, CI run, migrations, deployment evidence, backup fingerprint and outstanding acceptance gates |
 | [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
+| [35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) | Approved commercial packaging, bundle rules, customer journey, Egypt pilot strategy, release gates and legacy transition policy |
 
 ## Demo workspace showcase — source and CI update (2026-12-12)
 
@@ -129,4 +130,4 @@ Keep runtime dependencies focused. Use Laravel/Blade/Alpine/Tailwind for the cur
 
 ## Source-of-truth rule
 
-Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for general product requirements, DOC/23 for the modular entitlement foundation and master module catalog, DOC/30 as the authoritative commercial pricing model, DOC/31 for the premium admin/customer experience and commercial growth roadmap, and DOC/32 for consolidated delivery status and documentation governance. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
+Use DOC/15 for implemented code, DOC/17 for production verification, DOC/00–DOC/01 for general product requirements, DOC/23 for the modular entitlement foundation and master module catalog, DOC/30 as the authoritative commercial pricing model, DOC/31 for the premium admin/customer experience and commercial growth roadmap, DOC/35 for customer-facing packaging and go-to-market decisions, and DOC/32 for consolidated delivery status and documentation governance. DOC/21 contains historical audit context followed by an authoritative current implementation snapshot; the latest dated status takes precedence over older baseline notes.
