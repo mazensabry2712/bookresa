@@ -32,4 +32,10 @@ class InventorySupplier extends Model
     {
         return $this->hasMany(InventorySupplierPrice::class, 'supplier_id');
     }
+
+    /** @return HasMany<InventoryPurchaseOrder, $this> */
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(InventoryPurchaseOrder::class, 'supplier_id');
+    }
 }

@@ -11,7 +11,7 @@ final class RecordInventoryStockMovement {
  public function __construct(private readonly CurrentTenant $currentTenant) {}
  public function handle(InventoryProduct $product,array $data,?int $actorId): InventoryStockMovement {
   $tenantId=$this->currentTenant->idOrFail(); $type=InventoryMovementType::from((string)$data['type']);
-  $payloadHash=hash('sha256',json_encode(['product_id'=>(int)$product->getKey(),'type'=>$type->value,'quantity'=>$data['quantity']??null,'counted_quantity'=>$data['counted_quantity']??null,'external_reference'=>$data['external_reference']??null,'notes'=>$data['notes']??null],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
+  $payloadHash=hash('sha256',json_encode(['product_id'=>(int)$product->getKey(),'type'=>$type->value,'quantity'=>$data['quantity']??null,'counted_quantity'=>$data['counted_quantity']??null,'external_reference'=>$data['external_reference']??null,'notes'=>$data['notes']??null,'unit_cost_minor'=>$data['unit_cost_minor']??null,'currency'=>$data['currency']??null],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
   return DB::transaction(function() use($product,$data,$actorId,$tenantId,$type,$payloadHash): InventoryStockMovement {
    $locked=InventoryProduct::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
    $key=(string)$data['idempotency_key']; $existing=InventoryStockMovement::query()->where('idempotency_key',$key)->first();
@@ -31,13 +31,14 @@ final class RecordInventoryStockMovement {
    if($delta===0) throw ValidationException::withMessages(['counted_quantity'=>'The counted quantity matches the current balance. No adjustment is required.']);
    $after=$before+$delta;
    if($after<0) throw ValidationException::withMessages(['quantity'=>'The requested issue exceeds the available stock.']);
+    $movementCost=$locked->cost_minor; if(array_key_exists('unit_cost_minor',$data)){if(!is_numeric($data['unit_cost_minor'])||(int)$data['unit_cost_minor']<0) throw ValidationException::withMessages(['movement'=>'The movement cost snapshot is invalid.']); $movementCost=(int)$data['unit_cost_minor'];} $movementCurrency=strtoupper((string)($data['currency']??$locked->currency)); if(!preg_match('/^[A-Z]{3}$/',$movementCurrency)||$movementCurrency!==$locked->currency) throw ValidationException::withMessages(['movement'=>'The movement cost currency must match the product currency.']);
    $now=now(); $locked->forceFill(['stock_on_hand'=>$this->fromMilliunits($after)])->save();
    return InventoryStockMovement::query()->create([
     'tenant_id'=>$tenantId,'product_id'=>$locked->getKey(),'recorded_by'=>$actorId,
     'reference'=>'INV-'.$now->format('ymdHis').'-'.Str::upper(Str::random(6)),
     'idempotency_key'=>$key,'payload_hash'=>$payloadHash,'movement_type'=>$type,
     'quantity_delta'=>$this->fromMilliunits($delta),'quantity_before'=>$this->fromMilliunits($before),'quantity_after'=>$this->fromMilliunits($after),
-    'product_name_snapshot'=>$locked->name,'sku_snapshot'=>$locked->sku,'unit_cost_minor'=>$locked->cost_minor,'currency'=>$locked->currency,
+    'product_name_snapshot'=>$locked->name,'sku_snapshot'=>$locked->sku,'unit_cost_minor'=>$movementCost,'currency'=>$movementCurrency,
     'external_reference'=>$data['external_reference']?:null,'notes'=>$data['notes']?:null,'recorded_at'=>$now,
    ]);
   },attempts:3);

@@ -19,6 +19,7 @@ use App\Http\Controllers\CustomerPortal\CustomerPortalClaimController;
 use App\Http\Controllers\CustomerPortal\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\InventoryController;
+use App\Http\Controllers\Inventory\InventoryPurchaseOrderController;
 use App\Http\Controllers\Inventory\InventorySupplierController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Onboarding\BusinessOnboardingController;
@@ -485,6 +486,17 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
         Route::put('/suppliers/{supplier}/contacts/{contact}', [InventorySupplierController::class, 'updateContact'])->whereNumber('supplier')->whereNumber('contact')->middleware('permission:inventory.products.manage')->name('suppliers.contacts.update');
         Route::delete('/suppliers/{supplier}/contacts/{contact}', [InventorySupplierController::class, 'destroyContact'])->whereNumber('supplier')->whereNumber('contact')->middleware('permission:inventory.products.manage')->name('suppliers.contacts.destroy');
         Route::post('/suppliers/{supplier}/prices', [InventorySupplierController::class, 'storePrice'])->whereNumber('supplier')->middleware('permission:inventory.products.manage')->name('suppliers.prices.store');
+
+        Route::get('/purchase-orders', [InventoryPurchaseOrderController::class, 'index'])->middleware('permission:inventory.view')->name('purchase-orders.index');
+        Route::get('/purchase-orders/create', [InventoryPurchaseOrderController::class, 'create'])->middleware('permission:inventory.purchases.manage')->name('purchase-orders.create');
+        Route::post('/purchase-orders', [InventoryPurchaseOrderController::class, 'store'])->middleware(['permission:inventory.purchases.manage', 'throttle:20,1'])->name('purchase-orders.store');
+        Route::get('/purchase-orders/{purchaseOrder}/edit', [InventoryPurchaseOrderController::class, 'edit'])->whereNumber('purchaseOrder')->middleware('permission:inventory.purchases.manage')->name('purchase-orders.edit');
+        Route::put('/purchase-orders/{purchaseOrder}', [InventoryPurchaseOrderController::class, 'update'])->whereNumber('purchaseOrder')->middleware('permission:inventory.purchases.manage')->name('purchase-orders.update');
+        Route::get('/purchase-orders/{purchaseOrder}', [InventoryPurchaseOrderController::class, 'show'])->whereNumber('purchaseOrder')->middleware('permission:inventory.view')->name('purchase-orders.show');
+        Route::post('/purchase-orders/{purchaseOrder}/approve', [InventoryPurchaseOrderController::class, 'approve'])->whereNumber('purchaseOrder')->middleware('permission:inventory.purchases.manage')->name('purchase-orders.approve');
+        Route::post('/purchase-orders/{purchaseOrder}/cancel', [InventoryPurchaseOrderController::class, 'cancel'])->whereNumber('purchaseOrder')->middleware('permission:inventory.purchases.manage')->name('purchase-orders.cancel');
+        Route::get('/purchase-orders/{purchaseOrder}/receive', [InventoryPurchaseOrderController::class, 'receiveForm'])->whereNumber('purchaseOrder')->middleware('permission:inventory.stock.receive')->name('purchase-orders.receive');
+        Route::post('/purchase-orders/{purchaseOrder}/receipts', [InventoryPurchaseOrderController::class, 'receive'])->whereNumber('purchaseOrder')->middleware(['permission:inventory.stock.receive', 'throttle:20,1'])->name('purchase-orders.receipts.store');
 
         Route::get('/stock/{type}', [InventoryController::class, 'stockForm'])
             ->whereIn('type', ['receipt', 'issue', 'adjustment'])
