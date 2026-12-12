@@ -242,6 +242,10 @@ test('booking reminder command is idempotent for the same booking', function ():
         ->assertExitCode(0);
 
     Queue::assertPushed(DeliverBookingNotification::class, 2);
+    Queue::assertPushed(
+        DeliverBookingNotification::class,
+        fn (DeliverBookingNotification $job): bool => $job instanceof NotTenantAware,
+    );
 
     foreach (BookingNotificationDelivery::query()
         ->where('booking_id', $booking->getKey())
@@ -252,6 +256,8 @@ test('booking reminder command is idempotent for the same booking', function ():
             (string) $delivery->dispatch_token,
         ))->handle(app(CurrentTenant::class));
     }
+
+    expect(app(CurrentTenant::class)->get())->toBeNull();
 
     app(CurrentTenant::class)->set($tenant);
     $booking->load('customer');
