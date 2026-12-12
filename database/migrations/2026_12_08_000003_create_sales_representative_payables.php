@@ -1,9 +1,9 @@
 <?php
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -39,6 +39,20 @@ return new class extends Migration
                     'sales_commission_payouts_rep_paid_index',
                 );
             });
+        } else {
+            $this->assertColumnsExist('sales_commission_payouts', [
+                'id',
+                'representative_id',
+                'currency',
+                'total_amount_minor',
+                'payout_method',
+                'payout_reference',
+                'notes',
+                'created_by',
+                'paid_at',
+                'created_at',
+                'updated_at',
+            ]);
         }
 
         if (!Schema::hasTable('sales_commission_payout_items')) {
@@ -59,13 +73,22 @@ return new class extends Migration
                 );
                 $table->index('commission_id', 'sales_commission_payout_items_commission_index');
             });
+        } else {
+            $this->assertColumnsExist('sales_commission_payout_items', [
+                'id',
+                'payout_id',
+                'commission_id',
+                'amount_minor',
+                'created_at',
+                'updated_at',
+            ]);
         }
     }
 
     private function ensurePayablesTable(): void
     {
         if (Schema::hasTable('sales_representative_payables')) {
-            $requiredColumns = [
+            $this->assertColumnsExist('sales_representative_payables', [
                 'id',
                 'representative_id',
                 'type',
@@ -79,18 +102,7 @@ return new class extends Migration
                 'created_by',
                 'created_at',
                 'updated_at',
-            ];
-
-            $missingColumns = array_values(array_diff(
-                $requiredColumns,
-                Schema::getColumnListing('sales_representative_payables'),
-            ));
-
-            if ($missingColumns !== []) {
-                throw new RuntimeException(
-                    'Existing sales_representative_payables table is incomplete. Missing columns: '.implode(', ', $missingColumns),
-                );
-            }
+            ]);
 
             return;
         }
@@ -121,25 +133,14 @@ return new class extends Migration
     private function ensurePayablePayoutItemsTable(): void
     {
         if (Schema::hasTable('sales_representative_payable_payout_items')) {
-            $requiredColumns = [
+            $this->assertColumnsExist('sales_representative_payable_payout_items', [
                 'id',
                 'payout_id',
                 'payable_id',
                 'amount_minor',
                 'created_at',
                 'updated_at',
-            ];
-
-            $missingColumns = array_values(array_diff(
-                $requiredColumns,
-                Schema::getColumnListing('sales_representative_payable_payout_items'),
-            ));
-
-            if ($missingColumns !== []) {
-                throw new RuntimeException(
-                    'Existing sales_representative_payable_payout_items table is incomplete. Missing columns: '.implode(', ', $missingColumns),
-                );
-            }
+            ]);
 
             return;
         }
@@ -253,6 +254,20 @@ return new class extends Migration
                     ->on('sales_representative_payables')
                     ->restrictOnDelete();
             });
+        }
+    }
+
+    private function assertColumnsExist(string $tableName, array $requiredColumns): void
+    {
+        $missingColumns = array_values(array_diff(
+            $requiredColumns,
+            Schema::getColumnListing($tableName),
+        ));
+
+        if ($missingColumns !== []) {
+            throw new RuntimeException(
+                'Existing '.$tableName.' table is incomplete. Missing columns: '.implode(', ', $missingColumns),
+            );
         }
     }
 
