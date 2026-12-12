@@ -1055,7 +1055,7 @@ test('finance can reserve and independently approve partial payouts without dupl
     expect($commission->fresh()->status)->toBe('paid')
         ->and($commission->fresh()->paid_amount_minor)->toBe(5000)
         ->and(SalesCommissionPayout::query()->count())->toBe(2)
-        ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(5000);
+        ->and((int) SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(5000);
 
     $this->actingAs($financeMaker)
         ->post(route('admin.sales.payouts.store'), [
@@ -1368,7 +1368,7 @@ test('finance can create and independently approve partial manual payable payout
     expect($payable->fresh()->status)->toBe('pending')
         ->and($payable->fresh()->paid_amount_minor)->toBe(0)
         ->and($firstPayout->status)->toBe('pending_review')
-        ->and(SalesRepresentativePayablePayoutItem::query()->sum('amount_minor'))->toBe(4500);
+        ->and((int) SalesRepresentativePayablePayoutItem::query()->sum('amount_minor'))->toBe(4500);
 
     $this->actingAs($financeReviewer)
         ->patch(route('admin.sales.payouts.review', $firstPayout), [
@@ -1402,7 +1402,7 @@ test('finance can create and independently approve partial manual payable payout
     expect($payable->fresh()->status)->toBe('paid')
         ->and($payable->fresh()->paid_amount_minor)->toBe(12000)
         ->and(SalesCommissionPayout::query()->count())->toBe(2)
-        ->and(SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(12000);
+        ->and((int) SalesCommissionPayout::query()->sum('total_amount_minor'))->toBe(12000);
 
     $this->actingAs($financeMaker)
         ->post(route('admin.sales.payouts.store'), [
