@@ -452,3 +452,15 @@ This document is the source of truth for the intended industry-based commercial 
 ## 12. Premium administration and commercial growth layer
 
 DOC/31 defines the premium capabilities that extend this model: Catalog Studio with draft/preview/publish and rollback, editable Smart Configuration Recipes, Build Your Business Workspace, advanced pricing safeguards, CRM-linked Custom Offers, module dependency/conflict rules, metered capacity add-ons, safe industry switching and Pricing Intelligence. These capabilities are roadmap requirements, not current implementation claims. DOC/30 remains authoritative for base subscription, module eligibility, regular total, group final price, invoice amount and immutable billing rules; DOC/31 governs the premium experience around them.
+
+## 13. Customer-facing Smart Bundles — clarification (2026-12-12)
+
+The commercial presentation decision is recorded in [DOC/35 — Commercial Model & Smart Bundles](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md).
+
+A **Smart Bundle** is a named, curated, industry-eligible selection of optional add-ons. It is a customer-facing configuration shortcut, not a new subscription/plan engine. It must use the same server-side quote and group-pricing calculation defined in this document.
+
+The existing BusinessTypePriceRule / business_type_price_rules implementation supports exact module-configuration or industry-default pricing rules, including fixed final price and discounts. That capability is the pricing mechanism; it does not, by itself, provide a complete named bundle offer catalog, localized marketing content, bundle discovery/picker, recommendation or customer selection workflow. Those remain a distinct product/UI implementation requirement unless later verified by code and acceptance tests.
+
+For the first customer release, one bundle selection resolves to one exact add-on configuration and one matching group-price rule. The price rule applies to the complete quote configuration (mandatory industry base plus selected billable add-ons), not only the add-on subtotal. No discount stacking or duplicate module billing is permitted. If a customer changes the selected module set, the server recalculates and applies only a rule matching the changed configuration.
+
+Do not create a second pricing engine or publish a bundle before its industry eligibility, constituent workflows, versioned offer definition, exact group rule, quote/invoice parity and financial terms are validated. DOC/35 defines the packaging and launch decision; this document remains authoritative for financial calculation and invoice invariants.
