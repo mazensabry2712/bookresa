@@ -10,7 +10,9 @@ use App\Domain\Inventory\Models\InventorySupplierContact;
 use App\Domain\Inventory\Models\InventorySupplierPrice;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
+use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
@@ -279,6 +281,13 @@ test('read-only demo viewers can inspect suppliers but cannot mutate supplier da
     [$owner, $tenant] = inventorySupplierTestWorkspace('Supplier Demo Viewer Workspace');
     $supplier = inventorySupplierTestRecord($tenant, 'SUP-DEMO', 'Read Only Supplier');
     $viewer = User::factory()->create(['name' => 'Inventory Demo Viewer']);
+
+    TenantMembership::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'user_id' => $viewer->getKey(),
+        'status' => MembershipStatus::Active,
+        'is_primary' => false,
+    ]);
 
     $role = app(TenantRoleProvisioner::class)->provisionRole($tenant, 'demo_viewer');
     $previousTeamId = getPermissionsTeamId();
