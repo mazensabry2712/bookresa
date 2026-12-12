@@ -202,7 +202,7 @@ jobs:
           PHP
 
       - name: Run complete Unit and Feature suites on MariaDB 12.3.4
-        run: vendor/bin/pest --configuration=phpunit.mariadb.xml --compact --stop-on-failure
+        run: vendor/bin/pest --configuration=phpunit.mariadb.xml --compact --stop-on-defect
 
       - name: Exercise real multi-process booking, invoice, outbox and deadlock contention
         run: php scripts/testing/run-mariadb-concurrency.php
