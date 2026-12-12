@@ -1,5 +1,22 @@
 # BookResa — Remaining Work & Step-by-Step Execution Plan
 
+## Latest production release checkpoint — 2026-12-12
+
+- **Deployed branch / commit:** `main` / `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (`0a1fb9f`). Production checkout was verified clean and exactly matched `origin/main` at deployment.
+- **CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) completed successfully on this exact application commit: **858 passed, 1 skipped, 5,340 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload all passed.
+- **Production runtime:** Hostinger, PHP CLI 8.4.28, MariaDB 12.3.4; application root `~/domains/bookresa.com/public_html`.
+- **Database migrations:** nine pending migrations were applied successfully with `php artisan migrate --force --no-interaction`; production migration-history row count moved from 92 to **101**. The nine migration names and preserved legacy-history note are recorded in DOC/33. No migration rollback was run.
+- **Post-migration schema checks:** the new industry pricing, trial-rule, catalog-version/publication-history and global-pricing-version/publication-history tables were present. The sales-commission ledger repair migration completed.
+- **Preserved application data:** pre/post deployment spot checks showed users **14**, tenants **7**, bookings **14**; no production seeding or data reset was performed.
+- **Release operations:** maintenance mode was exited; `optimize:clear`, `config:cache` and `view:cache` completed; a queue restart signal was sent.
+- **HTTP smoke:** `https://bookresa.com/` returned **HTTP 200** after deployment.
+
+**Evidence boundary:** this proves the stated commit, CI run, migration execution, schema checks, data spot checks and homepage response only. It does **not** prove a successful authenticated workspace journey, new booking, real Kashier payment/refund, catalog publication with approved prices, WhatsApp activation, worker/scheduler cadence, or database/file restore. Those remain open until separately observed.
+
+**Pre-deploy database backup:** `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz` (65 KB); `gzip -t` passed; SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. It has not yet passed a restore drill.
+
+
+
 **Snapshot date:** 2026-12-09 (latest source/CI status; production evidence is dated 2026-12-08)  
 **Source branch:** main  
 **Latest application-code commit verified in CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
@@ -9,7 +26,7 @@
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
 
-## Latest production E2E checkpoint — 2026-12-08
+## Historical production E2E checkpoint — 2026-12-08
 
 The Customer Portal's core booking-to-account journey was completed on Hostinger production at `e30e21dc35ad14fc181cf208565b6efe34067ab6` using a clearly labelled demo booking, not a real customer's data.
 
@@ -23,7 +40,7 @@ The Customer Portal's core booking-to-account journey was completed on Hostinger
 
 **Phase 1 core production E2E is complete.** The 2026-12-08 baseline migration/schema audit is also complete for the source files present at that date. Remaining P0 operations are individual review/disposition of the 16 legacy default-queue jobs, scheduler/worker monitoring and database/file restore drills. Re-audit the exact new migration set before any later release. Kashier sandbox, broader browser/accessibility review, WhatsApp activation and commercial launch gates remain open.
 
-## Latest source and commercial-governance checkpoint — 2026-12-09
+## Historical source and commercial-governance checkpoint — 2026-12-09
 
 The latest application-code commit verified by CI is `cc7c4bc609ac5553d565001cb3f640cfe871917d` (run 3639: 858 passed, 1 skipped, 5,340 assertions). PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build all passed.
 
@@ -465,4 +482,6 @@ BookResa is ready for a controlled commercial release only when all applicable i
 - Do not run production seeders, broad queue workers, destructive cleanup, blanket retries or unreviewed migrations.
 - Keep secrets, customer passwords, signed claim URLs, private support content and personal customer details out of Git documentation.
 
-**Current next task: Phase 2 — finish queue-backlog disposition and verify scheduler/worker operations; then proceed to Phase 3 production migration audit.**
+**Current next task (2026-12-12):** re-check the legacy default queue and scheduler/worker status read-only, complete database and uploaded/private-file restore drills, then run the real Kashier sandbox matrix. The nine migrations released on 2026-12-12 have already been applied and verified; do not repeat the old pending-migration instructions without a new migration-status audit.
+
+See DOC/33 for the exact release and DOC/17 for the full production evidence boundary.

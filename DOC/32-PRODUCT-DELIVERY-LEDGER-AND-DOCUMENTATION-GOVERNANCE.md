@@ -1,10 +1,24 @@
 # BookResa — Product Delivery Ledger & Documentation Governance
 
-**Snapshot date:** 2026-12-09  
+## Current delivery checkpoint — 2026-12-12
+
+The production release is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`, with successful CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) (858 passed, 1 skipped, 5,340 assertions). Nine pending migrations completed and production migration-history rows increased from 92 to 101. The pre-deploy backup, exact migration list, runtime, data spot checks, cache/maintenance actions and homepage HTTP 200 are recorded in DOC/33.
+
+Current boundaries:
+- **Production verified:** deployed commit, completed migrations, expected new schema objects, unchanged users/tenants/bookings spot checks, maintenance exit/cache rebuild/queue restart signal, and homepage HTTP 200.
+- **Not production verified:** authenticated workspace E2E after this release, real Kashier transactions/refunds, live catalog price publication, public self-serve paid checkout, WhatsApp Meta activation/production LLM, worker/scheduler cadence, backup restore, private-file restore and broad accessibility/browser/load acceptance.
+- **Operational re-check:** the 16 legacy `default` jobs were last observed on 2026-12-08; their current count/status is unknown until a fresh read-only check. Do not blindly retry or process them.
+- **Commercial boundary:** the global module pricing and industry catalog publication-history migrations are deployed, but production price approval/configuration and publication acceptance are not implied by schema presence.
+- **Source quality:** CI still lacks a dedicated MySQL/MariaDB service job and Composer security audit. Platform-wide mandatory 2FA remains a separate security-policy decision; current TOTP enrollment is not globally mandatory.
+
+Older dated tables and snapshots below remain useful as history and must not be read as current state when they conflict with this checkpoint.
+
+
+**Snapshot date:** 2026-12-12  
 **Repository:** `mazensabry2712/bookresa`  
-**Latest application-code baseline verified by CI:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`  
-**CI evidence:** run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
-**Latest production evidence:** DOC/17, audited 2026-12-08; production checkout `59a43cc95fdc9e421a4a485904842283d6b8d8a8`, deployed application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
+**Application/deployed production commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**CI evidence:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Production evidence:** Hostinger deployment and nine successful migrations on 2026-12-12; homepage HTTP 200.
 
 This document is the executive delivery ledger. It is a navigation and consistency layer, not a replacement for detailed technical specifications, test plans or production runbooks. When this ledger and a detailed document disagree, the latest dated evidence in the designated source-of-truth document wins; update this ledger in the same documentation change.
 
@@ -140,4 +154,4 @@ A status entry should include:
 
 ---
 
-**Last updated:** 2026-12-09. Update this ledger with every material release, CI milestone, production audit or commercial decision.
+**Last updated:** 2026-12-12. Update this ledger with every material release, CI milestone, production audit or commercial decision.

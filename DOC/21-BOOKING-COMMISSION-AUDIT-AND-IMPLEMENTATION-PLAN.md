@@ -1,11 +1,18 @@
 # BookResa — Booking Commission Audit and Implementation Plan
 
+## Latest production schema checkpoint — 2026-12-12
+
+The deployed release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` applied `2026_12_12_000001_repair_sales_commission_ledger_schema` successfully as the ninth pending migration. The complete migration list, production row-count evidence and backup fingerprint are in DOC/33. The release proves the schema repair ran; it does not prove live commission accrual, payout settlement, Kashier reconciliation or external bank/wallet transfers. The production sales-commission ledger had zero rows in the pre-deployment schema check; do not infer financial transactions from schema migration success.
+
+CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed (858 tests, 1 skipped, 5,340 assertions). Keep manual payout evidence separate from an actual transfer: the application records Finance-approved external transfers and references; it does not execute bank or wallet transfers.
+
+
 **Document:** DOC/21  
-**Current status:** Monthly booking allocation, online payment reconciliation, workspace cash collection/refund ledger and platform cash commission receivables/remittance workflow are implemented on `main`. Production migration/deployment state, real provider sandbox verification, provider/legal approval and external-transfer automation remain separate gates.  
-**Current reviewed application-code baseline:** `14ce44af238748f32eb845626afbd9bdae291b24`  
-**Current status date:** 2026-12-01  
-**Latest successful CI:** [run 46529961948](https://github.com/mazensabry2712/bookresa/actions/runs/46529961948) on `c897995fb186d2b6c527ec5cbbf30080f66c0901` — 450 passed, 1 skipped, 2,204 assertions. This CI predates the later public marketing-page redesign on `main`.  
-**Last recorded Hostinger release:** `c897995fb186d2b6c527ec5cbbf30080f66c0901` (2026-11-30); re-verify the live SHA and migration table before relying on production state.  
+**Current status:** Monthly booking allocation, online payment reconciliation, workspace cash collection/refund ledger and platform cash commission receivables/remittance workflow are implemented on `main`. Production schema deployment is verified through the 2026-12-12 release; real provider sandbox verification, provider/legal approval and external-transfer automation remain separate gates.  
+**Current reviewed application-code baseline:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Current status date:** 2026-12-12  
+**Latest successful CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions.
+**Last recorded Hostinger release:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (2026-12-12); nine migrations were applied. Real provider and financial-settlement verification remain separate gates.
 **Historical audit baseline:** `bd7243f502af6f834361a401ba5e75b1e5236770` (2026-10-20)  
 **Scope:** Monthly booking allowance, commissions, online and cash collection, workspace settlement, Super Admin, reporting, tests, and production rollout.
 

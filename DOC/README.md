@@ -51,23 +51,26 @@ The documents serve different purposes:
 | [30 — Industry-Based Modular Commercial Catalog & Pricing Control](30-INDUSTRY-BASED-MODULAR-COMMERCIAL-CATALOG.md) | Mandatory base price per industry, essential/optional modules, Super Admin module and group-price control, unified billing requirements and implementation gaps |
 | [31 — Premium Catalog Studio & Commercial Growth](31-PREMIUM-CATALOG-STUDIO-AND-COMMERCIAL-GROWTH.md) | Draft/validation/impact/Maker–Checker Catalog Studio, public workspace builder, smart configuration recipes, CRM-linked offers, dependencies, usage add-ons, industry switching and pricing intelligence |
 | [32 — Product Delivery Ledger & Documentation Governance](32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) | Consolidated product status, source/CI/production truth boundaries, release blockers and documentation ownership |
+| [33 — 2026-12-12 Production Release Checkpoint](33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) | Exact production commit, CI run, migrations, deployment evidence, backup fingerprint and outstanding acceptance gates |
 
-## Latest operational checkpoint — 2026-12-09
+## Latest operational checkpoint — 2026-12-12
 
 ### Source and CI
-- Latest application-code baseline: `cc7c4bc609ac5553d565001cb3f640cfe871917d`.
-- GitHub Actions CI run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) passed: **858 passed, 1 skipped, 5,340 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
-- The source includes detached industry Catalog Studio versions and separate platform-wide Global Module Pricing Governance. Global module pricing has transactional publication, append-only publication events, model-enforced lifecycle transitions and rollback-as-new-version. Industry catalogs now also have atomic four-section publication, append-only events and previous-version superseding; industry rollback-as-new-version remains open.
-- No new commercial migrations in this scope are confirmed applied to production. Global price activation is source/CI-verified only; public hosted onboarding/checkout, Finance/legal price approval and Kashier E2E remain open.
+- Main application commit: `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`.
+- GitHub Actions [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed: **858 passed, 1 skipped, 5,340 assertions**; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload succeeded.
+- The source contains the commercial catalogue and global pricing governance implementation/schema. The deployment does not itself configure or approve live prices, publish a customer price book or complete public paid checkout.
 
-### Production — last independently checked 2026-12-08
-- Latest verified production checkout at the read-only audit: `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; deployed application release: `e30e21dc35ad14fc181cf208565b6efe34067ab6`.
-- Production Customer Portal demo E2E `BR-277993` passed for invitation, owner/customer email, signed claim, account creation, profile link, dashboard, logout/login, password reset, expired-link HTTP 403 and replay HTTP 409.
-- The last production audit found 77/77 migration files then present as Ran, 43 expected tables, no industry base prices/module prices configured and no live entitlements. Later commercial source changes have **not** been production-migration-audited or claimed deployed.
-- Sixteen old default-queue jobs remained isolated; scheduler cadence and due-command outcomes, database/file restore drills, Kashier sandbox E2E, WhatsApp activation, broader QA and commercial release gates remain open.
-- See DOC/17 for the immutable production evidence snapshot, DOC/29 for ordered execution, DOC/15 for code implementation, and DOC/32 for the consolidated status/authority rules.
+### Production — deployed 2026-12-12
+- Hostinger production is on `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`, clean and matching `origin/main` at the deployment checkpoint.
+- Nine pending migrations completed; migration-history rows increased from 92 to 101. All nine names and schema assertions are in DOC/33.
+- Users/tenants/bookings spot checks remained 14/7/14. Maintenance mode was exited, caches rebuilt and a queue restart signal was sent.
+- `https://bookresa.com/` returned HTTP 200. This is homepage smoke evidence only, not a full authenticated booking or payment E2E.
+- Pre-deploy backup: `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; 65 KB, gzip test passed, SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. Restore drill remains open.
+- The 16 historical `default` jobs were last counted on 2026-12-08; re-check their current status read-only. Scheduler/worker cadence, database/private-file restore, Kashier sandbox E2E, Meta activation, wider browser/accessibility/load QA and Finance/legal price approval remain open.
 
-The 2026-12-07 repository snapshot belowThe 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
+The 2026-12-07 and 2026-12-09 snapshots below are retained as historical evidence, not as current production state. DOC/33 is the exact release record; DOC/17 owns production proof; DOC/15 owns implementation status; DOC/29 owns the ordered remaining work; DOC/32 owns consolidated status.
+
+The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
 ## Current repository snapshot — 2026-12-07
 

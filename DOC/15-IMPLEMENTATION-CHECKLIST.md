@@ -1,13 +1,32 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-09 (latest source/CI checkpoint; production evidence remains dated 2026-12-08)  
-**Source branch:** main  
-**Latest application-code baseline:** `cc7c4bc609ac5553d565001cb3f640cfe871917d`. **Application CI:** run [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
-**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; application release `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The 2026-12-09 pricing-governance source changes have not been confirmed deployed or migrated on production. Customer Portal core E2E remains verified for the controlled demo journey only.
+**Snapshot date:** 2026-12-12  
+**Source branch:** `main`  
+**Application/deployed commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Latest CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.
 
-This checklist tracks code in the repository. It does not claim that code is deployed, migrations are applied to production, or provider/legal/operational steps have passed. Production verification is tracked separately in DOC/17.
+This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
 
-## Current production verification update — 2026-12-08
+## Current release update — 2026-12-12
+
+- [x] Deploy `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` to Hostinger `main`; clean checkout and exact origin/main match were verified.
+- [x] Apply all nine pending migrations; verify migration-history count 101 and the new industry pricing, trial-rule, catalog publication-history and global module pricing history tables.
+- [x] Verify sales commission ledger repair migration completed.
+- [x] Preserve pre/post deployment core data spot checks: 14 users, 7 tenants, 14 bookings.
+- [x] Clear and rebuild Laravel caches; exit maintenance mode; issue queue restart signal.
+- [x] Verify homepage returns HTTP 200.
+- [x] Verify exact CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351): 858 passed, 1 skipped, 5,340 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed.
+- [ ] Re-check current legacy `default` queue jobs read-only and document a per-job disposition; the last count of 16 is from 2026-12-08.
+- [ ] Verify hPanel scheduler and live-queue worker cadence through timestamps and command outcomes.
+- [ ] Restore the 2026-12-12 SQL backup to a separate database and run safe read-only application checks.
+- [ ] Restore uploaded/private files to an isolated target and verify representative file access.
+- [ ] Complete real Kashier sandbox checkout/webhook/duplicate/decline/timeout/late-settlement/refund E2E.
+- [ ] Complete authenticated post-release workspace/customer smoke tests and broader mobile/RTL/accessibility/browser QA.
+- [ ] Approve live base/module price book and Finance/legal collection/refund/tax policies before commercial activation.
+- [ ] Verify Meta onboarding and real-number WhatsApp E2E; confirm whether a production LLM provider has been integrated (local Ollama/Qwen experimentation alone is not production integration).
+- [ ] Add MySQL/MariaDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
+
+## Historical Customer Portal production verification — 2026-12-08
 
 - Application source commit: `ed3e6826eb428197ed4a522cced17a98b81f3f06`; deployed production release commit: `e30e21dc35ad14fc181cf208565b6efe34067ab6`. Production is on `main), clean and matched the approved `origin/main` head at deployment.
 - Application CI run 48084802999 passed: 743 passed, 1 skipped, 4,411 assertions; PHPStan, syntax scan, changed-file Pint, npm audit and Vite build passed. Documentation follow-up CI run 48085539595 passed for the documentation checkpoint.

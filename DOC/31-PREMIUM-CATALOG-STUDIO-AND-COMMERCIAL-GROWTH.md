@@ -1,5 +1,12 @@
 # BookResa — Premium Catalog Studio, Smart Workspace Builder & Commercial Growth Layer
 
+## Current delivery and production boundary — 2026-12-12
+
+The source release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` passed CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) and is deployed to Hostinger. Nine migrations completed, including commercial-catalog and global module-pricing version/publication-history schema. The exact release record and evidence boundary are in DOC/33.
+
+Do not confuse the deployed schema or a CI-tested Catalog Studio capability with a published commercial catalogue. Production base prices/module prices still require Finance approval and configuration; public self-serve onboarding/hosted checkout, real Kashier E2E, scheduler/restore proof and broader release acceptance remain open. Smart Recipes, CRM-linked Custom Offers, dependency/conflict intelligence, metered capacity, safe industry switching and pricing intelligence remain roadmap items unless separately verified in source.
+
+
 **Decision status:** Product expansion approved for documentation and roadmap planning  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical premium experience and commercial-control supplement to DOC/30  

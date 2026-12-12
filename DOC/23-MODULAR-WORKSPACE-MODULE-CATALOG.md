@@ -1,9 +1,16 @@
 # BookResa — Modular Workspace Entitlements & Master Module Catalog
 
+## Latest source and production status — 2026-12-12
+
+The release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` is deployed to Hostinger. The nine applied migrations include the business-type base-price/module-price associations, trial-access rules, commercial catalog version/publication history and global module-pricing version/publication history. Full migration names are recorded in DOC/33.
+
+The production schema contains these structures, but deployment did not approve or populate a live price book and did not execute a real invoice, payment or add-on purchase. The 2026-12-08 audit found the workspace feature-billing tables empty; no post-release successful paid customer journey is claimed. Keep every module/vertical label aligned with a working end-to-end business workflow, not merely a seeded registry key or permission.
+
+
 **Document status:** Product and technical reference  
-**Current source baseline:** `7fb57cd1578f5cfeaf50b7a597068957434114d9`  
-**Production migration note (2026-12-08):** the production read-only audit found all current migration files recorded as Ran and confirmed the workspace feature-billing tables exist; all four workspace feature-billing tables were empty at audit time. This verifies schema presence only, not live paid-feature E2E or commercial readiness.  
-**Last reviewed:** 2026-12-08
+**Current source baseline:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Production migration note (2026-12-12):** nine pending migrations completed on Hostinger; migration-history rows are 101. Industry pricing and catalog/global-pricing publication-history schema is present. This confirms schema deployment, not live price approval, catalog publication, paid checkout or real provider settlement. See DOC/33.
+**Last reviewed:** 2026-12-12
 
 This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's twelve supported business types.
 

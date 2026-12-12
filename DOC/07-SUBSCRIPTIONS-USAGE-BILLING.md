@@ -1,5 +1,14 @@
 # BookResa — Legacy Subscription, Usage and Current Feature Billing
 
+## Current billing release note — 2026-12-12
+
+The 2026-12-12 production release at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` applied the nine pending migrations, including the industry base-price, module-price association, trial-rule and catalog/global-pricing version/publication-history schema. The production migration-history count is 101.
+
+The 2026-12-08 read-only production audit had found the four workspace feature-billing tables empty. The new release verifies migration application/schema presence only; it does not establish that paid invoices, real customer selections, a public industry configurator, hosted checkout, Kashier collection, automatic off-session renewal, or live paid entitlements are operating end to end. Do not publish unapproved live prices or activate paid collections before Finance/legal and provider acceptance.
+
+Current limitations remain: the owner manually starts hosted checkout for open invoices; off-session automatic card charging is not implemented. Tax/invoice policy, grace/dunning, chargebacks and partial-refund policy need approval and provider-tested behavior.
+
+
 ## Target commercial model — 2026-12-08
 
 DOC/30 is the authoritative target model. A workspace must have a mandatory base subscription price for its selected industry, plus any paid add-ons it selects. The Super Admin controls industry base prices, included/optional/unavailable modules, global and industry-specific module prices, and final group pricing/discounts. The target invoice combines the base subscription and add-ons. The 14-day onboarding trial is retained; the base price becomes due after the applicable trial even with no add-ons, unless an explicit complimentary exception applies.

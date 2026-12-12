@@ -1,5 +1,23 @@
 # BookResa — Testing and QA
 
+## Latest verified CI — 2026-12-12
+
+Application commit: `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+GitHub Actions: [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — **858 passed, 1 skipped, 5,340 assertions**.
+
+Successful workflow steps: Composer file validation and PHP dependency installation, PHPStan, full PHP syntax scan, changed-file Pint, Node dependency resolution/install, npm audit (0 vulnerabilities), Vite production build, Vite artifact upload and Feature/Unit tests.
+
+The test job uses the repository's configured SQLite test environment. This passing run is not MySQL/MariaDB engine coverage, a production browser test, a real Kashier sandbox transaction, a restore drill or a WhatsApp provider activation test.
+
+## Additional CI gaps to close
+
+- [ ] Add a disposable MySQL/MariaDB service job for migrations, foreign keys, locking/concurrency-sensitive booking tests and transaction semantics.
+- [ ] Add `composer audit` with an agreed severity/failure policy.
+- [ ] Keep explicit browser/mobile, accessibility, RTL/LTR, load/concurrency, provider sandbox and production restore checks as separate acceptance gates.
+- [ ] Preserve the distinction between CI passed, production smoke-tested and real provider E2E verified.
+
+
+
 ## Tooling
 Pest, Larastan and Pint. Debugbar is development-only.
 

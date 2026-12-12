@@ -1,5 +1,12 @@
 # BookResa — Industry-Based Modular Commercial Catalog & Pricing Control
 
+## Current implementation and production checkpoint — 2026-12-12
+
+The application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` passed CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) and is deployed on Hostinger. The production release applied the industry base-price, per-industry module-price association, trial-access rule, commercial catalog version/publication-history and global module-pricing version/publication-history migrations. Migration-history rows reached 101; see DOC/33.
+
+This is a schema and deployment milestone only. It does not establish approved production prices, actual catalog publication, public self-serve industry onboarding/hosted checkout, live invoice records, real Kashier settlement or legal/Finance approval. Industry-catalog rollback-as-new-version, where not present in the current source implementation, remains a source-level gap and must be checked against DOC/15 before being marked complete.
+
+
 **Decision status:** Approved product direction captured from founder requirements  
 **Decision date:** 2026-12-08  
 **Document role:** Canonical product and technical design for industry-based subscription pricing  

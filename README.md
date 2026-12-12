@@ -82,26 +82,26 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
-## Latest source CI and production checkpoint — 2026-12-09
+## Latest source CI and production checkpoint — 2026-12-12
 
-### Source baseline
-The latest application-code baseline verified by CI is `cc7c4bc609ac5553d565001cb3f640cfe871917d`. GitHub Actions [3639](https://github.com/mazensabry2712/bookresa/actions/runs/48232175323) passed:
+### Source and CI
+The current application commit is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`. GitHub Actions [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed on this exact commit:
 
 - **858 passed**
 - **1 skipped**
 - **5,340 assertions**
-- PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+- PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-The commercial source includes versioned industry Catalog Studio drafts plus separate platform-wide Global Module Pricing Governance. Both global module pricing and industry-scoped catalogs now have controlled transactional publication and append-only publication history. Industry publication rechecks source/financial impact and projects the four industry pricing sections atomically; rollback-as-new-version is still open for industry catalogs. Global module pricing also has rollback-as-new-version. Public onboarding/hosted checkout, real approved prices, Finance/legal acceptance and Kashier E2E remain open.
+This CI run is repository evidence, not a payment, provider, restore or full browser acceptance test.
 
-### Production evidence — last verified 2026-12-08
-The latest verified production checkout at the read-only audit was `59a43cc95fdc9e421a4a485904842283d6b8d8a8`; the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`. The Customer Portal demo journey `BR-277993` passed its recorded production E2E checks.
+### Production
+The same commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` was deployed to Hostinger on 2026-12-12. Nine pending migrations completed; production migration-history rows increased from 92 to 101. The database spot checks remained at 14 users, 7 tenants and 14 bookings. Caches were rebuilt, maintenance mode was disabled, a queue restart signal was sent, and `https://bookresa.com/` returned HTTP 200.
 
-The 2026-12-08 production audit covered the 77 migration files then present and found all Ran, with 43 expected tables present. **The 2026-12-09 commercial-governance source has not been confirmed deployed or re-audited against production migrations.** Do not treat the latest source commit or green CI as a production release.
+The pre-deploy database backup is `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; its gzip integrity test passed and SHA-256 is `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. A separate restore drill is still outstanding.
 
-The 16 old default-queue jobs remained isolated. Queue/scheduler monitoring, database and private-file restore drills, Kashier sandbox E2E, WhatsApp Meta activation, wider browser/accessibility/load QA, approved prices, Finance/legal approval and commercial launch remain open.
+The production check does not claim authenticated dashboard/booking E2E, real Kashier sandbox transactions/refunds, catalog price publication, WhatsApp activation, verified scheduler/worker cadence or database/private-file restoration. The 16 legacy `default` queue jobs were last observed on 2026-12-08; their post-deploy status must be checked read-only before any actions.
 
-Read [DOC/README.md](DOC/README.md) for the complete document map, [DOC/15](DOC/15-IMPLEMENTATION-CHECKLIST.md) for code status, [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production evidence and gates, [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered execution plan, and [DOC/32](DOC/32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) for consolidated product status and documentation rules.
+See [DOC/33](DOC/33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) for the exact deployment record and migration list; [DOC/17](DOC/17-PRODUCTION-READINESS.md) for production gates; [DOC/29](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) for the ordered work plan; and [DOC/32](DOC/32-PRODUCT-DELIVERY-LEDGER-AND-DOCUMENTATION-GOVERNANCE.md) for status ownership.
 
 ## Repository workflow
 

@@ -1,5 +1,12 @@
 # BookResa — Kashier Sandbox Runbook
 
+## Latest release verification — 2026-12-12
+
+The application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` is deployed to Hostinger and its nine pending migrations completed successfully. This release does not change the completion rule for this runbook: **real Kashier Sandbox end-to-end verification remains open** until an actual test session is created, completed, verified server-side, reconciled through its signed webhook/return, replayed idempotently and refunded through the provider. CI fakes and successful production schema migrations are not substitutes.
+
+Do not place live production credentials into the Sandbox test configuration or route test callbacks into the Live merchant integration. Record only masked identifiers and non-sensitive evidence in Git.
+
+
 ## Purpose
 
 This runbook verifies the real Kashier test environment without storing credentials in source control. It is a release verification document, not part of the browser frontend flow.

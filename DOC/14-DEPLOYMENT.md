@@ -1,5 +1,19 @@
 # BookResa — Deployment
 
+## Latest verified Hostinger release — 2026-12-12
+
+- Checkout root: `~/domains/bookresa.com/public_html`.
+- Deployed branch/commit: clean `main` at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`, matching `origin/main`.
+- PHP CLI: `/opt/alt/php84/usr/bin/php` (PHP 8.4.28); database: MariaDB 12.3.4.
+- Nine pending migrations completed successfully; migration-history rows increased from 92 to 101. See DOC/33 for the exact list.
+- Laravel optimize clear, config cache and view cache completed. Maintenance mode was disabled and a queue restart signal was issued.
+- Homepage smoke check: `https://bookresa.com/` returned HTTP 200.
+- Pre-deploy database backup: `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`, 65 KB, gzip test passed, SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`.
+
+This confirms the release steps above only. It does not prove queue/scheduler cadence, restore capability, authenticated end-to-end workflows or payment-provider acceptance. The Hostinger runtime/profile below remains subject to SSH re-verification for each future deployment.
+
+
+
 ## Local development
 
 Primary local environment:

@@ -1,10 +1,34 @@
 # BookResa — Production Readiness Runbook
 
-**Production evidence snapshot:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)  
-**Latest application-code commit verified in CI:** `7fe60cca48c987fb0c69b7fe5904dea5a3fc01c1`  
-**Latest application CI:** run [3508](https://github.com/mazensabry2712/bookresa/actions/runs/48217105429) — 833 passed, 1 skipped, 5,110 assertions; PHPStan, PHP syntax scan, Pint, npm audit and Vite production build passed.  
-**Latest verified production checkout at the 2026-12-08 read-only audit:** `59a43cc95fdc9e421a4a485904842283d6b8d8a8` (the deployed application release was `e30e21dc35ad14fc181cf208565b6efe34067ab6`).  
-**Production evidence last checked:** 2026-12-08. No 2026-12-09 commercial-governance deployment or production migration audit is claimed.
+## Latest production release checkpoint — 2026-12-12
+
+- **Deployed branch / commit:** `main` / `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (`0a1fb9f`). Production checkout was verified clean and exactly matched `origin/main` at deployment.
+- **CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) completed successfully on this exact application commit: **858 passed, 1 skipped, 5,340 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload all passed.
+- **Production runtime:** Hostinger, PHP CLI 8.4.28, MariaDB 12.3.4; application root `~/domains/bookresa.com/public_html`.
+- **Database migrations:** nine pending migrations completed successfully; production migration-history row count moved from 92 to **101**. See DOC/33 for the exact migration names and preserved legacy-history note.
+- **Post-migration schema:** industry pricing, trial-rule, catalog-version/publication-history and global-pricing-version/publication-history tables were present; the sales-commission ledger repair migration completed.
+- **Preserved data:** pre/post deployment spot checks showed users **14**, tenants **7**, bookings **14**. No production seeding or reset was performed.
+- **Release operations:** maintenance mode was exited; `optimize:clear`, `config:cache` and `view:cache` completed; a queue restart signal was sent.
+- **HTTP smoke:** `https://bookresa.com/` returned **HTTP 200** after deployment.
+
+**Evidence boundary:** this proves the stated commit, CI run, migration execution, schema checks, data spot checks and homepage response only. It does **not** prove authenticated workspace E2E, new booking, real Kashier payment/refund, catalog publication with approved prices, WhatsApp activation, worker/scheduler cadence or database/file restore.
+
+**Pre-deploy database backup:** `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz` (65 KB); `gzip -t` passed; SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. It has not yet passed a restore drill.
+
+## Operations still requiring fresh verification
+
+- The 16 legacy `default` queue jobs were last observed on 2026-12-08. No post-deployment queue count/disposition is claimed. Inspect read-only and classify each job before any targeted retry; never start an unrestricted default-queue worker or run `queue:retry all`.
+- hPanel Cron/worker cadence was previously observed with gaps. No new scheduler execution proof was collected during the 2026-12-12 deployment.
+- The database backup passed checksum and gzip integrity checks, but neither a separate-database restore nor uploaded/private-file restore has been completed.
+- Real Kashier sandbox success/decline/timeout/duplicate/late-settlement/refund E2E remains open. Live prices and Finance/legal approval remain separate gates.
+- The last user-provided Meta onboarding state (2026-12-11) was incomplete at 0/2; re-check before claiming WhatsApp activation. Local Ollama/Qwen experimentation and a system prompt are not proof of production LLM integration.
+
+
+**Production evidence snapshot:** 2026-12-12 (Hostinger deployment, migrations, backup and homepage smoke)  
+**Deployed application commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Latest application CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Production runtime:** PHP 8.4.28 CLI; MariaDB 12.3.4.  
+**Production evidence last checked:** 2026-12-12. See the dated checkpoint below for the exact evidence boundary.
 
 This file is the production release gate. A green repository build does not prove a production deployment, migration, payment, backup or infrastructure setting.
 
@@ -20,7 +44,7 @@ Before any release of this source:
 - Verify backups and restore capability, review the release diff, and use a separately approved deployment/rollback plan.
 - Keep live catalog prices, public signup checkout and paid-feature activation disabled until publishing, Finance/legal, payment-provider and production acceptance gates are complete.
 
-## Current production verification checkpoint — 2026-12-08
+## Historical production verification checkpoint — 2026-12-08
 
 This is the latest verified Hostinger production checkpoint and supersedes earlier production-state statements below wherever the evidence differs.
 

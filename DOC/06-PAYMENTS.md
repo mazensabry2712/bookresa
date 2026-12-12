@@ -1,5 +1,12 @@
 # BookResa — Payment Architecture
 
+## Production payment-release note — 2026-12-12
+
+The release at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` passed CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) and successfully applied the nine production migrations, including the industry base/module pricing and consolidated billing schema extensions. The production migration-history row count is 101.
+
+This is a schema/deployment checkpoint only. No real Kashier Sandbox transaction, webhook/refund/partial-refund, live charge, or paid-feature fulfillment was tested as part of the 2026-12-12 deployment. Public self-serve industry selection/hosted checkout and approved live price configuration remain open. Off-session automatic recurring charging is not implemented; the workspace owner starts checkout for an open invoice. Keep live paid collection gated on the dedicated Kashier runbook and Finance/legal sign-off.
+
+
 ## Goal
 
 BookResa has a provider-neutral Payment Core. Kashier is the current MVP provider. Adding another gateway should not require rewriting Booking, Subscription, or Billing.
