@@ -96,7 +96,7 @@ CI run 49038745816 passed: 874 passed, 1 skipped and 5,582 assertions. PHPStan, 
 
 This phase does not include supplier invoice/credit-note matching, accounts payable, payments to suppliers, purchase-order approval limits, separate maker-checker approval, tax/VAT computation, currency conversion or automatic updating of product master cost. A supplier delivery reference is stored, but it is not an invoice-matching workflow.
 
-Multiple warehouses and locations are not implemented. All receipts continue to increase the current product-level stock balance. The next inventory phase is a location-level warehouse model and a safe migration of existing balances, followed by transfers.
+At the time this purchase-order phase was implemented, multiple warehouses were not yet included. They have since been delivered in DOC/40: goods receipts can now target an active warehouse, with historical product totals backfilled into each tenant's Main Warehouse. Inter-warehouse transfers remain a separate, not-yet-implemented phase.
 
 ## 9. Production release boundary
 

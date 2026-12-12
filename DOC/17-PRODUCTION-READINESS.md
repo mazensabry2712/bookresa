@@ -480,3 +480,7 @@ The Supplier Master Data implementation is present on source `main` at `67c3cde0
 ## Inventory Purchase Orders and Partial Receiving source boundary — 2026-12-13
 
 Purchase Orders and Partial Receiving are present on source `main` through `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a`; CI [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed with 874 tests, 1 skipped and 5,582 assertions. Migration `2026_12_13_000002_create_inventory_purchase_order_tables` is committed but has not been run on production, and the source has not been deployed. No production purchase orders, receipts or stock balances were created or changed. A reviewed release, backup, migration verification and authenticated acceptance are required before the feature is used on the live site. See DOC/39.
+
+## Inventory Multiple Warehouses and Locations source boundary — 2026-12-13
+
+Multiple Warehouses and Locations are present on source `main` through `641f2cae6ed78f6d298d7873b499b59eed0078b4`; CI [run 49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578) passed with 879 tests, 1 skipped and 5,645 assertions. Migration `2026_12_13_000003_create_inventory_warehouse_tables` is committed but has not been run on production, and the source has not been deployed. No production warehouse records, balance backfills or stock movements were created or changed. A reviewed release, verified backup, migration reconciliation and authenticated acceptance are required before warehouse functionality is used on the live site. See DOC/40.

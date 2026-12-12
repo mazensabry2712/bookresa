@@ -623,4 +623,22 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] CI run [49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816): **874 passed, 1 skipped, 5,582 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
 - [ ] Apply migration `2026_12_13_000002_create_inventory_purchase_order_tables` only through a separately reviewed production release.
 - [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance.
-- [ ] Next inventory phase: Multiple Warehouses and Locations; design a safe stock-balance migration before implementation.
+- [x] Next-phase implementation completed: Multiple Warehouses and Locations; see the checklist below and DOC/40.
+
+### Inventory Multiple Warehouses and Locations — 2026-12-13
+
+- [x] Add tenant-scoped physical warehouses with unique per-tenant codes, bilingual names, address, city and active status.
+- [x] Add one tenant default warehouse and safe default switching; prevent deactivation of the default location or any location with positive stock.
+- [x] Add per-product/per-warehouse balances with tenant-safe composite foreign keys.
+- [x] Preserve `inventory_products.stock_on_hand` as the workspace-wide aggregate for compatibility with existing product lists, dashboards and reports.
+- [x] Backfill every existing tenant with a `MAIN` warehouse, copy legacy product balances into it, and associate historical stock movements and purchase-order receipts with the Main Warehouse.
+- [x] Make the backfill repeatable: existing balances are not duplicated and only null legacy warehouse references are updated.
+- [x] Update `RecordInventoryStockMovement` to write the selected warehouse balance and aggregate balance within the same transaction and to capture both local and aggregate before/after snapshots.
+- [x] Support location-aware manual receipts, issues and adjustments; prevent issuing more than the selected location holds even when the aggregate across locations is sufficient.
+- [x] Allow purchase-order receipts to target an active destination warehouse.
+- [x] Add warehouse directory, create/edit, location balance, default warehouse, movement history and bilingual navigation/screens.
+- [x] Test multiple warehouse stock isolation, aggregate accuracy, selected PO receipt destination, backfill idempotency, tenant isolation and Demo Viewer read-only access.
+- [x] CI run [49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578): **879 passed, 1 skipped, 5,645 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
+- [ ] Apply migration `2026_12_13_000003_create_inventory_warehouse_tables` only through a separately reviewed production release.
+- [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance.
+- [ ] Next inventory phase: Inter-warehouse Transfers with paired source/destination ledger entries and atomic rollback.

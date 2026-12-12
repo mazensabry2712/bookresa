@@ -1,3 +1,7 @@
+## Inventory Multiple Warehouses and Locations — source and CI checkpoint (2026-12-13)
+
+Multiple Warehouses and Locations are implemented on source `main` through commit `641f2cae6ed78f6d298d7873b499b59eed0078b4`. CI [run 49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578) passed: **879 passed, 1 skipped, 5,645 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed. Existing total product stock is backfilled to Main Warehouse, while future balances are tracked per location. The migration and screens have **not** been deployed or applied in production. Inter-warehouse transfers remain separate. See DOC/40.
+
 ## Inventory Purchase Orders and Partial Receiving — source and CI checkpoint (2026-12-13)
 
 Purchase Orders and Partial Receiving are implemented on source `main` through commit `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a`. CI [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed: **874 passed, 1 skipped, 5,582 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. Draft orders do not change stock; approvals fix the order, and each partial/final receipt posts stock through the existing immutable movement action. The migration and screens have **not** been deployed or executed in production. See DOC/39.

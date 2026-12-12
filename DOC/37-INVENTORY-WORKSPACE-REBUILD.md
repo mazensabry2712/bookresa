@@ -64,7 +64,7 @@ Each page owns one primary task, has its own heading and contextual explanation,
 
 The page-separation and procurement releases do not create or imply:
 - supplier invoice/credit-note matching, accounts-payable workflow or procurement maker/checker approvals;
-- multiple physical warehouses/stock locations or inter-warehouse transfers;
+- inter-warehouse stock transfers with paired source/destination posting and in-transit control;
 - formal stock-count sessions with line-by-line reconciliation and variance approval;
 - batch/lot, serial, warranty or expiry-date tracking;
 - camera/barcode-scanner workflow;
@@ -72,7 +72,7 @@ The page-separation and procurement releases do not create or imply:
 - automated reorder suggestions or replenishment planning;
 - FIFO/weighted-average costing, accounting valuation or COGS reporting.
 
-These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is covered by DOC/38, while Purchase Orders and Partial Receiving are covered by DOC/39. Both are source/CI verified only; neither migration is deployed to production.
+These remaining capabilities require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is covered by DOC/38, Purchase Orders and Partial Receiving by DOC/39, and Multiple Warehouses and Locations by DOC/40. All three implementation phases are source/CI verified only; their migrations have not been deployed to production.
 
 ## 7. Supplier master data phase
 
@@ -91,7 +91,19 @@ Implemented workflow:
 
 Explicit exclusions: supplier invoice/credit-note matching, accounts payable, procurement payment, purchase-order approval limits and separate maker/checker are not included in this phase. Currency conversion is not performed; all products in one order must use the order currency.
 
-## 9. Acceptance checklist
+## 9. Multiple Warehouses and Locations phase
+
+Warehouse/location management is implemented in source. Each tenant has a default Main Warehouse and can create additional physical locations with a unique per-tenant code, bilingual names, address, city and active state. Product quantities are tracked separately for each warehouse in `inventory_warehouse_stocks`, while `inventory_products.stock_on_hand` remains the aggregate across all warehouses for compatibility with existing catalog screens and workspace-wide reports.
+
+All stock balance writes continue through `RecordInventoryStockMovement`. A movement is linked to a warehouse and records both the aggregate before/after values (`quantity_before` / `quantity_after`) and the selected location before/after values (`warehouse_quantity_before` / `warehouse_quantity_after`). Receipts, issues and count adjustments operate on the selected warehouse; an issue is rejected when that location alone lacks the requested quantity, even when another warehouse has stock.
+
+The migration creates a `MAIN` warehouse for each existing tenant, copies each product's existing total stock into that location, and associates historical movements and PO receipts with the Main Warehouse. The backfill is repeatable: it skips product/location rows that already exist and only fills legacy movement/receipt warehouse IDs that remain null. Purchase-order goods receipts can select an active destination warehouse; omitted legacy requests resolve to the tenant default.
+
+Implemented screens include the warehouse directory, warehouse create/edit, per-location product balances, default warehouse management, location selection on manual stock operations and purchase-order receiving, and warehouse references/balances in the movement ledger. Deactivation is blocked for the default warehouse and for any warehouse that still holds stock. See DOC/40 for schema, invariants and test evidence.
+
+**Not included:** inter-warehouse transfers, transfer-in-transit states, location-level reorder thresholds, branch-level inventory permissions and location-aware POS deduction. Inter-warehouse transfers are the next inventory phase; they must be implemented as one auditable paired source issue/destination receipt, not two unrelated manual movements.
+
+## 10. Acceptance checklist
 
 - [x] UI refactor CI passes on application commit `68e7aa389fc9a5d905d0f41a22cff337b807d186`: 861 passed, 1 skipped, 5,408 assertions.
 - [x] Inventory regression test CI passes on commit `6f472de5ee93b799af1abad15f83542215472f8b`: 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
@@ -107,7 +119,8 @@ Explicit exclusions: supplier invoice/credit-note matching, accounts payable, pr
 - [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
 - [x] Supplier master-data source implementation and regression tests pass CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308): 869 passed, 1 skipped, 5,513 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
 - [x] Purchase-order UI/domain and regression tests pass CI run [49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816): 874 passed, 1 skipped, 5,582 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
-- [ ] Supplier and purchase-order migrations are applied only through a separately reviewed production release.
+- [x] Multiple Warehouses and Locations source implementation and regression tests pass CI run [49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578): 879 passed, 1 skipped, 5,645 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [ ] Supplier, purchase-order and warehouse migrations are applied only through a separately reviewed production release.
 - [ ] Authenticated visual acceptance for Arabic RTL, English LTR, responsive breakpoints and dark mode is completed.
 - [ ] Production deployment and authenticated acceptance are recorded separately.
 

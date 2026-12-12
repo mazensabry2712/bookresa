@@ -569,8 +569,32 @@ Delivered scope:
 
 **Explicit exclusions:** supplier invoice/credit-note matching, accounts payable, payments to suppliers, purchase-order approval limits, separate maker-checker, tax/VAT computation and currency conversion are not included. A supplier delivery reference is stored, but it is not an invoice-matching workflow. The release does not overwrite product master cost.
 
-**Next inventory phase:** Multiple Warehouses and Locations. Design location-level balances and a controlled one-time migration from the current product-level `stock_on_hand`, preserving the historical aggregate and every movement. Inter-warehouse transfers should follow only after location balances are established.
+**Subsequent inventory phase at that checkpoint:** Multiple Warehouses and Locations. That phase is now implemented in the following execution update. Inter-warehouse transfers remain separate.
 
 **Release boundary:** source and CI only. Migration `2026_12_13_000002_create_inventory_purchase_order_tables.php` has not been executed in production, the PO screens have not been deployed, and no production stock/supplier/PO data has been changed. Authenticated visual acceptance for RTL/LTR, responsive sizes and dark mode remains open.
 
 See DOC/39 for the data model, state machine, receipt invariants and test evidence. DOC/37 tracks the complete remaining warehouse/stock roadmap.
+
+## Inventory execution update — Multiple Warehouses and Locations — 2026-12-13
+
+Multiple Warehouses and Locations are implemented on source `main` through commit `641f2cae6ed78f6d298d7873b499b59eed0078b4`. CI [run 49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578) passed: **879 tests passed, 1 skipped, 5,645 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.
+
+Delivered scope:
+- A tenant-scoped warehouse directory with unique warehouse codes, bilingual names, address/city, active state and one configurable default location.
+- Per-product, per-warehouse stock balances in `inventory_warehouse_stocks`.
+- A default `MAIN` warehouse and a data backfill that places each existing product's total stock in Main and assigns historical movements/PO receipts to that location.
+- The backfill can be safely re-run: existing location balances are not duplicated and only null legacy warehouse references are populated.
+- Manual receipt, issue and adjustment can target an active warehouse; the action updates the location balance and product aggregate in one transaction.
+- Stock issues cannot consume stock held only in another warehouse; a location must have sufficient stock.
+- Purchase-order goods receipts can select a destination warehouse.
+- Stock movements retain both product aggregate before/after and warehouse-local before/after snapshots.
+- Warehouse listing/detail/form pages, location balances, default warehouse selection, movement history references and bilingual Arabic/English UI.
+- Tenant-safe composite foreign keys and tests for location-level stock, aggregate integrity, backfill idempotency, tenant isolation, Demo Viewer read-only behavior and PO receiving destination.
+
+**Compatibility model:** `inventory_products.stock_on_hand` is preserved as the workspace-wide aggregate, so existing product lists, workspace dashboard and reports continue to show combined stock. The location rows are the source for warehouse-specific balances. All live stock writes still pass through `RecordInventoryStockMovement`.
+
+**Not included:** inter-warehouse transfers, paired transfer approval, in-transit stock, location-specific reorder points and POS deduction by location. The next inventory phase is inter-warehouse transfers with a paired source issue and destination receipt.
+
+**Release boundary:** source and CI only. Migration `2026_12_13_000003_create_inventory_warehouse_tables.php` has not been executed in production; no production warehouse rows, stock balances or stock movements were changed. The warehouse UI has not had authenticated production visual acceptance for RTL/LTR, mobile/tablet/desktop or dark mode.
+
+See DOC/40 for schema, backfill mechanics, stock invariants, test evidence and production release gates.
