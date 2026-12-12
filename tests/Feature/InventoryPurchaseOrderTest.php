@@ -3,6 +3,7 @@
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
 use App\Domain\Identity\Services\TenantRoleProvisioner;
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Enums\InventoryPurchaseOrderStatus;
 use App\Domain\Inventory\Models\InventoryCategory;
 use App\Domain\Inventory\Models\InventoryProduct;
@@ -11,7 +12,6 @@ use App\Domain\Inventory\Models\InventoryPurchaseOrderLine;
 use App\Domain\Inventory\Models\InventoryPurchaseOrderReceipt;
 use App\Domain\Inventory\Models\InventoryPurchaseOrderReceiptLine;
 use App\Domain\Inventory\Models\InventoryStockMovement;
-use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Models\InventorySupplier;
 use App\Domain\Inventory\Models\InventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryWarehouseStock;
