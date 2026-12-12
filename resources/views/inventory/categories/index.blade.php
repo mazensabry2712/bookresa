@@ -1,9 +1,68 @@
 @extends('layouts.dashboard')
-@section('title',__('app.inventory_ui.categories').' — '.config('app.name','BookResa'))
-@section('heading',__('app.inventory_ui.categories'))
+@section('title', __('app.inventory_ui.categories').' — '.config('app.name', 'BookResa'))
+@section('heading', __('app.inventory_ui.categories'))
 @section('content')
-@php $localized=static fn(?array $v):string=>(string)(data_get($v,app()->getLocale())??data_get($v,'en')??data_get($v,'ar')??'—'); $isEditing=$editingCategory!==null; @endphp
-<div class="mx-auto max-w-6xl space-y-6"><div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-sm font-semibold text-brand-indigo">{{ __('app.inventory_ui.title') }}</p><h2 class="mt-1 text-2xl font-bold">{{ __('app.inventory_ui.categories') }}</h2><p class="mt-2 text-sm text-slate-500">{{ __('app.inventory_ui.categories_help') }}</p></div><a href="{{ route('inventory.index',['tenant'=>$tenant->slug]) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold">{{ __('app.inventory_ui.back_to_products') }}</a></div>
-@can('inventory.categories.manage')<section class="br-panel p-5 sm:p-6"><h3 class="font-semibold">{{ $isEditing?__('app.inventory_ui.edit_category'):__('app.inventory_ui.new_category') }}</h3><p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.category_form_help') }}</p><form method="POST" action="{{ $isEditing?route('inventory.categories.update',['tenant'=>$tenant->slug,'category'=>$editingCategory]):route('inventory.categories.store',['tenant'=>$tenant->slug]) }}" class="mt-4 space-y-4">@csrf @if($isEditing)@method('PUT')@endif<div class="grid gap-4 sm:grid-cols-2"><label class="space-y-1 text-sm"><span>{{ __('app.inventory_ui.name_english') }}</span><input name="name_en" required maxlength="160" value="{{ old('name_en',data_get($editingCategory?->name,'en')) }}" class="min-h-11 w-full rounded-xl border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950">@error('name_en')<span class="text-xs text-rose-600">{{ $message }}</span>@enderror</label><label class="space-y-1 text-sm"><span>{{ __('app.inventory_ui.name_arabic') }}</span><input name="name_ar" dir="rtl" maxlength="160" value="{{ old('name_ar',data_get($editingCategory?->name,'ar')) }}" class="min-h-11 w-full rounded-xl border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950">@error('name_ar')<span class="text-xs text-rose-600">{{ $message }}</span>@enderror</label><label class="space-y-1 text-sm sm:col-span-2"><span>{{ __('app.inventory_ui.description_english') }}</span><textarea name="description_en" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">{{ old('description_en',data_get($editingCategory?->description,'en')) }}</textarea></label><label class="space-y-1 text-sm sm:col-span-2"><span>{{ __('app.inventory_ui.description_arabic') }}</span><textarea name="description_ar" dir="rtl" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">{{ old('description_ar',data_get($editingCategory?->description,'ar')) }}</textarea></label></div><label class="block max-w-xs space-y-1 text-sm"><span>{{ __('app.inventory_ui.sort_order') }}</span><input name="sort_order" type="number" min="0" max="65535" value="{{ old('sort_order',$editingCategory?->sort_order??0) }}" class="min-h-11 w-full rounded-xl border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-950"></label><div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">@if($isEditing)<a href="{{ route('inventory.categories.index',['tenant'=>$tenant->slug]) }}" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold">{{ __('app.inventory_ui.cancel') }}</a>@endif<button class="min-h-10 rounded-xl bg-brand-indigo px-5 text-sm font-bold text-white">{{ $isEditing?__('app.inventory_ui.update_category'):__('app.inventory_ui.create_category') }}</button></div></form></section>@endcan
-<section class="br-panel overflow-hidden"><div class="border-b border-slate-200 px-4 py-4 dark:border-slate-800"><h3 class="font-semibold">{{ __('app.inventory_ui.category_list') }}</h3><p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.category_list_help') }}</p></div><div class="divide-y divide-slate-100 dark:divide-slate-800">@forelse($categories as $category)<div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p class="font-semibold">{{ $localized($category->name) }}</p><p class="mt-1 text-xs text-slate-500">{{ trans_choice('app.inventory_ui.products_count',$category->products_count,['count'=>number_format($category->products_count)]) }} · {{ __('app.inventory_ui.sort_order') }}: {{ $category->sort_order }}</p></div>@can('inventory.categories.manage')<div class="flex flex-wrap gap-2"><a href="{{ route('inventory.categories.edit',['tenant'=>$tenant->slug,'category'=>$category]) }}" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold">{{ __('app.inventory_ui.edit') }}</a>@if($category->products_count===0)<form method="POST" action="{{ route('inventory.categories.destroy',['tenant'=>$tenant->slug,'category'=>$category]) }}" onsubmit="return confirm(@js(__('app.inventory_ui.delete_category_confirm',['name'=>$localized($category->name)])))">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700">{{ __('app.inventory_ui.delete') }}</button></form>@else<span class="self-center text-xs text-slate-400">{{ __('app.inventory_ui.category_in_use') }}</span>@endif</div>@endcan</div>@empty<div class="px-5 py-14 text-center"><p class="font-semibold">{{ __('app.inventory_ui.no_categories') }}</p><p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.no_categories_help') }}</p></div>@endforelse</div>@if($categories->hasPages())<div class="border-t border-slate-200 px-4 py-4 dark:border-slate-800">{{ $categories->links() }}</div>@endif</section></div>
+@php
+$localized = static fn (?array $value): string => (string) (data_get($value, app()->getLocale()) ?? data_get($value, 'en') ?? data_get($value, 'ar') ?? '—');
+@endphp
+<div class="space-y-6">
+    @include('inventory.partials.navigation')
+    <section class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-indigo">{{ __('app.inventory_ui.title') }}</p>
+            <h2 class="mt-2 text-2xl font-extrabold">{{ __('app.inventory_ui.categories') }}</h2>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{{ __('app.inventory_ui.categories_page_help') }}</p>
+        </div>
+        @can('inventory.categories.manage')
+            <a href="{{ route('inventory.categories.create', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-4 text-sm font-bold text-white shadow-sm">+ {{ __('app.inventory_ui.new_category') }}</a>
+        @endcan
+    </section>
+    <section class="br-panel overflow-hidden">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-5">
+            <div>
+                <h3 class="font-bold">{{ __('app.inventory_ui.category_list') }}</h3>
+                <p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.category_list_help') }}</p>
+            </div>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ number_format($categories->total()) }}</span>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            @forelse($categories as $category)
+                <div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                    <div class="min-w-0">
+                        <p class="font-bold text-slate-900 dark:text-white">{{ $localized($category->name) }}</p>
+                        @if($localized($category->description ?? []) !== '—')
+                            <p class="mt-1 text-sm text-slate-500">{{ $localized($category->description) }}</p>
+                        @endif
+                        <p class="mt-2 text-xs text-slate-500">{{ trans_choice('app.inventory_ui.products_count', $category->products_count, ['count' => number_format($category->products_count)]) }} · {{ __('app.inventory_ui.sort_order') }}: {{ $category->sort_order }}</p>
+                    </div>
+                    @can('inventory.categories.manage')
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('inventory.categories.edit', ['tenant' => $tenant->slug, 'category' => $category]) }}" class="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3.5 text-sm font-semibold dark:border-slate-700">{{ __('app.inventory_ui.edit') }}</a>
+                            @if($category->products_count === 0)
+                                <form method="POST" action="{{ route('inventory.categories.destroy', ['tenant' => $tenant->slug, 'category' => $category]) }}" onsubmit="return confirm(@js(__('app.inventory_ui.delete_category_confirm', ['name' => $localized($category->name)])))">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="inline-flex min-h-10 items-center rounded-xl border border-rose-200 px-3.5 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:text-rose-300">{{ __('app.inventory_ui.delete') }}</button>
+                                </form>
+                            @else
+                                <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:bg-slate-800">{{ __('app.inventory_ui.category_in_use') }}</span>
+                            @endif
+                        </div>
+                    @endcan
+                </div>
+            @empty
+                <div class="px-5 py-14 text-center">
+                    <p class="font-bold">{{ __('app.inventory_ui.no_categories') }}</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.no_categories_help') }}</p>
+                    @can('inventory.categories.manage')
+                        <a href="{{ route('inventory.categories.create', ['tenant' => $tenant->slug]) }}" class="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand-indigo px-4 text-sm font-bold text-white">+ {{ __('app.inventory_ui.new_category') }}</a>
+                    @endcan
+                </div>
+            @endforelse
+        </div>
+        @if($categories->hasPages())
+            <div class="border-t border-slate-200 px-4 py-4 dark:border-slate-800">{{ $categories->links() }}</div>
+        @endif
+    </section>
+</div>
 @endsection
