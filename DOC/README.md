@@ -1,4 +1,4 @@
-> **Current release checkpoint — 2026-12-12:** Source code SHA `ea40638151d51027b1c06a5dbb09682459fc5e0f` passed [GitHub Actions run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079): **867 passed, 1 skipped, 5,476 assertions**. PHPStan, PHP/script syntax scan, Pint, npm audit and Vite build passed. CI is SQLite-only; the guarded MariaDB 12.3.4 suite and multi-process runner remain local acceptance gates and have not been executed on the local server. See DOC/37 for the current release decision and ordered gates. No merge, deployment or production migration occurred.
+> **Current release checkpoint — 2026-12-12:** Source code SHA `41d181bedb5de00eabce4cf6690daebd28a24ef2` passed [GitHub Actions run 48917787419](https://github.com/mazensabry2712/bookresa/actions/runs/48917787419): **867 passed, 1 skipped, 5,476 assertions**. PHPStan, PHP syntax across app/tests/runners, Pint, npm audit and Vite build passed. CI is SQLite-only. The local MySQL 8.0.46 and MariaDB 12.3.4 suites are separate opt-in acceptance gates and remain unrun. See DOC/37 for the current release decision. No merge, deployment or production migration occurred.
 
 # BookResa — Documentation
 
@@ -58,13 +58,16 @@ The documents serve different purposes:
 | [35 — Release Readiness Audit](35-RELEASE-READINESS-AUDIT-2026-12-11.md) | Code-review findings, verified fixes, documentation corrections and outstanding production Go/No-Go gates |
 | [36 — MariaDB 12.3.4 Integration Tests](36-MARIADB-12.3.4-INTEGRATION-TESTS-AND-RUNBOOK.md) | Production database engine evidence, opt-in local MariaDB test configuration, safety guards and Herd PowerShell runner |
 | [37 — Current Release Checkpoint](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md) | Exact CI-verified source SHA, branch boundaries, database acceptance and current production Go/No-Go gates |
+| [38 — Local MySQL 8.0.46 Tests](38-MYSQL-8.0.46-SECONDARY-COMPATIBILITY-TESTS.md) | Guarded secondary MySQL runner, isolated database setup and separation from MariaDB production acceptance |
 
 ## Latest source release-candidate checkpoint — 2026-12-12
 
-- Current release status and exact evidence are maintained in [DOC/37](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md).
-- Exact source-code SHA verified by CI: `ea40638151d51027b1c06a5dbb09682459fc5e0f`; GitHub Actions [run 48917012079](https://github.com/mazensabry2712/bookresa/actions/runs/48917012079) passed **867 tests, 1 skipped, 5,476 assertions** in 42.61 seconds. PHPStan, PHP syntax for application and testing scripts, Pint, npm audit and Vite production build passed.
-- The workflow intentionally contains one SQLite test job; MariaDB was removed from GitHub Actions. The guarded local MariaDB 12.3.4 runner now executes the full Unit/Feature suite followed by multi-process booking, invoice, Outbox and deadlock checks. This local runner has not yet been executed on the user's local MariaDB instance.
-- At the exact CI-verified source SHA, candidate was 271 commits ahead / 0 behind `main` (`1f562bdfc91c6a0c062a58dc56eecf64a92b823b`). Later changes in this release checkpoint work are documentation-only. No merge, pull request, deployment, production migration, queue/Cron change, provider transaction, commercial price publication or restore drill is claimed.
+- Current source/CI status and release decision are maintained in [DOC/37](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md).
+- Exact source-code SHA verified by CI: `41d181bedb5de00eabce4cf6690daebd28a24ef2`; GitHub Actions [run 48917787419](https://github.com/mazensabry2712/bookresa/actions/runs/48917787419) passed **867 tests, 1 skipped, 5,476 assertions** in 46.33 seconds. PHPStan, PHP syntax across `app/`, `tests/` and `scripts/testing/`, Pint, npm audit and Vite production build passed.
+- GitHub Actions intentionally runs a single SQLite test job; MariaDB is not part of CI.
+- The developer's local server is MySQL Community Server 8.0.46, not MariaDB. A guarded secondary MySQL 8.0.46 runner is provided in DOC/38. It has not been executed and must use `bookresa_test_local`, never `edubook_db`.
+- The guarded MariaDB 12.3.4 Unit/Feature and multi-process booking/invoice/Outbox/deadlock runner remains a separate required production-engine acceptance gate and has not been executed.
+- Candidate is **287 commits ahead / 0 behind** `main` at this checkpoint. `main` remains `1f562bdfc91c6a0c062a58dc56eecf64a92b823b`. No merge, pull request, deployment, production migration, queue/Cron change, provider transaction, commercial price publication or restore drill is claimed.
 - Hostinger observations in DOC/17 and DOC/35 are historical as of their recorded audit date; perform a fresh read-only check before any production operation.
 
 ## Historical source and operational snapshot — 2026-12-09 (superseded by the release-candidate checkpoint above)
