@@ -16,7 +16,6 @@ use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use LogicException;
 
 uses(RefreshDatabase::class);
