@@ -1,0 +1,87 @@
+# BookResa — Inventory Workspace Rebuild
+
+**Status:** Source implementation on main; CI and production deployment are separate release gates  
+**Source application commit:** f978097ae87231335a2b32eb039acf9a9a2f7fc2  
+**CI run:** 49033545032 (result pending at the time of this documentation update)
+
+## 1. Goal
+
+Inventory should behave as a dedicated workspace with clear page ownership. Product master data, stock operations, category maintenance, history and stock-health reporting must not be mixed inside one long screen.
+
+## 2. Independent page map
+
+| Page | Route name | Responsibility |
+|---|---|---|
+| Overview | inventory.index | KPIs, stock valuation by currency, low/out-of-stock alerts, recent activity and role-aware actions |
+| Products | inventory.products.index | Product search, category/status filters and catalog table |
+| Product create/edit | inventory.products.create / inventory.products.edit | Product master data only; no inline receipt/issue/adjustment forms |
+| Categories | inventory.categories.index | Category list and product usage counts |
+| Category create/edit | inventory.categories.create / inventory.categories.edit | Category master data only |
+| Receive stock | inventory.stock.create with type=receipt | Dedicated receipt form |
+| Issue stock | inventory.stock.create with type=issue | Dedicated issue form |
+| Count adjustment | inventory.stock.create with type=adjustment | Dedicated physical count/variance form |
+| Movement history | inventory.movements.index | Searchable, date-filtered, append-only stock ledger |
+| Stock health reports | inventory.reports.index | Low-stock and out-of-stock exceptions plus estimated stock value by currency |
+
+The shared in-area navigation exposes Overview, Products, Categories, Movements and Reports. The main workspace sidebar also exposes these as separate links, subject to the relevant permissions.
+
+## 3. Data and safety boundary
+
+The page-separation work reuses the existing inventory categories, products and stock movement tables. It does not require a schema migration and must not seed, delete, reset or rewrite existing tenant inventory records.
+
+The existing RecordInventoryStockMovement domain action remains the only stock-balance writer for the new UI. It continues to provide:
+- transaction and product-row locking;
+- idempotency-key and payload-fingerprint protection;
+- receipt, issue and physical-count adjustment arithmetic;
+- rejection of an issue that would make stock negative;
+- rejection of a no-op count adjustment;
+- immutable movement history with before/after balance and product/cost snapshots.
+
+The old POST endpoint for product-level movements remains available for backward compatibility. The new interface uses dedicated stock-operation pages and the same domain action.
+
+## 4. Authorization
+
+- Overview, product list/detail and category list: inventory.view.
+- Product create/update: inventory.products.manage.
+- Category create/edit/update/delete: inventory.categories.manage.
+- Receipt: inventory.stock.receive.
+- Issue: inventory.stock.issue.
+- Count adjustment: inventory.stock.adjust.
+- Movement history and Stock Health reports: inventory.reports.view.
+- All routes retain authentication, email verification, tenant resolution, Inventory module entitlement and demo read-only middleware.
+
+The Demo viewer can inspect the permitted read-only pages. It must not open category mutation or stock-operation pages, submit stock changes or create products.
+
+## 5. UI standard
+
+Each page owns one primary task, has its own heading and contextual explanation, uses the shared Inventory navigation, and provides responsive layouts, accessible labels, empty states and Arabic/English translation. The product master-data screen displays stock balance but changes to the balance are recorded only through a stock movement.
+
+## 6. Remaining inventory capabilities — not included in this release
+
+The page-separation work does not create or imply:
+- supplier master records, supplier contacts or supplier price history;
+- purchase orders, partial receiving, supplier invoice matching or procurement approvals;
+- multiple physical warehouses/stock locations or inter-warehouse transfers;
+- formal stock-count sessions with line-by-line reconciliation and variance approval;
+- batch/lot, serial, warranty or expiry-date tracking;
+- camera/barcode-scanner workflow;
+- POS sales deduction, repair work-order parts consumption or customer returns integration;
+- automated reorder suggestions or replenishment planning;
+- FIFO/weighted-average costing, accounting valuation or COGS reporting.
+
+These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features.
+
+## 7. Acceptance checklist
+
+- [ ] CI passes on the exact application source commit.
+- [ ] Authorized workspace user can open Overview, Products, Categories, each stock operation page, Movement History and Stock Health.
+- [ ] Product and Category list screens do not embed create/edit forms.
+- [ ] Product details do not embed stock mutation forms or writable movement history.
+- [ ] Receipt, issue and count adjustment each have a distinct page and preserve the existing domain action protections.
+- [ ] Duplicate submissions do not change stock twice.
+- [ ] An issue above the available balance is rejected without creating a movement.
+- [ ] Cross-tenant product/category/movement access is denied.
+- [ ] Demo viewer can read permitted views but cannot open stock-operation/category-mutation screens or submit writes.
+- [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
+- [ ] Production deployment and authenticated acceptance are recorded separately.
+
