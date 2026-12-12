@@ -187,6 +187,22 @@ See DOC/30 for the core pricing model, DOC/31 for premium experience requirement
 - [x] Blade/Tailwind design tokens
 - [x] Public SEO metadata, sitemap/robots and private-area noindex rules
 
+## Inventory workspace page separation — source implementation
+
+- [x] Split the Inventory landing screen into Overview, with dedicated KPI, valuation, alert, recent activity and permission-aware quick-action sections.
+- [x] Move search, filters and product listing to the independent Products page.
+- [x] Separate Category list from create/edit forms.
+- [x] Separate product master data from receipt, issue, count adjustment and movement history.
+- [x] Add independent stock receipt, stock issue and count adjustment pages.
+- [x] Add a separate Stock Health report for low-stock and out-of-stock items with valuation grouped by currency.
+- [x] Add shared Inventory navigation and separate workspace sidebar links for Overview, Products, Categories, Movements and Reports.
+- [x] Preserve existing stock ledger, row locking, idempotency, no-negative-stock and tenant-scoping behavior.
+- [x] Extend Demo read-only tests for new page access and forbidden mutation/stock-operation screens.
+- [ ] Confirm CI success for exact source commit f978097ae87231335a2b32eb039acf9a9a2f7fc2.
+- [ ] Complete authenticated role-based UI acceptance on the deployed environment before production rollout.
+
+**Scope boundary:** this UI refactor does not add supplier procurement, purchase orders, multiple warehouses/transfers, stock-count approvals, batches/expiry, barcode scanning or POS stock deduction. See DOC/37.
+
 ## Business operations
 
 - [x] Business types and onboarding
