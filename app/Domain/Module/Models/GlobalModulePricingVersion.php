@@ -21,6 +21,7 @@ use LogicException;
  * @property string $snapshot_checksum
  * @property string $source_checksum
  * @property CarbonImmutable|null $approved_at
+ * @property int|null $published_by_user_id
  * @property CarbonImmutable|null $published_at
  */
 class GlobalModulePricingVersion extends Model
