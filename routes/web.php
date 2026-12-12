@@ -433,10 +433,15 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
         Route::get('/', [InventoryController::class, 'index'])
             ->middleware('permission:inventory.view')
             ->name('index');
+
+        Route::get('/products', [InventoryController::class, 'products'])
+            ->middleware('permission:inventory.view')
+            ->name('products.index');
         Route::get('/products/create', [InventoryController::class, 'create'])
             ->middleware('permission:inventory.products.manage')
             ->name('products.create');
         Route::post('/products', [InventoryController::class, 'store'])
+            ->middleware('permission:inventory.products.manage')
             ->name('products.store');
         Route::get('/products/{product}', [InventoryController::class, 'edit'])
             ->whereNumber('product')
@@ -444,22 +449,39 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
             ->name('products.edit');
         Route::put('/products/{product}', [InventoryController::class, 'update'])
             ->whereNumber('product')
+            ->middleware('permission:inventory.products.manage')
             ->name('products.update');
+
         Route::get('/categories', [InventoryController::class, 'categories'])
             ->middleware('permission:inventory.view')
             ->name('categories.index');
+        Route::get('/categories/create', [InventoryController::class, 'createCategory'])
+            ->middleware('permission:inventory.categories.manage')
+            ->name('categories.create');
         Route::post('/categories', [InventoryController::class, 'storeCategory'])
+            ->middleware('permission:inventory.categories.manage')
             ->name('categories.store');
         Route::get('/categories/{category}/edit', [InventoryController::class, 'editCategory'])
             ->whereNumber('category')
-            ->middleware('permission:inventory.view')
+            ->middleware('permission:inventory.categories.manage')
             ->name('categories.edit');
         Route::put('/categories/{category}', [InventoryController::class, 'updateCategory'])
             ->whereNumber('category')
+            ->middleware('permission:inventory.categories.manage')
             ->name('categories.update');
         Route::delete('/categories/{category}', [InventoryController::class, 'destroyCategory'])
             ->whereNumber('category')
+            ->middleware('permission:inventory.categories.manage')
             ->name('categories.destroy');
+
+        Route::get('/stock/{type}', [InventoryController::class, 'stockForm'])
+            ->whereIn('type', ['receipt', 'issue', 'adjustment'])
+            ->name('stock.create');
+        Route::post('/stock/{type}', [InventoryController::class, 'storeStockMovement'])
+            ->whereIn('type', ['receipt', 'issue', 'adjustment'])
+            ->middleware('throttle:30,1')
+            ->name('stock.store');
+
         Route::get('/movements', [InventoryController::class, 'movements'])
             ->middleware('permission:inventory.reports.view')
             ->name('movements.index');
@@ -467,6 +489,10 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
             ->whereNumber('product')
             ->middleware('throttle:30,1')
             ->name('movements.store');
+
+        Route::get('/reports', [InventoryController::class, 'reports'])
+            ->middleware('permission:inventory.reports.view')
+            ->name('reports.index');
     });
 
 Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:appointments', 'permission:bookings.view'])
