@@ -151,7 +151,7 @@ test('business report is permission protected and tenant isolated', function ():
             return $metrics['bookings'] === 2
                 && $metrics['customers'] === 2
                 && $metrics['revenueMinor'] === 20000
-                && $metrics['revenueByCurrency']->first()->total_minor === 20000
+                && (int) $metrics['revenueByCurrency']->first()->total_minor === 20000
                 && $metrics['cancellations'] === 0
                 && $metrics['noShows'] === 1
                 && $metrics['completed'] === 1;
