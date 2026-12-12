@@ -153,7 +153,7 @@ if (!is_array($initialLines)) {
                 </section>
                 <div class="flex flex-col-reverse gap-2 border-t border-slate-200 pt-5 dark:border-slate-800 sm:flex-row sm:justify-end">
                     <a href="{{ $isEditing ? route('inventory.purchase-orders.show', ['tenant' => $tenant->slug, 'purchaseOrder' => $purchaseOrder]) : route('inventory.purchase-orders.index', ['tenant' => $tenant->slug]) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-5 text-sm font-semibold dark:border-slate-700">{{ __('app.inventory_ui.cancel') }}</a>
-                    <button class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-5 text-sm font-bold text-white">{{ __('app.inventory_ui.save_product') }}</button>
+                    <button class="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-indigo px-5 text-sm font-bold text-white">{{ __('app.inventory_ui.save_purchase_order') }}</button>
                 </div>
             </form>
         </section>

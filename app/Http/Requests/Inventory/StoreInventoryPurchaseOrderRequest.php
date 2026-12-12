@@ -10,7 +10,7 @@ class StoreInventoryPurchaseOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('inventory.purchases.manage') ?? false;
+        return $this->user()?->can('inventory.products.manage') ?? false;
     }
 
     protected function prepareForValidation(): void
