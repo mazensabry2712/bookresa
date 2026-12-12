@@ -127,7 +127,7 @@ test('workspace owner can open every independent inventory page', function (): v
         ->assertSee('name="name_en"', false);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
-        ->get(route('inventory.categories.edit', ['tenant' => $tenant->slug, 'category' => $product->category]))
+        ->get(route('inventory.categories.edit', ['tenant' => $tenant->slug, 'category' => $product->category_id]))
         ->assertOk()
         ->assertSee('name="name_en"', false)
         ->assertDontSee('name="quantity"', false);
