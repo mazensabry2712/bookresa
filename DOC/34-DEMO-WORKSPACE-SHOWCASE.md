@@ -95,17 +95,25 @@ The deployment command used for this successful production run was:
 
 ```bash
 cd ~/domains/bookresa.com/public_html || exit 1
+
+bash <<'BASH'
 set -Eeuo pipefail
 
-test "$(git branch --show-current)" = "main"
-git status --short --branch
-git pull --ff-only origin main
+EXPECTED="7de02d3043b0a4ccb9175f16bc7fad0309b75a17"
+CURRENT="$(git rev-parse HEAD)"
+REMOTE="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
 
-/opt/alt/php84/usr/bin/php artisan optimize:clear
-/opt/alt/php84/usr/bin/php artisan config:cache
-/opt/alt/php84/usr/bin/php artisan view:cache
+test "$CURRENT" = "$EXPECTED"
+test "$REMOTE" = "$EXPECTED"
+test -z "$(git status --porcelain)"
 
-/opt/alt/php84/usr/bin/php artisan bookresa:demo-enrich --no-interaction
+PHP=/opt/alt/php84/usr/bin/php
+"$PHP" artisan optimize:clear
+"$PHP" artisan config:cache
+"$PHP" artisan view:cache
+"$PHP" artisan bookresa:demo-enrich --no-interaction
+curl -sS -L -o /dev/null -w 'HOME HTTP %{http_code}\\n' https://bookresa.com/
+BASH
 ```
 
 The successful command reported 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled showcase modules, 3 demo payment attempts, 4 demo cash-ledger movements, 6 inventory products, 12 stock movements and 3 notifications. The designated showcase subset is 8 sample customers and 18 sample bookings; pre-existing non-showcase records remain untouched.
