@@ -124,6 +124,12 @@
             </form>
         </section>
 
+        @if ($payments->getCollection()->contains(fn ($payment): bool => (bool) data_get($payment->metadata, 'demo_record', false)))
+            <div role="note" class="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold leading-6 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-200">
+                {{ __('app.payment_ui.demo_sample_notice') }}
+            </div>
+        @endif
+
         <section class="br-panel overflow-hidden">
             <div class="hidden overflow-x-auto md:block">
                 <table class="min-w-full text-sm">
@@ -147,6 +153,9 @@
                             <tr class="transition hover:bg-slate-50 dark:hover:bg-slate-950/30">
                                 <td class="px-5 py-4">
                                     <p class="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{{ $payment->reference }}</p>
+                                    @if (data_get($payment->metadata, 'demo_record'))
+                                        <span class="mt-1 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{{ __('app.payment_ui.demo_sample_badge') }}</span>
+                                    @endif
                                     @if ($payment->provider_reference)
                                         <p class="mt-1 max-w-40 truncate font-mono text-[11px] text-slate-400" title="{{ $payment->provider_reference }}">{{ __('app.payment_ui.provider_reference') }}: {{ $payment->provider_reference }}</p>
                                     @endif
@@ -211,6 +220,9 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="break-all font-mono text-xs font-bold text-slate-500">{{ $payment->reference }}</p>
+                                @if (data_get($payment->metadata, 'demo_record'))
+                                    <span class="mt-1 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">{{ __('app.payment_ui.demo_sample_badge') }}</span>
+                                @endif
                                 <p class="mt-1 font-bold text-slate-950 dark:text-white">{{ $booking?->customer?->name ?? '—' }}</p>
                                 <p class="mt-1 text-sm text-slate-500">{{ $booking?->booking_reference ?? __('app.payment_ui.booking_unavailable') }}</p>
                                 <p class="mt-1 text-xs text-slate-500">{{ data_get($serviceNames, app()->getLocale()) ?? data_get($serviceNames, 'en') ?? data_get($serviceNames, 'ar') ?? '—' }}</p>

@@ -1495,6 +1495,8 @@ return [
         'status_cancelled' => 'Cancelled',
         'status_refunded' => 'Refunded',
         'refunded_amount' => 'Refunded amount',
+        'demo_sample_badge' => 'Demo sample',
+        'demo_sample_notice' => 'These are demo payment attempts for display only. No payment provider was contacted and no funds were collected or refunded.',
     ],
     'public_booking_ui' => [
         'booking_page' => 'Online booking',

@@ -135,7 +135,7 @@ final class ProvisionBookResaDemoWorkspace extends Command
                 $addStaffMember,
                 $syncServiceAssignments,
             ): array {
-                $enabledModules = $this->enableAllActiveModules($tenant);
+                $enabledModules = $this->syncDemoModules($tenant);
                 $services = $this->createServices($tenant);
 
                 $staff = $this->createStaff(
@@ -190,24 +190,27 @@ final class ProvisionBookResaDemoWorkspace extends Command
         return self::SUCCESS;
     }
 
-    private function enableAllActiveModules(Tenant $tenant): int
+    private function syncDemoModules(Tenant $tenant): int
     {
-        $modules = Module::query()
-            ->where('is_active', true)
-            ->orderBy('id')
-            ->get(['id']);
+        $demoModuleKeys = (array) config('bookresa.demo.modules', config('bookresa.modules.core', []));
+        $modules = Module::query()->orderBy('id')->get(['id', 'key', 'is_active']);
+        $enabledCount = 0;
 
         foreach ($modules as $module) {
+            $enabled = $module->is_active && in_array($module->key, $demoModuleKeys, true);
+
             TenantModule::withoutGlobalScopes()->updateOrCreate(
                 [
                     'tenant_id' => $tenant->getKey(),
                     'module_id' => $module->getKey(),
                 ],
-                ['enabled' => true],
+                ['enabled' => $enabled],
             );
+
+            $enabledCount += (int) $enabled;
         }
 
-        return $modules->count();
+        return $enabledCount;
     }
 
     /**

@@ -15,6 +15,19 @@ return [
         'password' => env('BOOKRESA_SUPER_ADMIN_PASSWORD', ''),
     ],
 
+    'demo' => [
+        'modules' => [
+            'appointments',
+            'calendar',
+            'customers',
+            'services',
+            'staff',
+            'notifications',
+            'payments',
+            'inventory',
+        ],
+    ],
+
     'locales' => [
         'ar',
         'en',
@@ -215,6 +228,7 @@ return [
                 'business.view',
                 'billing.view',
                 'inventory.view',
+                'inventory.reports.view',
                 'services.view',
                 'staff.view',
                 'customers.view',
