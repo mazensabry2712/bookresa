@@ -1234,7 +1234,7 @@ test('duplicate successful feature invoice settlement is not commissionable and 
         'tenant_id' => $tenant->getKey(),
         'payable_type' => $invoice->getMorphClass(),
         'payable_id' => $invoice->getKey(),
-        'reference' => 'PAY-SALES-FEATURE-DUPLICATE-SETTLEMENT',
+        'reference' => 'PAY-SALES-FEAT-DUP',
         'provider' => 'test',
         'provider_reference' => 'provider-feature-duplicate-settlement',
         'amount_minor' => (int) $invoice->total_minor,
