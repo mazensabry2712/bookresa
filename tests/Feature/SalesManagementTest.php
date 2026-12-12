@@ -755,7 +755,7 @@ test('a payment without an effective policy converts the lead but cannot be recl
         'change_reason' => 'A signed commission agreement becomes effective after the original customer payment.',
     ]);
 
-    $renewalPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-POLICY-ACTIVATED-RENEWAL');
+    $renewalPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-POLICY-RENEWAL');
     salesManagementCollect($renewalPayment, CarbonImmutable::parse('2026-12-11 10:00:00', 'UTC'));
 
     $renewalCommission = SalesCommission::query()
@@ -1296,7 +1296,7 @@ test('a disabled feature invoice commission source does not turn the first subsc
     expect(SalesCommission::query()->where('payment_id', $featureInvoicePayment->getKey())->exists())->toBeFalse();
 
     $subscription = salesManagementSubscription($tenant);
-    $subscriptionPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-FIRST-SUBSCRIPTION-AFTER-ADDON');
+    $subscriptionPayment = salesManagementCharge($tenant, $subscription, 'PAY-SALES-FIRST-AFTER-ADDON');
     salesManagementCollect($subscriptionPayment, CarbonImmutable::parse('2026-12-05 10:00:00', 'UTC'));
 
     $commission = SalesCommission::query()->where('payment_id', $subscriptionPayment->getKey())->firstOrFail();
