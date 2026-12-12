@@ -155,6 +155,36 @@ test('it provisions a separate public demo workspace with sample data and a read
 
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.products.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSeeText(__('app.inventory_ui.product_list'));
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.categories.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSeeText(__('app.inventory_ui.category_list'));
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.reports.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSeeText(__('app.inventory_ui.stock_health'));
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.categories.create', ['tenant' => $tenant->slug]))
+        ->assertForbidden();
+
+    foreach (['receipt', 'issue', 'adjustment'] as $movementType) {
+        $this->actingAs($viewer)
+            ->withSession(['tenant_id' => $tenant->getKey()])
+            ->get(route('inventory.stock.create', ['tenant' => $tenant->slug, 'type' => $movementType]))
+            ->assertForbidden();
+    }
+
+    $this->actingAs($viewer)
+        ->withSession(['tenant_id' => $tenant->getKey()])
         ->get(route('payments.index', ['tenant' => $tenant->slug]))
         ->assertOk();
 
