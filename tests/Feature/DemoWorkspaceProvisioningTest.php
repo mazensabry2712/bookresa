@@ -109,7 +109,8 @@ test('it provisions a separate public demo workspace with sample data and a read
         ->where('name', 'demo_viewer')
         ->firstOrFail();
 
-    expect($role->permissions->pluck('name')->all())->toBe(config('bookresa.rbac.roles.demo_viewer'));
+    expect($role->permissions->pluck('name')->sort()->values()->all())
+        ->toBe(collect(config('bookresa.rbac.roles.demo_viewer'))->sort()->values()->all());
 
     $this->actingAs($viewer)
         ->withSession(['tenant_id' => $tenant->getKey()])
