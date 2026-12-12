@@ -11,7 +11,8 @@ final class ResolveInventoryWarehouse
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly EnsureDefaultInventoryWarehouse $ensureDefault,
-    ) {}
+    ) {
+    }
 
     public function handle(?int $warehouseId = null): InventoryWarehouse
     {
@@ -25,7 +26,7 @@ final class ResolveInventoryWarehouse
 
         $warehouse = $this->ensureDefault->handle();
 
-        if (! $warehouse->is_active) {
+        if ($warehouse->is_active === false) {
             throw ValidationException::withMessages([
                 'warehouse_id' => 'The default inventory warehouse must be active.',
             ]);

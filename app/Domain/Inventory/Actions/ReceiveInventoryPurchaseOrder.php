@@ -19,7 +19,8 @@ final class ReceiveInventoryPurchaseOrder
         private readonly CurrentTenant $currentTenant,
         private readonly RecordInventoryStockMovement $recordMovement,
         private readonly ResolveInventoryWarehouse $resolveWarehouse,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array{
@@ -74,7 +75,7 @@ final class ReceiveInventoryPurchaseOrder
                 ->first();
 
             if ($existing !== null) {
-                if (! hash_equals($existing->payload_hash, $payloadHash)) {
+                if (hash_equals($existing->payload_hash, $payloadHash) === false) {
                     throw ValidationException::withMessages([
                         'receipt' => 'This receipt request key was already used with different quantities or details.',
                     ]);
@@ -83,7 +84,7 @@ final class ReceiveInventoryPurchaseOrder
                 return $existing->load('lines');
             }
 
-            if (! $lockedOrder->status->canReceive()) {
+            if ($lockedOrder->status->canReceive() === false) {
                 throw ValidationException::withMessages([
                     'purchase_order' => 'Only approved or partially received purchase orders can receive stock.',
                 ]);
@@ -184,7 +185,7 @@ final class ReceiveInventoryPurchaseOrder
 
     private function normalizeQuantity(string $quantity): string
     {
-        if (! preg_match('/^(\d{1,9})(?:\.(\d{1,3}))?$/', trim($quantity), $matches)) {
+        if (preg_match('/^(\d{1,9})(?:\.(\d{1,3}))?$/', trim($quantity), $matches) === 0) {
             throw ValidationException::withMessages(['lines' => 'Enter a positive quantity with up to three decimal places.']);
         }
 
@@ -197,7 +198,7 @@ final class ReceiveInventoryPurchaseOrder
 
     private function toMilliUnits(string $value): int
     {
-        if (! preg_match('/^(\d{1,9})(?:\.(\d{1,3}))?$/', $value, $matches)) {
+        if (preg_match('/^(\d{1,9})(?:\.(\d{1,3}))?$/', $value, $matches) === 0) {
             throw ValidationException::withMessages(['lines' => 'A purchase-order quantity is invalid.']);
         }
 

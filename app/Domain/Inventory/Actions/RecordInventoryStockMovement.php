@@ -16,7 +16,8 @@ final class RecordInventoryStockMovement
     public function __construct(
         private readonly CurrentTenant $currentTenant,
         private readonly ResolveInventoryWarehouse $resolveWarehouse,
-    ) {}
+    ) {
+    }
 
     public function handle(InventoryProduct $product, array $data, ?int $actorId): InventoryStockMovement
     {
@@ -55,7 +56,7 @@ final class RecordInventoryStockMovement
             if ($existing !== null) {
                 if (
                     (int) $existing->product_id !== (int) $locked->getKey()
-                    || ! hash_equals($existing->payload_hash, $payloadHash)
+                    || hash_equals($existing->payload_hash, $payloadHash) === false
                 ) {
                     throw ValidationException::withMessages([
                         'movement' => 'This movement request was already used with different details. Refresh before recording another movement.',
@@ -65,7 +66,7 @@ final class RecordInventoryStockMovement
                 return $existing;
             }
 
-            if (! $locked->is_active) {
+            if ($locked->is_active === false) {
                 throw ValidationException::withMessages([
                     'product' => 'Inactive products cannot receive stock movements.',
                 ]);
@@ -94,7 +95,7 @@ final class RecordInventoryStockMovement
 
             $delta = match ($type) {
                 InventoryMovementType::Receipt => $this->toMilliunits((string) $data['quantity']),
-                InventoryMovementType::Issue => -$this->toMilliunits((string) $data['quantity']),
+                InventoryMovementType::Issue => - $this->toMilliunits((string) $data['quantity']),
                 InventoryMovementType::Adjustment => $this->toMilliunits((string) $data['counted_quantity']) - $warehouseBefore,
             };
 
@@ -123,7 +124,7 @@ final class RecordInventoryStockMovement
 
             if (array_key_exists('unit_cost_minor', $data)) {
                 $rawCost = (string) $data['unit_cost_minor'];
-                if (! preg_match('/^\d{1,18}$/', $rawCost)) {
+                if (preg_match('/^\d{1,18}$/', $rawCost) === 0) {
                     throw ValidationException::withMessages([
                         'movement' => 'The movement cost snapshot is invalid.',
                     ]);
@@ -136,7 +137,7 @@ final class RecordInventoryStockMovement
                 $movementCurrency = strtoupper((string) $data['currency']);
             }
 
-            if (! preg_match('/^[A-Z]{3}$/', $movementCurrency) || $movementCurrency !== $locked->currency) {
+            if (preg_match('/^[A-Z]{3}$/', $movementCurrency) === 0 || $movementCurrency !== $locked->currency) {
                 throw ValidationException::withMessages([
                     'movement' => 'The movement cost currency must match the product currency.',
                 ]);
@@ -178,7 +179,7 @@ final class RecordInventoryStockMovement
 
     private function toMilliunits(string $value): int
     {
-        if (! preg_match('/^(\d{1,11})(?:\.(\d{1,3}))?$/', $value, $matches)) {
+        if (preg_match('/^(\d{1,11})(?:\.(\d{1,3}))?$/', $value, $matches) === 0) {
             throw ValidationException::withMessages([
                 'quantity' => 'Enter a non-negative quantity with up to three decimal places.',
             ]);

@@ -6,13 +6,13 @@ use App\Domain\Inventory\Models\InventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryWarehouseSetting;
 use App\Domain\Tenant\Services\CurrentTenant;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 final class EnsureDefaultInventoryWarehouse
 {
     public function __construct(
         private readonly CurrentTenant $currentTenant,
-    ) {}
+    ) {
+    }
 
     public function handle(): InventoryWarehouse
     {

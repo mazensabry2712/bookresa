@@ -72,7 +72,7 @@ class InventoryProduct extends Model
 
     public function isLowStock(): bool
     {
-        return ! $this->isOutOfStock()
+        return $this->isOutOfStock() === false
             && (float) $this->reorder_level > 0
             && (float) $this->stock_on_hand <= (float) $this->reorder_level;
     }
