@@ -30,7 +30,7 @@ GitHub `main` now contains application source commit `56fa58d6b167093287971bd977
 
 **Production evidence snapshot:** 2026-12-12 (Hostinger deployment, migrations, backup and homepage smoke)  
 **Deployed application commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
-**Latest application CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**CI for the deployed application release:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed. The newer main-source registry update and its CI are recorded above; it is not deployed.  
 **Production runtime:** PHP 8.4.28 CLI; MariaDB 12.3.4.  
 **Production evidence last checked:** 2026-12-12. See the dated checkpoint below for the exact evidence boundary.
 
@@ -38,7 +38,7 @@ This file is the production release gate. A green repository build does not prov
 
 ## Demo showcase source update — not yet production-deployed (2026-12-12)
 
-The current main source contains the additive `bookresa:demo-enrich` command and curated demo module allowlist at `b5b4379e6875628a37f8899a22b8f605629469ff`. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed with **859 passed, 1 skipped, 5,387 assertions**. No production deployment or data enrichment is claimed for this change yet.
+The Demo enrichment implementation was introduced in application source commit `b5b4379e6875628a37f8899a22b8f605629469ff`. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed with **859 passed, 1 skipped, 5,387 assertions**. The code was included in production checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, and the separate Demo data-enrichment command was subsequently confirmed successful by the user; authenticated screen-by-screen acceptance remains open. The later 18-industry registry update is a separate source-only change documented above.
 
 The release contains no database migration. After deploying the source, back up the current database, run the command once against the existing reserved public demo tenant, and verify the expected dataset/read-only screens using DOC/34. Do not run `bookresa:demo-provision` on an existing demo tenant and do not treat simulated payment/cash/inventory rows as real money or business transactions.
 
