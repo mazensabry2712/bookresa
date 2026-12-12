@@ -371,7 +371,7 @@ It also registers four optional catalogue keys:
 
 Registration and a menu entry do not prove a complete workflow. In particular, invoice registration is not a full accounting system; inventory and branches require workflow-level verification before commercial claims.
 
-The source currently supports twelve business types: clinic, dental clinic, beauty salon, barber, gym, fitness studio, training center, tutor, consultant, photography, repair service and agency. DOC/23 notes that all types currently receive the same six core defaults and that the module-business-type mapping table is not populated with differentiated vertical rules. Configure and test those mappings before marketing specialist packages.
+The source now registers eighteen business types: clinic, dental clinic, beauty salon, barber, gym, fitness studio, training center, tutor, consultant, photography, repair service, agency, physiotherapy center, veterinary clinic, spa & wellness, nutrition & dietetics, automotive service and home services. The six additional service categories reuse the generic six-core scheduling baseline only. All eighteen types still need differentiated, tested `module_business_types` eligibility and vertical workflows before BookResa may market specialist packages. Registry availability is not proof of domain-complete functionality.
 
 ### Proposed specialist modules not yet accepted as complete product workflows
 

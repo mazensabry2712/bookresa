@@ -23,6 +23,12 @@ class BusinessTypeSeeder extends Seeder
             'photography' => ['Photography', 'تصوير'],
             'repair-service' => ['Repair Service', 'خدمات صيانة'],
             'agency' => ['Agency', 'وكالة'],
+            'physiotherapy-center' => ['Physiotherapy Center', 'مركز علاج طبيعي'],
+            'veterinary-clinic' => ['Veterinary Clinic', 'عيادة بيطرية'],
+            'spa-wellness' => ['Spa & Wellness', 'سبا وعافية'],
+            'nutrition-dietetics' => ['Nutrition & Dietetics', 'تغذية وحميات'],
+            'automotive-service' => ['Automotive Service', 'مركز خدمات سيارات'],
+            'home-services' => ['Home Services', 'خدمات منزلية'],
         ];
 
         $defaults = [
@@ -35,14 +41,20 @@ class BusinessTypeSeeder extends Seeder
         ];
 
         foreach ($types as $slug => [$en, $ar]) {
-            BusinessType::query()->updateOrCreate(
-                ['slug' => $slug],
-                [
-                    'name' => ['en' => $en, 'ar' => $ar],
-                    'default_modules' => $defaults,
-                    'is_active' => true,
-                ],
-            );
+            $businessType = BusinessType::query()->firstOrNew(['slug' => $slug]);
+            $isNewBusinessType = !$businessType->exists;
+
+            $businessType->fill([
+                'name' => ['en' => $en, 'ar' => $ar],
+                'default_modules' => $defaults,
+            ]);
+
+            // Preserve an intentional Super Admin deactivation when reseeding.
+            if ($isNewBusinessType) {
+                $businessType->is_active = true;
+            }
+
+            $businessType->save();
         }
 
         Cache::forget('bookresa:business-types:active:v2');

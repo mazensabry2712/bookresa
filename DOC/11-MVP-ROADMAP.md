@@ -74,14 +74,14 @@ The modular entitlement foundation and legacy standalone ModulePurchase support 
 | M4 | Individual paid feature selections, one consolidated workspace invoice per billing cycle, verified Kashier payment, idempotent entitlement fulfilment, renewal and period-end cancellation | Implemented on main and CI-verified; feature-billing migration and app release are not yet production-confirmed. Sandbox E2E, tax/invoice policy and scheduler execution remain open |
 | M5 | Renewal/grace/failed-payment policy, cancellation, refunds, add-on reporting and lifecycle operations | Partially implemented: fixed-term expiry and full-refund revocation exist; auto-renewal, dunning, partial-refund accounting, chargeback operations and add-on financial reporting remain open |
 | M6 | Shared sellable modules (POS, packages, memberships, staff commissions, waiting list, resources, CRM, reports) | Product design/backlog; no full shared commercial module should be advertised as complete solely because a registry key exists |
-| M7 | Twelve vertical catalogs and domain workflows | Product design/backlog; implement one complete workflow at a time |
+| M7 | Eighteen business-type catalogs and domain workflows | Product design/backlog; implement one complete workflow at a time |
 | M8 | WhatsApp/AI commercial packaging after audit of existing assistant/inbox capabilities | Product design/backlog; existing assistant/WhatsApp capabilities are not automatically purchasable module entitlements |
 
 ### Delivery rules
 - Do not create module-specific applications. Extend the current modular monolith.
 - Keep the six core modules stable and included in the base workspace experience.
 - The current registry has ten keys: six core (`appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`) and four optional (`payments`, `invoices`, `inventory`, `branches`). Registry presence does not prove each optional module has a complete operational UI/domain workflow.
-- All twelve business types currently receive the same six default core modules. Do not claim that type-specific module bundles have been configured until the mapping and impact are reviewed.
+- All eighteen business types currently receive the same six default core modules. Do not claim that type-specific module bundles have been configured until the mapping and impact are reviewed.
 - Do not populate business-type restrictions or change production module modes/prices until affected-workspace impact and the commercial policy are approved.
 - Keep live Paid sales disabled until Kashier sandbox success/decline/timeout/duplicate/late settlement/refund paths, real production catalog configuration and legal/commercial approval are evidenced.
 - Deliver one shared module end-to-end, including schema, tenant isolation, permissions, audit, tests, UX and entitlement enforcement, before expanding the catalog broadly.

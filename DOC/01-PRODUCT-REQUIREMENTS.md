@@ -301,7 +301,7 @@ BookResa uses one shared modular monolith. Business type determines recommended 
 
 The twelve current business-type keys are `clinic`, `dental-clinic`, `beauty-salon`, `barber`, `gym`, `fitness-studio`, `training-center`, `tutor`, `consultant`, `photography`, `repair-service`, and `agency`.
 
-The current six core keys are `appointments`, `calendar`, `customers`, `services`, `staff`, and `notifications`. The current optional module registry contains `payments`, `invoices`, `inventory`, and `branches`. All business types currently receive the same six core defaults. More specialized modules are a product roadmap, not proof of current implementation.
+The current six core keys are `appointments`, `calendar`, `customers`, `services`, `staff`, and `notifications`. The current optional module registry contains `payments`, `invoices`, `inventory`, and `branches`. All eighteen business types currently receive the same six core defaults. More specialized modules are a product roadmap, not proof of current implementation.
 
 ### Entitlement requirements
 Every optional module must be governed by:

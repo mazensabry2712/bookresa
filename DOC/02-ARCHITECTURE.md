@@ -76,4 +76,4 @@ The entitlement service is an authorization/domain service, not a checkout syste
 
 Business-specific functionality must remain modular-monolith bounded contexts. Reuse customer, staff, service, booking, payment, stock and resource primitives where appropriate; vertical modules should add focused workflows and permissions instead of duplicating core entities.
 
-The full access decision, schema contract, current registration status, twelve business types, proposed master catalog and commercial roadmap are documented in DOC/23.
+The full access decision, schema contract, current registration status for eighteen business types, proposed master catalog and commercial roadmap are documented in DOC/23.

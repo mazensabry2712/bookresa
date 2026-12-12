@@ -78,7 +78,7 @@ The exact implementation checklist and catalog-specific tests are in DOC/15 and 
 
 The registry currently identifies six core modules — appointments, calendar, customers, services, staff and notifications — and four optional catalog keys — payments, invoices, inventory and branches. A registered key, menu entry or permission is not proof of a completed business workflow.
 
-Twelve business types are represented in the source. The last documented catalog audit found that they shared the same six core defaults and did not yet have differentiated industry-module mappings. Validate each vertical's actual booking, staffing, resources, billing and specialist workflows before advertising vertical-specific bundles.
+Eighteen business types are represented in the source. All share the same six core defaults, and differentiated industry-module mappings are not yet configured. The six additional service categories are available for basic booking only. Validate each vertical's actual booking, staffing, resources, billing and specialist workflows before advertising vertical-specific bundles.
 
 Specialist workflows still require deliberate product implementation and acceptance, including POS/walk-in checkout, packages/prepaid sessions, memberships/recurring renewals, staff commissions, waiting lists, customer CRM follow-up, digital intake/consent, shared rooms/equipment, loyalty, operational reporting and complete inventory lifecycle. Clinic booking is not an electronic health record; invoice registration is not a complete accounting system.
 

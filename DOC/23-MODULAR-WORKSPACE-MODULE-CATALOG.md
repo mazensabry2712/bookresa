@@ -76,7 +76,7 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 
 ## 2. Supported business types
 
-The current `BusinessTypeSeeder` registers these twelve active types:
+The current `BusinessTypeSeeder` registers eighteen active types. The six additional types are enabled for the shared appointment/service-booking baseline only; their specialist workflows are not implied by registration:
 
 | Business type key | Display name |
 |---|---|
@@ -92,12 +92,20 @@ The current `BusinessTypeSeeder` registers these twelve active types:
 | `photography` | Photography |
 | `repair-service` | Repair Service |
 | `agency` | Agency |
+| `physiotherapy-center` | Physiotherapy Center |
+| `veterinary-clinic` | Veterinary Clinic |
+| `spa-wellness` | Spa & Wellness |
+| `nutrition-dietetics` | Nutrition & Dietetics |
+| `automotive-service` | Automotive Service |
+| `home-services` | Home Services |
 
 ### Current onboarding defaults
 
 The current seeder assigns the same `default_modules` array to every business type:
 
 `appointments`, `calendar`, `customers`, `services`, `staff`, `notifications`.
+
+The six additional service categories intentionally reuse this shared scheduling baseline. This makes them selectable for basic service/appointment booking; it does **not** make BookResa a medical-record system, veterinary practice suite, vehicle work-order system or field-service dispatch platform. Specialist capabilities remain proposals until separately implemented, mapped, permissioned and tested. The seeder also preserves a Super Admin's explicit `is_active = false` decision when it is rerun; new categories are created active, while existing activation state is not overwritten.
 
 These are six platform core modules. The seeder does **not** currently configure a different default module set per business type and does **not** populate `module_business_types`. The new eligibility schema provides a capability for future restrictions; it does not mean clinic-only or salon-only restrictions have already been configured.
 
@@ -244,10 +252,16 @@ All capabilities in this section are **proposed until separately implemented, re
 | Photography (`photography`) | `photography.shoot_projects`, `photography.packages`, `photography.equipment_booking`, `photography.contracts_deposits`, `photography.client_galleries`, `photography.delivery` |
 | Repair Service (`repair-service`) | `repair.service_tickets`, `repair.work_orders`, `repair.device_records`, `repair.diagnostics_estimates`, `repair.parts_inventory`, `repair.technician_assignment`, `repair.warranties` |
 | Agency (`agency`) | `agency.lead_crm`, `agency.sales_pipeline`, `agency.projects_tasks`, `agency.time_tracking`, `agency.retainers`, `agency.client_approvals_deliverables` |
+| Physiotherapy Center (`physiotherapy-center`) | `physio.patient_profiles`, `physio.treatment_plans`, `physio.session_packages`, `physio.progress_notes`, `physio.room_resources` |
+| Veterinary Clinic (`veterinary-clinic`) | `veterinary.pet_profiles`, `veterinary.owner_records`, `veterinary.vaccinations`, `veterinary.treatment_history`, `veterinary.follow_ups` |
+| Spa & Wellness (`spa-wellness`) | `spa.room_resources`, `spa.packages`, `spa.memberships`, `spa.therapist_commissions`, `spa.client_preferences` |
+| Nutrition & Dietetics (`nutrition-dietetics`) | `nutrition.client_intake`, `nutrition.measurements`, `nutrition.meal_plans`, `nutrition.progress_reviews`, `nutrition.follow_ups` |
+| Automotive Service (`automotive-service`) | `auto.vehicle_profiles`, `auto.work_orders`, `auto.inspections_estimates`, `auto.parts_inventory`, `auto.technician_assignment` |
+| Home Services (`home-services`) | `home.service_areas`, `home.job_dispatch`, `home.field_staff`, `home.travel_windows`, `home.job_checklists` |
 
 ### Vertical product safeguards
 
-- Medical and dental records require a dedicated privacy/security design, field-level authorization, audit trails, retention policy, secure attachments and jurisdiction-specific legal review before production use.
+- Medical, dental, physiotherapy, veterinary and nutrition records require a dedicated privacy/security design, field-level authorization, audit trails, retention policy, secure attachments and jurisdiction-specific legal review before production use.
 - Training/tutor student records must account for guardian access and minors where applicable.
 - Memberships, prepaid packages and credits need explicit expiry, refund, transfer and redemption rules.
 - Staff commission is a business-to-staff calculation and is distinct from BookResa's platform booking commission.

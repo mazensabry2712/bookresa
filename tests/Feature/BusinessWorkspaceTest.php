@@ -63,6 +63,47 @@ test('business onboarding page renders active business types from cached arrays'
         ->toHaveKeys(['id', 'slug', 'name']);
 });
 
+test('onboarding exposes the expanded service-industry registry', function (): void {
+    $expectedSlugs = [
+        'physiotherapy-center',
+        'veterinary-clinic',
+        'spa-wellness',
+        'nutrition-dietetics',
+        'automotive-service',
+        'home-services',
+    ];
+
+    $types = BusinessType::query()
+        ->whereIn('slug', $expectedSlugs)
+        ->where('is_active', true)
+        ->get()
+        ->keyBy('slug');
+
+    expect($types->keys()->sort()->values()->all())->toBe(collect($expectedSlugs)->sort()->values()->all());
+
+    $response = $this->actingAs(User::factory()->create())
+        ->get(route('onboarding.business.create'));
+
+    $response->assertOk()
+        ->assertSee('Physiotherapy Center')
+        ->assertSee('Veterinary Clinic')
+        ->assertSee('Spa &amp; Wellness', false)
+        ->assertSee('Nutrition &amp; Dietetics', false)
+        ->assertSee('Automotive Service')
+        ->assertSee('Home Services');
+});
+
+test('business type seeding preserves intentionally deactivated industries', function (): void {
+    $clinic = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
+    $clinic->forceFill(['is_active' => false])->save();
+
+    $this->seed(BusinessTypeSeeder::class);
+
+    expect($clinic->fresh()->is_active)->toBeFalse()
+        ->and(BusinessType::query()->where('slug', 'clinic')->count())->toBe(1)
+        ->and(BusinessType::query()->where('slug', 'physiotherapy-center')->count())->toBe(1);
+});
+
 test('the industry trial snapshot includes industry essentials but excludes unselected optional modules', function (): void {
     $owner = User::factory()->create();
     $businessType = BusinessType::query()->where('slug', 'clinic')->firstOrFail();
