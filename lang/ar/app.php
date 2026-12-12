@@ -924,6 +924,7 @@ return [
         'external_reference' => 'مرجع خارجي', 'notes' => 'ملاحظات', 'record_receipt' => 'تسجيل الاستلام', 'record_issue' => 'تسجيل الصرف', 'record_adjustment' => 'حفظ التسوية',
         'receipt' => 'استلام', 'issue' => 'صرف', 'adjustment' => 'تسوية', 'receipt_recorded' => 'تم تسجيل استلام المخزون.',
         'issue_recorded' => 'تم تسجيل صرف المخزون.', 'adjustment_recorded' => 'تم تسجيل تسوية المخزون.',
+        'movement_type' => 'نوع الحركة',
         'movement_history' => 'سجل حركات المخزون', 'view_movement_history' => 'عرض سجل الحركات بالكامل', 'recent_movements' => 'أحدث حركات المخزون',
         'movement_list' => 'سجل الحركات', 'movement_list_help' => 'يحتفظ السجل بالمنتج والمنفذ والمرجع والرصيد قبل الحركة وبعدها.',
         'movement_search_placeholder' => 'المنتج أو الكود أو المرجع', 'all_movement_types' => 'كل أنواع الحركات', 'movement' => 'الحركة',
