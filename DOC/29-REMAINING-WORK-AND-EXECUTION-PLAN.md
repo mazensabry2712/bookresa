@@ -184,14 +184,14 @@ Work through one phase at a time. The first incomplete phase is the current task
 |---:|---|---|---|---|
 | 1 | Customer Portal production E2E | P0 | Core production E2E complete; additional cross-account/multi-workspace negative cases covered by CI, not live browser QA | Signed invite received, account created, profile linked, portal/login/reset verified; satisfied for the core journey |
 | 2 | Queue backlog and notification operations | P0 | New customer/owner notification path processed and delivered; 16 legacy default jobs still held; scheduler cadence/due-command evidence remains open | Old jobs individually dispositioned and scheduler/worker operations monitored |
-| 3 | Production migration and schema release review | P0 | The 2026-12-08 baseline audit covered 77/77 then-current migration files and 43 expected tables; later commercial source changes have not been reconciled against production | Re-audit the exact release candidate, reconcile new migrations/schema and preserve the 15 legacy history rows; complete a separate restore drill |
+| 3 | Production migration and schema release review | P0 | **Migration application complete 2026-12-12:** nine pending migrations applied, migration-history count 101, all current source migrations Ran; 15 unmatched legacy history names preserved | Complete a separate-database restore drill, uploaded/private-file restore, and provenance review of the 15 preserved legacy history rows |
 | 4 | Kashier and payment E2E | P1 | Code and automated tests exist; real sandbox E2E pending | Success, decline, duplicate, late settlement, retry and refund matrix passes |
-| 5 | Industry catalog, Feature Billing and sales-finance release | P1 | Industry pricing and Maker–Checker governance are implemented/CI-verified in source; controlled publish/rollback, approved live prices, public checkout, production migration verification and provider/legal gates remain open | Approved price book, reviewed production schema, published catalog, end-to-end hosted checkout/settlement/refund and Finance/legal sign-off |
+| 5 | Industry catalog, Feature Billing and sales-finance release | P1 | Application and schema deployed 2026-12-12; controlled publish is implemented, global pricing supports rollback, but industry rollback-as-new-version, approved live prices, public checkout and provider/legal gates remain open | Industry rollback, approved price book, actual catalog publication, hosted checkout/settlement/refund E2E and Finance/legal sign-off |
 | 6 | Vertical-specific product modules | P2 | Some catalogue entries exist; specialist workflows remain incomplete | Approved module scope implemented and accepted per target business type |
 | 7 | WhatsApp Business and AI receptionist | P2 | Integration/source exists; Meta activation and real-number E2E incomplete | Meta onboarding complete and real inbound-to-booking workflow verified |
 | 8 | Production hardening and browser QA | P1 | Partial smoke checks complete | Restore drill, UX/accessibility/load/security and operational monitoring signed off |
 | 9 | Egypt pilot and commercial launch | P2 | Playbooks and CRM exist; real pilot evidence still required | Five-business pilot evidence and approved pricing/finance/legal gates |
-| 10 | Premium growth capabilities beyond the first Catalog Studio release | P2/P3 | Catalog drafts, validation, renewal impact replay and independent Maker–Checker are implemented/CI-verified; publication and rollback are still open | Public workspace builder, Smart Recipes, secure Custom Offers, dependency graph, trusted usage metering, safe industry switching and Pricing Intelligence pass DOC/31 acceptance criteria |
+| 10 | Premium growth capabilities beyond the first Catalog Studio release | P2/P3 | Catalog drafts, validation, renewal impact replay, independent Maker–Checker and controlled publication are implemented/CI-verified and deployed; global pricing rollback exists; industry rollback-as-new-version remains open | Industry rollback, production price approval/reconciliation, public workspace builder, Smart Recipes, secure Custom Offers, dependency graph, trusted usage metering, safe industry switching and Pricing Intelligence pass DOC/31 acceptance criteria |
 
 ## 4. Phase 1 — Customer Portal end-to-end acceptance
 
@@ -335,7 +335,7 @@ Source contains individual feature selections, immutable price snapshots, a cons
 
 ### Sales representatives and payouts
 
-Current source contains sales leads, referral attribution, commission policies, manual payables, payout allocation and proof/review logic. Production needs a migration/status review and tests for:
+Current source contains sales leads, referral attribution, commission policies, manual payables, payout allocation and proof/review logic. Relevant schema migrations are applied in the 2026-12-12 release; production Finance/Sales UI smoke tests, historical backfill and external-transfer verification remain open for:
 - representative portal access, exact verified-email linking and access revocation;
 - effective-dated global and representative-specific commission policies;
 - subscription and feature-invoice eligibility switches;
@@ -385,7 +385,7 @@ Do not sell a proposed capability as available. For clinics, appointment managem
 
 ### Premium Catalog Studio and commercial growth layer — remaining work
 
-DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. Industry Catalog Studio now includes detached snapshots, provenance validation, draft-only pricing edits, read-only renewal impact replay, independent Maker–Checker approval and controlled atomic publication across all four industry pricing sections. Publication is CI-verified but not deployed or production-verified. Industry rollback-as-new-version and the release gates in DOC/17 remain open before paid customer journeys.
+DOC/30 defines the mandatory industry base subscription, industry-specific module configuration and Super Admin group final-price model. Industry Catalog Studio now includes detached snapshots, provenance validation, draft-only pricing edits, read-only renewal impact replay, independent Maker–Checker approval and controlled atomic publication across all four industry pricing sections. Controlled publication is implemented, CI-verified and present in the deployed application. No live approved price-book publication or commercial customer journey is claimed. Industry rollback-as-new-version and the release gates in DOC/17 remain open before paid customer journeys.
 
 Recommended next sequence:
 

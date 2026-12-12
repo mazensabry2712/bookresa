@@ -1,5 +1,9 @@
 # BookResa — SaaS Super Admin Control
 
+## Latest source and production checkpoint — 2026-12-12
+
+Application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` is deployed on Hostinger. CI [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed with 858 passed, 1 skipped and 5,340 assertions. The nine pending production migrations were applied and migration-history count reached 101. The deployment verifies current platform/module catalog and billing schema, but it does not prove every Super Admin screen, permission flow, grant, pricing change or catalog publication has been manually smoke-tested on production. See DOC/33.
+
 ## Purpose
 
 BookResa has two separate administration layers:
@@ -267,7 +271,7 @@ The command center does not initiate external transfers or replace the finance l
 - Eligible Free modules can be activated through an authenticated, `settings.manage`-protected, rate-limited POST route; the domain service validates the current mode and business-type eligibility and creates the entitlement.
 - Module settings recognize active plan-included, Free Catalog, Admin Grant and Paid Add-on entitlements and show the corresponding access source for enabled choices.
 - Saving module selections validates against the active subscription snapshot or a current entitlement rather than relying only on plan inclusion; core modules remain enabled.
-- Free activation is audit logged. The Workspace UI is source-implemented and CI-tested, but is not yet production-deployed.
+- Free activation is audit logged. The Workspace UI is included in the application release deployed on 2026-12-12; a dedicated production screen/role smoke test is still required.
 - Paid features appear in the Feature Catalog with effective currency/billing-cycle prices and are selected individually.
 - A paid selection is included in the workspace's consolidated feature invoice; there is no standalone customer-facing ModulePurchase checkout.
 - Invoice checkout is tenant-scoped and rate-limited; the server resolves the invoice payable and amount, and the verified Kashier webhook/signed return performs settlement.
@@ -280,7 +284,7 @@ The command center does not initiate external transfers or replace the finance l
 - Revocation is limited to Admin Grant records, requires a reason, is scoped to the selected tenant and is audit logged. Free Catalog and Paid Add-on entitlements cannot be revoked through this Admin Grant route.
 - Grant and revoke endpoints use the existing `workspaces.modules` platform permission and request throttling.
 - Grant creation is serialized under a module-row lock and refuses a second current Admin Grant for the same workspace/module.
-- This source implementation is CI-tested but is not yet production-deployed.
+- This source implementation is included in the application release deployed on 2026-12-12; a dedicated production Admin Grant/revoke UI smoke test is still required.
 
 ### Automated entitlement expiry — implemented in source
 - Artisan command: `modules:expire-entitlements`.

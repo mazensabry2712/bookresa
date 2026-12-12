@@ -1,5 +1,9 @@
 # BookResa — Sales Representative Hiring & Commission Policy (Egypt)
 
+## Current implementation and deployment checkpoint — 2026-12-12
+
+The application release `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` is deployed to Hostinger and its CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed (858 passed, 1 skipped, 5,340 assertions). The sales representative policy-history, portal-access, manual-payable and payout-review schema migrations are included in the production migration set; all current source migrations are recorded as Ran (101 migration-history rows, including 15 retained legacy names). The production deploy does not prove real commission accrual, historical backfill, representative portal/Finance UI E2E, signed compensation agreements or an actual external transfer. Restore drill and a safe production Finance/Sales smoke test remain open. See DOC/17 and DOC/33.
+
 **Status:** Operating policy proposal — requires founder, Finance and Egyptian legal/accounting approval before recruitment or payment  
 **Market:** Egypt  
 **Initial segment:** Beauty salons and barbershops  
@@ -24,7 +28,7 @@ The existing Sales CRM and commission ledger provide a starting foundation. They
 
 ## 2. What exists in the repository today
 
-The following is verified from the current main source as of 2026-12-07. It describes source behavior, not proof of the current Hostinger runtime or its environment overrides.
+The following was verified from main source as of 2026-12-07. Later implementation and production migration updates are recorded below and in DOC/33. This policy describes source behavior, not proof of live rates, commission accrual, payouts or signed commercial terms.
 
 ### 2.1 Representative records and levels
 
@@ -32,7 +36,7 @@ The following is verified from the current main source as of 2026-12-07. It desc
 - Supported levels are trainee, representative, senior and team_leader.
 - Status is active or inactive.
 - A team leader may be assigned as a manager. The hierarchy is a CRM management relationship; do not assume it automatically creates a team override or manager commission.
-- The Sales admin interface explicitly describes representative records as having **no login access**. A representative is currently a tracked sales identity, not an application user or tenant member.
+- The Sales CRM can optionally enable a read-only representative portal. A representative remains separate from platform administration and tenant membership; portal access requires administrator enablement and exact verified-email linking. This does not grant workspace/customer permissions.
 - There is no representative salary, payroll, territory, employment contract, leave, attendance or expense-management module in this CRM.
 
 ### 2.2 Sales CRM
@@ -452,9 +456,9 @@ The current main source now includes:
 
 **Also implemented:** Finance-controlled positive manual payables for a representative (bonus, reimbursement, performance reward or another approved item), with description, amount, currency, audit event and full/partial settlement through the same external payout register. These remain separate from commission accruals and cannot change historical commission rules. The representative portal displays manual payable entries and their paid/outstanding balances.
 
-**Still not included:** automated bank/mobile-wallet transfer, payroll, negative clawback/deduction entries, manager/team override commission, or per-representative effective-dated policy history. Post-payout refunds create an auditable Finance review marker rather than an automatic recovery transfer. Manual payables require a documented approval and accounting review.
+**Still not included:** automated bank/mobile-wallet transfer, payroll, negative clawback/deduction entries, or manager/team override commission. Post-payout refunds create an auditable Finance review marker rather than an automatic recovery transfer. Manual payables require a documented approval and accounting review.
 
-**Historical release note:** at the time this paragraph was written, the sales release was source-only and had not yet passed exact-SHA CI. The current source adds further representative policy history and backfill functionality below. All sales-related migrations remain production-pending until the controlled release gate in DOC/17 is evidenced.
+**Historical release note — superseded:** at the time this paragraph was written, the sales release was source-only and had not yet passed exact-SHA CI. The sales-related schema migrations were subsequently applied as part of the 2026-12-12 production release (DOC/33). This does not prove commission backfill, Finance UI E2E, legal approval or an external transfer.
 
 **Commercial approval remains separate from technical controls.** The source fallback rates remain the existing 25% first qualifying payment and 10% renewals (maximum six within six months), unless the effective-dated policy or a representative override changes them. These are technical defaults, not a signed compensation agreement. Production environment overrides and the deployed runtime values must be checked before communicating a rate to a representative.
 
@@ -470,7 +474,7 @@ The `bookresa:backfill-sales-commissions` command is dry-run by default. It requ
 New pending migration:
 - `2026_12_08_000004_create_sales_representative_commission_policies.php`.
 
-This tranche still requires a green CI run on its exact commit and production migration/backup/restore gates in DOC/17. Do not run the backfill in production before reconciling candidate payment history, attribution and signed representative terms. Feature Invoice eligibility remains off unless the effective policy and approved commercial terms explicitly enable it.
+The latest application CI passed on deployed application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (858 passed, 1 skipped, 5,340 assertions). The schema release is complete, but backup restore, representative portal/Finance UI E2E and commission backfill remain open. Do not run the backfill in production before reconciling candidate payment history, attribution and signed representative terms. Feature Invoice eligibility remains off unless the effective policy and approved commercial terms explicitly enable it.
 
 
 ## Consolidated Finance payout workflow — source implementation update (2026-12-08)

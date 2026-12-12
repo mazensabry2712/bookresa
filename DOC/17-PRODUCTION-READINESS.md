@@ -123,7 +123,7 @@ The verified source includes the Free/Paid Feature Catalog, workspace feature se
 
 Focused local verification reported from the Windows development checkout at `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`: **21 passed, 159 assertions** across the Entitlement Ledger, Financial Traceability, Feature Billing Foundation, Feature Invoice Payment and Feature Cancellation suites. This is local test evidence, not production evidence.
 
-**Source and production are intentionally separate:** the latest reviewed application-code baseline is `7fb57cd1578f5cfeaf50b7a597068957434114d9`; the current documentation/source head is `318908fd48cfd4ffcfc0e4a88b9e231a6938b7ee`. The latest verified Production application checkout remains `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. The current Feature Billing application changes and their new migration are not confirmed live on `bookresa.com`.
+**Historical source/production boundary as of 2026-12-07:** the reviewed application baseline was `7fb57cd1578f5cfeaf50b7a597068957434114d9` and the then-deployed production checkout was `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. This was superseded by the 2026-12-12 deployment of `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`, which applied the pending migration set and recorded 101 migration-history rows. Current unverified items are listed in the release checkpoint above; they are no longer pending-schema deployment.
 
 ## Verified production deployment checkpoint — 2026-12-06
 
@@ -348,7 +348,7 @@ Do not mark an item complete because a config file, route or migration exists. R
 
 **Historical pending-migration note from 2026-12-07:** `2026_12_07_120000_create_workspace_feature_billing_tables.php` was listed as pending at that checkpoint. The production schema was subsequently audited and the remaining release migrations were applied on 2026-12-12. Use the current migration status and DOC/33; do not run or retry this old migration based on the historical note.
 
-Do not enable live paid feature sales yet. The new Feature Billing application source and migration are not confirmed deployed, real Kashier sandbox E2E evidence is outstanding, actual module prices/business-type policy require approval, and tax/legal invoice, grace/dunning, partial-refund/chargeback and add-on revenue reporting policies remain open.
+Do not enable live paid feature sales yet. The Feature Billing application and schema are now deployed, but real Kashier Sandbox E2E, approved production base/module prices and business-type policy, tax/legal invoice, grace/dunning, partial-refund/chargeback and add-on revenue reporting decisions remain open.
 
 At the 2026-12-07 checkpoint the production checkout was detached at `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9`. This is historical; the 2026-12-12 deployment verified a clean `main` checkout at `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`.
 
@@ -367,7 +367,7 @@ Before promoting source commit `93ae1d03ea4fef213b5f4c3895be09d9ca5f751f`:
 6. Smoke-test module settings save, business-type mapping, add/deactivate price history, audit records and existing plan-based module access.
 7. Verify `https://bookresa.com/` and authenticated admin routes return expected responses, then record the deployed SHA.
 
-This section records the initial catalog-only release gate and is retained for historical context. It is superseded for the current customer billing model by the Workspace Feature Billing release gate above: new paid selections use `WorkspaceFeatureSelection` and consolidated `WorkspaceFeatureInvoice` billing; the standalone `ModulePurchase` path is retained only for historical payment reconciliation. The current four-table Feature Billing migration remains pending on production. Keep paid feature sales disabled until the current application is deployed with its migration, the real Kashier sandbox matrix passes, actual pricing/business-type policy is approved, and the remaining tax/invoice, grace/dunning, partial-refund, chargeback and reporting decisions are signed off.
+This section records the initial catalog-only release gate and is retained for historical context. Its old production SHA/migration statements are superseded by DOC/33. The current customer billing model uses `WorkspaceFeatureSelection` and consolidated `WorkspaceFeatureInvoice` billing; standalone `ModulePurchase` is retained only for historical payment reconciliation. The current application and relevant schema are deployed, but paid feature sales remain gated on real Kashier Sandbox E2E, approved prices/business-type policy, public checkout and Finance/legal approval.
 
 ## Scheduled module entitlement expiry release gate — 2026-12-07
 
@@ -414,7 +414,7 @@ Before production migration/deploy:
 1. Pull the exact reviewed main SHA locally and run the complete test suite, PHPStan, PHP syntax scan and Pint; obtain a green CI run for the exact commit.
 2. Take and verify a fresh production database backup; complete a restore drill to a separate database.
 3. Confirm the existing production sales tables, foreign keys, paid commission rows, payout references and representative records. Reconcile a sample against payment records before migration.
-4. Apply the three migrations in a controlled maintenance window only after confirming each is pending. Verify the policy/payout tables, nullable legacy subscription reference, representative-user binding, payable and payable-settlement tables, and migrated historical payout totals/counts.
+4. **Historical migration step — completed for the 2026-12-12 release:** the applicable sales policy/portal/payable/payout schema migrations are included in the production migration history; all current source migrations are recorded as Ran (101 total history rows). Do not rerun these migration files. For future releases, verify each newly pending migration against the exact current production schema before applying it.
 5. Verify commission policy UI, per-representative overrides, policy snapshots, subscription payment accrual, feature invoice accrual while explicitly enabled, refund reconciliation, partial payout, final settlement, duplicate payout rejection, and Finance-vs-Sales permissions.
 6. Keep feature invoice commissions disabled until Feature Billing itself is released and the commercial commission terms are approved. Keep all payouts as manually executed external transfers recorded by Finance; no bank/wallet API transfer is implemented by this ledger.
 7. Verify `/admin/sales` and `/sales/portal` in Arabic and English, including first verified-email linking, mismatched-email rejection, disabled/inactive revocation, per-representative data isolation, manual payable creation, partial settlement, final settlement and overpayment rejection. Record the exact deployed SHA and update this document only with observed production evidence.
@@ -426,7 +426,7 @@ Before production migration/deploy:
 
 The source adds representative-specific, effective-dated commission policies and a controlled historical accrual command.
 
-- Migration pending: `2026_12_08_000004_create_sales_representative_commission_policies.php`.
+- Historical pending item from 2026-12-08: `2026_12_08_000004_create_sales_representative_commission_policies.php` is part of the applied application migration set as of the 2026-12-12 release (see DOC/33 and production `migrate:status`).
 - Each representative can have a versioned policy for acquisition/renewal percentages, renewal cap/window, referral attribution window, subscription eligibility and Feature Invoice eligibility.
 - New commissions snapshot both the effective global policy and the representative-specific policy. Existing earned commission rows are not rewritten.
 - Referral-cookie lifetime and manual workspace attribution use the representative's active attribution window, falling back to the global policy when no individual version applies.
@@ -434,12 +434,12 @@ The source adds representative-specific, effective-dated commission policies and
 - Historical accrual requires an explicit `--execute` flag and an explicit `--from` date. It is idempotent by payment and uses the same eligibility/refund/policy service as live accrual.
 - The command only considers collected subscription and Workspace Feature Invoice payments attached to non-lost sales leads. It does not fabricate missing attribution or reopen a lost lead. Inactive representatives are currently skipped by the accrual service; review inactive/terminated representative agreements before running historical accrual.
 
-This source change is not a production migration or backfill. Run local tests and exact-SHA CI first. Before executing a historical backfill on production, take and restore-test a database backup, dry-run by small date range, export candidate counts, reconcile sample payments to lead attribution and approved agreements, then execute in approved windows. Never enable Feature Invoice commissions merely to backfill: their historical effective policy must explicitly allow them.
+The schema migration is included in the applied production migration set as of 2026-12-12; this does not mean a historical commission backfill has been run. Before any backfill, complete the restore drill, dry-run a small date range, export candidate counts, reconcile sample payments to lead attribution and approved agreements, and obtain written approval. Never enable Feature Invoice commissions merely to backfill: their historical effective policy must explicitly allow them.
 
 
 ## Consolidated Finance payout review — source implementation update (2026-12-08)
 
-New pending migration: `2026_12_08_000005_add_sales_payout_review_and_proof.php`.
+Historical pending migration from 2026-12-08, applied in the 2026-12-12 production migration set: `2026_12_08_000005_add_sales_payout_review_and_proof.php`. The deployment does not itself prove Finance UI smoke tests or an actual external transfer.
 
 The Finance payout composer now accepts selected earned commissions and positive manual representative payables in the same payout, provided all selected items belong to the same representative and currency. Partial allocations are supported. Rows are locked during request creation and active pending/review/processing allocations are reserved so a second request cannot overbook the same balance.
 
