@@ -274,7 +274,6 @@ test('only verified paid invoice payment activates features and repeated settlem
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $module->fresh()))->toBeTrue();
 });
 
-
 test('a second successful payment for an already paid invoice is preserved for finance review without duplicate access', function (): void {
     [$tenant] = workspaceInvoicePaymentTenant('Feature Invoice Duplicate Settlement');
     [$account, $selection, $invoice, $module] = workspaceInvoicePaymentFixture($tenant);
@@ -712,7 +711,6 @@ test('an overdue industry base invoice suspends base access after its due date',
         ->and(app(ModuleEntitlementService::class)->allows($tenant, $appointments, $overdueAt))->toBeFalse()
         ->and(app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($overdueAt))->toBe(0);
 });
-
 
 test('overdue invoice reconciliation isolates one failed invoice and continues with later workspaces', function (): void {
     [$firstTenant] = workspaceInvoicePaymentTenant('Feature Invoice Overdue Failure One');
