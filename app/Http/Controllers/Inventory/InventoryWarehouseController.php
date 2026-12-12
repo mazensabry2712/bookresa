@@ -191,7 +191,7 @@ final class InventoryWarehouseController
             $settings = InventoryWarehouseSetting::query()->lockForUpdate()->firstOrFail();
             $isDefault = (int) $settings->default_warehouse_id === (int) $locked->getKey();
 
-            if (! (bool) $data['is_active']) {
+            if ((bool) $data['is_active'] === false) {
                 if ($isDefault) {
                     throw ValidationException::withMessages([
                         'is_active' => 'Choose another active default warehouse before deactivating this warehouse.',
@@ -214,7 +214,7 @@ final class InventoryWarehouseController
             ])->save();
 
             if ((bool) ($data['make_default'] ?? false)) {
-                if (! $locked->is_active) {
+                if ($locked->is_active === false) {
                     throw ValidationException::withMessages([
                         'make_default' => 'The default warehouse must be active.',
                     ]);
@@ -232,7 +232,7 @@ final class InventoryWarehouseController
 
     private function setDefault(InventoryWarehouse $warehouse): void
     {
-        if (! $warehouse->is_active) {
+        if ($warehouse->is_active === false) {
             throw ValidationException::withMessages([
                 'make_default' => 'The default warehouse must be active.',
             ]);
