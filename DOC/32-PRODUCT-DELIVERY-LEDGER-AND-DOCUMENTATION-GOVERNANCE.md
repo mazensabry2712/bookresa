@@ -2,7 +2,7 @@
 
 ## Current delivery checkpoint — 2026-12-12
 
-The latest verified production release is `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` on `main`; its CI run [48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) passed (858 passed, 1 skipped, 5,340 assertions). Nine pending migrations completed and production migration-history rows increased from 92 to 101. The latest application source is now `b5b4379e6875628a37f8899a22b8f605629469ff`, verified by CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) (859 passed, 1 skipped, 5,387 assertions); it includes the expanded Demo showcase but is not yet deployed. The pre-deploy backup, exact migration list, runtime, data spot checks, cache/maintenance actions and homepage HTTP 200 are recorded in DOC/33.
+The production checkout was subsequently verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (same SHA as remote `origin/main`; Hostinger checkout is detached-HEAD, not a named local branch). The application change within this source passed CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053): 859 passed, 1 skipped, 5,387 assertions. The documentation-only main commit passed CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283). The user-provided production command output confirms cache rebuild, successful `bookresa:demo-enrich` execution and homepage HTTP 200. The production command reported 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled showcase modules, 3 demo payment attempts, 4 demo cash-ledger movements, 6 demo inventory products, 12 demo inventory movements and 3 demo notifications. A read-only follow-up identified 8 labelled sample customers and 18 labelled showcase bookings (8 original plus 10 new); one other customer row and two other booking rows were pre-existing and preserved. No production migration was run for Demo enrichment. The nine-migration release, backup fingerprint and original operational evidence remain in DOC/33.
 
 Current boundaries:
 - **Production verified:** deployed commit, completed migrations, expected new schema objects, unchanged users/tenants/bookings spot checks, maintenance exit/cache rebuild/queue restart signal, and homepage HTTP 200.
@@ -22,13 +22,13 @@ Older dated tables and snapshots below remain useful as history and must not be 
 
 This document is the executive delivery ledger. It is a navigation and consistency layer, not a replacement for detailed technical specifications, test plans or production runbooks. When this ledger and a detailed document disagree, the latest dated evidence in the designated source-of-truth document wins; update this ledger in the same documentation change.
 
-## Demo workspace delivery update — source verified, production rollout pending (2026-12-12)
+## Demo workspace delivery update — source, CI and data enrichment verified (2026-12-12)
 
-The main application source `b5b4379e6875628a37f8899a22b8f605629469ff` adds a curated, read-only Demo showcase and idempotent enrichment command. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: 859 passed, 1 skipped, 5,387 assertions. Expected showcase coverage: eight services, eight customers, eighteen bookings, six inventory products, twelve stock movements, three simulated non-paid payment attempts, four cash-ledger movements and three in-app notifications.
+The curated, read-only Demo showcase is included in application source commit `b5b4379e6875628a37f8899a22b8f605629469ff` and production checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: 859 passed, 1 skipped, 5,387 assertions. The subsequent documentation-only main commit passed CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283).
 
-The source explicitly enables six core modules plus Payments and Inventory, not every registered optional module. Invoices and Branches remain disabled in the demo because the workspace-facing workflows are incomplete. The production data has not yet been enriched; the source must be deployed and the command run before marking the demo rollout production verified. See DOC/34.
+The user confirmed the production enrichment command completed and the homepage returned HTTP 200. Command totals were 8 services, 2 staff, 9 customers, 20 bookings, 8 enabled modules, 3 simulated non-paid payment attempts, 4 demo cash-ledger movements, 6 inventory products, 12 inventory movements and 3 demo notifications. A read-only check identified 8 designated sample customers and 18 designated sample bookings; the additional existing customer row and two other existing bookings were preserved. Do not delete or relabel those records without a separate ownership/data decision.
 
-
+The source enables six core modules plus Payments and Inventory; Invoices and Branches remain disabled in the demo because their workspace workflows are incomplete. No payment provider, email or WhatsApp delivery is invoked by enrichment. Manual authenticated screen-by-screen and read-only permission acceptance remains outstanding. See DOC/34.
 ## 1. The four truth states
 
 Never compress these states into one green “done” label.
