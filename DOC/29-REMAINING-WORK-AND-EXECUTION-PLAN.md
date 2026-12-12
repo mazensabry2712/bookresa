@@ -40,6 +40,12 @@ Application commit `56fa58d6b167093287971bd9778c6a677f0b8649` expands the source
 
 Add the vertical capability roadmap as a tracked product workstream: after the base booking and commercial release gates, implement complete reusable vertical capabilities in the sequence defined in DOC/36. Do not create customer-facing paid offers or claim vertical readiness merely from registry entries.
 
+## Inventory workspace page separation — source implementation
+
+The Inventory interface has been separated into Overview, Products, Categories, product master-data forms, stock receipt, stock issue, physical-count adjustment, Movement History and Stock Health Reports. The existing stock action remains the authoritative balance writer: product-row locking, database transaction, idempotency, immutable before/after snapshots and non-negative balance protection are preserved. This UI/routing refactor does not require a schema migration and must not reset or rewrite inventory records.
+
+The next inventory domain work remains open: suppliers and purchase orders/partial receiving; multi-warehouse locations and controlled transfers; stock-count sessions and variance approvals; batches/serials/expiry; barcode-assisted operations; POS and repair-parts consumption; supplier price history and replenishment planning. Track each as a separate domain workflow with permissions, immutable history and tests. Do not market them as existing capabilities. See DOC/37.
+
 ## Historical production E2E checkpoint — 2026-12-08
 
 The Customer Portal's core booking-to-account journey was completed on Hostinger production at `e30e21dc35ad14fc181cf208565b6efe34067ab6` using a clearly labelled demo booking, not a real customer's data.
