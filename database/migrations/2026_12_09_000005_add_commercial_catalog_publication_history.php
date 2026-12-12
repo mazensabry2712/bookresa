@@ -34,6 +34,32 @@ return new class extends Migration
                 $table->char('source_checksum', 64);
                 $table->text('reason')->nullable();
                 $table->timestamp('occurred_at');
+
+                $table->unique('version_id', 'cc_pub_event_version_unique');
+                $table->index(
+                    ['business_type_id', 'event_type', 'occurred_at'],
+                    'cc_pub_events_type_date_idx',
+                );
+
+                $table->foreign('business_type_id', 'cc_pub_event_business_type_fk')
+                    ->references('id')
+                    ->on('business_types')
+                    ->restrictOnDelete();
+
+                $table->foreign('version_id', 'cc_pub_event_version_fk')
+                    ->references('id')
+                    ->on(self::VERSIONS_TABLE)
+                    ->restrictOnDelete();
+
+                $table->foreign('previous_published_version_id', 'cc_pub_event_previous_fk')
+                    ->references('id')
+                    ->on(self::VERSIONS_TABLE)
+                    ->nullOnDelete();
+
+                $table->foreign('actor_user_id', 'cc_pub_event_actor_fk')
+                    ->references('id')
+                    ->on('users')
+                    ->nullOnDelete();
             });
         }
 
