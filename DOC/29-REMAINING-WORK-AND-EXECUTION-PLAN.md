@@ -52,6 +52,8 @@ The Inventory interface has been separated into Overview, Products, Categories, 
 
 The next inventory domain work remains open: suppliers and purchase orders/partial receiving; multi-warehouse locations and controlled transfers; stock-count sessions and variance approvals; batches/serials/expiry; barcode-assisted operations; POS and repair-parts consumption; supplier price history and replenishment planning. Track each as a separate domain workflow with permissions, immutable history and tests. Do not market them as existing capabilities. See DOC/37.
 
+**Inventory acceptance regression checkpoint — 2026-12-13:** commit `6f472de5ee93b799af1abad15f83542215472f8b` adds workspace-owner page acceptance, product/category form separation, dedicated receipt/issue/count flows, duplicate-submit idempotency, non-negative balance rejection and cross-tenant product/stock-write denial. CI [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) passed: **864 passed, 1 skipped, 5,462 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. This is automated source verification only. The Inventory UI remains undeployed; manual Arabic/English RTL/LTR, responsive, dark-mode and authenticated production acceptance remain open. No production data or schema was changed.
+
 ## Historical production E2E checkpoint — 2026-12-08
 
 The Customer Portal's core booking-to-account journey was completed on Hostinger production at `e30e21dc35ad14fc181cf208565b6efe34067ab6` using a clearly labelled demo booking, not a real customer's data.
