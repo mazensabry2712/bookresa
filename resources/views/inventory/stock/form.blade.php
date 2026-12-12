@@ -32,6 +32,15 @@ $quantityField = $isAdjustment ? 'counted_quantity' : 'quantity';
                 @csrf
                 <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
                 <label class="block space-y-1.5 text-sm">
+                    <span class="font-semibold">{{ __('app.inventory_ui.select_warehouse') }}</span>
+                    <select name="warehouse_id" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-950">
+                        @foreach($warehouses as $warehouse)
+                            <option value="{{ $warehouse->id }}" @selected((int) old('warehouse_id', $selectedWarehouse->id) === (int) $warehouse->id)>{{ data_get($warehouse->name, app()->getLocale()) ?? data_get($warehouse->name, 'en') }} · {{ $warehouse->code }}{{ (int) $warehouse->id === (int) $selectedWarehouse->id ? ' · '.__('app.inventory_ui.warehouse_default') : '' }}</option>
+                        @endforeach
+                    </select>
+                    @error('warehouse_id')<span class="text-xs text-rose-600">{{ $message }}</span>@enderror
+                </label>
+                <label class="block space-y-1.5 text-sm">
                     <span class="font-semibold">{{ __('app.inventory_ui.select_product') }}</span>
                     <select name="product_id" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-950">
                         <option value="">{{ __('app.inventory_ui.select_product_help') }}</option>
@@ -43,9 +52,9 @@ $quantityField = $isAdjustment ? 'counted_quantity' : 'quantity';
                 </label>
                 @if($selectedProduct)
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
-                        <p class="text-xs font-semibold text-slate-500">{{ __('app.inventory_ui.current_balance') }}</p>
-                        <p class="mt-1 text-2xl font-extrabold tabular-nums">{{ rtrim(rtrim(number_format((float) $selectedProduct->stock_on_hand, 3, '.', ','), '0'), '.') }} {{ __('app.inventory_ui.'.$selectedProduct->unit) }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ $localized($selectedProduct->name) }} · {{ $selectedProduct->sku }}</p>
+                        <p class="text-xs font-semibold text-slate-500">{{ __('app.inventory_ui.selected_warehouse_balance') }}</p>
+                        <p class="mt-1 text-2xl font-extrabold tabular-nums">{{ rtrim(rtrim(number_format((float) $selectedWarehouseBalance, 3, '.', ','), '0'), '.') }} {{ __('app.inventory_ui.'.$selectedProduct->unit) }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ $localized($selectedProduct->name) }} · {{ $selectedProduct->sku }} · {{ __('app.inventory_ui.total_product_balance') }}: {{ rtrim(rtrim(number_format((float) $selectedProduct->stock_on_hand, 3, '.', ','), '0'), '.') }}</p>
                     </div>
                 @endif
                 <label class="block space-y-1.5 text-sm">

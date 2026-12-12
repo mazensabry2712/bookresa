@@ -113,6 +113,7 @@ $orderedTotal = $purchaseOrder->lines->sum(fn ($line) => (float) $line->ordered_
                         <div>
                             <p class="font-bold">{{ $receipt->receipt_number }}</p>
                             <p class="mt-1 text-xs text-slate-500">{{ $receipt->received_at->format('Y-m-d H:i') }} · {{ __('app.inventory_ui.receipt_recorded_by') }}: {{ $receipt->receiver?->name ?? '—' }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ __('app.inventory_ui.warehouse') }}: {{ data_get($receipt->warehouse?->name, app()->getLocale()) ?? data_get($receipt->warehouse?->name, 'en') ?? '—' }}</p>
                             @if($receipt->supplier_delivery_reference)
                                 <p class="mt-1 text-xs text-slate-500">{{ __('app.inventory_ui.delivery_reference') }}: {{ $receipt->supplier_delivery_reference }}</p>
                             @endif

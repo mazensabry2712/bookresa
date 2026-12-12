@@ -57,14 +57,16 @@ $quantity = static fn ($value): string => rtrim(rtrim(number_format((float) $val
             </form>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-[900px] w-full text-start text-sm">
+            <table class="min-w-[1050px] w-full text-start text-sm">
                 <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500 dark:bg-slate-900/70">
                     <tr>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.movement') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.product') }}</th>
+                        <th class="px-4 py-3">{{ __('app.inventory_ui.warehouse') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.type') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.quantity_change') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.balance_after') }}</th>
+                        <th class="px-4 py-3">{{ __('app.inventory_ui.warehouse_balance_after') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.recorded_by') }}</th>
                         <th class="px-4 py-3">{{ __('app.inventory_ui.recorded_at') }}</th>
                     </tr>
@@ -80,14 +82,19 @@ $quantity = static fn ($value): string => rtrim(rtrim(number_format((float) $val
                                 <a href="{{ route('inventory.products.edit', ['tenant' => $tenant->slug, 'product' => $movement->product_id]) }}" class="font-semibold text-brand-indigo">{{ $localized($movement->product_name_snapshot) }}</a>
                                 <p class="text-xs text-slate-500">{{ $movement->sku_snapshot }}</p>
                             </td>
+                            <td class="px-4 py-3">
+                                <p class="font-semibold">{{ data_get($movement->warehouse?->name, app()->getLocale()) ?? data_get($movement->warehouse?->name, 'en') ?? '—' }}</p>
+                                <p class="text-xs text-slate-500">{{ $movement->warehouse?->code ?? '—' }}</p>
+                            </td>
                             <td class="px-4 py-3">{{ __('app.inventory_ui.'.$movement->movement_type->value) }}</td>
                             <td class="px-4 py-3 font-bold tabular-nums {{ (float) $movement->quantity_delta < 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ (float) $movement->quantity_delta > 0 ? '+' : '' }}{{ $quantity($movement->quantity_delta) }}</td>
                             <td class="px-4 py-3 tabular-nums">{{ $quantity($movement->quantity_before) }} → {{ $quantity($movement->quantity_after) }}</td>
+                            <td class="px-4 py-3 tabular-nums">{{ $quantity($movement->warehouse_quantity_before) }} → {{ $quantity($movement->warehouse_quantity_after) }}</td>
                             <td class="px-4 py-3">{{ $movement->recorder?->name ?? '—' }}</td>
                             <td class="px-4 py-3 text-slate-500">{{ $movement->recorded_at->format('Y-m-d H:i') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-6 py-14 text-center"><p class="font-semibold">{{ __('app.inventory_ui.no_movements') }}</p><p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.no_movements_help') }}</p></td></tr>
+                        <tr><td colspan="9" class="px-6 py-14 text-center"><p class="font-semibold">{{ __('app.inventory_ui.no_movements') }}</p><p class="mt-1 text-sm text-slate-500">{{ __('app.inventory_ui.no_movements_help') }}</p></td></tr>
                     @endforelse
                 </tbody>
             </table>

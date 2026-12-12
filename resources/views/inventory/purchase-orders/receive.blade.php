@@ -26,6 +26,16 @@ $statusLabel = $purchaseOrder->status->value === 'partially_received'
             <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="space-y-1.5 text-sm">
+                    <span class="font-semibold">{{ __('app.inventory_ui.select_warehouse') }} *</span>
+                    <select name="warehouse_id" required class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 dark:border-slate-700 dark:bg-slate-950">
+                        @foreach($warehouses as $warehouse)
+                            <option value="{{ $warehouse->id }}" @selected((int) old('warehouse_id', $defaultWarehouse->id) === (int) $warehouse->id)>{{ data_get($warehouse->name, app()->getLocale()) ?? data_get($warehouse->name, 'en') }} · {{ $warehouse->code }}</option>
+                        @endforeach
+                    </select>
+                    @error('warehouse_id')<span class="text-xs text-rose-600">{{ $message }}</span>@enderror
+                </label>
+
+                <label class="space-y-1.5 text-sm">
                     <span class="font-semibold">{{ __('app.inventory_ui.supplier_delivery_reference') }}</span>
                     <input name="supplier_delivery_reference" maxlength="120" value="{{ old('supplier_delivery_reference') }}" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 dark:border-slate-700 dark:bg-slate-950">
                 </label>
