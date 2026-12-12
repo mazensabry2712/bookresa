@@ -15,6 +15,10 @@ use LogicException;
  * @property int $version_id
  * @property int|null $previous_published_version_id
  * @property int|null $actor_user_id
+ * @property string $event_type
+ * @property string $approved_candidate_checksum
+ * @property string $published_snapshot_checksum
+ * @property string $source_checksum
  * @property CarbonImmutable $occurred_at
  */
 class CommercialCatalogPublicationEvent extends Model
