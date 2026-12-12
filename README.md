@@ -99,7 +99,7 @@ The latest application source commit is `56fa58d6b167093287971bd9778c6a677f0b864
 - **5,398 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-This source update registers 18 business types. The six additions are source/CI verified but are not part of the latest verified production checkout. The production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Documentation HEAD `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f` passed docs CI [run 49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834).
+This source update registers 18 business types. The six additions are source/CI verified but are not part of the latest verified production checkout. The production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Previous documentation checkpoint `70b0bcc9d6d75bb452fd1d1735c7951cbeb08f2f` passed docs CI [run 49031207834](https://github.com/mazensabry2712/bookresa/actions/runs/49031207834); the later documentation refresh adds DOC/36 and is tracked by the newest main docs CI run.
 
 ### Latest verified production
 The latest verified production checkout is `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. The preceding application release applied nine migrations and brought migration-history rows to 101; no migration was run for Demo enrichment. Core data spot checks from that release remained at 14 users, 7 tenants and 14 bookings. For Demo rollout, caches were rebuilt and `https://bookresa.com/` returned HTTP 200.
