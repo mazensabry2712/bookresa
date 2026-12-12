@@ -33,7 +33,7 @@ The older extra-customer surcharge requirement is superseded by the current prod
 - Service-based businesses
 - Appointment/scheduled-service businesses
 
-Examples: clinics, dental clinics, beauty salons, barbers, gyms, fitness studios, training centers, tutors, consultants, photography businesses, repair/service businesses, small agencies and similar businesses.
+Examples: clinics, dental clinics, beauty salons, barbers, gyms, fitness studios, training centers, tutors, consultants, photography businesses, repair/service businesses, small agencies, physiotherapy centers, veterinary clinics, spas, nutrition practices, automotive service centers, home-service providers and similar appointment-led businesses. Specialist workflows remain vertical-specific product work, not an automatic consequence of selecting a category.
 
 The product must support both solo owners and businesses with multiple employees/services, with future support for branches and multiple locations.
 
@@ -299,7 +299,7 @@ System Architecture, Database ERD, Roles/Permissions, API Structure, Booking/Ava
 
 BookResa uses one shared modular monolith. Business type determines recommended and eligible module choices; it must not create a separate application or duplicate core booking/customer/staff domains.
 
-The twelve current business-type keys are `clinic`, `dental-clinic`, `beauty-salon`, `barber`, `gym`, `fitness-studio`, `training-center`, `tutor`, `consultant`, `photography`, `repair-service`, and `agency`.
+The eighteen current business-type keys are `clinic`, `dental-clinic`, `beauty-salon`, `barber`, `gym`, `fitness-studio`, `training-center`, `tutor`, `consultant`, `photography`, `repair-service`, `agency`, `physiotherapy-center`, `veterinary-clinic`, `spa-wellness`, `nutrition-dietetics`, `automotive-service`, and `home-services`.
 
 The current six core keys are `appointments`, `calendar`, `customers`, `services`, `staff`, and `notifications`. The current optional module registry contains `payments`, `invoices`, `inventory`, and `branches`. All eighteen business types currently receive the same six core defaults. More specialized modules are a product roadmap, not proof of current implementation.
 
