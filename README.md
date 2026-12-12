@@ -84,6 +84,7 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/17-PRODUCTION-READINESS.md](DOC/17-PRODUCTION-READINESS.md) — operational and production release gates.
 - [DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md](DOC/29-REMAINING-WORK-AND-EXECUTION-PLAN.md) — ordered remaining-work backlog, verified production baseline, execution phases and acceptance criteria.
 - [DOC/34-DEMO-WORKSPACE-SHOWCASE.md](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) — public Demo data scope, safe enrichment command, read-only behavior and production rollout.
+- [DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md](DOC/35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) — approved industry-based packaging, named Smart Bundle requirements, customer journey, Egypt launch strategy and commercial release gates.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
