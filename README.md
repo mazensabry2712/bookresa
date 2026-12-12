@@ -105,7 +105,7 @@ The latest verified production checkout is `7de02d3043b0a4ccb9175f16bc7fad0309b7
 
 The pre-deploy database backup is `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; its gzip integrity test passed and SHA-256 is `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. A separate restore drill is still outstanding.
 
-**Demo rollout:** the new showcase code is CI-verified but the existing live `bookresa-demo-salon` data has not yet been enriched. Deploy the latest `main` source and run `php artisan bookresa:demo-enrich` only after a fresh backup. See DOC/34.
+**Demo rollout:** production enrichment is complete on checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. The command added labelled showcase data without migrations or resetting existing records; authenticated visual/permission acceptance remains open. See DOC/34.
 
 The production checkpoint does not claim authenticated full-workspace E2E, real Kashier sandbox transactions/refunds, live catalog price publication, WhatsApp activation, verified scheduler/worker cadence or database/private-file restoration.
 
