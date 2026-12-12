@@ -26,7 +26,7 @@ final class InventoryController
     {
         abort_unless($currentTenant->get()?->is($tenant), 404);
 
-        return view('inventory.dashboard', [
+        return view('inventory.index', [
             'tenant' => $tenant,
             'stats' => [
                 'total' => InventoryProduct::query()->count(),
