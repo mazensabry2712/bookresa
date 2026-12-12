@@ -1,18 +1,19 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Database\\Schema\\Blueprint;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
         Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
-            $table->foreignId('business_type_price_id')
-                ->nullable()
-                ->constrained('business_type_prices')
+            $table->foreignId('business_type_price_id')->nullable();
+            $table->foreign('business_type_price_id', 'wfb_type_price_fk')
+                ->references('id')
+                ->on('business_type_prices')
                 ->nullOnDelete();
 
             $table->string('base_subscription_status', 24)->nullable();
@@ -32,25 +33,30 @@ return new class extends Migration
                 ->after('discount_minor');
         });
 
+        // Drop both constraints before replacing their shared composite index.
+        // InnoDB may use that index to support either foreign key.
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->dropForeign(['invoice_id']);
+            $table->dropForeign(['selection_id']);
+        });
+
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->dropUnique('workspace_feature_invoice_line_selection_unique');
-            $table->dropForeign(['selection_id']);
             $table->foreignId('selection_id')->nullable()->change();
-            $table->foreign('selection_id')
-                ->references('id')
-                ->on('workspace_feature_selections')
-                ->restrictOnDelete();
 
             $table->string('line_type', 32)->default('module_addon');
             $table->string('line_key', 160)->nullable();
-            $table->foreignId('business_type_price_id')
-                ->nullable()
-                ->constrained('business_type_prices')
+
+            $table->foreignId('business_type_price_id')->nullable();
+            $table->foreign('business_type_price_id', 'wfil_type_price_fk')
+                ->references('id')
+                ->on('business_type_prices')
                 ->nullOnDelete();
 
-            $table->foreignId('business_type_module_price_id')
-                ->nullable()
-                ->constrained('business_type_module_prices')
+            $table->foreignId('business_type_module_price_id')->nullable();
+            $table->foreign('business_type_module_price_id', 'wfil_bt_module_price_fk')
+                ->references('id')
+                ->on('business_type_module_prices')
                 ->nullOnDelete();
         });
 
@@ -73,49 +79,96 @@ return new class extends Migration
                 ['invoice_id', 'line_key'],
                 'workspace_feature_invoice_line_key_unique',
             );
+            $table->index(
+                'selection_id',
+                'workspace_feature_invoice_lines_selection_idx',
+            );
+        });
+
+        // Restore the original relationships after their supporting indexes exist.
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->foreign('invoice_id')
+                ->references('id')
+                ->on('workspace_feature_invoices')
+                ->cascadeOnDelete();
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
         });
     }
 
     public function down(): void
     {
-        if (DB::table('workspace_feature_invoice_lines')->where('line_type', '!=', 'module_addon')->exists()) {
+        if (
+            Schema::hasColumn('workspace_feature_invoice_lines', 'line_type')
+            && DB::table('workspace_feature_invoice_lines')->where('line_type', '!=', 'module_addon')->exists()
+        ) {
             throw new RuntimeException(
                 'Cannot roll back industry base invoice lines while non-add-on invoice lines exist.',
             );
         }
 
-        if (DB::table('workspace_feature_invoice_lines')->whereNull('selection_id')->exists()) {
+        if (
+            Schema::hasColumn('workspace_feature_invoice_lines', 'selection_id')
+            && DB::table('workspace_feature_invoice_lines')->whereNull('selection_id')->exists()
+        ) {
             throw new RuntimeException(
                 'Cannot restore required feature selections while invoice lines without selections exist.',
             );
         }
 
+        // Constraint names can differ between historical schemas and releases.
+        // Inspect the live schema and drop only foreign keys that actually exist.
+        $this->dropForeignKeysForColumns('workspace_feature_invoice_lines', [
+            'invoice_id',
+            'selection_id',
+            'business_type_price_id',
+            'business_type_module_price_id',
+        ]);
+
         Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->dropUnique('workspace_feature_invoice_line_key_unique');
-            $table->dropForeign(['business_type_price_id']);
-            $table->dropForeign(['business_type_module_price_id']);
-            $table->dropForeign(['selection_id']);
-            $table->dropColumn(['line_type', 'line_key', 'business_type_price_id', 'business_type_module_price_id']);
+            $table->dropIndex('workspace_feature_invoice_lines_selection_idx');
+            $table->dropColumn([
+                'line_type',
+                'line_key',
+                'business_type_price_id',
+                'business_type_module_price_id',
+            ]);
             $table->foreignId('selection_id')
                 ->nullable(false)
                 ->change();
-            $table->foreign('selection_id')
-                ->references('id')
-                ->on('workspace_feature_selections')
-                ->restrictOnDelete();
+        });
+
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
             $table->unique(
                 ['invoice_id', 'selection_id'],
                 'workspace_feature_invoice_line_selection_unique',
             );
         });
 
+        Schema::table('workspace_feature_invoice_lines', function (Blueprint $table): void {
+            $table->foreign('invoice_id')
+                ->references('id')
+                ->on('workspace_feature_invoices')
+                ->cascadeOnDelete();
+            $table->foreign('selection_id')
+                ->references('id')
+                ->on('workspace_feature_selections')
+                ->restrictOnDelete();
+        });
+
         Schema::table('workspace_feature_invoices', function (Blueprint $table): void {
             $table->dropColumn('adjustment_minor');
         });
 
+        $this->dropForeignKeysForColumns('workspace_feature_billing_accounts', [
+            'business_type_price_id',
+        ]);
+
         Schema::table('workspace_feature_billing_accounts', function (Blueprint $table): void {
             $table->dropIndex('workspace_feature_base_subscription_due_idx');
-            $table->dropForeign(['business_type_price_id']);
             $table->dropColumn([
                 'business_type_price_id',
                 'base_subscription_status',
@@ -124,5 +177,34 @@ return new class extends Migration
                 'base_grace_ends_at',
             ]);
         });
+    }
+
+    /**
+     * Drop foreign keys by their actual schema metadata, not an assumed generated name.
+     *
+     * @param  list<string>  $columns
+     */
+    private function dropForeignKeysForColumns(string $tableName, array $columns): void
+    {
+        if (! Schema::hasTable($tableName)) {
+            return;
+        }
+
+        foreach (Schema::getForeignKeys($tableName) as $foreignKey) {
+            $foreignKeyColumns = $foreignKey['columns'] ?? [];
+            $name = $foreignKey['name'] ?? null;
+
+            if (
+                ! is_string($name)
+                || $name === ''
+                || array_intersect($columns, $foreignKeyColumns) === []
+            ) {
+                continue;
+            }
+
+            Schema::table($tableName, function (Blueprint $table) use ($name): void {
+                $table->dropForeign($name);
+            });
+        }
     }
 };
