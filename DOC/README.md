@@ -1,3 +1,7 @@
+## Inventory Purchase Orders and Partial Receiving — source and CI checkpoint (2026-12-13)
+
+Purchase Orders and Partial Receiving are implemented on source `main` through commit `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a`. CI [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed: **874 passed, 1 skipped, 5,582 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. Draft orders do not change stock; approvals fix the order, and each partial/final receipt posts stock through the existing immutable movement action. The migration and screens have **not** been deployed or executed in production. See DOC/39.
+
 ## Inventory Supplier Master Data — source and CI checkpoint (2026-12-13)
 
 Supplier Master Data is implemented on `main` at `67c3cde0db9db6174ebdcf308e4caa30cf615f8b`. CI [run 49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed: **869 passed, 1 skipped, 5,513 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. The release adds suppliers, contacts and dated product purchase-price history. It has **not** been deployed and the migration has **not** been run against production. See DOC/38.

@@ -552,3 +552,25 @@ Delivered scope: supplier directory/search/status, supplier profile and business
 **Next inventory phase:** purchase orders and partial receiving, linked to the existing `RecordInventoryStockMovement` action so receiving creates controlled stock receipts rather than direct balance writes. That phase must add supplier invoice/reference matching, purchase-order states, partial quantities, duplicate protection, tenant-safe authorization, concurrency handling, audit trail and regression tests. Supplier master data does not mean purchase orders or receiving are complete.
 
 See DOC/38 for the supplier data model and workflow boundary; DOC/37 for the wider inventory workspace acceptance checklist. The separate operational/financial release gates earlier in this document remain open and are not closed by this inventory change.
+
+## Inventory execution update — Purchase Orders and Partial Receiving — 2026-12-13
+
+The second procurement phase is implemented on `main` in commits `5ad9ec198e51eeaad403074583366dc95065efbc` (domain/schema) and `cb86442bd3a610bd0c0928a1c874882d91b9f0e8` (screens/tests), with follow-up fixes through `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a`. CI [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed: **874 tests passed, 1 skipped, 5,582 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed.
+
+Delivered scope:
+- Supplier-linked draft purchase orders with line-level product/SKU/unit snapshots, ordered quantities, unit purchase price, currency and expected delivery date.
+- Draft-only editing, approval actor/time and cancellation before the first goods receipt.
+- Partially received and fully received order states.
+- Multiple goods receipts, each with supplier delivery reference, actor/time, receipt number and immutable receipt-line records.
+- Stock balance writes exclusively through the existing `RecordInventoryStockMovement` action; receipt lines carry the movement FK, cost snapshot and currency.
+- Order/line locking, transactional receipt posting, outstanding-quantity enforcement, idempotency key and payload fingerprint.
+- Tenant-safe composite foreign keys and cross-tenant regression tests, plus Demo Viewer read-only coverage.
+- Bilingual purchase-order list/form/detail/receive screens and in-area navigation.
+
+**Explicit exclusions:** supplier invoice/credit-note matching, accounts payable, payments to suppliers, purchase-order approval limits, separate maker-checker, tax/VAT computation and currency conversion are not included. A supplier delivery reference is stored, but it is not an invoice-matching workflow. The release does not overwrite product master cost.
+
+**Next inventory phase:** Multiple Warehouses and Locations. Design location-level balances and a controlled one-time migration from the current product-level `stock_on_hand`, preserving the historical aggregate and every movement. Inter-warehouse transfers should follow only after location balances are established.
+
+**Release boundary:** source and CI only. Migration `2026_12_13_000002_create_inventory_purchase_order_tables.php` has not been executed in production, the PO screens have not been deployed, and no production stock/supplier/PO data has been changed. Authenticated visual acceptance for RTL/LTR, responsive sizes and dark mode remains open.
+
+See DOC/39 for the data model, state machine, receipt invariants and test evidence. DOC/37 tracks the complete remaining warehouse/stock roadmap.

@@ -476,3 +476,7 @@ This is an auditable manual payout workflow, not an automated bank transfer. Do 
 ## Inventory Supplier Master Data source boundary — 2026-12-13
 
 The Supplier Master Data implementation is present on source `main` at `67c3cde0db9db6174ebdcf308e4caa30cf615f8b`; CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed with 869 tests, 1 skipped and 5,513 assertions. The additive migration `2026_12_13_000001_create_inventory_supplier_tables` is committed but has not been run on production as part of this work. No production supplier data, stock balances or inventory ledger rows were changed. Production rollout requires a separate reviewed release and migration verification. See DOC/38.
+
+## Inventory Purchase Orders and Partial Receiving source boundary — 2026-12-13
+
+Purchase Orders and Partial Receiving are present on source `main` through `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a`; CI [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed with 874 tests, 1 skipped and 5,582 assertions. Migration `2026_12_13_000002_create_inventory_purchase_order_tables` is committed but has not been run on production, and the source has not been deployed. No production purchase orders, receipts or stock balances were created or changed. A reviewed release, backup, migration verification and authenticated acceptance are required before the feature is used on the live site. See DOC/39.

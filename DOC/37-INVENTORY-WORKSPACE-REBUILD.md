@@ -62,8 +62,8 @@ Each page owns one primary task, has its own heading and contextual explanation,
 
 ## 6. Remaining inventory capabilities — not included in this release
 
-The page-separation work does not create or imply:
-- purchase orders, partial receiving, supplier invoice matching or procurement approvals;
+The page-separation and procurement releases do not create or imply:
+- supplier invoice/credit-note matching, accounts-payable workflow or procurement maker/checker approvals;
 - multiple physical warehouses/stock locations or inter-warehouse transfers;
 - formal stock-count sessions with line-by-line reconciliation and variance approval;
 - batch/lot, serial, warranty or expiry-date tracking;
@@ -72,13 +72,26 @@ The page-separation work does not create or imply:
 - automated reorder suggestions or replenishment planning;
 - FIFO/weighted-average costing, accounting valuation or COGS reporting.
 
-These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is now covered separately by DOC/38; it does not implement purchase orders or receiving.
+These require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is covered by DOC/38, while Purchase Orders and Partial Receiving are covered by DOC/39. Both are source/CI verified only; neither migration is deployed to production.
 
 ## 7. Supplier master data phase
 
 Supplier directory, supplier profiles, multiple contacts and product-specific dated purchase price history are implemented in source. Supplier codes are unique per tenant; contact and price rows carry tenant IDs and composite tenant-safe foreign keys. Price entries are recorded in integer minor currency units, keep their currency and effective date, and are append-only through application model guards (there is no edit/delete route). Saving a supplier price does not change the product cost or on-hand balance. Details and acceptance evidence are in DOC/38.
 
-## 8. Acceptance checklist
+## 8. Purchase Orders and Partial Receiving phase
+
+The purchase-order release adds an auditable procurement flow over the existing supplier/product catalogue and stock ledger. Draft creation and approval do not change stock. Approved orders can be received in one or more deliveries; every received line calls the existing `RecordInventoryStockMovement` action inside the receipt transaction. Order lines retain product/SKU/unit/cost snapshots, and receipt lines link to the immutable stock movement record. Details and acceptance evidence are in DOC/39.
+
+Implemented workflow:
+- Draft purchase order with an active supplier, product lines, currency, ordered quantities, unit purchase cost, supplier SKU, order date and expected delivery date.
+- Approval by an authorized workspace member; the server rechecks supplier/product eligibility and currency. Approval records actor/time and does not change stock.
+- Partial or final goods receipt, supplier delivery reference and notes. The server locks the PO and selected lines, enforces outstanding quantities and commits receipt ledger, stock movements, line balances and PO status atomically.
+- Receipt idempotency key plus payload fingerprint prevents duplicate stock posting; conflicting reuse is rejected.
+- PO states: Draft, Approved, Partially Received, Received and Cancelled. Cancellation is restricted to orders with no receipt.
+
+Explicit exclusions: supplier invoice/credit-note matching, accounts payable, procurement payment, purchase-order approval limits and separate maker/checker are not included in this phase. Currency conversion is not performed; all products in one order must use the order currency.
+
+## 9. Acceptance checklist
 
 - [x] UI refactor CI passes on application commit `68e7aa389fc9a5d905d0f41a22cff337b807d186`: 861 passed, 1 skipped, 5,408 assertions.
 - [x] Inventory regression test CI passes on commit `6f472de5ee93b799af1abad15f83542215472f8b`: 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
@@ -93,6 +106,8 @@ Supplier directory, supplier profiles, multiple contacts and product-specific da
 - [ ] Complete the live authenticated Demo viewer visual/permission review after deployment.
 - [ ] Arabic RTL, English LTR, mobile/tablet/desktop and dark mode are checked.
 - [x] Supplier master-data source implementation and regression tests pass CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308): 869 passed, 1 skipped, 5,513 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
-- [ ] Supplier migration deployment and authenticated Arabic/English responsive visual acceptance are recorded separately.
+- [x] Purchase-order UI/domain and regression tests pass CI run [49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816): 874 passed, 1 skipped, 5,582 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
+- [ ] Supplier and purchase-order migrations are applied only through a separately reviewed production release.
+- [ ] Authenticated visual acceptance for Arabic RTL, English LTR, responsive breakpoints and dark mode is completed.
 - [ ] Production deployment and authenticated acceptance are recorded separately.
 

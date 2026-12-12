@@ -607,3 +607,20 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [ ] Apply migration `2026_12_13_000001_create_inventory_supplier_tables` only through a separately reviewed production release; this source phase did not deploy or run migrations in production.
 - [ ] Complete authenticated visual acceptance for Arabic RTL, English LTR, responsive breakpoints and dark mode.
 - [ ] Next inventory phase: Purchase Orders and partial receiving; see DOC/29 and DOC/38.
+
+### Inventory Purchase Orders and Partial Receiving — 2026-12-13
+
+- [x] Add supplier-linked draft purchase orders with tenant-safe supplier/product references and unique order numbers.
+- [x] Snapshot product name, SKU, unit, ordered quantity, unit purchase cost, line total and currency on each order line.
+- [x] Add controlled draft editing, approval actor/time, and cancellation only before any goods receipt.
+- [x] Add Approved, Partially Received, Received and Cancelled lifecycle states.
+- [x] Add receipt headers/lines with supplier delivery reference, receipt idempotency key, receiver/time, and immutable receipt records.
+- [x] Link every received line to the immutable stock movement written by `RecordInventoryStockMovement`; no direct balance updates.
+- [x] Enforce outstanding quantities, row locking, transaction rollback, idempotent duplicate replay and rejection of conflicting idempotency-key reuse.
+- [x] Add tenant-safe composite foreign keys across supplier, PO, PO line, receipt, product and stock movement.
+- [x] Add bilingual PO list/create/edit/detail/partial-receive screens and Inventory navigation.
+- [x] Test draft/approval no stock writes, partial then final delivery, receipt replay, over-receipt atomic rejection, tenant isolation, Demo Viewer read-only behavior and screen rendering.
+- [x] CI run [49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816): **874 passed, 1 skipped, 5,582 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
+- [ ] Apply migration `2026_12_13_000002_create_inventory_purchase_order_tables` only through a separately reviewed production release.
+- [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance.
+- [ ] Next inventory phase: Multiple Warehouses and Locations; design a safe stock-balance migration before implementation.

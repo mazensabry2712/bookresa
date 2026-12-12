@@ -1,3 +1,7 @@
+## Purchase Orders and Partial Receiving source and CI update — 2026-12-13
+
+Commit `cb82dffcbf9e140ed9fda7dc87d631a4355fbd7a` completes the supplier-linked purchase-order workflow in source: Draft, Approved, Partially Received, Received and pre-receipt Cancelled. Partial/final goods receipts are transactional, idempotent, quantity-limited and linked to stock movements created by the existing inventory action. GitHub Actions [run 49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816) passed: **874 passed, 1 skipped, 5,582 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed. Migration `2026_12_13_000002_create_inventory_purchase_order_tables` is not deployed or applied in production. See DOC/39.
+
 ## Supplier master data source and CI update — 2026-12-13
 
 Commit `67c3cde0db9db6174ebdcf308e4caa30cf615f8b` adds supplier records, contact management and append-only product purchase-price history. GitHub Actions [run 49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308) passed: **869 passed, 1 skipped, 5,513 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed. The source migration is not deployed or applied in production. Purchase orders and partial receiving remain the next inventory phase. See DOC/38.
@@ -92,6 +96,7 @@ The detailed documentation is in [DOC/README.md](DOC/README.md). Start with:
 - [DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md](DOC/36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) — all 18 source-registered industries, the 10 current module keys, specialist workflow gaps and phased module roadmap.
 - [DOC/37-INVENTORY-WORKSPACE-REBUILD.md](DOC/37-INVENTORY-WORKSPACE-REBUILD.md) — separate Inventory pages, permissions, movement ledger safeguards and remaining warehouse/procurement roadmap.
 - [DOC/38-INVENTORY-SUPPLIER-MASTER-DATA.md](DOC/38-INVENTORY-SUPPLIER-MASTER-DATA.md) — supplier directory, supplier contacts, tenant isolation and dated product purchase-price history.
+- [DOC/39-INVENTORY-PURCHASE-ORDERS-AND-PARTIAL-RECEIVING.md](DOC/39-INVENTORY-PURCHASE-ORDERS-AND-PARTIAL-RECEIVING.md) — supplier-linked purchase orders, partial receipts and immutable stock movement linkage.
 
 **Documentation rule:** product requirements describe intended behavior; DOC/15 tracks code implementation; DOC/17 tracks production verification. An old requirement or a green CI run is not evidence of a production deployment.
 
