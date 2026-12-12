@@ -11,7 +11,10 @@ use App\Domain\Inventory\Models\InventoryPurchaseOrderLine;
 use App\Domain\Inventory\Models\InventoryPurchaseOrderReceipt;
 use App\Domain\Inventory\Models\InventoryPurchaseOrderReceiptLine;
 use App\Domain\Inventory\Models\InventoryStockMovement;
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Models\InventorySupplier;
+use App\Domain\Inventory\Models\InventoryWarehouse;
+use App\Domain\Inventory\Models\InventoryWarehouseStock;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Tenant\Enums\MembershipStatus;
@@ -244,6 +247,54 @@ test('purchase order supports partial receipts, immutable movement links and fin
             'idempotency_key' => (string) Str::uuid(),
             'lines' => [['line_id' => $line->getKey(), 'quantity' => '1.000']],
         ])->assertRedirect()->assertSessionHasErrors('purchase_order');
+});
+
+test('purchase order delivery can be received into a selected warehouse', function (): void {
+    [$owner, $tenant] = purchaseOrderTestWorkspace('PO Warehouse Receipt Workspace');
+    $supplier = purchaseOrderTestSupplier($tenant);
+    $product = purchaseOrderTestProduct($tenant);
+    $main = app(CurrentTenant::class)->run($tenant, fn (): InventoryWarehouse => app(EnsureDefaultInventoryWarehouse::class)->handle());
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.warehouses.store', ['tenant' => $tenant->slug]), [
+            'code' => 'DESTINATION',
+            'name_en' => 'Destination Warehouse',
+            'name_ar' => 'مخزن الوجهة',
+            'is_active' => '1',
+            'make_default' => '0',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $destination = app(CurrentTenant::class)->run($tenant, fn (): InventoryWarehouse => InventoryWarehouse::query()->where('code', 'DESTINATION')->firstOrFail());
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.purchase-orders.store', ['tenant' => $tenant->slug]), purchaseOrderPayload($supplier, $product))
+        ->assertRedirect();
+    $order = app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrder::query()->firstOrFail());
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.purchase-orders.approve', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertRedirect();
+
+    $line = app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderLine::query()->firstOrFail());
+    $payload = [
+        ...purchaseOrderReceiptPayload($line, '2.500', (string) Str::uuid(), 'DESTINATION-DELIVERY'),
+        'warehouse_id' => $destination->getKey(),
+    ];
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.purchase-orders.receipts.store', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]), $payload)
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(app(CurrentTenant::class)->run($tenant, fn () => InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand))
+        ->toBe('2.500')
+        ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryWarehouseStock::query()->where('warehouse_id', $main->getKey())->where('product_id', $product->getKey())->value('stock_on_hand')) ?? '0.000')
+        ->toBe('0.000')
+        ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryWarehouseStock::query()->where('warehouse_id', $destination->getKey())->where('product_id', $product->getKey())->value('stock_on_hand')))
+        ->toBe('2.500')
+        ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrderReceipt::query()->firstOrFail()->warehouse_id))
+        ->toBe($destination->getKey())
+        ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->firstOrFail()->warehouse_id))
+        ->toBe($destination->getKey());
 });
 
 test('purchase order receipt rejects over-receiving without partial writes', function (): void {

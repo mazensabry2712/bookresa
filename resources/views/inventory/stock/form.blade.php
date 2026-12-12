@@ -35,7 +35,7 @@ $quantityField = $isAdjustment ? 'counted_quantity' : 'quantity';
                     <span class="font-semibold">{{ __('app.inventory_ui.select_warehouse') }}</span>
                     <select name="warehouse_id" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 dark:border-slate-700 dark:bg-slate-950">
                         @foreach($warehouses as $warehouse)
-                            <option value="{{ $warehouse->id }}" @selected((int) old('warehouse_id', $selectedWarehouse->id) === (int) $warehouse->id)>{{ data_get($warehouse->name, app()->getLocale()) ?? data_get($warehouse->name, 'en') }} · {{ $warehouse->code }}{{ (int) $warehouse->id === (int) $selectedWarehouse->id ? ' · '.__('app.inventory_ui.warehouse_default') : '' }}</option>
+                            <option value="{{ $warehouse->id }}" @selected((int) old('warehouse_id', $selectedWarehouse->id) === (int) $warehouse->id)>{{ data_get($warehouse->name, app()->getLocale()) ?? data_get($warehouse->name, 'en') }} · {{ $warehouse->code }}{{ (int) $warehouse->id === (int) $defaultWarehouse->id ? ' · '.__('app.inventory_ui.warehouse_default') : '' }}</option>
                         @endforeach
                     </select>
                     @error('warehouse_id')<span class="text-xs text-rose-600">{{ $message }}</span>@enderror

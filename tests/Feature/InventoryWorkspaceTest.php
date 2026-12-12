@@ -2,9 +2,9 @@
 
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryCategory;
 use App\Domain\Inventory\Models\InventoryProduct;
-use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryStockMovement;
 use App\Domain\Inventory\Models\InventoryWarehouseStock;
 use App\Domain\Module\Models\Module;

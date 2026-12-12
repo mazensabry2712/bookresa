@@ -205,6 +205,7 @@ final class InventoryController
             'selectedProduct' => $selectedProduct,
             'warehouses' => $warehouses,
             'selectedWarehouse' => $selectedWarehouse,
+            'defaultWarehouse' => $defaultWarehouse,
             'selectedWarehouseBalance' => $selectedWarehouseBalance,
             'movementType' => $type,
             'operation' => $operations[$type],
