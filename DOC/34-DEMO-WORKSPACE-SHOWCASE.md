@@ -33,14 +33,14 @@ The six core modules stay enabled. The allowlist is stored in `config/bookresa.p
 
 ## 3. Expected showcase dataset
 
-After the original demo is provisioned and the enrichment command succeeds, the expected totals are:
+The intended showcase subset after enrichment is shown below. Production totals are higher where pre-existing non-showcase records were preserved:
 
 | Area | Expected records |
 |---|---:|
 | Services | 8 |
 | Staff | 2 |
-| Sample customers | 8 |
-| Bookings | 18 (8 original + 10 showcase additions) |
+| Designated sample customers | 8 |
+| Designated showcase bookings | 18 (8 original + 10 showcase additions) |
 | Inventory categories | 3 |
 | Inventory products | 6 |
 | Inventory stock movements | 12 |
@@ -85,11 +85,13 @@ It is additive and idempotent. It verifies that the reserved slug exists, the te
 
 No migration is introduced by this update. There is no new JavaScript/CSS asset; the changes are in PHP commands/configuration, Blade, translations and tests.
 
-## 6. Production rollout
+## 6. Production rollout — completed 2026-12-12
 
-The source/CI change is not the same thing as production activation. At the time of this document, production is still on application release `0a1fb9f`; the showcase enrichment has not yet been run on the live demo.
+The production checkout was verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main`. The user confirmed that Laravel caches were rebuilt, `bookresa:demo-enrich --no-interaction` completed successfully, and `https://bookresa.com/` returned HTTP 200. No migration was run for this data-only enrichment.
 
-After reviewing the current production checkout and taking a fresh database backup, the Hostinger deployment sequence is:
+The command output reported 9 total customer rows and 20 total booking rows. A read-only follow-up confirmed that the intended showcase subset is 8 labelled sample customers and 18 labelled sample bookings (8 original plus 10 additions), while one other customer row and two other bookings already existed and were preserved. The enrichment is additive; do not delete those pre-existing records as part of showcase cleanup.
+
+The deployment command used for this successful production run was:
 
 ```bash
 cd ~/domains/bookresa.com/public_html || exit 1
@@ -106,7 +108,7 @@ git pull --ff-only origin main
 /opt/alt/php84/usr/bin/php artisan bookresa:demo-enrich --no-interaction
 ```
 
-Expected command output reports the eight services, two staff, eight customers, eighteen bookings, eight enabled showcase modules, three demo payment attempts, four cash-ledger movements, six inventory products, twelve stock movements and three notifications.
+The successful command reported 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled showcase modules, 3 demo payment attempts, 4 demo cash-ledger movements, 6 inventory products, 12 stock movements and 3 notifications. The designated showcase subset is 8 sample customers and 18 sample bookings; pre-existing non-showcase records remain untouched.
 
 This is a data-only enrichment after the code deploy. **Do not run migrations, seeders, `migrate:fresh`, a production reset or a Vite build for this change.** If the command exits non-zero, stop and inspect the Laravel log; do not run the initial provisioner or delete records to force it through.
 
@@ -123,7 +125,7 @@ Using the public demo viewer account, verify:
 7. Reports and other read-only screens load successfully; attempts to create/update products, movements or cash-ledger entries remain forbidden.
 8. Running `bookresa:demo-enrich` a second time does not increase the sample row counts or duplicate any idempotency reference.
 
-The automated feature test covers the expected counts, repeated-run idempotency, key route rendering and denied write attempts. Production acceptance still requires the live screens to be checked after rollout.
+The automated feature test covers the expected sample counts, repeated-run idempotency, key route rendering and denied write attempts. Production data enrichment is complete; authenticated live screen-by-screen review and read-only role acceptance are still required.
 
 ---
 
