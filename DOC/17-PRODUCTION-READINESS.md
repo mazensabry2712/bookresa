@@ -1,7 +1,6 @@
 # BookResa — Production Readiness Runbook
 
-> **Superseding source/CI checkpoint — 2026-12-12:** The exact source SHA `793ef20d00ed3039420d14ed5a018908dcfe81fb` passed [GitHub Actions run 48915509313](https://github.com/mazensabry2712/bookresa/actions/runs/48915509313): **867 passed, 1 skipped, 5,476 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. GitHub CI now uses SQLite only; the MariaDB CI job was removed, while the guarded local MariaDB 12.3.4 harness remains opt-in and unrun. See [DOC/37](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md) for the current branch/source boundary and the open release gates. This note supersedes older source/CI counts in the historical sections below; it does not refresh production evidence or authorize merge/deployment.
-
+> **Current status authority:** This file preserves its dated implementation/production history. For the exact current source SHA, CI result, local database acceptance status and Go/No-Go decision, use [DOC/37](37-CURRENT-RELEASE-CHECKPOINT-2026-12-12.md). Historical CI counts and workflow descriptions below must not be read as the current workflow. This note does not refresh production evidence or authorize a merge/deployment.
 
 **Full production schema/operational evidence snapshot:** 2026-12-08 (Customer Portal, migration, module catalog, pricing and billing read-only audits)  
 **Narrow database-engine metadata check:** 2026-12-11 over SSH; MariaDB Server 12.3.4, InnoDB, utf8mb4, utf8mb4_unicode_ci. This did not refresh migration/schema evidence.  
