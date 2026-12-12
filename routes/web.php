@@ -20,6 +20,7 @@ use App\Http\Controllers\CustomerPortal\CustomerPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\Inventory\InventoryPurchaseOrderController;
+use App\Http\Controllers\Inventory\InventoryWarehouseController;
 use App\Http\Controllers\Inventory\InventorySupplierController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Onboarding\BusinessOnboardingController;
@@ -453,6 +454,28 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
             ->whereNumber('product')
             ->middleware('permission:inventory.products.manage')
             ->name('products.update');
+
+        Route::get('/warehouses', [InventoryWarehouseController::class, 'index'])
+            ->middleware('permission:inventory.view')
+            ->name('warehouses.index');
+        Route::get('/warehouses/create', [InventoryWarehouseController::class, 'create'])
+            ->middleware('permission:inventory.products.manage')
+            ->name('warehouses.create');
+        Route::post('/warehouses', [InventoryWarehouseController::class, 'store'])
+            ->middleware('permission:inventory.products.manage')
+            ->name('warehouses.store');
+        Route::get('/warehouses/{warehouse}/edit', [InventoryWarehouseController::class, 'edit'])
+            ->whereNumber('warehouse')
+            ->middleware('permission:inventory.products.manage')
+            ->name('warehouses.edit');
+        Route::put('/warehouses/{warehouse}', [InventoryWarehouseController::class, 'update'])
+            ->whereNumber('warehouse')
+            ->middleware('permission:inventory.products.manage')
+            ->name('warehouses.update');
+        Route::get('/warehouses/{warehouse}', [InventoryWarehouseController::class, 'show'])
+            ->whereNumber('warehouse')
+            ->middleware('permission:inventory.view')
+            ->name('warehouses.show');
 
         Route::get('/categories', [InventoryController::class, 'categories'])
             ->middleware('permission:inventory.view')

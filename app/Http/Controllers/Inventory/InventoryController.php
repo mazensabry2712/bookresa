@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Actions\RecordInventoryStockMovement;
+use App\Domain\Inventory\Actions\ResolveInventoryWarehouse;
 use App\Domain\Inventory\Enums\InventoryMovementType;
 use App\Domain\Inventory\Models\InventoryCategory;
 use App\Domain\Inventory\Models\InventoryProduct;
 use App\Domain\Inventory\Models\InventoryStockMovement;
+use App\Domain\Inventory\Models\InventoryWarehouse;
+use App\Domain\Inventory\Models\InventoryWarehouseStock;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Http\Requests\Inventory\RecordInventoryMovementRequest;
@@ -158,8 +162,14 @@ final class InventoryController
             ->with('status', __('app.inventory_ui.category_deleted'));
     }
 
-    public function stockForm(Request $request, Tenant $tenant, string $type, CurrentTenant $currentTenant): View
-    {
+    public function stockForm(
+        Request $request,
+        Tenant $tenant,
+        string $type,
+        CurrentTenant $currentTenant,
+        EnsureDefaultInventoryWarehouse $ensureDefault,
+        ResolveInventoryWarehouse $resolveWarehouse,
+    ): View {
         abort_unless($currentTenant->get()?->is($tenant), 404);
         $operations = [
             'receipt' => ['permission' => 'inventory.stock.receive', 'title' => 'receive_stock'],
@@ -168,15 +178,37 @@ final class InventoryController
         ];
         abort_unless(isset($operations[$type]), 404);
         abort_unless($request->user()?->can($operations[$type]['permission']), 403);
-        $filters = $request->validate(['product' => ['nullable', 'integer']]);
+
+        $filters = $request->validate([
+            'product' => ['nullable', 'integer'],
+            'warehouse' => ['nullable', 'integer'],
+        ]);
+        $defaultWarehouse = $ensureDefault->handle();
+        $selectedWarehouse = isset($filters['warehouse'])
+            ? $resolveWarehouse->handle((int) $filters['warehouse'])
+            : $defaultWarehouse;
+        $warehouses = InventoryWarehouse::query()->where('is_active', true)->orderBy('code')->get();
         $products = InventoryProduct::query()->where('is_active', true)->orderBy('sku')->get();
         $selectedProduct = isset($filters['product'])
             ? InventoryProduct::query()->where('is_active', true)->findOrFail((int) $filters['product'])
             : null;
+        $selectedWarehouseBalance = $selectedProduct
+            ? (string) (InventoryWarehouseStock::query()
+                ->where('warehouse_id', $selectedWarehouse->getKey())
+                ->where('product_id', $selectedProduct->getKey())
+                ->value('stock_on_hand') ?? '0.000')
+            : null;
 
         return view('inventory.stock.form', [
-            'tenant' => $tenant, 'products' => $products, 'selectedProduct' => $selectedProduct,
-            'movementType' => $type, 'operation' => $operations[$type], 'idempotencyKey' => (string) Str::uuid(),
+            'tenant' => $tenant,
+            'products' => $products,
+            'selectedProduct' => $selectedProduct,
+            'warehouses' => $warehouses,
+            'selectedWarehouse' => $selectedWarehouse,
+            'selectedWarehouseBalance' => $selectedWarehouseBalance,
+            'movementType' => $type,
+            'operation' => $operations[$type],
+            'idempotencyKey' => (string) Str::uuid(),
         ]);
     }
 
@@ -207,7 +239,7 @@ final class InventoryController
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
         $type = $filters['type'] ?? 'all';
-        $movements = InventoryStockMovement::query()->with(['product', 'recorder'])
+        $movements = InventoryStockMovement::query()->with(['product', 'warehouse', 'recorder'])
             ->when($type !== 'all', fn (Builder $query): Builder => $query->where('movement_type', $type))
             ->when(isset($filters['from']), fn (Builder $query): Builder => $query->where('recorded_at', '>=', $filters['from'].' 00:00:00'))
             ->when(isset($filters['to']), fn (Builder $query): Builder => $query->where('recorded_at', '<=', $filters['to'].' 23:59:59'))

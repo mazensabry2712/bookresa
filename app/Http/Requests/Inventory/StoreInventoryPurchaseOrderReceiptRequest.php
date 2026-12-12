@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Inventory;
 
+use App\Domain\Tenant\Services\CurrentTenant;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreInventoryPurchaseOrderReceiptRequest extends FormRequest
 {
@@ -20,6 +22,7 @@ class StoreInventoryPurchaseOrderReceiptRequest extends FormRequest
         }
 
         $this->merge([
+            'warehouse_id' => $this->input('warehouse_id') ?: null,
             'idempotency_key' => trim((string) $this->input('idempotency_key')),
             'supplier_delivery_reference' => trim((string) $this->input('supplier_delivery_reference')) ?: null,
             'notes' => trim((string) $this->input('notes')) ?: null,
@@ -29,7 +32,16 @@ class StoreInventoryPurchaseOrderReceiptRequest extends FormRequest
 
     public function rules(): array
     {
+        $tenantId = app(CurrentTenant::class)->idOrFail();
+
         return [
+            'warehouse_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('inventory_warehouses', 'id')
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_active', true),
+            ],
             'idempotency_key' => ['required', 'uuid'],
             'supplier_delivery_reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1500'],

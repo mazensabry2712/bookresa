@@ -79,6 +79,7 @@
                                 ['route' => 'staff.index', 'active_routes' => ['staff.*'], 'label' => __('app.staff'), 'permission' => 'staff.view'],
                                 ['route' => 'inventory.index', 'active_routes' => ['inventory.index'], 'label' => __('app.inventory_ui.overview'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.products.index', 'active_routes' => ['inventory.products.*'], 'label' => __('app.inventory_ui.products'), 'permission' => 'inventory.view', 'module' => 'inventory'],
+                                ['route' => 'inventory.warehouses.index', 'active_routes' => ['inventory.warehouses.*'], 'label' => __('app.inventory_ui.warehouses'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.categories.index', 'active_routes' => ['inventory.categories.*'], 'label' => __('app.inventory_ui.categories'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.suppliers.index', 'active_routes' => ['inventory.suppliers.*'], 'label' => __('app.inventory_ui.suppliers'), 'permission' => 'inventory.view', 'module' => 'inventory'],
                                 ['route' => 'inventory.purchase-orders.index', 'active_routes' => ['inventory.purchase-orders.*'], 'label' => __('app.inventory_ui.purchase_orders'), 'permission' => 'inventory.view', 'module' => 'inventory'],

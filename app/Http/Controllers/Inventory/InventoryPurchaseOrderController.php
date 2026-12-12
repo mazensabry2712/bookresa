@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Domain\Inventory\Actions\ApproveInventoryPurchaseOrder;
+use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Actions\ReceiveInventoryPurchaseOrder;
 use App\Domain\Inventory\Enums\InventoryPurchaseOrderStatus;
 use App\Domain\Inventory\Models\InventoryProduct;
 use App\Domain\Inventory\Models\InventoryPurchaseOrder;
 use App\Domain\Inventory\Models\InventorySupplier;
+use App\Domain\Inventory\Models\InventoryWarehouse;
 use App\Domain\Tenant\Models\Tenant;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Http\Requests\Inventory\StoreInventoryPurchaseOrderReceiptRequest;
@@ -109,7 +111,7 @@ final class InventoryPurchaseOrderController
         $this->ensureTenant($tenant, $currentTenant);
         $purchaseOrder->load([
             'supplier', 'creator', 'approver', 'lines.product',
-            'receipts' => fn ($query) => $query->with(['receiver', 'lines.product', 'lines.movement'])->orderByDesc('received_at'),
+            'receipts' => fn ($query) => $query->with(['receiver', 'warehouse', 'lines.product', 'lines.movement'])->orderByDesc('received_at'),
         ]);
 
         return view('inventory.purchase-orders.show', ['tenant' => $tenant, 'purchaseOrder' => $purchaseOrder]);
@@ -178,14 +180,18 @@ final class InventoryPurchaseOrderController
         Tenant $tenant,
         InventoryPurchaseOrder $purchaseOrder,
         CurrentTenant $currentTenant,
+        EnsureDefaultInventoryWarehouse $ensureDefault,
     ): View {
         $this->ensureTenant($tenant, $currentTenant);
         abort_unless($purchaseOrder->status->canReceive(), 409);
         $purchaseOrder->load(['supplier', 'lines.product']);
+        $defaultWarehouse = $ensureDefault->handle();
 
         return view('inventory.purchase-orders.receive', [
             'tenant' => $tenant,
             'purchaseOrder' => $purchaseOrder,
+            'warehouses' => InventoryWarehouse::query()->where('is_active', true)->orderBy('code')->get(),
+            'defaultWarehouse' => $defaultWarehouse,
             'idempotencyKey' => (string) Str::uuid(),
         ]);
     }

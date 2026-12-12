@@ -2,6 +2,7 @@
 $inventoryLinks = [
     ['route' => 'inventory.index', 'patterns' => ['inventory.index'], 'label' => __('app.inventory_ui.overview'), 'permission' => 'inventory.view'],
     ['route' => 'inventory.products.index', 'patterns' => ['inventory.products.*'], 'label' => __('app.inventory_ui.products'), 'permission' => 'inventory.view'],
+    ['route' => 'inventory.warehouses.index', 'patterns' => ['inventory.warehouses.*'], 'label' => __('app.inventory_ui.warehouses'), 'permission' => 'inventory.view'],
     ['route' => 'inventory.categories.index', 'patterns' => ['inventory.categories.*'], 'label' => __('app.inventory_ui.categories'), 'permission' => 'inventory.view'],
     ['route' => 'inventory.suppliers.index', 'patterns' => ['inventory.suppliers.*'], 'label' => __('app.inventory_ui.suppliers'), 'permission' => 'inventory.view'],
     ['route' => 'inventory.purchase-orders.index', 'patterns' => ['inventory.purchase-orders.*'], 'label' => __('app.inventory_ui.purchase_orders'), 'permission' => 'inventory.view'],
