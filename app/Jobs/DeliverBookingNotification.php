@@ -16,9 +16,10 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Multitenancy\Jobs\NotTenantAware;
 use Throwable;
 
-final class DeliverBookingNotification implements ShouldQueue
+final class DeliverBookingNotification implements ShouldQueue, NotTenantAware
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
