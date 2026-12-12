@@ -4,7 +4,7 @@
 **Source branch:** `main`  
 **Latest application source commit:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
 **Latest source CI:** [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
-**Latest verified deployed production commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (the Demo showcase source update is not deployed yet).
+**Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
 
@@ -27,7 +27,7 @@ This file tracks source implementation. Production proof is in DOC/17 and DOC/33
 - [ ] Verify Meta onboarding and real-number WhatsApp E2E; confirm whether a production LLM provider has been integrated (local Ollama/Qwen experimentation alone is not production integration).
 - [ ] Add MySQL/MariaDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
 
-## Demo workspace showcase — source/CI verified, production rollout pending (2026-12-12)
+## Demo workspace showcase — source, CI and production enrichment verified (2026-12-12)
 
 - [x] Replace “enable every active registry key” in Demo provisioning with an explicit showcase allowlist.
 - [x] Keep six core modules plus Payments and Inventory enabled; keep Invoices and Branches disabled in the demo until their complete workspace workflows exist.
@@ -40,10 +40,14 @@ This file tracks source implementation. Production proof is in DOC/17 and DOC/33
 - [x] Keep the demo viewer read-only; protect product creation and cash-ledger write attempts with permissions/middleware.
 - [x] Add automated coverage for exact dataset counts, second-run idempotency, route visibility and write denial.
 - [x] CI run [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, syntax, Pint, npm audit, Vite build and artifact upload passed.
-- [ ] Deploy source commit `b5b4379e6875628a37f8899a22b8f605629469ff` to Hostinger and run `php artisan bookresa:demo-enrich` once against the existing public demo workspace.
-- [ ] Verify inventory, stock movement history, payments, booking cash ledger, notifications and reports in the real demo viewer account after deployment.
+- [x] Verify production checkout at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main`.
+- [x] Run `php artisan bookresa:demo-enrich --no-interaction` successfully against the existing reserved demo workspace; no migration or reset was performed.
+- [x] Verify command totals: 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled modules, 3 demo payment attempts, 4 cash-ledger movements, 6 inventory products, 12 stock movements and 3 notifications.
+- [x] Read-only inspect records: 8 designated sample customers and 18 designated showcase bookings; one pre-existing non-showcase customer row and two other bookings were preserved.
+- [x] Verify homepage response HTTP 200 after enrichment.
+- [ ] Verify inventory, stock movement history, payments, booking cash ledger, notifications and reports in the authenticated real demo viewer account; confirm every attempted write remains forbidden.
 
-**Important:** source/CI verification does not mean the production demo data has already been enriched. Do not run the original provisioner against the existing tenant and do not run migrations for this change. Full operating details are in DOC/34.
+**Important:** production data enrichment is complete, but visual/authenticated acceptance is not. Do not run the original provisioner against the existing tenant and do not run migrations for this data-only change. Full evidence and operating details are in DOC/34.
 
 
 ## Historical Customer Portal production verification — 2026-12-08
