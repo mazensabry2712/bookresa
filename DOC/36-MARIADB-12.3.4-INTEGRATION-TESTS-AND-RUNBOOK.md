@@ -51,9 +51,9 @@ The workflow also uses a per-branch concurrency group with `cancel-in-progress: 
 - The bootstrap also checks `information_schema.TABLES` and refuses to proceed if the selected test database contains **any existing table or view**. This protects against `RefreshDatabase` rebuilding a reused database. The test database must start with zero schema objects; recreate the dedicated disposable database before every rerun, including after a failed migration attempt.
 - Laravel connects through its explicit `mariadb` driver, not the generic `mysql` driver.
 - `tests/Feature/MariaDbStorageEngineCompatibilityTest.php` checks the exact MariaDB 12.3.4 version family, MariaDB server flavor, InnoDB default and per-table engine, server/database/table charset and collation, plus foreign-key and unique-constraint presence.
-- `scripts/testing/run-mariadb-tests.ps1` is a Windows PowerShell 5.1 runner using the established Herd PHP CLI path.
+- `scripts/testing/run-mariadb-tests.ps1` is a Windows PowerShell 5.1 runner using the established Herd PHP CLI path. It now runs the complete Pest Unit/Feature suite first, then automatically invokes `scripts/testing/run-mariadb-concurrency.php` against the same migrated disposable database.
 
-The runner executes Unit and Feature suites against the selected MariaDB database. Laravel `RefreshDatabase` may create, rebuild and roll back test tables. The database must be empty and disposable. The bootstrap rejects any pre-existing table or view before Laravel boots, but schema objects created by a test run remain after teardown. **Recreate the dedicated local test database with zero tables/views before every fresh run**, including after a failed/partial migration, using only your local MariaDB administration tool. Never use the Hostinger production connection.
+The runner executes two stages in one invocation: (1) the full Unit/Feature suite through Pest and (2) independent-process booking-slot contention, concurrent invoice idempotency, Outbox claim and InnoDB deadlock-recovery checks. The concurrency stage reuses the schema created by the full suite and writes disposable test records into that same database. Laravel `RefreshDatabase` may create, rebuild and roll back test tables. The database must be empty and disposable at the start. The bootstrap rejects any pre-existing table or view before Laravel boots, but schema objects and concurrency fixtures created by a run remain afterward. **Recreate the dedicated local test database with zero tables/views before every fresh run**, including after a failed/partial migration, using only your local MariaDB administration tool. Never use the Hostinger production connection.
 
 ## 2. Production engine evidence
 
@@ -123,11 +123,11 @@ $env:BOOKRESA_MARIADB_TEST_PASSWORD = 'REPLACE_WITH_YOUR_LOCAL_TEST_PASSWORD'
 The runner uses:
 `%USERPROFILE%\.config\herd\bin\php.bat`.
 
-The password is never printed. The script restores its temporary `BOOKRESA_*` environment variables after execution. The PHP bootstrap independently enforces loopback-IP, dedicated database/user, password and `pdo_mysql` checks, then validates server version/engine/database collation over PDO **before Laravel migrations run**. Bypassing the PowerShell runner does not bypass these safety checks.
+The password is never printed. The script keeps its guarded `BOOKRESA_*` environment active for both test stages, then restores the caller's environment after execution. The PHP bootstrap independently enforces loopback-IP, dedicated database/user, password and `pdo_mysql` checks, then validates server version/engine/database collation and an empty schema over PDO **before Laravel migrations run**. The concurrency stage repeats its own MariaDB 12.3.4/InnoDB/utf8mb4/database-identity preflight. Bypassing the PowerShell runner does not bypass the PHP-side safety checks.
 
 ## 6. What a pass proves — and what it does not
 
-A successful run proves the current Unit/Feature migration/test suite runs on the exact MariaDB 12.3.4 version family and that the resulting schema passes the InnoDB, utf8mb4_unicode_ci, foreign-key and unique-constraint assertions.
+A successful runner execution proves the current Unit/Feature migration/test suite runs on the exact MariaDB 12.3.4 version family, the resulting schema passes the InnoDB, utf8mb4_unicode_ci, foreign-key and unique-constraint assertions, and the multi-process booking/invoice/Outbox/deadlock checks complete with their expected outcomes.
 
 It does **not** by itself prove:
 
