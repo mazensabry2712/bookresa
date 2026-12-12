@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-12  
 **Source branch:** `main`  
-**Latest application source commit:** `56fa58d6b167093287971bd9778c6a677f0b8649`  
-**Latest source CI:** [run 49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) — 861 passed, 1 skipped, 5,398 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Latest application source commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
+**Latest source CI:** [run 49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
 **Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
@@ -198,7 +198,7 @@ See DOC/30 for the core pricing model, DOC/31 for premium experience requirement
 - [x] Add shared Inventory navigation and separate workspace sidebar links for Overview, Products, Categories, Movements and Reports.
 - [x] Preserve existing stock ledger, row locking, idempotency, no-negative-stock and tenant-scoping behavior.
 - [x] Extend Demo read-only tests for new page access and forbidden mutation/stock-operation screens.
-- [ ] Confirm CI success for exact source commit f978097ae87231335a2b32eb039acf9a9a2f7fc2.
+- [x] Verify exact source commit `68e7aa389fc9a5d905d0f41a22cff337b807d186` in CI [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791): 861 passed, 1 skipped, 5,408 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed.
 - [ ] Complete authenticated role-based UI acceptance on the deployed environment before production rollout.
 
 **Scope boundary:** this UI refactor does not add supplier procurement, purchase orders, multiple warehouses/transfers, stock-count approvals, batches/expiry, barcode scanning or POS stock deduction. See DOC/37.
