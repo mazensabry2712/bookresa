@@ -1,9 +1,10 @@
 # BookResa — Implementation Checklist
 
-**Snapshot date:** 2026-12-12  
+**Snapshot date:** 2026-12-13  
 **Source branch:** `main`  
-**Latest application source commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
-**Latest source CI:** [run 49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Latest inventory UI application commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
+**Latest inventory regression-test commit:** `6f472de5ee93b799af1abad15f83542215472f8b`  
+**Latest CI including inventory acceptance tests:** [run 49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) — 864 passed, 1 skipped, 5,462 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit and Vite build passed.  
 **Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
