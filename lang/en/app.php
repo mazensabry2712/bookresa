@@ -925,6 +925,7 @@ return [
         'external_reference' => 'External reference', 'notes' => 'Notes', 'record_receipt' => 'Record receipt', 'record_issue' => 'Record issue', 'record_adjustment' => 'Save adjustment',
         'receipt' => 'Receipt', 'issue' => 'Issue', 'adjustment' => 'Adjustment', 'receipt_recorded' => 'Stock receipt recorded.',
         'issue_recorded' => 'Stock issue recorded.', 'adjustment_recorded' => 'Stock adjustment recorded.',
+        'movement_type' => 'Movement type',
         'movement_history' => 'Stock movement history', 'view_movement_history' => 'View full movement history', 'recent_movements' => 'Recent stock movements',
         'movement_list' => 'Movement ledger', 'movement_list_help' => 'The ledger keeps the product, operator, reference and before/after balances for every change.',
         'movement_search_placeholder' => 'Product, SKU or reference', 'all_movement_types' => 'All movement types', 'movement' => 'Movement',
