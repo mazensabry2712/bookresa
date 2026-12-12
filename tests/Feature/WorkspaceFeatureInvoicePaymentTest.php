@@ -729,15 +729,15 @@ test('overdue invoice reconciliation isolates one failed invoice and continues w
     $failFirstInvoiceAudit = true;
 
     DB::connection()->beforeExecuting(
-        static function (string $query, array $bindings) use ($firstInvoice, & $failFirstInvoiceAudit): void {
+        static function (string $query, array $bindings) use ($firstInvoice, &$failFirstInvoiceAudit): void {
             $normalizedQuery = strtolower($query);
             $normalizedBindings = array_map(static fn ($binding): string => (string) $binding, $bindings);
 
             if (
-                ! $failFirstInvoiceAudit
-                || ! str_contains($normalizedQuery, 'activity_log')
-                || ! in_array('workspace.feature_invoice_past_due', $normalizedBindings, true)
-                || ! in_array((string) $firstInvoice->getKey(), $normalizedBindings, true)
+                !$failFirstInvoiceAudit
+                || !str_contains($normalizedQuery, 'activity_log')
+                || !in_array('workspace.feature_invoice_past_due', $normalizedBindings, true)
+                || !in_array((string) $firstInvoice->getKey(), $normalizedBindings, true)
             ) {
                 return;
             }
