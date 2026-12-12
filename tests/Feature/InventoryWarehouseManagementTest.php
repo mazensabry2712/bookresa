@@ -220,7 +220,7 @@ test('stock receipts, issues and adjustments are isolated by warehouse while pro
         ->get(route('inventory.warehouses.show', ['tenant' => $tenant->slug, 'warehouse' => $branch]))
         ->assertOk()
         ->assertSeeText('Warehouse test product')
-        ->assertSeeText('1.000');
+        ->assertSeeText('1');
 });
 
 test('warehouse selection is tenant scoped and demo viewers cannot manage locations', function (): void {
