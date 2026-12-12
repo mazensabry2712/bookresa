@@ -11,6 +11,7 @@ use App\Domain\Inventory\Models\InventoryPurchaseOrderReceipt;
 use App\Domain\Inventory\Models\InventoryPurchaseOrderReceiptLine;
 use App\Domain\Inventory\Models\InventoryStockMovement;
 use App\Domain\Inventory\Models\InventorySupplier;
+use App\Domain\Identity\Services\TenantRoleProvisioner;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
 use App\Domain\Tenant\Enums\MembershipStatus;
@@ -22,7 +23,6 @@ use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -232,6 +232,44 @@ test('purchase order receipt rejects over-receiving without partial writes', fun
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->count()))->toBe(0)
         ->and(app(CurrentTenant::class)->run($tenant, fn () => (string) InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand))->toBe('0.000')
         ->and(app(CurrentTenant::class)->run($tenant, fn () => (string) InventoryPurchaseOrderLine::query()->firstOrFail()->received_quantity))->toBe('0.000');
+});
+
+test('demo viewers can inspect purchase orders but cannot create or approve them', function (): void {
+    [$owner, $tenant] = purchaseOrderTestWorkspace('PO Demo Viewer Workspace');
+    $supplier = purchaseOrderTestSupplier($tenant);
+    $product = purchaseOrderTestProduct($tenant);
+    $payload = purchaseOrderPayload($supplier, $product);
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.purchase-orders.store', ['tenant' => $tenant->slug]), $payload)
+        ->assertRedirect();
+    $order = app(CurrentTenant::class)->run($tenant, fn () => InventoryPurchaseOrder::query()->firstOrFail());
+
+    $viewer = User::factory()->create(['name' => 'Purchase Order Demo Viewer']);
+    TenantMembership::query()->create([
+        'tenant_id' => $tenant->getKey(),
+        'user_id' => $viewer->getKey(),
+        'status' => MembershipStatus::Active,
+        'is_primary' => false,
+    ]);
+    $role = app(TenantRoleProvisioner::class)->provisionRole($tenant, 'demo_viewer');
+    $previousTeamId = getPermissionsTeamId();
+    setPermissionsTeamId($tenant->getKey());
+    try {
+        $viewer->assignRole($role);
+    } finally {
+        setPermissionsTeamId($previousTeamId);
+    }
+
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.index', ['tenant' => $tenant->slug]))
+        ->assertOk();
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.purchase-orders.create', ['tenant' => $tenant->slug]))
+        ->assertForbidden();
+    $this->actingAs($viewer)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.purchase-orders.approve', ['tenant' => $tenant->slug, 'purchaseOrder' => $order]))
+        ->assertForbidden();
 });
 
 test('purchase order routes and product references remain tenant scoped', function (): void {

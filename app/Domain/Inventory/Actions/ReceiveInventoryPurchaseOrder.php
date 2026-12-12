@@ -30,7 +30,7 @@ final class ReceiveInventoryPurchaseOrder
      */
     public function handle(InventoryPurchaseOrder $purchaseOrder, array $data, int $actorId): InventoryPurchaseOrderReceipt
     {
-        $tenantId = $this->currentTenant->idOrFail();
+        $this->currentTenant->idOrFail();
         $lines = [];
 
         foreach ($data['lines'] as $line) {
@@ -55,7 +55,6 @@ final class ReceiveInventoryPurchaseOrder
             $purchaseOrder,
             $data,
             $actorId,
-            $tenantId,
             $lines,
             $payloadHash,
         ): InventoryPurchaseOrderReceipt {

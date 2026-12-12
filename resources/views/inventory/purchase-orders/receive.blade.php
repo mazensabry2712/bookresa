@@ -4,6 +4,9 @@
 @section('content')
 @php
 $localized = static fn (?array $value): string => (string) (data_get($value, app()->getLocale()) ?? data_get($value, 'en') ?? data_get($value, 'ar') ?? '—');
+$statusLabel = $purchaseOrder->status->value === 'partially_received'
+    ? __('app.inventory_ui.purchase_order_partially_received')
+    : __('app.inventory_ui.purchase_order_approved_status');
 @endphp
 <div class="mx-auto max-w-5xl space-y-6">
     @include('inventory.partials.navigation')
@@ -14,7 +17,7 @@ $localized = static fn (?array $value): string => (string) (data_get($value, app
                 <h2 class="mt-3 text-2xl font-extrabold">{{ __('app.inventory_ui.record_goods_receipt') }}</h2>
                 <p class="mt-2 text-sm text-slate-500">{{ $purchaseOrder->supplier?->name }} · {{ $purchaseOrder->currency }}</p>
             </div>
-            <span class="inline-flex rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">{{ __('app.inventory_ui.purchase_order_'.$purchaseOrder->status->value === 'purchase_order_partially_received' ? 'purchase_order_partially_received' : 'purchase_order_approved_status') }}</span>
+            <span class="inline-flex rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">{{ $statusLabel }}</span>
         </div>
         <p class="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600 dark:bg-slate-900 dark:text-slate-300">{{ __('app.inventory_ui.purchase_order_receive_help') }}</p>
 
