@@ -725,26 +725,29 @@ test('overdue invoice reconciliation isolates one failed invoice and continues w
     app(CurrentTenant::class)->run($secondTenant, fn () => $secondInvoice->forceFill(['due_at' => $now->subMinute()])->save());
 
     // Simulate an audit persistence failure for only the first invoice.
-    // Avoid DDL triggers here: MySQL/MariaDB DDL implicitly commits an outer
-    // RefreshDatabase transaction and would invalidate the transaction test itself.
-    $audit = Mockery::mock(AuditLogger::class);
-    $audit->shouldReceive('log')
-        ->twice()
-        ->andReturnUsing(function (
-            string $description,
-            ?\Illuminate\Database\Eloquent\Model $subject = null,
-            array $properties = [],
-            ?\Illuminate\Database\Eloquent\Model $causer = null,
-        ) use ($firstInvoice): void {
-            if (
-                $description === 'workspace.feature_invoice_past_due'
-                && $subject?->is($firstInvoice)
-            ) {
-                throw new RuntimeException('Simulated audit storage failure for one invoice.');
-            }
-        });
+    // Use the connection's pre-execution hook instead of DDL (which implicitly
+    // commits MySQL/MariaDB test transactions) or mocking the final AuditLogger.
+    $failFirstInvoiceAudit = true;
 
-    app()->instance(AuditLogger::class, $audit);
+    DB::connection()->beforeExecuting(
+        static function (string $query, array $bindings) use ($firstInvoice, &$failFirstInvoiceAudit): void {
+            $normalizedQuery = strtolower($query);
+            $normalizedBindings = array_map(static fn ($binding): string => (string) $binding, $bindings);
+
+            if (
+                ! $failFirstInvoiceAudit
+                || ! str_contains($normalizedQuery, 'activity_log')
+                || ! in_array('workspace.feature_invoice_past_due', $normalizedBindings, true)
+                || ! in_array((string) $firstInvoice->getKey(), $normalizedBindings, true)
+            ) {
+                return;
+            }
+
+            $failFirstInvoiceAudit = false;
+
+            throw new RuntimeException('Simulated audit storage failure for one invoice.');
+        },
+    );
 
     $failed = 0;
     $marked = app(MarkOverdueWorkspaceFeatureInvoices::class)->handle($now, $failed);
