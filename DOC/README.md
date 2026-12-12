@@ -55,33 +55,28 @@ The documents serve different purposes:
 | [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
 | [35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) | Approved commercial packaging, bundle rules, customer journey, Egypt pilot strategy, release gates and legacy transition policy |
 
-## Demo workspace showcase — source and CI update (2026-12-12)
+## Demo workspace showcase — production enrichment verified (2026-12-12)
 
-The latest source commit `b5b4379e6875628a37f8899a22b8f605629469ff` adds an additive, repeatable showcase enrichment for the reserved `bookresa-demo-salon` workspace. CI [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities), Vite build and artifact upload passed.
+The Demo enrichment source is application commit `b5b4379e6875628a37f8899a22b8f605629469ff` (CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053): 859 passed, 1 skipped, 5,387 assertions). Production checkout was subsequently verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main`; documentation CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) passed.
 
-The existing production Demo workspace has **not** been enriched yet. The current production release remains `0a1fb9f` until the new source is deployed and `php artisan bookresa:demo-enrich` is run. The command is idempotent, adds only clearly labelled demo data, creates no migrations, does not call Kashier or send customer mail, and does not reset/delete any existing demo records.
+The user confirmed successful execution of `bookresa:demo-enrich --no-interaction`, cache rebuild and homepage HTTP 200. The command reported 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled showcase modules, 3 simulated non-paid payment attempts, 4 demo cash-ledger movements, 6 inventory products, 12 stock movements and 3 demo notifications. Read-only inspection confirmed 8 designated sample customers and 18 designated showcase bookings; one other existing customer row and two other bookings were preserved.
 
-The curated showcase has 8 services, 2 existing staff, 8 customers, 18 bookings, 6 inventory products, 12 stock movements, 3 simulated non-paid payment attempts, 4 sample cash-ledger movements and 3 in-app demo notifications. It enables the six core modules plus Payments and Inventory; it deliberately disables Invoices and Branches because those workspace workflows should not be advertised as complete until implemented.
-
-See [DOC/34 — Demo Workspace Showcase](DOC/34-DEMO-WORKSPACE-SHOWCASE.md) for data scope, safeguards, deployment command and acceptance checks.
-
+The enrichment is data-only; no migration, payment provider call, customer email or WhatsApp send was performed. The six core modules plus Payments and Inventory are enabled; Invoices and Branches remain disabled because their workspace workflows are incomplete. Authenticated visual and read-only permission acceptance remains open. See [DOC/34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md).
 ## Latest operational checkpoint — 2026-12-12
 
 ### Source and CI
-- Latest source commit: `b5b4379e6875628a37f8899a22b8f605629469ff`.
-- GitHub Actions [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload succeeded.
-- The Demo showcase enrichment is included in this source and CI run, but is not yet deployed; see DOC/34.
-- The source contains the commercial catalogue and global pricing governance implementation/schema. The deployment does not itself configure or approve live prices, publish a customer price book or complete public paid checkout.
+- Latest application source commit: `b5b4379e6875628a37f8899a22b8f605629469ff`; code CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**, with PHPStan, syntax, Pint, npm audit and Vite build passing.
+- Latest main documentation commit at this checkpoint: `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; documentation CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) passed.
+- Commercial source contains the industry catalog, base/add-on pricing, group-price rules, quote engine and invoice lifecycle. Production prices are not approved or published; public self-serve onboarding/checkout and named Smart Bundle offers remain implementation work. See DOC/30, DOC/31 and DOC/35.
 
-### Production — deployed 2026-12-12
-- Hostinger production is on `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`, clean and matching `origin/main` at the deployment checkpoint.
-- Nine pending migrations completed; migration-history rows increased from 92 to 101. All nine names and schema assertions are in DOC/33.
-- Users/tenants/bookings spot checks remained 14/7/14. Maintenance mode was exited, caches rebuilt and a queue restart signal was sent.
-- `https://bookresa.com/` returned HTTP 200. This is homepage smoke evidence only, not a full authenticated booking or payment E2E.
-- Pre-deploy backup: `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; 65 KB, gzip test passed, SHA-256 `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. Restore drill remains open.
-- The 16 historical `default` jobs were last counted on 2026-12-08; re-check their current status read-only. Scheduler/worker cadence, database/private-file restore, Kashier sandbox E2E, Meta activation, wider browser/accessibility/load QA and Finance/legal price approval remain open.
-
-The 2026-12-07 and 2026-12-09 snapshots below are retained as historical evidence, not as current production state. The production release remains `0a1fb9f` until the separate Demo showcase change is deployed. DOC/33 is the exact release record; DOC/17 owns production proof; DOC/15 owns implementation status; DOC/29 owns the ordered remaining work; DOC/32 owns consolidated status.
+### Production — verified after Demo rollout
+- Hostinger production checkout: `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, equal to remote `origin/main` at verification; the checkout is detached-HEAD.
+- Nine application migrations from the preceding release were applied; migration-history rows are 101. No migration was run for Demo enrichment.
+- The Demo enrichment command completed successfully, caches were rebuilt and `https://bookresa.com/` returned HTTP 200.
+- Production Demo totals and preserved pre-existing rows are detailed in DOC/34. Authenticated screen-by-screen acceptance remains open.
+- The prior release backup and original deployment details remain in DOC/33. Restore drill remains open.
+- The 16 historical `default` jobs were last counted on 2026-12-08; re-check current status read-only. Scheduler/worker cadence, database/private-file restore, Kashier sandbox E2E, Meta activation, broader browser/accessibility/load QA and Finance/legal price approval remain open.
+The 2026-12-07 and 2026-12-09 snapshots below are retained as historical evidence, not as current production state. DOC/33 is the exact original release record; DOC/17 owns production proof; DOC/15 owns implementation status; DOC/29 owns the ordered remaining work; DOC/32 owns consolidated status.
 
 The 2026-12-07 repository snapshot below is historical and is retained as a point-in-time record.
 
