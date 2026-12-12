@@ -8,11 +8,13 @@ The production schema contains these structures, but deployment did not approve 
 
 
 **Document status:** Product and technical reference  
-**Current source baseline:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Current application source baseline:** `56fa58d6b167093287971bd9778c6a677f0b8649`  
+**Source CI:** [run 49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) — 861 passed, 1 skipped, 5,398 assertions; PHPStan, syntax, changed-file Pint, npm audit and Vite build passed.  
+**Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; it predates the 18-industry registry change. Production visibility of all 18 entries is not verified.  
 **Production migration note (2026-12-12):** nine pending migrations completed on Hostinger; migration-history rows are 101. Industry pricing and catalog/global-pricing publication-history schema is present. This confirms schema deployment, not live price approval, catalog publication, paid checkout or real provider settlement. See DOC/33.
 **Last reviewed:** 2026-12-12
 
-This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's twelve supported business types.
+This document is the canonical reference for the modular workspace entitlement foundation, the current module registry, and the proposed module catalog for BookResa's eighteen business types registered in source.
 
 It deliberately separates:
 - **Implemented:** present in reviewed application code and, where stated, verified in production.
@@ -76,7 +78,7 @@ The December 6–7, 2026 delivery has three distinct checkpoints:
 
 ## 2. Supported business types
 
-The current `BusinessTypeSeeder` registers eighteen active types. The six additional types are enabled for the shared appointment/service-booking baseline only; their specialist workflows are not implied by registration:
+The current `BusinessTypeSeeder` registers eighteen types in source. The six additional types are enabled for the shared appointment/service-booking baseline only; their specialist workflows are not implied by registration. The seeder's new records default to active, while existing Super Admin deactivation choices are preserved. This is not proof that all 18 records exist or are active in production:
 
 | Business type key | Display name |
 |---|---|
@@ -269,6 +271,10 @@ All capabilities in this section are **proposed until separately implemented, re
 - Resource booking must prevent overlapping reservations under concurrency, just like appointment slots.
 - WhatsApp/AI automation must respect customer consent, provider policies, opt-out, delivery failures and human handoff.
 
+## 7A. Industry capability fit and vertical workflow gaps
+
+The 18 business types share the same six onboarding defaults. The exact specialist workflow gaps and phased implementation plan are maintained in [DOC/36 — Industry Capability Coverage & Module Roadmap](36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md). Treat the vertical module table in Section 7 as proposals only. Do not infer specialist readiness from industry registration, a generic customer/staff record, a module key or a permission.
+
 ## 8. Feature Catalog pricing policy
 
 The four pricing modes remain in the global catalog, but the new customer-facing purchase model is selection-based rather than package-based.
@@ -344,7 +350,7 @@ No price amounts, taxes or vertical eligibility policies are approved by this do
 - Successful settlement validates invoice totals and line snapshots, then creates paid feature entitlements idempotently. Refunded invoice payments reverse only their own feature entitlements according to the refund status.
 - Cancellation at period end is finalized after the current service period. No next invoice is scheduled for that selection.
 - Admin Grant operations stop the paid selection's future renewal. An already-issued invoice remains in the ledger; an un-invoiced selection can be cancelled immediately.
-- The dedicated Demo workspace enables every globally active registered module for no-charge exploration; the public demo role remains read-only.
+- The dedicated Demo workspace uses the curated eight-module allowlist documented in DOC/34: six core modules plus Payments and Inventory. Invoices and Branches are deliberately disabled in the Demo because their complete workspace workflows have not passed acceptance; the public demo role remains read-only.
 
 ### Legacy standalone ModulePurchase flow — historical compatibility
 
@@ -429,7 +435,7 @@ Do not start the vertical modules before the shared entitlement, permission, aud
 
 ## 14. Source references
 
-- Latest source baseline: `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified Kashier paid purchase flow; CI run 47725519952 passed on test-verification commit `7e078be18d2af73839d06125995572e49b1bc045` with 674 passed, 1 skipped, 3,826 assertions).
+- Historical entitlement-foundation baseline (2026-12-07): `d0d7ebcf7ba46f00c3cc916192db48c00c910618` (Super Admin catalog, Workspace Free/Paid catalog, Admin Grant/revoke, scheduled expiry and verified source-level Kashier paid purchase flow; historical CI evidence is retained for provenance, not as the current main baseline).
 - Production deployed checkout: `6f4ac52d89a40530d4b774ba405d0d2b591f1ee9` (application-code baseline `d0d7ebcf7ba46f00c3cc916192db48c00c910618`).
 - Production migrations: entitlement foundation batch 12; module purchases batch 13.
 - Enums: `app/Domain/Module/Enums/ModulePricingMode.php`, `ModuleEntitlementSource.php`, `ModuleEntitlementStatus.php`.
