@@ -2,6 +2,10 @@
 
 ## Current delivery checkpoint — 2026-12-12
 
+### Latest source and vertical catalog state
+
+The latest application source on `main` is `56fa58d6b167093287971bd9778c6a677f0b8649`; CI [49031131591](https://github.com/mazensabry2712/bookresa/actions/runs/49031131591) passed with **861 passed, 1 skipped, 5,398 assertions**. The source registers 18 business types and 10 module keys (six core defaults plus four optional catalog entries). The same six core defaults are assigned to all 18 business types; specialist vertical workflows and industry-specific optional-module mappings are not implied. The latest verified production checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, so the 18-entry source update is not yet production-verified. DOC/36 is the canonical vertical capability/gap matrix.
+
 The production checkout was subsequently verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (same SHA as remote `origin/main`; Hostinger checkout is detached-HEAD, not a named local branch). The application change within this source passed CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053): 859 passed, 1 skipped, 5,387 assertions. The documentation-only main commit passed CI [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283). The user-provided production command output confirms cache rebuild, successful `bookresa:demo-enrich` execution and homepage HTTP 200. The production command reported 8 services, 2 staff, 9 total customer rows, 20 total booking rows, 8 enabled showcase modules, 3 demo payment attempts, 4 demo cash-ledger movements, 6 demo inventory products, 12 demo inventory movements and 3 demo notifications. A read-only follow-up identified 8 labelled sample customers and 18 labelled showcase bookings (8 original plus 10 new); one other customer row and two other booking rows were pre-existing and preserved. No production migration was run for Demo enrichment. The nine-migration release, backup fingerprint and original operational evidence remain in DOC/33.
 
 Current boundaries:
@@ -16,7 +20,9 @@ Older dated tables and snapshots below remain useful as history and must not be 
 
 **Snapshot date:** 2026-12-12  
 **Repository:** `mazensabry2712/bookresa`  
-**Application/deployed production commit:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Application source commit included in deployed release:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`  
+**Deployed production checkout (documentation descendant):** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`  
+**Latest main application source (not deployed):** `56fa58d6b167093287971bd9778c6a677f0b8649`  
 **CI evidence:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) — 858 passed, 1 skipped, 5,340 assertions; PHPStan, syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
 **Production evidence:** Hostinger deployment and nine successful migrations on 2026-12-12; homepage HTTP 200.
 
@@ -122,6 +128,7 @@ See DOC/17 for full recorded production details and safety constraints.
 | How should the UI be designed and reviewed? | DOC/18 |
 | What is the current commercial model? | DOC/30 |
 | What is the current module/entitlement registry? | DOC/23 |
+| Which industries are registered, what specialist workflows are missing, and in what order should vertical capabilities be built? | DOC/36 |
 | How does the premium Catalog Studio and commercial growth roadmap work? | DOC/31 |
 | What remains and in what order? | DOC/29 |
 | What is the current consolidated state and how should docs stay consistent? | DOC/32 |
