@@ -2,7 +2,7 @@
 
 ## Latest production release checkpoint — 2026-12-12
 
-- **Deployed branch / commit:** `main` / `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (`0a1fb9f`). Production checkout was verified clean and exactly matched `origin/main` at deployment.
+- **Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. Hostinger uses a detached-HEAD checkout. This includes the application source `b5b4379e6875628a37f8899a22b8f605629469ff` and documentation updates.
 - **CI:** [run 48927565351](https://github.com/mazensabry2712/bookresa/actions/runs/48927565351) completed successfully on this exact application commit: **858 passed, 1 skipped, 5,340 assertions**. PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload all passed.
 - **Production runtime:** Hostinger, PHP CLI 8.4.28, MariaDB 12.3.4; application root `~/domains/bookresa.com/public_html`.
 - **Database migrations:** nine pending migrations were applied successfully with `php artisan migrate --force --no-interaction`; production migration-history row count moved from 92 to **101**. The nine migration names and preserved legacy-history note are recorded in DOC/33. No migration rollback was run.
@@ -21,16 +21,17 @@
 **Source branch:** main  
 **Latest application source commit verified in CI:** `b5b4379e6875628a37f8899a22b8f605629469ff`  
 **Latest application CI:** [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) — 859 passed, 1 skipped, 5,387 assertions; PHPStan, PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities), Vite production build and artifact upload passed  
-**Latest deployed production checkout:** `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (2026-12-12). Nine pending migrations were applied and the migration-history count is 101; the new Demo showcase source has not been deployed yet. See DOC/33 and DOC/34.  
+**Latest documentation CI:** [48933496283](https://github.com/mazensabry2712/bookresa/actions/runs/48933496283) — successful on commit `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`  
+**Latest verified production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; the Demo enrichment command completed successfully and the homepage returned HTTP 200. Nine migrations were applied in the preceding application release and migration-history count is 101; no migration was run for Demo enrichment. See DOC/33 and DOC/34.  
 **Purpose:** One ordered backlog for finishing, validating and commercially releasing BookResa without confusing implemented source code with proven production behavior.
 
 This document is the execution register for the remaining work. It complements DOC/15 (code implementation), DOC/17 (production verification), DOC/23 (module catalogue), DOC/24 (commercial pricing), DOC/22 (pilot plan), and DOC/28 (sales representative policy). When an older snapshot conflicts with this document's dated evidence, use the newest evidence and update the older document in the same work item.
 
-## Immediate source release task — expand existing public Demo (2026-12-12)
+## Completed source release task — expand existing public Demo (2026-12-12)
 
 The public Demo workspace was previously too sparse and enabled module keys without complete workspace workflows. The latest source `b5b4379e6875628a37f8899a22b8f605629469ff` now provides an explicit eight-module showcase and idempotent `bookresa:demo-enrich` command. CI [48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: 859 passed, 1 skipped, 5,387 assertions.
 
-**Not yet live on production:** the current Hostinger release remains `0a1fb9f`. Deploy the source, create a fresh database backup, run the enrichment command once for `bookresa-demo-salon`, then validate the viewer's inventory, payments, cash-ledger, notifications, bookings and reports screens. No migrations are required. See DOC/34 for the procedure and safeguards.
+**Production data enrichment completed:** checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` was verified against `origin/main`; `bookresa:demo-enrich --no-interaction` completed; caches were rebuilt; homepage returned HTTP 200. No migration or data reset was run. Authenticated viewer screen and denied-write acceptance remain open. See DOC/34 for exact counts and evidence.
 
 
 ## Historical production E2E checkpoint — 2026-12-08
