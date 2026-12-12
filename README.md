@@ -66,7 +66,7 @@ Do not run local seeders or destructive test commands against a production datab
 
 ## Demo workspace
 
-The public demo is a read-only showcase, not a claim that every registered module is complete. The current source has a curated dataset for booking, customers, services, staff, calendar, notifications, simulated payment attempts and inventory. Invoices and branches remain excluded from the demo until their workspace workflows are complete. The current showcase update is source/CI-verified but is not yet deployed to production; see [DOC/34](DOC/34-DEMO-WORKSPACE-SHOWCASE.md).
+The public demo is a read-only showcase, not a claim that every registered module is complete. The current source has a curated dataset for booking, customers, services, staff, calendar, notifications, simulated payment attempts and inventory. Invoices and branches remain excluded from the demo until their workspace workflows are complete. The curated showcase data was enriched on production after deploying checkout `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`; authenticated screen-by-screen acceptance remains open. See [DOC/34](DOC/34-DEMO-WORKSPACE-SHOWCASE.md).
 
 ## Architecture and documentation
 
@@ -98,10 +98,10 @@ The latest application source commit is `b5b4379e6875628a37f8899a22b8f605629469f
 - **5,387 assertions**
 - PHPStan, PHP syntax scan, changed-file Pint, npm audit (**0 vulnerabilities**) and Vite production build passed; the Vite asset artifact was uploaded.
 
-This source release includes the curated Demo showcase enrichment, but it is not deployed to Hostinger yet.
+The application source includes the curated Demo showcase enrichment; the production checkout was subsequently verified at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`.
 
 ### Latest verified production
-The currently deployed application commit is still `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527` (deployed 2026-12-12). Nine migrations completed on that release; migration-history rows are 101. Core data spot checks remained at 14 users, 7 tenants and 14 bookings. Caches were rebuilt, maintenance mode was disabled, a queue restart signal was sent, and `https://bookresa.com/` returned HTTP 200.
+The latest verified production checkout is `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`, matching remote `origin/main` at verification. The preceding application release applied nine migrations and brought migration-history rows to 101; no migration was run for Demo enrichment. Core data spot checks from that release remained at 14 users, 7 tenants and 14 bookings. For Demo rollout, caches were rebuilt and `https://bookresa.com/` returned HTTP 200.
 
 The pre-deploy database backup is `~/backups/bookresa/bookresa-pre-deploy-20261212-040749.sql.gz`; its gzip integrity test passed and SHA-256 is `250ba03554f4041d8cf74633e340358fe59507894be06b674a8f43058f863ef8`. A separate restore drill is still outstanding.
 
@@ -115,7 +115,7 @@ See [DOC/33](DOC/33-2026-12-12-PRODUCTION-RELEASE-CHECKPOINT.md) for the exact p
 
 The latest source commit `b5b4379e6875628a37f8899a22b8f605629469ff` adds an additive, repeatable showcase enrichment for the reserved `bookresa-demo-salon` workspace. CI [run 48932996053](https://github.com/mazensabry2712/bookresa/actions/runs/48932996053) passed: **859 passed, 1 skipped, 5,387 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities), Vite build and artifact upload passed.
 
-The existing production Demo workspace has **not** been enriched yet. The current production release remains `0a1fb9f` until the new source is deployed and `php artisan bookresa:demo-enrich` is run. The command is idempotent, adds only clearly labelled demo data, creates no migrations, does not call Kashier or send customer mail, and does not reset/delete any existing demo records.
+The production `bookresa-demo-salon` workspace has been enriched successfully using the idempotent `php artisan bookresa:demo-enrich --no-interaction` command. The command adds labelled samples only; it does not create migrations, call Kashier, send customer mail or reset/delete existing demo records. The intended sample set is 8 customers and 18 bookings; pre-existing non-showcase records were preserved. See DOC/34.
 
 The curated showcase has 8 services, 2 existing staff, 8 customers, 18 bookings, 6 inventory products, 12 stock movements, 3 simulated non-paid payment attempts, 4 sample cash-ledger movements and 3 in-app demo notifications. It enables the six core modules plus Payments and Inventory; it deliberately disables Invoices and Branches because those workspace workflows should not be advertised as complete until implemented.
 
