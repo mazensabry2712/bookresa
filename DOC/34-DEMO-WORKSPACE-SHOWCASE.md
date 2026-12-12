@@ -103,16 +103,41 @@ EXPECTED="7de02d3043b0a4ccb9175f16bc7fad0309b75a17"
 CURRENT="$(git rev-parse HEAD)"
 REMOTE="$(git ls-remote origin refs/heads/main | awk 'NR==1 {print $1}')"
 
-test "$CURRENT" = "$EXPECTED"
-test "$REMOTE" = "$EXPECTED"
-test -z "$(git status --porcelain)"
+echo "===== RELEASE VALIDATION ====="
+echo "Installed: $CURRENT"
+echo "Remote:    $REMOTE"
+
+test "$CURRENT" = "$EXPECTED" || {
+    echo "STOP: Installed commit does not match expected release."
+    exit 1
+}
+
+test "$REMOTE" = "$EXPECTED" || {
+    echo "STOP: GitHub main has changed. Review the release first."
+    exit 1
+}
+
+test -z "$(git status --porcelain)" || {
+    echo "STOP: Production working tree is not clean."
+    exit 1
+}
 
 PHP=/opt/alt/php84/usr/bin/php
+
+echo "===== CLEAR CACHES ====="
 "$PHP" artisan optimize:clear
+
+echo "===== REBUILD CACHES ====="
 "$PHP" artisan config:cache
 "$PHP" artisan view:cache
+
+echo "===== ENRICH PUBLIC DEMO ====="
 "$PHP" artisan bookresa:demo-enrich --no-interaction
+
+echo "===== HOMEPAGE CHECK ====="
 curl -sS -L -o /dev/null -w 'HOME HTTP %{http_code}\\n' https://bookresa.com/
+
+echo "===== DEPLOYMENT FINISHED ====="
 BASH
 ```
 
