@@ -885,3 +885,27 @@ The dated implementation entries below record development progress as it was obs
 - CI run 3508 on the latest pricing-governance code passed: 833 tests passed, 1 skipped, 5,110 assertions.
 - The run includes draft-only module availability, industry-specific module price add/replace, group-price add/replace/deactivate and cross-section validation that group rules only target optional-paid modules in the same snapshot.
 - Live pricing tables remain unchanged by Draft editing. Approval remains a review decision only; controlled publication/rollback and global module-price governance are not implemented.
+
+## 2026-12-12 — Final commercial packaging decision
+
+The founder-approved customer-facing model and go-to-market sequence are now recorded in [DOC/35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md).
+
+The decision is **one industry-based commercial engine with guided offers**:
+- Mandatory industry base subscription.
+- Industry-defined included capabilities.
+- Optional individually priced add-ons.
+- Named Smart Bundles that preconfigure eligible optional modules and use the existing exact group-price rule.
+- Controlled Custom Offers as a later sales capability.
+- Internal, audited Admin Grants kept separate from retail purchases.
+
+A Smart Bundle is not a conventional plan and must not create a parallel billing engine. The current group-pricing rules calculate exact configurations, but the named/reusable bundle offer definition and customer-facing bundle picker are not yet established as delivered capabilities. DOC/35 defines the minimum v1 rules and acceptance requirements.
+
+### Priority and release boundary
+
+1. Restrict/retire the remaining legacy direct-write industry-catalog routes and implement industry-catalog rollback-as-new-version.
+2. Complete Finance/legal price and billing policy and the real Kashier sandbox acceptance matrix.
+3. Build the versioned named Bundle offer/picker over the existing quote engine; do not duplicate pricing logic.
+4. Connect public onboarding and the public pricing experience to the approved published catalog, customer acceptance, trial and hosted invoice checkout.
+5. Run the Salon/Barber learning pilot before expanding to Clinics and other industries.
+
+Do not confuse code/schema presence with approved live prices, a published customer price book, live checkout or real provider settlement. Numeric prices and discounts remain unapproved until supported by cost, market and willingness-to-pay evidence. DOC/30 owns the pricing math; DOC/35 owns packaging, customer journey and go-to-market decisions.
