@@ -15,7 +15,7 @@ return new class extends Migration
             ->where('INDEX_NAME', 'inventory_stock_movements_id_tenant_unique')
             ->exists();
 
-        if (! $movementTenantIndexExists) {
+        if (!$movementTenantIndexExists) {
             Schema::table('inventory_stock_movements', function (Blueprint $table): void {
                 $table->unique(['id', 'tenant_id'], 'inventory_stock_movements_id_tenant_unique');
             });
