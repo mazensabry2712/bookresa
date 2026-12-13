@@ -41,6 +41,7 @@ return [
     'claim_eyebrow' => 'Secure profile link',
     'claim_title' => 'Keep your bookings together',
     'claim_intro' => 'Create your personal BookResa account to access the customer profile connected to :business.',
+    'claim_intro_linked' => 'Your booking profile is already connected to :business. Sign in with your existing BookResa account to access your bookings.',
     'profile_to_link' => 'Customer profile to link',
     'different_signed_in_account' => 'You are signed in with a different BookResa customer account.',
     'already_have_account' => 'Already have a BookResa customer account?',
