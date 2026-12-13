@@ -61,6 +61,7 @@ function stockCountTestProduct(Tenant $tenant): InventoryProduct
             'description' => null,
             'sort_order' => 0,
         ]);
+
         return InventoryProduct::query()->create([
             'category_id' => $category->getKey(),
             'name' => ['en' => 'Count product', 'ar' => 'منتج الجرد'],
