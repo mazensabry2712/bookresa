@@ -1,19 +1,19 @@
 <?php
 
-namespace App\\Http\\Controllers\\CustomerPortal;
+namespace App\Http\Controllers\CustomerPortal;
 
-use App\\Domain\\Booking\\Models\\Booking;
-use App\\Domain\\Customer\\Actions\\ClaimCustomerProfile;
-use App\\Domain\\Customer\\Models\\Customer;
-use App\\Domain\\Customer\\Models\\CustomerAccount;
-use App\\Domain\\Tenant\\Models\\Tenant;
-use Illuminate\\Database\\QueryException;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\Rules\\Password as PasswordRule;
-use Illuminate\\View\\View;
+use App\Domain\Booking\Models\Booking;
+use App\Domain\Customer\Actions\ClaimCustomerProfile;
+use App\Domain\Customer\Models\Customer;
+use App\Domain\Customer\Models\CustomerAccount;
+use App\Domain\Tenant\Models\Tenant;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\View\View;
 use RuntimeException;
 
 final class CustomerPortalClaimController
