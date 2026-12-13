@@ -1,6 +1,6 @@
 ## Inventory execution update — Inter-Warehouse Transfers — 2026-12-13
 
-Inter-Warehouse Transfers are implemented on source main at commit 6ef91a246568340b12f3ccc47b994e7096b743f2. CI [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) passed: **883 tests passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+Inter-Warehouse Transfers and the follow-up unit-integrity safeguards are implemented on source main at commit c0c028c59a5ac8f785e2ed4124feef79fbcced66. CI [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613) passed: **887 tests passed, 1 skipped, 5,758 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
 Delivered scope:
 - Tenant-owned transfer headers connect two different warehouses and store transfer number, lifecycle, creator/dispatcher metadata and dispatch idempotency fingerprint.
@@ -13,11 +13,13 @@ Delivered scope:
 - States: Draft → Dispatched → Partially Received → Received; Draft → Cancelled. Dispatched transfers cannot be cancelled or reversed through this workflow.
 - Dispatch and receipt requests use idempotency keys and payload hashes; identical replays are safe and conflicting key reuse is rejected.
 - An in-transit warehouse cannot be deactivated. Already-dispatched quantities remain receivable if the product is archived later.
+- Transfer summaries and receipt-history quantities are grouped by unit, preventing totals such as pieces and kilograms from being added together.
+- Product measurement units are locked once stock movements, supplier-price rows, purchase-order lines or transfer lines exist; unused products can still change units.
 - Bilingual list/create/detail/partial-receive screens are added to the workspace and Inventory navigation. Transfer creation/dispatch uses inventory.stock.transfer; receipt uses inventory.stock.receive.
 
-Tests cover full/partial completion, dispatch and receipt replay, insufficient source balance with no partial posting, over-receipt rejection, in-transit warehouse deactivation protection, receipt of an archived product and invalid/cross-tenant warehouse selection.
+Seven transfer feature tests cover full/partial completion, dispatch and receipt replay, insufficient source balance with no partial posting, over-receipt rejection, in-transit warehouse deactivation protection, receipt of an archived product, invalid/cross-tenant warehouse selection, draft-only cancellation, conflicting receipt idempotency payloads and mixed-unit summary rendering. The Inventory workspace suite separately tests measurement-unit immutability and pre-use editing.
 
-**Release boundary:** source and CI only. Migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php has not been run in production; transfer screens have not been deployed; no production transfer, warehouse, product balance or movement records have been created or changed. The prerequisite inventory migrations 000001–000003 also remain part of the separately reviewed inventory rollout. Authenticated Arabic RTL, English LTR, responsive, dark-mode and role-based visual acceptance remains open.
+**Release boundary:** source and CI only. Migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php has not been run in production; transfer screens and unit-integrity source changes have not been deployed; no production transfer, warehouse, product balance, product unit or movement records have been created or changed. The prerequisite inventory migrations 000001–000003 also remain part of the separately reviewed inventory rollout. Authenticated Arabic RTL, English LTR, responsive, dark-mode and role-based visual acceptance remains open.
 
 **Remaining inventory backlog:** draft transfer editing, maker/checker dispatch approval, damaged/lost/short shipment resolution, transfer return/reversal, transit aging/escalation, formal stock-count sessions and variance approval, batch/lot/serial/expiry tracking, location-specific reorder thresholds, location-aware POS deduction and COGS.
 

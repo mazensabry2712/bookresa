@@ -1,8 +1,8 @@
 # BookResa — Inventory Workspace Rebuild
 
 **Status:** Supplier master data, purchase orders, multiple warehouses and inter-warehouse transfers are source/CI verified on main; migrations, production deployment and authenticated visual acceptance remain pending  
-**Latest transfer source commit:** `6ef91a246568340b12f3ccc47b994e7096b743f2`  
-**Latest transfer CI:** [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) — **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Latest transfer source commit:** `c0c028c59a5ac8f785e2ed4124feef79fbcced66`  
+**Latest transfer CI:** [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613) — **887 passed, 1 skipped, 5,758 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Original UI refactor commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
 **UI refactor CI:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions.  
 **Regression test commit:** `6f472de5ee93b799af1abad15f83542215472f8b`; **CI:** [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) — 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.  
@@ -114,7 +114,7 @@ The workflow is:
 - The transfer becomes Partially Received until every dispatched unit is received, then Received. A draft can be cancelled; a dispatched transfer cannot be cancelled or reversed through this workflow.
 - A warehouse involved in an in-transit transfer cannot be deactivated. A product archived after dispatch remains receivable for that already-dispatched transfer.
 
-Dispatch and each receipt use idempotency keys plus payload fingerprints. Replaying an identical request does not post stock again; reusing a key with different details is rejected. Tenant-safe composite foreign keys protect transfer, warehouse, product, receipt and movement references. The existing stock movement action remains the only application-level stock-balance writer.
+Dispatch and each receipt use idempotency keys plus payload fingerprints. Replaying an identical request does not post stock again; reusing a key with different details is rejected. Tenant-safe composite foreign keys protect transfer, warehouse, product, receipt and movement references. The existing stock movement action remains the only application-level stock-balance writer. Transfer totals and receipt history are grouped by unit, so different measurement units are never added together. A product's unit is locked once stock activity or supplier-price, purchase-order-line or transfer-line history exists; unused products remain editable.
 
 **Still not included:** draft transfer editing, maker/checker dispatch approval, lost/damaged/short shipment resolution, transfer reversal/return, in-transit aging/escalation, location-specific reorder thresholds, branch-level inventory permissions and location-aware POS deduction. Formal stock-count sessions with variance approval are the next inventory phase.
 

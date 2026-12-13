@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-13  
 **Source branch:** `main`  
-**Latest Inventory source commit:** `6ef91a246568340b12f3ccc47b994e7096b743f2`  
-**Latest Inventory CI:** [run 49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) — **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Latest Inventory source commit:** `c0c028c59a5ac8f785e2ed4124feef79fbcced66`  
+**Latest Inventory CI:** [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613) — **887 passed, 1 skipped, 5,758 assertions**; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
 **Earlier Inventory UI regression baseline:** `6f472de5ee93b799af1abad15f83542215472f8b` / CI [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233).  
 **Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
@@ -656,7 +656,10 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] Add bilingual transfer list, create, detail and partial-receive pages with workspace and in-area navigation.
 - [x] Add owner/manager transfer permission and separate receiving permission.
 - [x] Test full and partial lifecycle, dispatch/receipt replay, atomic insufficient-source rejection, over-receipt rejection, in-transit warehouse protection, archived-product receipt and invalid/cross-tenant warehouse selection.
-- [x] CI run [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862): **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
+- [x] Test draft-only cancellation, rejection of cancellation after dispatch, and conflicting receipt idempotency-key reuse without duplicate ledger postings.
+- [x] Group transfer summary and receipt-history quantities by product measurement unit; regression-test mixed piece/kg lines so unlike units are never summed together.
+- [x] Lock product measurement units after stock activity or supplier-price, purchase-order-line or transfer-line history; retain editing before the product is used.
+- [x] CI run [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613): **887 passed, 1 skipped, 5,758 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
 - [ ] Apply migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php only through a separately reviewed production release, together with the prerequisite supplier, PO and warehouse migrations.
 - [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance for transfer and warehouse pages.
 - [ ] Complete authenticated production acceptance after the reviewed release.

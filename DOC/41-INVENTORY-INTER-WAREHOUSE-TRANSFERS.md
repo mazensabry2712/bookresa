@@ -2,8 +2,8 @@
 
 **Snapshot date:** 2026-12-13  
 **Source branch:** main  
-**Application source commit:** 6ef91a246568340b12f3ccc47b994e7096b743f2  
-**CI:** [run 49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) — **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Application source commit:** c0c028c59a5ac8f785e2ed4124feef79fbcced66  
+**CI:** [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613) — **887 passed, 1 skipped, 5,758 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
 **Production:** not deployed; migration not executed against production; no production transfer or stock data changed.
 
 ## 1. Scope and lifecycle
@@ -66,7 +66,7 @@ At destination receipt:
 
 In-transit stock is intentionally excluded from physical on-hand balances. Existing dashboards and product catalogues continue to read physical on-hand stock, not physical plus in-transit. The transfer detail screen displays the in-transit quantity separately.
 
-An in-transit transfer prevents either involved warehouse from being deactivated. Products archived after dispatch remain receivable for that already-dispatched transfer; the receipt action does not reopen general stock movements for archived products.
+An in-transit transfer prevents either involved warehouse from being deactivated. Products archived after dispatch remain receivable for that already-dispatched transfer; the receipt action does not reopen general stock movements for archived products. Product measurement units are locked after stock activity or supplier-price, purchase-order-line or transfer-line history exists, protecting ledger quantities and historical snapshots from being reinterpreted. Units remain editable before the product is used.
 
 ## 4. Idempotency and concurrency
 
@@ -93,18 +93,23 @@ The transfer feature is integrated into the Inventory workspace and its shared n
 
 Owner and Manager roles are granted inventory.stock.transfer; the existing receiving permission remains the separate destination-receipt control. Tenant resolution, Inventory module entitlement and demo read-only middleware continue to wrap the routes.
 
-The bilingual screens include a filtered transfer directory with lifecycle counts, a multi-line draft form, a detail view with requested/dispatched/received/in-transit totals and receipt history, and a destination receive form that accepts partial quantities. English LTR and Arabic RTL translations are included in both locale files.
+The bilingual screens include a filtered transfer directory with lifecycle counts, a multi-line draft form, a detail view with requested/dispatched/received/in-transit totals grouped by measurement unit and receipt history whose quantities are also grouped by unit, and a destination receive form that accepts partial quantities. Mixed-unit lines are never combined into a misleading single total. English LTR and Arabic RTL translations are included in both locale files.
 
 ## 6. Automated acceptance
 
-tests/Feature/InventoryStockTransferTest.php adds four feature tests:
+tests/Feature/InventoryStockTransferTest.php adds seven feature tests:
 
 1. Full lifecycle: create draft with no stock effect, dispatch, replay the dispatch, receive partially, replay the receipt, complete receipt, verify source/destination/aggregate/in-transit quantities, verify movement/receipt links and render the completed transfer page. This also verifies an archived product can still be received after dispatch.
 2. Atomic dispatch: if any product line exceeds the source warehouse balance, no line is issued, no movement is written and the transfer remains Draft.
 3. In-transit protection: a warehouse involved in an open transfer cannot be deactivated, and a receipt cannot exceed the remaining quantity.
 4. Boundary validation: the same warehouse cannot be used as both source and destination, and a warehouse owned by another tenant is rejected.
+5. Cancellation and idempotency conflict: Draft cancellation leaves all stock and movement records unchanged; cancellation after dispatch is rejected; reuse of a receipt key with changed quantities is rejected without a second receipt or movement.
+6. Unit-aware detail output: requested, dispatched, received and in-transit metrics and receipt history keep different product units separate (for example, pieces and kilograms are not summed together).
+7. Stable measurement unit: a product with stock movement or a persisted transfer line cannot be switched to another unit.
 
-CI [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) passed: **883 passed, 1 skipped, 5,705 assertions**. PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+The Inventory workspace regression suite also verifies that products with on-hand stock or movement history cannot change units, while an unused zero-stock product can still be edited. This covers the product form and the model-level guard.
+
+CI [run 49047621613](https://github.com/mazensabry2712/bookresa/actions/runs/49047621613) passed: **887 passed, 1 skipped, 5,758 assertions**. PHPStan, full PHP syntax scan, changed-file Pint, npm audit (0 vulnerabilities) and Vite production build passed.
 
 ## 7. Explicit exclusions and follow-up
 
