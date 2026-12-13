@@ -21,6 +21,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\Inventory\InventoryPurchaseOrderController;
 use App\Http\Controllers\Inventory\InventoryStockTransferController;
+use App\Http\Controllers\Inventory\InventoryStockCountController;
 use App\Http\Controllers\Inventory\InventorySupplierController;
 use App\Http\Controllers\Inventory\InventoryWarehouseController;
 use App\Http\Controllers\NotificationController;
@@ -551,6 +552,16 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
             ->whereNumber('transfer')
             ->middleware(['permission:inventory.stock.receive', 'throttle:20,1'])
             ->name('transfers.receipts.store');
+
+        Route::get('/stock-counts', [InventoryStockCountController::class, 'index'])->middleware('permission:inventory.view')->name('stock-counts.index');
+        Route::get('/stock-counts/create', [InventoryStockCountController::class, 'create'])->middleware('permission:inventory.stock.adjust')->name('stock-counts.create');
+        Route::post('/stock-counts', [InventoryStockCountController::class, 'store'])->middleware(['permission:inventory.stock.adjust', 'throttle:10,1'])->name('stock-counts.store');
+        Route::get('/stock-counts/{count}', [InventoryStockCountController::class, 'show'])->whereNumber('count')->middleware('permission:inventory.view')->name('stock-counts.show');
+        Route::put('/stock-counts/{count}/lines/{line}', [InventoryStockCountController::class, 'updateLine'])->whereNumber('count')->whereNumber('line')->middleware('permission:inventory.stock.adjust')->name('stock-counts.lines.update');
+        Route::post('/stock-counts/{count}/submit', [InventoryStockCountController::class, 'submit'])->whereNumber('count')->middleware('permission:inventory.stock.adjust')->name('stock-counts.submit');
+        Route::post('/stock-counts/{count}/approve', [InventoryStockCountController::class, 'approve'])->whereNumber('count')->middleware('permission:inventory.stock.count.approve')->name('stock-counts.approve');
+        Route::post('/stock-counts/{count}/post', [InventoryStockCountController::class, 'post'])->whereNumber('count')->middleware(['permission:inventory.stock.count.approve', 'throttle:10,1'])->name('stock-counts.post');
+        Route::post('/stock-counts/{count}/cancel', [InventoryStockCountController::class, 'cancel'])->whereNumber('count')->middleware('permission:inventory.stock.adjust')->name('stock-counts.cancel');
 
         Route::get('/stock/{type}', [InventoryController::class, 'stockForm'])
             ->whereIn('type', ['receipt', 'issue', 'adjustment'])

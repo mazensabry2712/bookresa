@@ -1,0 +1,10 @@
+@extends('layouts.dashboard')
+@section('title',__('app.inventory_ui.new_stock_count').' — '.config('app.name','BookResa'))
+@section('heading',__('app.inventory_ui.new_stock_count'))
+@section('content')
+<div class="mx-auto max-w-3xl space-y-6">@include('inventory.partials.navigation')
+<section class="br-panel p-6 sm:p-8"><p class="text-xs font-bold uppercase tracking-wider text-brand-indigo">Inventory control</p><h2 class="mt-2 text-2xl font-extrabold">{{ __('app.inventory_ui.new_stock_count') }}</h2><p class="mt-2 text-sm leading-6 text-slate-500">{{ __('app.inventory_ui.stock_count_form_help') }}</p>
+@if($warehouses->isEmpty())<p class="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{{ __('app.inventory_ui.transfer_no_warehouses') }}</p>@else
+<form method="POST" action="{{ route('inventory.stock-counts.store',['tenant'=>$tenant->slug]) }}" class="mt-7 space-y-5">@csrf<label class="block space-y-2 text-sm font-semibold">{{ __('app.inventory_ui.stock_count_warehouse') }}<select name="warehouse_id" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-700">@foreach($warehouses as $warehouse)<option value="{{ $warehouse->id }}">{{ data_get($warehouse->name,app()->getLocale()) ?? data_get($warehouse->name,'en') }} · {{ $warehouse->code }}</option>@endforeach</select></label><label class="block space-y-2 text-sm font-semibold">{{ __('app.inventory_ui.notes') }}<textarea name="notes" rows="3" class="w-full rounded-xl border border-slate-300 bg-transparent p-3 dark:border-slate-700">{{ old('notes') }}</textarea></label><div class="flex flex-wrap gap-3"><button class="rounded-xl bg-brand-indigo px-5 py-3 text-sm font-bold text-white">{{ __('app.inventory_ui.new_stock_count') }}</button><a href="{{ route('inventory.stock-counts.index',['tenant'=>$tenant->slug]) }}" class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold dark:border-slate-700">{{ __('app.inventory_ui.cancel') }}</a></div></form>@endif
+</section></div>
+@endsection
