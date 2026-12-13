@@ -17,6 +17,18 @@
                 <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('customer_portal.login_intro') }}</p>
             </div>
 
+            @if (session('status'))
+                <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                    {{ session('status') }}
+                </div>
+            @endif
+
+            @if ($errors->has('email'))
+                <div role="alert" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                    {{ $errors->first('email') }}
+                </div>
+            @endif
+
             <form method="POST" action="{{ route('customer.portal.login.store') }}" class="space-y-5">
                 @csrf
                 <div>
