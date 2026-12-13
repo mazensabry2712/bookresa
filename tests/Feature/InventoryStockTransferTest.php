@@ -468,7 +468,7 @@ test('transfer detail quantities remain separated by stock unit', function (): v
     expect(fn () => app(CurrentTenant::class)->run(
         $tenant,
         fn () => $pieces->fresh()->forceFill(['unit' => 'kg'])->save(),
-    ))->toThrow(\\Illuminate\\Validation\\ValidationException::class);
+    ))->toThrow(\Illuminate\Validation\ValidationException::class);
 
     $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
         ->post(route('inventory.transfers.dispatch', ['tenant' => $tenant->slug, 'transfer' => $transfer]), [
