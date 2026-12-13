@@ -435,7 +435,6 @@ test('receipt idempotency rejects changed payloads without double-posting destin
         ))->toBe(2);
 });
 
-
 test('transfer detail quantities remain separated by stock unit', function (): void {
     [$owner, $tenant] = inventoryTransferTestWorkspace('Transfer Mixed Units Workspace');
     $pieces = inventoryTransferTestProduct($tenant, 'TRF-UNIT-PIECES');
