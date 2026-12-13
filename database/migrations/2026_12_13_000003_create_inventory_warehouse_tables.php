@@ -21,7 +21,7 @@ return new class extends Migration
 
             $table->unique(['id', 'tenant_id']);
             $table->unique(['tenant_id', 'code']);
-            $table->index(['tenant_id', 'is_active', 'name'], 'inventory_warehouses_status_name_idx');
+            $table->index(['tenant_id', 'is_active'], 'inventory_warehouses_status_idx');
         });
 
         Schema::create('inventory_warehouse_settings', function (Blueprint $table): void {
