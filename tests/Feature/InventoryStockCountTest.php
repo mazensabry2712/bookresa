@@ -160,3 +160,15 @@ test('stock count approval refuses stale snapshots after any intervening warehou
         ->and(app(CurrentTenant::class)->run($tenant, fn () => InventoryStockMovement::query()->count()))
         ->toBe(2);
 });
+
+test('inventory sub-navigation renders links without exposing Blade source', function (): void {
+    [$owner, $tenant] = stockCountTestWorkspace('Inventory Navigation');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.products.index', ['tenant' => $tenant->slug]))
+        ->assertOk()
+        ->assertSee(__('app.inventory_ui.stock_counts'))
+        ->assertSee(route('inventory.stock-counts.index', ['tenant' => $tenant->slug]), false)
+        ->assertDontSee('@php')
+        ->assertDontSee('$inventoryLinks');
+});
