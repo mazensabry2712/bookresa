@@ -1,16 +1,17 @@
 <?php
 
-namespace App\Notifications;
+namespace App\\Notifications;
 
-use App\Domain\Booking\Models\Booking;
-use App\Domain\Customer\Models\Customer;
-use App\Domain\Service\Models\Service;
-use App\Domain\Tenant\Models\Tenant;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Notifications\Notification;
+use App\\Domain\\Booking\\Models\\Booking;
+use App\\Domain\\Customer\\Models\\Customer;
+use App\\Domain\\Service\\Models\\Service;
+use App\\Domain\\Tenant\\Models\\Tenant;
+use Illuminate\\Bus\\Queueable;
+use Illuminate\\Contracts\\Queue\\ShouldQueue;
+use Illuminate\\Notifications\\Messages\\MailMessage;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\URL;
+use Illuminate\\Notifications\\Notification;
 
 final class BookingNotification extends Notification implements ShouldQueue
 {
@@ -77,25 +78,35 @@ final class BookingNotification extends Notification implements ShouldQueue
             ->line($content['message_en'])
             ->line('Booking: '.$this->booking->booking_reference)
             ->line('Service: '.($this->serviceName['en'] ?? $this->serviceName['ar'] ?? 'Service'))
-            ->line('Starts: '.\Carbon\CarbonImmutable::parse($this->startsAt)->setTimezone($this->timezone)->format('Y-m-d H:i'));
+            ->line('Starts: '.\\Carbon\\CarbonImmutable::parse($this->startsAt)->setTimezone($this->timezone)->format('Y-m-d H:i'));
 
         if ($this->kind === 'created' && $notifiable instanceof Customer && filled($notifiable->email)) {
-            $tenant = Tenant::query()->find($this->booking->tenant_id);
+            $profileAlreadyLinked = DB::table('customer_account_customers')
+                ->where('customer_id', $notifiable->getKey())
+                ->exists();
 
-            if ($tenant !== null) {
-                $claimUrl = URL::temporarySignedRoute(
-                    'customer.portal.claim',
-                    now()->addHours(72),
-                    [
-                        'tenant' => $tenant->slug,
-                        'booking' => $this->booking->booking_reference,
-                    ],
-                );
-
+            if ($profileAlreadyLinked) {
                 $message
-                    ->line(__('customer_portal.claim_email_invitation'))
-                    ->action(__('customer_portal.claim_email_action'), $claimUrl)
-                    ->line(__('customer_portal.claim_email_expiry'));
+                    ->line(__('customer_portal.linked_profile_booking_email'))
+                    ->action(__('customer_portal.open_customer_portal'), route('customer.portal.login'));
+            } else {
+                $tenant = Tenant::query()->find($this->booking->tenant_id);
+
+                if ($tenant !== null) {
+                    $claimUrl = URL::temporarySignedRoute(
+                        'customer.portal.claim',
+                        now()->addHours(72),
+                        [
+                            'tenant' => $tenant->slug,
+                            'booking' => $this->booking->booking_reference,
+                        ],
+                    );
+
+                    $message
+                        ->line(__('customer_portal.claim_email_invitation'))
+                        ->action(__('customer_portal.claim_email_action'), $claimUrl)
+                        ->line(__('customer_portal.claim_email_expiry'));
+                }
             }
         }
 
@@ -113,7 +124,7 @@ final class BookingNotification extends Notification implements ShouldQueue
             ],
             'confirmed' => [
                 'title_en' => 'Booking confirmed',
-                'title_ar' => 'تم تأكيد الحجز',
+                'title_ar' => 'تم تأكيد حجزك.',
                 'message_en' => 'Your booking has been confirmed.',
                 'message_ar' => 'تم تأكيد حجزك.',
             ],
@@ -135,7 +146,7 @@ final class BookingNotification extends Notification implements ShouldQueue
                 'message_en' => 'Your booking is coming up soon.',
                 'message_ar' => 'موعد حجزك اقترب.',
             ],
-            default => throw new \InvalidArgumentException('Unsupported booking notification kind.'),
+            default => throw new \\InvalidArgumentException('Unsupported booking notification kind.'),
         };
     }
 
