@@ -434,3 +434,68 @@ test('receipt idempotency rejects changed payloads without double-posting destin
             fn () => InventoryStockMovement::query()->where('transfer_id', $transfer->getKey())->count(),
         ))->toBe(2);
 });
+
+
+test('transfer detail quantities remain separated by stock unit', function (): void {
+    [$owner, $tenant] = inventoryTransferTestWorkspace('Transfer Mixed Units Workspace');
+    $pieces = inventoryTransferTestProduct($tenant, 'TRF-UNIT-PIECES');
+    $kilograms = inventoryTransferTestProduct($tenant, 'TRF-UNIT-KG');
+
+    app(CurrentTenant::class)->run($tenant, function () use ($kilograms): void {
+        $kilograms->forceFill(['unit' => 'kg'])->save();
+    });
+
+    $source = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryWarehouse => app(EnsureDefaultInventoryWarehouse::class)->handle(),
+    );
+    $destination = inventoryTransferTestWarehouse($tenant, 'MIXED-UNIT-DEST');
+    inventoryTransferAddStock($tenant, $owner, $pieces, $source, '4.000');
+    inventoryTransferAddStock($tenant, $owner, $kilograms, $source, '5.000');
+
+    $payload = inventoryTransferCreatePayload($pieces, $source, $destination, '2.000');
+    $payload['lines'][] = ['product_id' => $kilograms->getKey(), 'quantity' => '3.000'];
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.store', ['tenant' => $tenant->slug]), $payload)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $transfer = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryStockTransfer => InventoryStockTransfer::query()->firstOrFail(),
+    );
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.dispatch', ['tenant' => $tenant->slug, 'transfer' => $transfer]), [
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.transfers.show', ['tenant' => $tenant->slug, 'transfer' => $transfer]))
+        ->assertOk()
+        ->assertSee('2.000 Piece')
+        ->assertSee('3.000 Kilogram')
+        ->assertDontSee('5.000');
+
+    $lines = app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryStockTransferLine::query()->where('transfer_id', $transfer->getKey())->get()->keyBy('product_id'),
+    );
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.receipts.store', ['tenant' => $tenant->slug, 'transfer' => $transfer]), [
+            'idempotency_key' => (string) Str::uuid(),
+            'lines' => [
+                ['line_id' => $lines->get($pieces->getKey())->getKey(), 'quantity' => '1.000'],
+                ['line_id' => $lines->get($kilograms->getKey())->getKey(), 'quantity' => '1.500'],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->get(route('inventory.transfers.show', ['tenant' => $tenant->slug, 'transfer' => $transfer]))
+        ->assertOk()
+        ->assertSee('1.000 Piece')
+        ->assertSee('1.500 Kilogram')
+        ->assertDontSee('2.500');
+});
