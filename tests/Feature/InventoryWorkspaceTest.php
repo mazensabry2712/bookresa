@@ -16,6 +16,7 @@ use Database\Seeders\BusinessTypeSeeder;
 use Database\Seeders\ModuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -317,7 +318,7 @@ test('product units cannot change after stock activity but remain editable befor
     expect(fn () => app(CurrentTenant::class)->run(
         $tenant,
         fn () => InventoryProduct::query()->findOrFail($movementsProduct->getKey())->forceFill(['unit' => 'kg'])->save(),
-    ))->toThrow(\Illuminate\Validation\ValidationException::class);
+    ))->toThrow(ValidationException::class);
 
     $unused = inventoryTestProduct($tenant, 'INV-UNIT-FREE', '0.000');
     $updatePayload['sku'] = $unused->sku;
