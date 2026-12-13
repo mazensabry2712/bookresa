@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Models;
+namespace App\Domain\Inventory\Models;
 
-use App\\Domain\\Inventory\\Enums\\InventoryMovementType;
-use App\\Domain\\Tenant\\Concerns\\BelongsToTenant;
-use App\\Models\\User;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
+use App\Domain\Inventory\Enums\InventoryMovementType;
+use App\Domain\Tenant\Concerns\BelongsToTenant;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 class InventoryStockMovement extends Model

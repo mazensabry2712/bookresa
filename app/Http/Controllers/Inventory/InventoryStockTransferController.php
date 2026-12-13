@@ -1,25 +1,25 @@
 <?php
 
-namespace App\\Http\\Controllers\\Inventory;
+namespace App\Http\Controllers\Inventory;
 
-use App\\Domain\\Inventory\\Actions\\DispatchInventoryStockTransfer;
-use App\\Domain\\Inventory\\Actions\\ReceiveInventoryStockTransfer;
-use App\\Domain\\Inventory\\Enums\\InventoryStockTransferStatus;
-use App\\Domain\\Inventory\\Models\\InventoryProduct;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransfer;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransferLine;
-use App\\Domain\\Inventory\\Models\\InventoryWarehouse;
-use App\\Domain\\Tenant\\Models\\Tenant;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use App\\Http\\Requests\\Inventory\\StoreInventoryStockTransferReceiptRequest;
-use App\\Http\\Requests\\Inventory\\StoreInventoryStockTransferRequest;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Illuminate\\Validation\\ValidationException;
-use Illuminate\\View\\View;
+use App\Domain\Inventory\Actions\DispatchInventoryStockTransfer;
+use App\Domain\Inventory\Actions\ReceiveInventoryStockTransfer;
+use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
+use App\Domain\Inventory\Models\InventoryProduct;
+use App\Domain\Inventory\Models\InventoryStockTransfer;
+use App\Domain\Inventory\Models\InventoryStockTransferLine;
+use App\Domain\Inventory\Models\InventoryWarehouse;
+use App\Domain\Tenant\Models\Tenant;
+use App\Domain\Tenant\Services\CurrentTenant;
+use App\Http\Requests\Inventory\StoreInventoryStockTransferReceiptRequest;
+use App\Http\Requests\Inventory\StoreInventoryStockTransferRequest;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 final class InventoryStockTransferController
 {

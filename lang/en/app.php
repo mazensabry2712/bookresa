@@ -982,6 +982,7 @@ return [
         'create_transfer' => 'Create transfer',
         'transfer_details' => 'Transfer details',
         'transfer_number' => 'Transfer number',
+        'transfer_lines' => 'Transfer lines',
         'transfer_source' => 'Source warehouse',
         'transfer_destination' => 'Destination warehouse',
         'transfer_draft' => 'Draft',

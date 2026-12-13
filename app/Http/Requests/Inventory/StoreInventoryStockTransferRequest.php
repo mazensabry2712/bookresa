@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Requests\\Inventory;
+namespace App\Http\Requests\Inventory;
 
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use Illuminate\\Foundation\\Http\\FormRequest;
-use Illuminate\\Validation\\Rule;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreInventoryStockTransferRequest extends FormRequest
 {
@@ -59,7 +59,7 @@ class StoreInventoryStockTransferRequest extends FormRequest
             'lines.*.quantity' => [
                 'required',
                 'string',
-                'regex:/^\\d{1,11}(?:\\.\\d{1,3})?$/',
+                'regex:/^\d{1,11}(?:\.\d{1,3})?$/',
                 'numeric',
                 'gt:0',
                 'max:99999999999.999',

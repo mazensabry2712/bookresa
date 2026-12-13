@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Enums;
+namespace App\Domain\Inventory\Enums;
 
 enum InventoryStockTransferStatus: string
 {

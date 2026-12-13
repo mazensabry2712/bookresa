@@ -1,18 +1,18 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Actions;
+namespace App\Domain\Inventory\Actions;
 
-use App\\Domain\\Inventory\\Enums\\InventoryStockTransferStatus;
-use App\\Domain\\Inventory\\Models\\InventoryProduct;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransfer;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransferLine;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransferReceipt;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransferReceiptLine;
-use App\\Domain\\Inventory\\Models\\InventoryWarehouse;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Illuminate\\Validation\\ValidationException;
+use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
+use App\Domain\Inventory\Models\InventoryProduct;
+use App\Domain\Inventory\Models\InventoryStockTransfer;
+use App\Domain\Inventory\Models\InventoryStockTransferLine;
+use App\Domain\Inventory\Models\InventoryStockTransferReceipt;
+use App\Domain\Inventory\Models\InventoryStockTransferReceiptLine;
+use App\Domain\Inventory\Models\InventoryWarehouse;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class ReceiveInventoryStockTransfer
 {
@@ -194,7 +194,7 @@ final class ReceiveInventoryStockTransfer
     private function normalizeQuantity(string $quantity): string
     {
         $quantity = trim($quantity);
-        if (preg_match('/^(\\d{1,11})(?:\\.(\\d{1,3}))?$/', $quantity, $matches) === 0) {
+        if (preg_match('/^(\d{1,11})(?:\.(\d{1,3}))?$/', $quantity, $matches) === 0) {
             throw ValidationException::withMessages(['lines' => 'Enter a positive quantity with up to three decimal places.']);
         }
 
@@ -207,7 +207,7 @@ final class ReceiveInventoryStockTransfer
 
     private function toMilliUnits(string $value): int
     {
-        if (preg_match('/^(\\d{1,11})(?:\\.(\\d{1,3}))?$/', $value, $matches) === 0) {
+        if (preg_match('/^(\d{1,11})(?:\.(\d{1,3}))?$/', $value, $matches) === 0) {
             throw ValidationException::withMessages(['lines' => 'A transfer quantity is invalid.']);
         }
 

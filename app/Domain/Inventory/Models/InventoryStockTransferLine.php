@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Models;
+namespace App\Domain\Inventory\Models;
 
-use App\\Domain\\Tenant\\Concerns\\BelongsToTenant;
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
+use App\Domain\Tenant\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryStockTransferLine extends Model
 {

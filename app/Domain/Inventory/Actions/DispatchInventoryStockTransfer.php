@@ -1,17 +1,17 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Actions;
+namespace App\Domain\Inventory\Actions;
 
-use App\\Domain\\Inventory\\Enums\\InventoryStockTransferStatus;
-use App\\Domain\\Inventory\\Models\\InventoryProduct;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransfer;
-use App\\Domain\\Inventory\\Models\\InventoryStockTransferLine;
-use App\\Domain\\Inventory\\Models\\InventoryWarehouse;
-use App\\Domain\\Inventory\\Models\\InventoryWarehouseStock;
-use App\\Domain\\Tenant\\Services\\CurrentTenant;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Illuminate\\Validation\\ValidationException;
+use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
+use App\Domain\Inventory\Models\InventoryProduct;
+use App\Domain\Inventory\Models\InventoryStockTransfer;
+use App\Domain\Inventory\Models\InventoryStockTransferLine;
+use App\Domain\Inventory\Models\InventoryWarehouse;
+use App\Domain\Inventory\Models\InventoryWarehouseStock;
+use App\Domain\Tenant\Services\CurrentTenant;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class DispatchInventoryStockTransfer
 {
@@ -23,9 +23,9 @@ final class DispatchInventoryStockTransfer
 
     public function handle(InventoryStockTransfer $transfer, string $idempotencyKey, int $actorId): InventoryStockTransfer
     {
-        $tenantId = $this->currentTenant->idOrFail();
+        $this->currentTenant->idOrFail();
 
-        return DB::transaction(function () use ($transfer, $idempotencyKey, $actorId, $tenantId): InventoryStockTransfer {
+        return DB::transaction(function () use ($transfer, $idempotencyKey, $actorId): InventoryStockTransfer {
             $lockedTransfer = InventoryStockTransfer::query()
                 ->whereKey($transfer->getKey())
                 ->lockForUpdate()
@@ -64,7 +64,7 @@ final class DispatchInventoryStockTransfer
 
             $keyOwner = InventoryStockTransfer::query()
                 ->where('dispatch_idempotency_key', $idempotencyKey)
-                ->whereKeyNot($lockedTransfer->getKey())
+                ->where('id', '<>', $lockedTransfer->getKey())
                 ->exists();
 
             if ($keyOwner) {
@@ -164,7 +164,7 @@ final class DispatchInventoryStockTransfer
 
     private function toMilliUnits(string $value): int
     {
-        if (preg_match('/^(\\d{1,11})(?:\\.(\\d{1,3}))?$/', $value, $matches) === 0) {
+        if (preg_match('/^(\d{1,11})(?:\.(\d{1,3}))?$/', $value, $matches) === 0) {
             throw ValidationException::withMessages(['lines' => 'A transfer quantity is invalid.']);
         }
 

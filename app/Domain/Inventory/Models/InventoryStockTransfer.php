@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Domain\\Inventory\\Models;
+namespace App\Domain\Inventory\Models;
 
-use App\\Domain\\Inventory\\Enums\\InventoryStockTransferStatus;
-use App\\Domain\\Tenant\\Concerns\\BelongsToTenant;
-use App\\Models\\User;
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
-use Illuminate\\Database\\Eloquent\\Relations\\HasMany;
+use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
+use App\Domain\Tenant\Concerns\BelongsToTenant;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InventoryStockTransfer extends Model
 {

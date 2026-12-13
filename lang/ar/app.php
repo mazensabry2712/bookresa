@@ -981,6 +981,7 @@ return [
         'create_transfer' => 'إنشاء التحويل',
         'transfer_details' => 'بيانات التحويل',
         'transfer_number' => 'رقم التحويل',
+        'transfer_lines' => 'بنود التحويل',
         'transfer_source' => 'مخزن المصدر',
         'transfer_destination' => 'مخزن الوجهة',
         'transfer_draft' => 'مسودة',
