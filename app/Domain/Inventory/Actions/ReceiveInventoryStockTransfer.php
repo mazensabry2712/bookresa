@@ -76,7 +76,7 @@ final class ReceiveInventoryStockTransfer
             if ($existing !== null) {
                 if (
                     (int) $existing->transfer_id !== (int) $lockedTransfer->getKey()
-                    || ! hash_equals($existing->payload_hash, $payloadHash)
+                    || !hash_equals($existing->payload_hash, $payloadHash)
                 ) {
                     throw ValidationException::withMessages([
                         'receipt' => 'This receipt request key was already used with different transfer details.',
