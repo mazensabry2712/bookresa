@@ -1023,7 +1023,7 @@ return [
         'transfer_no_products' => 'Add active inventory products before creating a transfer.',
         'transfer_movement_reference' => 'Linked stock movement',
         'transfer_transit_note' => 'In-transit quantities are tracked separately and are excluded from physical on-hand stock until received.',
-\n        'purchase_orders' => 'Purchase orders',
+        'purchase_orders' => 'Purchase orders',
         'purchase_orders_help' => 'Create, approve and receive supplier orders with a traceable stock receipt for every delivery.',
         'purchase_order' => 'Purchase order',
         'purchase_order_number' => 'PO number',

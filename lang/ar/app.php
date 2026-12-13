@@ -1022,7 +1022,7 @@ return [
         'transfer_no_products' => 'أضف منتجات مخزون نشطة قبل إنشاء التحويل.',
         'transfer_movement_reference' => 'حركة المخزون المرتبطة',
         'transfer_transit_note' => 'تُتابع الكميات قيد النقل بشكل مستقل ولا تدخل ضمن الرصيد الفعلي المتاح إلا بعد استلامها.',
-\n        'purchase_orders' => 'أوامر الشراء',
+        'purchase_orders' => 'أوامر الشراء',
         'purchase_orders_help' => 'أنشئ طلبات شراء الموردين واعتمدها وتابع الاستلام مع تسجيل كل دفعة في سجل المخزون.',
         'purchase_order' => 'أمر شراء',
         'purchase_order_number' => 'رقم أمر الشراء',
