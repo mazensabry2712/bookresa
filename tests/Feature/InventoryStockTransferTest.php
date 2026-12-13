@@ -2,7 +2,6 @@
 
 use App\Domain\Business\Actions\CreateBusiness;
 use App\Domain\Business\Models\BusinessType;
-use App\Domain\Identity\Services\TenantRoleProvisioner;
 use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
 use App\Domain\Inventory\Actions\RecordInventoryStockMovement;
 use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
@@ -16,9 +15,7 @@ use App\Domain\Inventory\Models\InventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryWarehouseStock;
 use App\Domain\Module\Models\Module;
 use App\Domain\Module\Models\TenantModule;
-use App\Domain\Tenant\Enums\MembershipStatus;
 use App\Domain\Tenant\Models\Tenant;
-use App\Domain\Tenant\Models\TenantMembership;
 use App\Domain\Tenant\Services\CurrentTenant;
 use App\Models\User;
 use Database\Seeders\BusinessTypeSeeder;
