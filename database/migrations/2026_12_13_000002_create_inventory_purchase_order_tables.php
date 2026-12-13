@@ -30,11 +30,11 @@ return new class extends Migration {
             Schema::dropIfExists($table);
         }
 
-        $movementTenantIndexExists = DB::table('information_schema.statistics')
-            ->whereRaw('TABLE_SCHEMA = DATABASE()')
-            ->where('TABLE_NAME', 'inventory_stock_movements')
-            ->where('INDEX_NAME', 'inventory_stock_movements_id_tenant_unique')
-            ->exists();
+        $movementTenantIndexExists = Schema::hasIndex(
+            'inventory_stock_movements',
+            'inventory_stock_movements_id_tenant_unique',
+            'unique'
+        );
 
         if (!$movementTenantIndexExists) {
             Schema::table('inventory_stock_movements', function (Blueprint $table): void {
