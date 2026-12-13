@@ -41,6 +41,7 @@ return [
     'claim_eyebrow' => 'ربط آمن لملف العميل',
     'claim_title' => 'اجمع حجوزاتك في مكان واحد',
     'claim_intro' => 'أنشئ حساب BookResa الشخصي للوصول إلى ملف العميل المرتبط بـ :business.',
+    'claim_intro_linked' => 'ملف الحجز الخاص بك مرتبط بالفعل بـ :business. سجّل الدخول بحساب BookResa الحالي للوصول إلى حجوزاتك.',
     'profile_to_link' => 'ملف العميل الذي سيتم ربطه',
     'different_signed_in_account' => 'أنت مسجل الدخول بحساب عميل آخر.',
     'already_have_account' => 'عندك حساب عميل على BookResa بالفعل؟',
