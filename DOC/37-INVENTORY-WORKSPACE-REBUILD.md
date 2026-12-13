@@ -1,7 +1,9 @@
 # BookResa — Inventory Workspace Rebuild
 
-**Status:** Source, automated inventory acceptance tests and CI verified on main; production deployment and visual acceptance pending  
-**Source application commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
+**Status:** Supplier master data, purchase orders, multiple warehouses and inter-warehouse transfers are source/CI verified on main; migrations, production deployment and authenticated visual acceptance remain pending  
+**Latest transfer source commit:** `6ef91a246568340b12f3ccc47b994e7096b743f2`  
+**Latest transfer CI:** [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) — **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.  
+**Original UI refactor commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
 **UI refactor CI:** [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) — 861 passed, 1 skipped, 5,408 assertions.  
 **Regression test commit:** `6f472de5ee93b799af1abad15f83542215472f8b`; **CI:** [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) — 864 passed, 1 skipped, 5,462 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.  
 **Production:** not deployed; last verified checkout remains `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`.
@@ -64,7 +66,6 @@ Each page owns one primary task, has its own heading and contextual explanation,
 
 The page-separation and procurement releases do not create or imply:
 - supplier invoice/credit-note matching, accounts-payable workflow or procurement maker/checker approvals;
-- inter-warehouse stock transfers with paired source/destination posting and in-transit control;
 - formal stock-count sessions with line-by-line reconciliation and variance approval;
 - batch/lot, serial, warranty or expiry-date tracking;
 - camera/barcode-scanner workflow;
@@ -72,7 +73,7 @@ The page-separation and procurement releases do not create or imply:
 - automated reorder suggestions or replenishment planning;
 - FIFO/weighted-average costing, accounting valuation or COGS reporting.
 
-These remaining capabilities require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is covered by DOC/38, Purchase Orders and Partial Receiving by DOC/39, and Multiple Warehouses and Locations by DOC/40. All three implementation phases are source/CI verified only; their migrations have not been deployed to production.
+These remaining capabilities require their own models, state transitions, tenant authorization, immutable ledgers, concurrency controls, audit events, reports and tests before being offered as completed features. Supplier master data is covered by DOC/38, Purchase Orders and Partial Receiving by DOC/39, Multiple Warehouses and Locations by DOC/40, and Inter-Warehouse Transfers by DOC/41. All four inventory extension phases are source/CI verified only; their migrations have not been deployed to production.
 
 ## 7. Supplier master data phase
 
@@ -101,7 +102,21 @@ The migration creates a `MAIN` warehouse for each existing tenant, copies each p
 
 Implemented screens include the warehouse directory, warehouse create/edit, per-location product balances, default warehouse management, location selection on manual stock operations and purchase-order receiving, and warehouse references/balances in the movement ledger. Deactivation is blocked for the default warehouse and for any warehouse that still holds stock. See DOC/40 for schema, invariants and test evidence.
 
-**Not included:** inter-warehouse transfers, transfer-in-transit states, location-level reorder thresholds, branch-level inventory permissions and location-aware POS deduction. Inter-warehouse transfers are the next inventory phase; they must be implemented as one auditable paired source issue/destination receipt, not two unrelated manual movements.
+## 9A. Inter-Warehouse Transfers phase
+
+Inter-Warehouse Transfers are implemented in source on main. A transfer is a first-class, tenant-scoped aggregate with a source warehouse, destination warehouse, product lines, quantity snapshots, a controlled dispatch event, one or more immutable receiving records and linked stock movements. See DOC/41 for the schema, lifecycle, accounting treatment, routes, invariants and CI evidence.
+
+The workflow is:
+- Draft creation records the intended movement only; it does not reserve or change stock.
+- Dispatch validates both active warehouses and every source-location balance before posting any line. It locks the transfer, lines, warehouses, products and source balances, then records all source issues through RecordInventoryStockMovement in one transaction. A failure rolls back the full dispatch.
+- Dispatched quantities become in-transit quantities on the transfer lines. They are excluded from physical on-hand stock until received; the source warehouse and workspace aggregate are reduced at dispatch.
+- Destination receiving accepts one or more partial receipts. Each accepted quantity must be positive and no greater than the outstanding quantity for that transfer line. Every receipt uses RecordInventoryStockMovement at the destination warehouse and stores an immutable receipt header/line linked to its movement.
+- The transfer becomes Partially Received until every dispatched unit is received, then Received. A draft can be cancelled; a dispatched transfer cannot be cancelled or reversed through this workflow.
+- A warehouse involved in an in-transit transfer cannot be deactivated. A product archived after dispatch remains receivable for that already-dispatched transfer.
+
+Dispatch and each receipt use idempotency keys plus payload fingerprints. Replaying an identical request does not post stock again; reusing a key with different details is rejected. Tenant-safe composite foreign keys protect transfer, warehouse, product, receipt and movement references. The existing stock movement action remains the only application-level stock-balance writer.
+
+**Still not included:** draft transfer editing, maker/checker dispatch approval, lost/damaged/short shipment resolution, transfer reversal/return, in-transit aging/escalation, location-specific reorder thresholds, branch-level inventory permissions and location-aware POS deduction. Formal stock-count sessions with variance approval are the next inventory phase.
 
 ## 10. Acceptance checklist
 
@@ -120,7 +135,10 @@ Implemented screens include the warehouse directory, warehouse create/edit, per-
 - [x] Supplier master-data source implementation and regression tests pass CI run [49036728308](https://github.com/mazensabry2712/bookresa/actions/runs/49036728308): 869 passed, 1 skipped, 5,513 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
 - [x] Purchase-order UI/domain and regression tests pass CI run [49038745816](https://github.com/mazensabry2712/bookresa/actions/runs/49038745816): 874 passed, 1 skipped, 5,582 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
 - [x] Multiple Warehouses and Locations source implementation and regression tests pass CI run [49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578): 879 passed, 1 skipped, 5,645 assertions; PHPStan, syntax, Pint, npm audit and Vite build passed.
-- [ ] Supplier, purchase-order and warehouse migrations are applied only through a separately reviewed production release.
+- [x] Inter-Warehouse Transfers source implementation and lifecycle/atomicity regression tests pass CI run [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862): **883 passed, 1 skipped, 5,705 assertions**; PHPStan, syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
+- [ ] Apply the additive inventory supplier, purchase-order, warehouse and transfer migrations only through a separately reviewed production release.
+- [ ] Complete authenticated transfer and warehouse visual/permission acceptance for Arabic RTL, English LTR, mobile/tablet/desktop and dark mode.
+- [ ] Complete authenticated production acceptance after the migration-backed release.
 - [ ] Authenticated visual acceptance for Arabic RTL, English LTR, responsive breakpoints and dark mode is completed.
 - [ ] Production deployment and authenticated acceptance are recorded separately.
 

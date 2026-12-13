@@ -1,10 +1,24 @@
 # BookResa — Product Delivery Ledger & Documentation Governance
 
-## Current delivery checkpoint — 2026-12-12
+## Current delivery checkpoint — 2026-12-13
+
+### Inventory Inter-Warehouse Transfers — source and CI verified
+
+The Inter-Warehouse Transfers feature is implemented on main at application source commit 6ef91a246568340b12f3ccc47b994e7096b743f2. CI [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) passed: **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+
+The transfer lifecycle uses one tenant-scoped transfer aggregate and immutable destination receipts. Dispatch validates all source quantities and posts source issues atomically through RecordInventoryStockMovement; in-transit quantities are tracked separately and do not count as physical on-hand. Partial/final destination receipts use the same stock action and link receipt lines to immutable stock movements. Dispatch/receipt idempotency, atomic rollback, over-receipt rejection, tenant-safe references and warehouse protection are covered in automated tests. DOC/41 is the detailed source-of-truth specification.
+
+**Production boundary:** this source is not deployed. Migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php has not been executed in production; no transfer or inventory balance data has been changed. The supplier, purchase-order and warehouse migrations are prerequisites in the separately reviewed inventory rollout. Authenticated RTL/LTR, responsive, dark-mode and role-based visual acceptance remains open.
+
+### Inventory source roadmap status
+
+Supplier Master Data (DOC/38), Purchase Orders and Partial Receiving (DOC/39), Multiple Warehouses and Locations (DOC/40) and Inter-Warehouse Transfers (DOC/41) are implemented and CI verified on source. None of these inventory extension migrations/screens should be treated as production deployed until the production release and migration evidence is separately recorded in DOC/17.
+
+## Prior delivery checkpoint — 2026-12-12 (historical)
 
 ### Inventory workspace page separation
 
-The main source commit `68e7aa389fc9a5d905d0f41a22cff337b807d186` separates the Inventory dashboard, product catalog, category list/forms, stock operation forms, movement ledger and Stock Health report into independent pages. CI [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) passed: **861 passed, 1 skipped, 5,408 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. The refactor reuses the current inventory schema/action; immutable stock movements, tenant-scoped queries, role permissions and transaction-safe balance updates remain authoritative. It is not deployed; production remains at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Supplier procurement, purchase orders, multiple warehouses/transfers, batch/expiry and POS/repair-parts integration remain roadmap items. DOC/37 is the detailed page map and remaining-capabilities reference.
+The main source commit `68e7aa389fc9a5d905d0f41a22cff337b807d186` separates the Inventory dashboard, product catalog, category list/forms, stock operation forms, movement ledger and Stock Health report into independent pages. CI [49033774791](https://github.com/mazensabry2712/bookresa/actions/runs/49033774791) passed: **861 passed, 1 skipped, 5,408 assertions**; PHPStan, syntax, Pint, npm audit and Vite build passed. The refactor reuses the current inventory schema/action; immutable stock movements, tenant-scoped queries, role permissions and transaction-safe balance updates remain authoritative. It is not deployed; production remains at `7de02d3043b0a4ccb9175f16bc7fad0309b75a17`. Supplier procurement, purchase orders, multiple warehouses and inter-warehouse transfers are now implemented in source/CI. Batch/expiry and POS/repair-parts integration remain roadmap items. DOC/37 is the detailed page map and remaining-capabilities reference.
 
 ### Latest source and vertical catalog state
 

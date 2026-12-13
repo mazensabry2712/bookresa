@@ -1,4 +1,27 @@
-# BookResa — Remaining Work & Step-by-Step Execution Plan
+## Inventory execution update — Inter-Warehouse Transfers — 2026-12-13
+
+Inter-Warehouse Transfers are implemented on source main at commit 6ef91a246568340b12f3ccc47b994e7096b743f2. CI [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) passed: **883 tests passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax scan, Pint, npm audit (0 vulnerabilities) and Vite production build passed.
+
+Delivered scope:
+- Tenant-owned transfer headers connect two different warehouses and store transfer number, lifecycle, creator/dispatcher metadata and dispatch idempotency fingerprint.
+- Transfer lines snapshot product name, SKU and unit and track requested, dispatched and received quantities.
+- Draft creation does not reserve or mutate stock.
+- Dispatch locks the transfer, lines, source/destination warehouses, products and source balances; validates every source line before posting; then posts all source issues through RecordInventoryStockMovement in one transaction.
+- A failed or insufficient line rolls back the complete dispatch. It cannot leave earlier lines issued while later lines remain unposted.
+- In-transit quantity is dispatched less received and stays outside physical on-hand stock until destination receipt. Source stock and the product aggregate decrease at dispatch; destination stock and aggregate increase only when receipt is physically recorded.
+- Destination receipt accepts one or more partial deliveries; quantities cannot be zero or exceed outstanding quantity. Each receipt is immutable and every receipt line links to the exact stock movement.
+- States: Draft → Dispatched → Partially Received → Received; Draft → Cancelled. Dispatched transfers cannot be cancelled or reversed through this workflow.
+- Dispatch and receipt requests use idempotency keys and payload hashes; identical replays are safe and conflicting key reuse is rejected.
+- An in-transit warehouse cannot be deactivated. Already-dispatched quantities remain receivable if the product is archived later.
+- Bilingual list/create/detail/partial-receive screens are added to the workspace and Inventory navigation. Transfer creation/dispatch uses inventory.stock.transfer; receipt uses inventory.stock.receive.
+
+Tests cover full/partial completion, dispatch and receipt replay, insufficient source balance with no partial posting, over-receipt rejection, in-transit warehouse deactivation protection, receipt of an archived product and invalid/cross-tenant warehouse selection.
+
+**Release boundary:** source and CI only. Migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php has not been run in production; transfer screens have not been deployed; no production transfer, warehouse, product balance or movement records have been created or changed. The prerequisite inventory migrations 000001–000003 also remain part of the separately reviewed inventory rollout. Authenticated Arabic RTL, English LTR, responsive, dark-mode and role-based visual acceptance remains open.
+
+**Remaining inventory backlog:** draft transfer editing, maker/checker dispatch approval, damaged/lost/short shipment resolution, transfer return/reversal, transit aging/escalation, formal stock-count sessions and variance approval, batch/lot/serial/expiry tracking, location-specific reorder thresholds, location-aware POS deduction and COGS.
+
+See DOC/41 for the transfer data model, lifecycle, posting invariants, test coverage and production release gates.
 
 ## Inventory workspace source delivery — 2026-12-12
 
@@ -593,7 +616,7 @@ Delivered scope:
 
 **Compatibility model:** `inventory_products.stock_on_hand` is preserved as the workspace-wide aggregate, so existing product lists, workspace dashboard and reports continue to show combined stock. The location rows are the source for warehouse-specific balances. All live stock writes still pass through `RecordInventoryStockMovement`.
 
-**Not included:** inter-warehouse transfers, paired transfer approval, in-transit stock, location-specific reorder points and POS deduction by location. The next inventory phase is inter-warehouse transfers with a paired source issue and destination receipt.
+**Current state:** inter-warehouse transfers, paired source issue/destination receipt and in-transit quantities are now implemented in source; see the 2026-12-13 execution update and DOC/41. Still not included are draft editing, maker/checker approval, damaged/lost/short shipment resolution, transfer reversal, transit aging, location-specific reorder points and POS deduction by location.
 
 **Release boundary:** source and CI only. Migration `2026_12_13_000003_create_inventory_warehouse_tables.php` has not been executed in production; no production warehouse rows, stock balances or stock movements were changed. The warehouse UI has not had authenticated production visual acceptance for RTL/LTR, mobile/tablet/desktop or dark mode.
 

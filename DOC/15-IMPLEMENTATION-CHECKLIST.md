@@ -2,9 +2,9 @@
 
 **Snapshot date:** 2026-12-13  
 **Source branch:** `main`  
-**Latest inventory UI application commit:** `68e7aa389fc9a5d905d0f41a22cff337b807d186`  
-**Latest inventory regression-test commit:** `6f472de5ee93b799af1abad15f83542215472f8b`  
-**Latest CI including inventory acceptance tests:** [run 49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233) — 864 passed, 1 skipped, 5,462 assertions; PHPStan, PHP syntax, changed-file Pint, npm audit and Vite build passed.  
+**Latest Inventory source commit:** `6ef91a246568340b12f3ccc47b994e7096b743f2`  
+**Latest Inventory CI:** [run 49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) — **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, changed-file Pint, npm audit (0 vulnerabilities) and Vite build passed.  
+**Earlier Inventory UI regression baseline:** `6f472de5ee93b799af1abad15f83542215472f8b` / CI [49035042233](https://github.com/mazensabry2712/bookresa/actions/runs/49035042233).  
 **Latest verified deployed production checkout:** `7de02d3043b0a4ccb9175f16bc7fad0309b75a17` (verified against remote `origin/main` on 2026-12-12; Hostinger checkout is detached-HEAD). Demo enrichment completed successfully.
 
 This file tracks source implementation. Production proof is in DOC/17 and DOC/33. The 2026-12-12 deployment applied nine pending migrations; migration-history rows increased from 92 to 101. This does not close provider, commercial-approval, restore or end-to-end workflow gates.
@@ -641,4 +641,24 @@ See DOC/23 for detailed design, current registry and complete business-type modu
 - [x] CI run [49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578): **879 passed, 1 skipped, 5,645 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
 - [ ] Apply migration `2026_12_13_000003_create_inventory_warehouse_tables` only through a separately reviewed production release.
 - [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance.
-- [ ] Next inventory phase: Inter-warehouse Transfers with paired source/destination ledger entries and atomic rollback.
+### Inventory Inter-Warehouse Transfers — 2026-12-13
+
+- [x] Add tenant-scoped transfer headers with distinct source/destination warehouses, unique transfer numbers, explicit lifecycle state, dispatch actor/time and notes.
+- [x] Add product lines with bilingual product-name, SKU and unit snapshots plus requested, dispatched and received quantities.
+- [x] Add immutable destination receipt headers/lines, per-receipt idempotency keys and payload fingerprints, receiver/time and direct links to stock movements.
+- [x] Add tenant-safe composite foreign keys linking transfers to source/destination warehouses, lines to transfer/products, receipts to transfers and receipt lines to transfer lines/products/movements.
+- [x] Keep RecordInventoryStockMovement as the only stock-balance writer. Dispatch posts all source issues in one transaction; each partial/final receipt posts destination stock through the same action.
+- [x] Validate all source balances before dispatch; use row locks and transaction rollback so a failed line cannot leave a partially dispatched transfer.
+- [x] Track in-transit quantities as dispatched less received. Keep transit excluded from physical on-hand balances until destination receipt.
+- [x] Support Draft → Dispatched → Partially Received → Received and Draft → Cancelled; reject post-dispatch cancellation and over-receipt.
+- [x] Make dispatch and each receipt idempotent; identical replay does not post stock again and conflicting idempotency-key reuse is rejected.
+- [x] Prevent warehouse deactivation while a transfer remains in transit; allow already-dispatched receipts even if the product is archived afterward.
+- [x] Add bilingual transfer list, create, detail and partial-receive pages with workspace and in-area navigation.
+- [x] Add owner/manager transfer permission and separate receiving permission.
+- [x] Test full and partial lifecycle, dispatch/receipt replay, atomic insufficient-source rejection, over-receipt rejection, in-transit warehouse protection, archived-product receipt and invalid/cross-tenant warehouse selection.
+- [x] CI run [49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862): **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed.
+- [ ] Apply migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php only through a separately reviewed production release, together with the prerequisite supplier, PO and warehouse migrations.
+- [ ] Complete authenticated Arabic RTL, English LTR, responsive and dark-mode visual acceptance for transfer and warehouse pages.
+- [ ] Complete authenticated production acceptance after the reviewed release.
+
+**Next inventory phase:** formal stock-count sessions with line-by-line reconciliation and variance approval. Batch/lot/serial/expiry tracking, location-level reorder thresholds, location-aware POS deduction and COGS remain later capabilities.

@@ -1,3 +1,7 @@
+## Inventory Inter-Warehouse Transfers — source and CI checkpoint (2026-12-13)
+
+Inter-Warehouse Transfers are implemented on source main at commit 6ef91a246568340b12f3ccc47b994e7096b743f2. CI [run 49045897862](https://github.com/mazensabry2712/bookresa/actions/runs/49045897862) passed: **883 passed, 1 skipped, 5,705 assertions**; PHPStan, PHP syntax, Pint, npm audit (0 vulnerabilities) and Vite build passed. Drafts do not change stock; dispatch posts source issues atomically, and destination partial/final receipts are posted through the existing immutable stock movement action. In-transit quantities are tracked separately and excluded from physical on-hand until receipt. Migration and screens have **not** been deployed or applied in production. See DOC/41.
+
 ## Inventory Multiple Warehouses and Locations — source and CI checkpoint (2026-12-13)
 
 Multiple Warehouses and Locations are implemented on source `main` through commit `641f2cae6ed78f6d298d7873b499b59eed0078b4`. CI [run 49042244578](https://github.com/mazensabry2712/bookresa/actions/runs/49042244578) passed: **879 passed, 1 skipped, 5,645 assertions**; PHPStan, PHP syntax, Pint, npm audit and Vite production build passed. Existing total product stock is backfilled to Main Warehouse, while future balances are tracked per location. The migration and screens have **not** been deployed or applied in production. Inter-warehouse transfers remain separate. See DOC/40.
@@ -67,7 +71,8 @@ The documents serve different purposes:
 | [34 — Demo Workspace Showcase](34-DEMO-WORKSPACE-SHOWCASE.md) | Existing public demo workspace data scope, safe/idempotent enrichment, read-only safeguards and deployment/acceptance procedure |
 | [35 — Commercial Model, Smart Bundles & Go-to-Market](35-COMMERCIAL-MODEL-SMART-BUNDLES-AND-GO-TO-MARKET.md) | Approved commercial packaging, bundle rules, customer journey, Egypt pilot strategy, release gates and legacy transition policy |
 | [36 — Industry Capability Coverage & Module Roadmap](36-INDUSTRY-CAPABILITY-COVERAGE-AND-MODULE-ROADMAP.md) | Canonical 18-industry registry, 10-module source baseline, vertical capability gaps, proposed shared modules, phased build sequence and module release checklist |
-| [37 — Inventory Workspace Rebuild](37-INVENTORY-WORKSPACE-REBUILD.md) | Independent Inventory pages, route and permission map, immutable stock action safeguards, and clearly scoped inventory capabilities still missing |
+| [37 — Inventory Workspace Rebuild](37-INVENTORY-WORKSPACE-REBUILD.md) | Independent Inventory pages, route and permission map, stock action safeguards and remaining inventory capabilities |
+| [41 — Inventory Inter-Warehouse Transfers](41-INVENTORY-INTER-WAREHOUSE-TRANSFERS.md) | Transfer lifecycle, in-transit accounting, atomic dispatch, partial destination receiving, idempotency, tenant-safe ledger links and release gates |
 
 ## Demo workspace showcase — production enrichment verified (2026-12-12)
 
