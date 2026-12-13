@@ -64,10 +64,11 @@ function inventoryTransferTestWorkspace(string $name, ?User $owner = null): arra
 function inventoryTransferTestProduct(Tenant $tenant, string $sku): InventoryProduct
 {
     return app(CurrentTenant::class)->run($tenant, function () use ($sku): InventoryProduct {
-        $category = InventoryCategory::query()->firstOrCreate(
-            ['name->en' => 'Transfer supplies'],
-            ['name' => ['en' => 'Transfer supplies', 'ar' => 'مستلزمات التحويل'], 'description' => null, 'sort_order' => 0],
-        );
+        $category = InventoryCategory::query()->create([
+            'name' => ['en' => 'Transfer supplies', 'ar' => 'مستلزمات التحويل'],
+            'description' => null,
+            'sort_order' => 0,
+        ]);
 
         return InventoryProduct::query()->create([
             'category_id' => $category->getKey(),

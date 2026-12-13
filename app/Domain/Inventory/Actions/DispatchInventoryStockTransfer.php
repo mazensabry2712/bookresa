@@ -122,7 +122,7 @@ final class DispatchInventoryStockTransfer
                     ->lockForUpdate()
                     ->first();
 
-                $available = $this->toMilliUnits((string) ($stock?->stock_on_hand ?? '0.000'));
+                $available = $this->toMilliUnits($stock === null ? '0.000' : (string) $stock->stock_on_hand);
                 $requested = $this->toMilliUnits((string) $line->requested_quantity);
 
                 if ($requested <= 0 || $requested > $available) {
