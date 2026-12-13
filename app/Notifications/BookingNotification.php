@@ -6,12 +6,13 @@ use App\Domain\Booking\Models\Booking;
 use App\Domain\Customer\Models\Customer;
 use App\Domain\Service\Models\Service;
 use App\Domain\Tenant\Models\Tenant;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Notifications\Notification;
 
 final class BookingNotification extends Notification implements ShouldQueue
 {
@@ -78,7 +79,7 @@ final class BookingNotification extends Notification implements ShouldQueue
             ->line($content['message_en'])
             ->line('Booking: '.$this->booking->booking_reference)
             ->line('Service: '.($this->serviceName['en'] ?? $this->serviceName['ar'] ?? 'Service'))
-            ->line('Starts: '.\Carbon\CarbonImmutable::parse($this->startsAt)->setTimezone($this->timezone)->format('Y-m-d H:i'));
+            ->line('Starts: '.CarbonImmutable::parse($this->startsAt)->setTimezone($this->timezone)->format('Y-m-d H:i'));
 
         if ($this->kind === 'created' && $notifiable instanceof Customer && filled($notifiable->email)) {
             $profileAlreadyLinked = DB::table('customer_account_customers')
