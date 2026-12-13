@@ -300,6 +300,8 @@ test('product units cannot change after stock activity but remain editable befor
             'warehouse_id' => $warehouse->getKey(),
             'quantity' => '1.000',
             'idempotency_key' => (string) Str::uuid(),
+            'external_reference' => null,
+            'notes' => null,
         ], (int) $owner->getKey());
 
         $record->handle($movementsProduct, [
@@ -307,6 +309,8 @@ test('product units cannot change after stock activity but remain editable befor
             'warehouse_id' => $warehouse->getKey(),
             'quantity' => '1.000',
             'idempotency_key' => (string) Str::uuid(),
+            'external_reference' => null,
+            'notes' => null,
         ], (int) $owner->getKey());
     });
 
