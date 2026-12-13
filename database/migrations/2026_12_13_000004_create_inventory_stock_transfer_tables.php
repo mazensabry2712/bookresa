@@ -71,7 +71,7 @@ return new class extends Migration
 
             $table->unique(['id', 'tenant_id']);
             $table->unique(['id', 'transfer_id', 'tenant_id'], 'inventory_transfer_receipts_id_transfer_tenant_unique');
-            $table->unique(['tenant_id', 'receipt_number']);
+            $table->unique(['tenant_id', 'receipt_number'], 'inventory_transfer_receipts_tenant_number_unique');
             $table->unique(['tenant_id', 'idempotency_key'], 'inventory_transfer_receipts_idempotency_unique');
             $table->index(['tenant_id', 'transfer_id', 'received_at'], 'inventory_transfer_receipts_transfer_date_idx');
             $table->foreign(['transfer_id', 'tenant_id'], 'inventory_transfer_receipts_transfer_tenant_fk')
