@@ -86,7 +86,7 @@ final class ReceiveInventoryStockTransfer
                 return $existing->load('lines');
             }
 
-            if (! InventoryStockTransferStatus::from((string) $lockedTransfer->status)->canReceive()) {
+            if (! $lockedTransfer->status->canReceive()) {
                 throw ValidationException::withMessages([
                     'transfer' => 'Only dispatched or partially received transfers can accept stock.',
                 ]);
