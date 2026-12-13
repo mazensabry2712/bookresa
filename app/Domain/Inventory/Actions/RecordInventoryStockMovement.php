@@ -97,8 +97,6 @@ final class RecordInventoryStockMovement
             if ($warehouseStock === null) {
                 $warehouseStock = InventoryWarehouseStock::query()->create([
                     'warehouse_id' => $warehouse->getKey(),
-                'transfer_id' => $data['transfer_id'] ?? null,
-                'transfer_receipt_id' => $data['transfer_receipt_id'] ?? null,
                     'product_id' => $locked->getKey(),
                     'stock_on_hand' => '0.000',
                 ]);
@@ -170,6 +168,8 @@ final class RecordInventoryStockMovement
                 'tenant_id' => $tenantId,
                 'product_id' => $locked->getKey(),
                 'warehouse_id' => $warehouse->getKey(),
+                'transfer_id' => $data['transfer_id'] ?? null,
+                'transfer_receipt_id' => $data['transfer_receipt_id'] ?? null,
                 'recorded_by' => $actorId,
                 'reference' => 'INV-'.$now->format('ymdHis').'-'.Str::upper(Str::random(6)),
                 'idempotency_key' => $key,

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Domain\Inventory\Actions\EnsureDefaultInventoryWarehouse;
+use App\Domain\Inventory\Enums\InventoryStockTransferStatus;
 use App\Domain\Inventory\Models\InventoryProduct;
+use App\Domain\Inventory\Models\InventoryStockTransfer;
 use App\Domain\Inventory\Models\InventoryWarehouse;
 use App\Domain\Inventory\Models\InventoryWarehouseSetting;
 use App\Domain\Tenant\Models\Tenant;
@@ -201,6 +203,18 @@ final class InventoryWarehouseController
                 if ($locked->stocks()->where('stock_on_hand', '>', 0)->exists()) {
                     throw ValidationException::withMessages([
                         'is_active' => 'A warehouse with stock cannot be deactivated until its stock is moved out.',
+                    ]);
+                }
+
+                if (InventoryStockTransfer::query()
+                    ->whereIn('status', [InventoryStockTransferStatus::Dispatched, InventoryStockTransferStatus::PartiallyReceived])
+                    ->where(function (Builder $query) use ($locked): void {
+                        $query->where('source_warehouse_id', $locked->getKey())
+                            ->orWhere('destination_warehouse_id', $locked->getKey());
+                    })
+                    ->exists()) {
+                    throw ValidationException::withMessages([
+                        'is_active' => 'A warehouse involved in a transfer with stock still in transit cannot be deactivated.',
                     ]);
                 }
             }
