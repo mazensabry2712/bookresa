@@ -36,7 +36,26 @@
                     <p class="mt-1 text-sm text-slate-500" dir="ltr">{{ $customer->email }}</p>
                 </div>
 
-                @if ($signedInAccountCanClaim)
+                @if ($profileAlreadyLinked)
+                    <div class="space-y-4">
+                        @if ($differentSignedInAccount)
+                            <p class="text-sm leading-6 text-amber-700 dark:text-amber-300">{{ __('customer_portal.different_signed_in_account') }}</p>
+                            <p class="text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('customer_portal.profile_already_linked_sign_in') }}</p>
+                            <form method="POST" action="{{ route('customer.portal.logout') }}">
+                                @csrf
+                                <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-indigo px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-600">
+                                    {{ __('customer_portal.sign_out_and_switch') }}
+                                </button>
+                            </form>
+                        @else
+                            <p class="text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('customer_portal.profile_already_linked_sign_in') }}</p>
+                            <a href="{{ route('customer.portal.login') }}"
+                               class="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-indigo px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-600">
+                                {{ __('customer_portal.sign_in_to_link') }}
+                            </a>
+                        @endif
+                    </div>
+                @elseif ($signedInAccountCanClaim)
                     <form method="POST" action="{{ $claimPostUrl }}" class="space-y-4">
                         @csrf
                         <p class="text-sm leading-6 text-slate-500 dark:text-slate-400">{{ __('customer_portal.confirm_claim_as', ['profile_email' => $customer->email, 'account_email' => $authenticatedAccount->email]) }}</p>
