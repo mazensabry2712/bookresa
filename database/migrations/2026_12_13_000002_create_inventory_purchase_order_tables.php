@@ -69,8 +69,8 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestamps();
             $table->unique(['id', 'tenant_id']);
-            $table->unique(['tenant_id', 'receipt_number']);
-            $table->unique(['tenant_id', 'idempotency_key']);
+            $table->unique(['tenant_id', 'receipt_number'], 'inventory_po_receipts_tenant_number_unique');
+            $table->unique(['tenant_id', 'idempotency_key'], 'inventory_po_receipts_idempotency_unique');
             $table->index(['tenant_id', 'purchase_order_id', 'received_at'], 'inventory_purchase_order_receipts_order_idx');
             $table->foreign(['purchase_order_id', 'tenant_id'], 'inventory_purchase_order_receipts_order_tenant_fk')
                 ->references(['id', 'tenant_id'])->on('inventory_purchase_orders')->restrictOnDelete();
