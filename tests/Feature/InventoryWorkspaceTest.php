@@ -258,3 +258,74 @@ test('inventory product binding and stock posting cannot cross tenant boundaries
     expect(app(CurrentTenant::class)->run($tenantB, fn () => (string) $productB->fresh()->stock_on_hand))
         ->toBe('5.000');
 });
+
+
+test('product units cannot change after stock activity but remain editable before activity', function (): void {
+    [$owner, $tenant] = inventoryTestWorkspace('Inventory Unit Lock');
+
+    $locked = inventoryTestProduct($tenant, 'INV-UNIT-LOCKED', '5.000');
+    $updatePayload = [
+        'name_en' => 'Inventory Test Product',
+        'name_ar' => 'منتج مخزون تجريبي',
+        'description_en' => 'Test fixture',
+        'description_ar' => 'بيانات اختبار',
+        'sku' => $locked->sku,
+        'barcode' => '',
+        'category_id' => $locked->category_id,
+        'unit' => 'kg',
+        'cost_price' => '25.00',
+        'selling_price' => '35.00',
+        'currency' => 'EGP',
+        'reorder_level' => '2.000',
+        'is_active' => '1',
+    ];
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->put(route('inventory.products.update', ['tenant' => $tenant->slug, 'product' => $locked]), $updatePayload)
+        ->assertRedirect()
+        ->assertSessionHasErrors('unit');
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryProduct::query()->findOrFail($locked->getKey())->unit,
+    ))->toBe('piece');
+
+    $movementsProduct = inventoryTestProduct($tenant, 'INV-UNIT-HISTORY', '0.000');
+    app(CurrentTenant::class)->run($tenant, function () use ($owner, $movementsProduct): void {
+        $warehouse = app(EnsureDefaultInventoryWarehouse::class)->handle();
+        $record = app(RecordInventoryStockMovement::class);
+
+        $record->handle($movementsProduct, [
+            'type' => 'receipt',
+            'warehouse_id' => $warehouse->getKey(),
+            'quantity' => '1.000',
+            'idempotency_key' => (string) Str::uuid(),
+        ], (int) $owner->getKey());
+
+        $record->handle($movementsProduct, [
+            'type' => 'issue',
+            'warehouse_id' => $warehouse->getKey(),
+            'quantity' => '1.000',
+            'idempotency_key' => (string) Str::uuid(),
+        ], (int) $owner->getKey());
+    });
+
+    expect(fn () => app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryProduct::query()->findOrFail($movementsProduct->getKey())->forceFill(['unit' => 'kg'])->save(),
+    ))->toThrow(\Illuminate\Validation\ValidationException::class);
+
+    $unused = inventoryTestProduct($tenant, 'INV-UNIT-FREE', '0.000');
+    $updatePayload['sku'] = $unused->sku;
+    $updatePayload['category_id'] = $unused->category_id;
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->put(route('inventory.products.update', ['tenant' => $tenant->slug, 'product' => $unused]), $updatePayload)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryProduct::query()->findOrFail($unused->getKey())->unit,
+    ))->toBe('kg');
+});

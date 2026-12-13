@@ -897,6 +897,7 @@ return [
         'products_count' => '{0} No products|{1} :count product|[2,*] :count products',
         'new_product' => 'New product', 'create_product' => 'Create product', 'edit_product' => 'Edit product',
         'product_details' => 'Product details', 'product_form_help' => 'Use a stable SKU and the same unit for every stock movement. New products start at zero stock.',
+        'unit_change_locked' => 'The unit is locked after stock activity or supplier, purchase-order or transfer history has been recorded. Create a new product for a different unit.',
         'back_to_products' => 'Back to products', 'name_english' => 'Name (English)', 'name_arabic' => 'Name (Arabic)',
         'description_english' => 'Description (English)', 'description_arabic' => 'Description (Arabic)', 'sku' => 'SKU', 'barcode' => 'Barcode',
         'category' => 'Category', 'categories' => 'Categories', 'categories_help' => 'Group products for faster catalog review and filtering.',

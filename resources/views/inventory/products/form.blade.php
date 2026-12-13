@@ -6,6 +6,7 @@
 $localized = static fn (?array $value): string => (string) (data_get($value, app()->getLocale()) ?? data_get($value, 'en') ?? data_get($value, 'ar') ?? '—');
 $canManage = auth()->user()?->can('inventory.products.manage') ?? false;
 $isEditing = $product !== null;
+$unitLocked = (bool) ($unitLocked ?? false);
 $price = static fn (?int $minor): string => $minor === null ? '—' : number_format($minor / 100, 2);
 $quantity = static fn ($value): string => rtrim(rtrim(number_format((float) $value, 3, '.', ','), '0'), '.');
 $action = $isEditing
@@ -74,11 +75,16 @@ $action = $isEditing
                     </label>
                     <label class="space-y-1.5 text-sm">
                         <span class="font-semibold">{{ __('app.inventory_ui.unit') }}</span>
-                        <select name="unit" class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 dark:border-slate-700 dark:bg-slate-950">
+                        <select name="unit" @disabled($unitLocked) class="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 dark:border-slate-700 dark:bg-slate-950">
                             @foreach(['piece', 'pack', 'box', 'kg', 'g', 'liter', 'ml', 'meter', 'set'] as $unit)
                                 <option value="{{ $unit }}" @selected(old('unit', $product?->unit ?? 'piece') === $unit)>{{ __('app.inventory_ui.'.$unit) }}</option>
                             @endforeach
                         </select>
+                        @if($unitLocked)
+                            <input type="hidden" name="unit" value="{{ $product->unit }}">
+                            <span class="block text-xs text-slate-500">{{ __('app.inventory_ui.unit_change_locked') }}</span>
+                        @endif
+                        @error('unit')<span class="block text-xs text-rose-600">{{ $message }}</span>@enderror
                     </label>
                     <label class="space-y-1.5 text-sm">
                         <span class="font-semibold">{{ __('app.inventory_ui.cost_price') }}</span>

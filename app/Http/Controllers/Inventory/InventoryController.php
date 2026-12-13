@@ -88,6 +88,7 @@ final class InventoryController
         return view('inventory.products.form', [
             'tenant' => $tenant, 'product' => null,
             'categories' => InventoryCategory::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'unitLocked' => false,
         ]);
     }
 
@@ -104,6 +105,7 @@ final class InventoryController
         return view('inventory.products.form', [
             'tenant' => $tenant, 'product' => $product->load('category'),
             'categories' => InventoryCategory::query()->orderBy('sort_order')->orderBy('id')->get(),
+            'unitLocked' => $product->unitIsLocked(),
         ]);
     }
 

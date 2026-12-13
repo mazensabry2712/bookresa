@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -45,6 +48,46 @@ class InventoryProduct extends Model
             'reorder_level' => 'decimal:3',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(static function (self $product): void {
+            if ($product->isDirty('unit') && $product->unitIsLocked()) {
+                throw ValidationException::withMessages([
+                    'unit' => __('app.inventory_ui.unit_change_locked'),
+                ]);
+            }
+        });
+    }
+
+    public function unitIsLocked(): bool
+    {
+        if (! $this->exists) {
+            return false;
+        }
+
+        if ((float) $this->getRawOriginal('stock_on_hand') > 0 || $this->movements()->exists()) {
+            return true;
+        }
+
+        foreach ([
+            'inventory_supplier_prices',
+            'inventory_purchase_order_lines',
+            'inventory_stock_transfer_lines',
+        ] as $table) {
+            if (
+                Schema::hasTable($table)
+                && DB::table($table)
+                    ->where('tenant_id', $this->tenant_id)
+                    ->where('product_id', $this->getKey())
+                    ->exists()
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return BelongsTo<InventoryCategory, $this> */
