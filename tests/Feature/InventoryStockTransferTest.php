@@ -106,6 +106,7 @@ function inventoryTransferAddStock(Tenant $tenant, User $actor, InventoryProduct
             'quantity' => $quantity,
             'idempotency_key' => (string) Str::uuid(),
             'external_reference' => 'TRANSFER-TEST-OPENING',
+            'notes' => null,
         ], (int) $actor->getKey());
     });
 }
