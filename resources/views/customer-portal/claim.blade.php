@@ -26,7 +26,11 @@
                 </span>
                 <p class="mt-5 text-xs font-bold uppercase tracking-[0.15em] text-brand-indigo">{{ __('customer_portal.claim_eyebrow') }}</p>
                 <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl">{{ __('customer_portal.claim_title') }}</h1>
-                <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('customer_portal.claim_intro', ['business' => $businessName]) }}</p>
+                @if ($profileAlreadyLinked)
+                    <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('customer_portal.claim_intro_linked', ['business' => $businessName]) }}</p>
+                @else
+                    <p class="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ __('customer_portal.claim_intro', ['business' => $businessName]) }}</p>
+                @endif
             </div>
 
             <div class="space-y-6 p-6 sm:p-8">
