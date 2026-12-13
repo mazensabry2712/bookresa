@@ -294,3 +294,144 @@ test('transfer creation rejects identical and cross-tenant warehouse selections'
 
     expect(app(CurrentTenant::class)->run($tenantA, fn () => InventoryStockTransfer::query()->count()))->toBe(0);
 });
+
+
+test('draft transfers can be cancelled without stock movement and dispatched transfers cannot be cancelled', function (): void {
+    [$owner, $tenant] = inventoryTransferTestWorkspace('Transfer Cancellation Workspace');
+    $product = inventoryTransferTestProduct($tenant, 'TRF-CANCEL-01');
+    $source = app(CurrentTenant::class)->run($tenant, fn (): InventoryWarehouse => app(EnsureDefaultInventoryWarehouse::class)->handle());
+    $destination = inventoryTransferTestWarehouse($tenant, 'CANCEL-DEST');
+    inventoryTransferAddStock($tenant, $owner, $product, $source, '5.000');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(
+            route('inventory.transfers.store', ['tenant' => $tenant->slug]),
+            inventoryTransferCreatePayload($product, $source, $destination, '2.000'),
+        )->assertRedirect()->assertSessionHasNoErrors();
+
+    $draft = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryStockTransfer => InventoryStockTransfer::query()->firstOrFail(),
+    );
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.cancel', ['tenant' => $tenant->slug, 'transfer' => $draft]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryStockTransfer::query()->findOrFail($draft->getKey())->status,
+    ))->toBe(InventoryStockTransferStatus::Cancelled)
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => (string) InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand,
+        ))->toBe('5.000')
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => InventoryStockMovement::query()->where('transfer_id', $draft->getKey())->count(),
+        ))->toBe(0);
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(
+            route('inventory.transfers.store', ['tenant' => $tenant->slug]),
+            inventoryTransferCreatePayload($product, $source, $destination, '2.000'),
+        )->assertRedirect()->assertSessionHasNoErrors();
+
+    $dispatched = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryStockTransfer => InventoryStockTransfer::query()->orderByDesc('id')->firstOrFail(),
+    );
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.dispatch', ['tenant' => $tenant->slug, 'transfer' => $dispatched]), [
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.cancel', ['tenant' => $tenant->slug, 'transfer' => $dispatched]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('transfer');
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryStockTransfer::query()->findOrFail($dispatched->getKey())->status,
+    ))->toBe(InventoryStockTransferStatus::Dispatched)
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => (string) InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand,
+        ))->toBe('3.000')
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => InventoryStockMovement::query()->where('transfer_id', $dispatched->getKey())->count(),
+        ))->toBe(1);
+});
+
+test('receipt idempotency rejects changed payloads without double-posting destination stock', function (): void {
+    [$owner, $tenant] = inventoryTransferTestWorkspace('Transfer Receipt Idempotency Workspace');
+    $product = inventoryTransferTestProduct($tenant, 'TRF-IDEMPOTENCY-01');
+    $source = app(CurrentTenant::class)->run($tenant, fn (): InventoryWarehouse => app(EnsureDefaultInventoryWarehouse::class)->handle());
+    $destination = inventoryTransferTestWarehouse($tenant, 'IDEMPOTENCY-DEST');
+    inventoryTransferAddStock($tenant, $owner, $product, $source, '5.000');
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(
+            route('inventory.transfers.store', ['tenant' => $tenant->slug]),
+            inventoryTransferCreatePayload($product, $source, $destination, '4.000'),
+        )->assertRedirect()->assertSessionHasNoErrors();
+
+    $transfer = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryStockTransfer => InventoryStockTransfer::query()->firstOrFail(),
+    );
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.dispatch', ['tenant' => $tenant->slug, 'transfer' => $transfer]), [
+            'idempotency_key' => (string) Str::uuid(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $line = app(CurrentTenant::class)->run(
+        $tenant,
+        fn (): InventoryStockTransferLine => InventoryStockTransferLine::query()
+            ->where('transfer_id', $transfer->getKey())
+            ->firstOrFail(),
+    );
+    $receiptKey = (string) Str::uuid();
+    $receiptPayload = [
+        'idempotency_key' => $receiptKey,
+        'lines' => [['line_id' => $line->getKey(), 'quantity' => '1.500']],
+    ];
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.receipts.store', ['tenant' => $tenant->slug, 'transfer' => $transfer]), $receiptPayload)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $conflictingPayload = $receiptPayload;
+    $conflictingPayload['lines'][0]['quantity'] = '2.500';
+
+    $this->actingAs($owner)->withSession(['tenant_id' => $tenant->getKey()])
+        ->post(route('inventory.transfers.receipts.store', ['tenant' => $tenant->slug, 'transfer' => $transfer]), $conflictingPayload)
+        ->assertRedirect()
+        ->assertSessionHasErrors('receipt');
+
+    expect(app(CurrentTenant::class)->run(
+        $tenant,
+        fn () => InventoryStockTransferReceipt::query()->where('transfer_id', $transfer->getKey())->count(),
+    ))->toBe(1)
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => (string) InventoryWarehouseStock::query()
+                ->where('warehouse_id', $destination->getKey())
+                ->where('product_id', $product->getKey())
+                ->value('stock_on_hand'),
+        ))->toBe('1.500')
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => (string) InventoryProduct::query()->findOrFail($product->getKey())->stock_on_hand,
+        ))->toBe('2.500')
+        ->and(app(CurrentTenant::class)->run(
+            $tenant,
+            fn () => InventoryStockMovement::query()->where('transfer_id', $transfer->getKey())->count(),
+        ))->toBe(2);
+});
