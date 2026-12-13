@@ -200,6 +200,35 @@ test('an already authenticated owner reopening a linked booking claim goes strai
         ->assertRedirect(route('customer.portal.dashboard'));
 });
 
+test('a different signed-in customer is offered a safe account switch for an already linked profile', function (): void {
+    [$tenant, $customer, $booking] = linkedCustomerPortalTestFixture(
+        'linked-switch-studio',
+        'BR-PORTAL-LINKED-SWITCH-001',
+        'linked.switch.owner@example.com',
+    );
+
+    $ownerAccount = linkedCustomerPortalTestAccount('Linked Switch Owner', 'linked.switch.owner@example.com');
+    $differentAccount = linkedCustomerPortalTestAccount('Other Signed In Customer', 'other.signed.in@example.com');
+    linkCustomerPortalTestProfile($ownerAccount, $customer, $tenant);
+
+    $this->actingAs($differentAccount, 'customer')
+        ->get(linkedCustomerPortalTestUrl($tenant, $booking))
+        ->assertOk()
+        ->assertSee(__('customer_portal.different_signed_in_account'))
+        ->assertSee(__('customer_portal.sign_out_and_switch'));
+
+    $this->post(route('customer.portal.logout'))
+        ->assertRedirect(route('customer.portal.login'));
+
+    $this->assertGuest('customer');
+    $this->assertSessionHas('customer_portal.pending_claim');
+    $this->assertDatabaseHas('customer_account_customers', [
+        'customer_account_id' => $ownerAccount->getKey(),
+        'customer_id' => $customer->getKey(),
+        'tenant_id' => $tenant->getKey(),
+    ]);
+});
+
 test('booking emails send already linked customers to the customer portal instead of another claim link', function (): void {
     [$tenant, $customer, $booking] = linkedCustomerPortalTestFixture(
         'linked-email-studio',
