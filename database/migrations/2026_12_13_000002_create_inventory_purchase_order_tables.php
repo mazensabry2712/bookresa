@@ -5,11 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
-        // A failed MariaDB DDL statement can leave earlier CREATE TABLE statements committed.
+        // DDL may commit statement-by-statement, leaving partial tables after a failed migration.
         // Remove only empty tables from this still-pending migration, in reverse FK order.
         $partialTables = [
             'inventory_purchase_order_receipt_lines',
@@ -20,7 +19,7 @@ return new class extends Migration
 
         foreach ($partialTables as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
-                throw new \RuntimeException(
+                throw new RuntimeException(
                     "Cannot resume inventory purchase-order migration: {$table} contains records. "
                     .'No partial tables were dropped.'
                 );
@@ -37,7 +36,7 @@ return new class extends Migration
             ->where('INDEX_NAME', 'inventory_stock_movements_id_tenant_unique')
             ->exists();
 
-        if (! $movementTenantIndexExists) {
+        if (!$movementTenantIndexExists) {
             Schema::table('inventory_stock_movements', function (Blueprint $table): void {
                 $table->unique(['id', 'tenant_id'], 'inventory_stock_movements_id_tenant_unique');
             });
