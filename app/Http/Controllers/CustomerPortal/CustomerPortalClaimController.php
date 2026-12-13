@@ -1,19 +1,19 @@
 <?php
 
-namespace App\Http\Controllers\CustomerPortal;
+namespace App\\Http\\Controllers\\CustomerPortal;
 
-use App\Domain\Booking\Models\Booking;
-use App\Domain\Customer\Actions\ClaimCustomerProfile;
-use App\Domain\Customer\Models\Customer;
-use App\Domain\Customer\Models\CustomerAccount;
-use App\Domain\Tenant\Models\Tenant;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rules\Password as PasswordRule;
-use Illuminate\View\View;
+use App\\Domain\\Booking\\Models\\Booking;
+use App\\Domain\\Customer\\Actions\\ClaimCustomerProfile;
+use App\\Domain\\Customer\\Models\\Customer;
+use App\\Domain\\Customer\\Models\\CustomerAccount;
+use App\\Domain\\Tenant\\Models\\Tenant;
+use Illuminate\\Database\\QueryException;
+use Illuminate\\Http\\RedirectResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\Auth;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Validation\\Rules\\Password as PasswordRule;
+use Illuminate\\View\\View;
 use RuntimeException;
 
 final class CustomerPortalClaimController
@@ -30,21 +30,24 @@ final class CustomerPortalClaimController
             ->where('customer_id', $customer->getKey())
             ->first();
 
-        if ($link !== null) {
-            if ((int) $link->customer_account_id === (int) Auth::guard('customer')->id()) {
-                return to_route('customer.portal.dashboard')
-                    ->with('status', __('customer_portal.profile_already_linked'));
-            }
+        $account = Auth::guard('customer')->user();
 
-            abort(409, __('customer_portal.profile_already_claimed'));
+        if (
+            $link !== null
+            && $account instanceof CustomerAccount
+            && (int) $link->customer_account_id === (int) $account->getKey()
+        ) {
+            return to_route('customer.portal.dashboard')
+                ->with('status', __('customer_portal.profile_already_linked'));
         }
 
-        $account = Auth::guard('customer')->user();
-        $accountExists = CustomerAccount::query()
-            ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $customer->email))])
-            ->exists();
+        $profileAlreadyLinked = $link !== null;
+        $differentSignedInAccount = $profileAlreadyLinked && $account instanceof CustomerAccount;
 
-        if ($account === null) {
+        // Keep the verified booking link in the session while the customer signs in.
+        // ClaimCustomerProfile is intentionally idempotent for the account that owns
+        // an existing link and continues to reject every other account.
+        if ($account === null || $profileAlreadyLinked) {
             $request->session()->put('customer_portal.pending_claim', [
                 'tenant_id' => $tenant->getKey(),
                 'booking_reference' => $booking,
@@ -52,11 +55,17 @@ final class CustomerPortalClaimController
             ]);
         }
 
+        $accountExists = $profileAlreadyLinked || CustomerAccount::query()
+            ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $customer->email))])
+            ->exists();
+
         return view('customer-portal.claim', [
             'tenant' => $tenant,
             'customer' => $customer,
             'accountExists' => $accountExists,
             'authenticatedAccount' => $account,
+            'profileAlreadyLinked' => $profileAlreadyLinked,
+            'differentSignedInAccount' => $differentSignedInAccount,
         ]);
     }
 
@@ -153,6 +162,18 @@ final class CustomerPortalClaimController
                 (string) $pending['booking_reference'],
             );
         } catch (RuntimeException $exception) {
+            if ($exception->getMessage() === 'This customer profile is already linked to another account.') {
+                // Do not transfer an established profile to a different account.
+                // Keep the verified claim in-session so the customer can sign in
+                // again with the account that already owns this profile.
+                $request->session()->put('customer_portal.pending_claim', $pending);
+                Auth::guard('customer')->logout();
+                $request->session()->regenerate();
+
+                return to_route('customer.portal.login')
+                    ->withErrors(['email' => __('customer_portal.linked_profile_account_mismatch')]);
+            }
+
             return to_route('customer.portal.dashboard')
                 ->withErrors(['claim' => $this->claimError($exception)]);
         }
