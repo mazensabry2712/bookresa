@@ -37,6 +37,14 @@ final class RecordInventoryStockMovement
             $payload['warehouse_id'] = (int) $data['warehouse_id'];
         }
 
+        if (array_key_exists('transfer_id', $data)) {
+            $payload['transfer_id'] = (int) $data['transfer_id'];
+        }
+
+        if (array_key_exists('transfer_receipt_id', $data)) {
+            $payload['transfer_receipt_id'] = (int) $data['transfer_receipt_id'];
+        }
+
         if (array_key_exists('unit_cost_minor', $data) || array_key_exists('currency', $data)) {
             $payload['unit_cost_minor'] = $data['unit_cost_minor'] ?? null;
             $payload['currency'] = $data['currency'] ?? null;
@@ -66,7 +74,11 @@ final class RecordInventoryStockMovement
                 return $existing;
             }
 
-            if ($locked->is_active === false) {
+            $isTransferReceipt = $type === InventoryMovementType::Receipt
+                && isset($data['transfer_id'])
+                && isset($data['transfer_receipt_id']);
+
+            if ($locked->is_active === false && ! $isTransferReceipt) {
                 throw ValidationException::withMessages([
                     'product' => 'Inactive products cannot receive stock movements.',
                 ]);
@@ -85,6 +97,8 @@ final class RecordInventoryStockMovement
             if ($warehouseStock === null) {
                 $warehouseStock = InventoryWarehouseStock::query()->create([
                     'warehouse_id' => $warehouse->getKey(),
+                'transfer_id' => $data['transfer_id'] ?? null,
+                'transfer_receipt_id' => $data['transfer_receipt_id'] ?? null,
                     'product_id' => $locked->getKey(),
                     'stock_on_hand' => '0.000',
                 ]);

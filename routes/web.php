@@ -521,6 +521,36 @@ Route::middleware(['auth', 'verified', 'tenant', 'demo.readonly', 'module:invent
         Route::get('/purchase-orders/{purchaseOrder}/receive', [InventoryPurchaseOrderController::class, 'receiveForm'])->whereNumber('purchaseOrder')->middleware('permission:inventory.stock.receive')->name('purchase-orders.receive');
         Route::post('/purchase-orders/{purchaseOrder}/receipts', [InventoryPurchaseOrderController::class, 'receive'])->whereNumber('purchaseOrder')->middleware(['permission:inventory.stock.receive', 'throttle:20,1'])->name('purchase-orders.receipts.store');
 
+        Route::get('/transfers', [InventoryStockTransferController::class, 'index'])
+            ->middleware('permission:inventory.view')
+            ->name('transfers.index');
+        Route::get('/transfers/create', [InventoryStockTransferController::class, 'create'])
+            ->middleware('permission:inventory.stock.transfer')
+            ->name('transfers.create');
+        Route::post('/transfers', [InventoryStockTransferController::class, 'store'])
+            ->middleware(['permission:inventory.stock.transfer', 'throttle:20,1'])
+            ->name('transfers.store');
+        Route::get('/transfers/{transfer}', [InventoryStockTransferController::class, 'show'])
+            ->whereNumber('transfer')
+            ->middleware('permission:inventory.view')
+            ->name('transfers.show');
+        Route::post('/transfers/{transfer}/dispatch', [InventoryStockTransferController::class, 'dispatch'])
+            ->whereNumber('transfer')
+            ->middleware(['permission:inventory.stock.transfer', 'throttle:20,1'])
+            ->name('transfers.dispatch');
+        Route::post('/transfers/{transfer}/cancel', [InventoryStockTransferController::class, 'cancel'])
+            ->whereNumber('transfer')
+            ->middleware('permission:inventory.stock.transfer')
+            ->name('transfers.cancel');
+        Route::get('/transfers/{transfer}/receive', [InventoryStockTransferController::class, 'receiveForm'])
+            ->whereNumber('transfer')
+            ->middleware('permission:inventory.stock.receive')
+            ->name('transfers.receive');
+        Route::post('/transfers/{transfer}/receipts', [InventoryStockTransferController::class, 'receive'])
+            ->whereNumber('transfer')
+            ->middleware(['permission:inventory.stock.receive', 'throttle:20,1'])
+            ->name('transfers.receipts.store');
+
         Route::get('/stock/{type}', [InventoryController::class, 'stockForm'])
             ->whereIn('type', ['receipt', 'issue', 'adjustment'])
             ->name('stock.create');
