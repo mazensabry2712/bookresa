@@ -201,7 +201,7 @@ final class InventoryStockTransferController
     public function receiveForm(Tenant $tenant, InventoryStockTransfer $transfer, CurrentTenant $currentTenant): View
     {
         $this->ensureTenant($tenant, $currentTenant);
-        abort_unless($transfer->status->canReceive(), 409);
+        abort_unless(InventoryStockTransferStatus::from((string) $transfer->status)->canReceive(), 409);
         $transfer->load('sourceWarehouse', 'destinationWarehouse', 'lines');
 
         return view('inventory.transfers.receive', [

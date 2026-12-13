@@ -9,6 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property InventoryStockTransferStatus $status
+ * @property int $tenant_id
+ * @property int $source_warehouse_id
+ * @property int $destination_warehouse_id
+ */
 class InventoryStockTransfer extends Model
 {
     use BelongsToTenant;
