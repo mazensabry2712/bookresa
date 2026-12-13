@@ -260,7 +260,6 @@ test('inventory product binding and stock posting cannot cross tenant boundaries
         ->toBe('5.000');
 });
 
-
 test('product units cannot change after stock activity but remain editable before activity', function (): void {
     [$owner, $tenant] = inventoryTestWorkspace('Inventory Unit Lock');
 
