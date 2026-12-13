@@ -2,15 +2,24 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('inventory_stock_movements', function (Blueprint $table): void {
-            $table->unique(['id', 'tenant_id'], 'inventory_stock_movements_id_tenant_unique');
-        });
+        $movementTenantIndexExists = DB::table('information_schema.statistics')
+            ->whereRaw('TABLE_SCHEMA = DATABASE()')
+            ->where('TABLE_NAME', 'inventory_stock_movements')
+            ->where('INDEX_NAME', 'inventory_stock_movements_id_tenant_unique')
+            ->exists();
+
+        if (! $movementTenantIndexExists) {
+            Schema::table('inventory_stock_movements', function (Blueprint $table): void {
+                $table->unique(['id', 'tenant_id'], 'inventory_stock_movements_id_tenant_unique');
+            });
+        }
 
         Schema::create('inventory_purchase_orders', function (Blueprint $table): void {
             $table->id();
