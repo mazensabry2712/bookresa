@@ -76,7 +76,7 @@ An in-transit transfer prevents either involved warehouse from being deactivated
 - Dispatch and receipt run inside database transactions with deadlock retry attempts. Source lines are validated as a complete set before the first dispatch movement.
 - Database uniqueness and tenant-safe foreign keys provide a second boundary beyond the application-level request validation.
 
-The CI suite verifies atomic rollback when any source line is insufficient and verifies idempotent replay. It does not constitute a live MySQL/MariaDB concurrent-load or deadlock stress test; that remains part of database-backed release QA.
+The CI suite verifies atomic rollback when any source line is insufficient and verifies idempotent replay. It does not constitute a live MySQL 8.x / InnoDB concurrent-load or deadlock stress test; that remains part of database-backed release QA.
 
 ## 5. Routes, permissions and screens
 
@@ -133,7 +133,7 @@ This feature is source and CI verified only. Migration 2026_12_13_000004_create_
 
 A production release must include:
 - a verified database backup and tested recovery plan;
-- a reviewed migration order and dry-run against a production-like MySQL/MariaDB copy;
+- a reviewed migration order and dry-run against a production-like MySQL 8.x / InnoDB copy;
 - post-migration tenant FK checks and transfer/warehouse stock invariant checks;
 - authenticated Owner/Manager/Receiver permission tests;
 - Arabic RTL, English LTR, mobile/tablet/desktop and dark-mode visual acceptance;

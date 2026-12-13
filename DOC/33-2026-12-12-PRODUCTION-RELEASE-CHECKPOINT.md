@@ -20,7 +20,7 @@ The workflow run completed successfully on the deployed application commit:
 - Vite production build: passed; the `public/build` artifact was uploaded.
 - Composer files/dependency validation and install steps: passed.
 
-The workflow uses the configured SQLite test environment. This run is not a MySQL/MariaDB service test, real Kashier Sandbox transaction, production browser E2E or restore drill. A dedicated MySQL/MariaDB CI job and `composer audit` are not part of the verified workflow.
+The workflow uses the configured SQLite test environment. This run is not a MySQL 8.x / InnoDB service test, real Kashier Sandbox transaction, production browser E2E or restore drill. A dedicated MySQL 8.x / InnoDB CI job and `composer audit` are not part of the verified workflow.
 
 ## 2. Production release identity
 
@@ -125,7 +125,7 @@ A queue restart signal is not proof that a supervised worker is continuously run
 | P1 | Finance/legal | Approve real industry base prices, module prices, currencies, billing periods, tax/invoice wording, refunds, chargebacks, grace/dunning and funds flow before live collection. |
 | P1 | WhatsApp / Meta | The last user-provided Meta onboarding view (2026-12-11) showed 0/2 steps complete. Re-check the current Meta account before claiming activation. |
 | P1 | Production LLM integration | Local Ollama/Qwen experimentation and the system prompt do not prove that an LLM is wired into the production backend with tool permissions, tenant isolation, audit and safe handoff. |
-| P2 | Database engine CI | Add a disposable MySQL/MariaDB CI job for migrations, FK/index behavior, transactions and concurrency-sensitive paths. |
+| P2 | Database engine CI | Add a disposable MySQL 8.x / InnoDB CI job for migrations, FK/index behavior, transactions and concurrency-sensitive paths. |
 | P2 | Dependency audit | Add `composer audit`; current CI verifies npm audit, not a PHP Composer security audit. |
 | P2 | Admin security policy | TOTP exists, but platform-wide mandatory 2FA was not established in the current policy. Decide the rollout policy for privileged admin roles. |
 | P2 | Full QA | Browser/device, Arabic/English, RTL/LTR, accessibility, load/concurrency and recovery tests remain broader release gates. |
@@ -151,7 +151,7 @@ Keep the public pricing path non-promotional and paid activation gated until the
 4. Complete the real Kashier Sandbox matrix using isolated test credentials and test callbacks.
 5. Approve the finance/legal price book and policies before enabling commercial sales.
 6. Verify Meta activation, real WhatsApp delivery and production AI integration separately.
-7. Add MySQL/MariaDB CI and Composer security audit; complete browser/accessibility/load testing.
+7. Add MySQL 8.x / InnoDB CI and Composer security audit; complete browser/accessibility/load testing.
 8. Update DOC/15, DOC/17, DOC/29 and DOC/32 with exact evidence as each gate is closed.
 
 ---

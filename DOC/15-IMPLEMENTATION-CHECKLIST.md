@@ -26,7 +26,7 @@ This file tracks source implementation. Production proof is in DOC/17 and DOC/33
 - [ ] Complete authenticated post-release workspace/customer smoke tests and broader mobile/RTL/accessibility/browser QA.
 - [ ] Approve live base/module price book and Finance/legal collection/refund/tax policies before commercial activation.
 - [ ] Verify Meta onboarding and real-number WhatsApp E2E; confirm whether a production LLM provider has been integrated (local Ollama/Qwen experimentation alone is not production integration).
-- [ ] Add MySQL/MariaDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
+- [ ] Add MySQL 8.x / InnoDB CI and Composer security audit; decide and enforce platform-admin 2FA policy.
 
 ## Industry registry expansion — source and CI verified (2026-12-12)
 
@@ -320,7 +320,7 @@ Latest successful application CI: [run 48927565351](https://github.com/mazensabr
 - [x] npm audit (**0 vulnerabilities**)
 - [x] Vite production build and artifact upload
 - [x] Tenant isolation and role/permission tests included in the suite
-- [ ] Dedicated MySQL/MariaDB CI service job for migrations, foreign keys, locking and concurrency semantics
+- [ ] Dedicated MySQL 8.x / InnoDB CI service job for migrations, foreign keys, locking and concurrency semantics
 - [ ] Composer security audit
 - [ ] Verify the documentation-only follow-up workflow for commit `7ffb8792abe4527f736d67c3844b5c2e777ced01` after it completes
 - [ ] Full-repository Pint cleanliness (CI checks changed PHP files, not every legacy file)
@@ -331,7 +331,7 @@ Latest successful application CI: [run 48927565351](https://github.com/mazensabr
 - [ ] Accessibility review with keyboard/screen reader
 - [ ] Load/concurrency testing against production-like MySQL and queue infrastructure
 
-The successful CI run verifies application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`. It does not establish MySQL/MariaDB engine coverage, real provider E2E, restore readiness or broad browser/accessibility acceptance.
+The successful CI run verifies application commit `0a1fb9f348e3eadc5d47a0e8709e5e536d5ff527`. It does not establish MySQL 8.x / InnoDB engine coverage, real provider E2E, restore readiness or broad browser/accessibility acceptance.
 
 ## Historical production-only gates — 2026-12-07 (superseded by the 2026-12-12 release)
 

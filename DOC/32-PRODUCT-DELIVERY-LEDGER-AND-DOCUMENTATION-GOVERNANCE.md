@@ -10,6 +10,8 @@ The transfer lifecycle uses one tenant-scoped transfer aggregate and immutable d
 
 **Production boundary:** this source is not deployed. Migration 2026_12_13_000004_create_inventory_stock_transfer_tables.php has not been executed in production; no transfer or inventory balance data has been changed. The supplier, purchase-order and warehouse migrations are prerequisites in the separately reviewed inventory rollout. Authenticated RTL/LTR, responsive, dark-mode and role-based visual acceptance remains open.
 
+**Database-engine direction:** upcoming database CI and release rehearsals target MySQL 8.x / InnoDB only. The historical Hostinger production checkpoint on 2026-12-12 recorded MariaDB 12.3.4; preserve that observation and re-check the live engine read-only before inventory rollout. phpMyAdmin is an administration interface, not a database engine.
+
 ### Inventory source roadmap status
 
 Supplier Master Data (DOC/38), Purchase Orders and Partial Receiving (DOC/39), Multiple Warehouses and Locations (DOC/40) and Inter-Warehouse Transfers (DOC/41) are implemented and CI verified on source. None of these inventory extension migrations/screens should be treated as production deployed until the production release and migration evidence is separately recorded in DOC/17.
@@ -31,7 +33,7 @@ Current boundaries:
 - **Not production verified:** authenticated workspace E2E after this release, real Kashier transactions/refunds, live catalog price publication, public self-serve paid checkout, WhatsApp Meta activation/production LLM, worker/scheduler cadence, backup restore, private-file restore and broad accessibility/browser/load acceptance.
 - **Operational re-check:** the 16 legacy `default` jobs were last observed on 2026-12-08; their current count/status is unknown until a fresh read-only check. Do not blindly retry or process them.
 - **Commercial boundary:** the global module pricing and industry catalog publication-history migrations are deployed, but production price approval/configuration and publication acceptance are not implied by schema presence.
-- **Source quality:** CI still lacks a dedicated MySQL/MariaDB service job and Composer security audit. Platform-wide mandatory 2FA remains a separate security-policy decision; current TOTP enrollment is not globally mandatory.
+- **Source quality:** CI still lacks a dedicated MySQL 8.x / InnoDB service job and Composer security audit. Platform-wide mandatory 2FA remains a separate security-policy decision; current TOTP enrollment is not globally mandatory.
 
 Older dated tables and snapshots below remain useful as history and must not be read as current state when they conflict with this checkpoint.
 
