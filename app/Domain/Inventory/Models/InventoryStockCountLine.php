@@ -6,6 +6,12 @@ use App\Domain\Tenant\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $product_id
+ * @property string $system_quantity
+ * @property string|null $counted_quantity
+ * @property string|null $variance_quantity
+ */
 class InventoryStockCountLine extends Model
 {
     use BelongsToTenant;

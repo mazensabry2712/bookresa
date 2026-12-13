@@ -65,7 +65,7 @@ final class CreateInventoryStockCount
                     'product_name_snapshot' => $product->name,
                     'sku_snapshot' => $product->sku,
                     'unit_snapshot' => $product->unit,
-                    'system_quantity' => $balances->get($product->getKey())?->stock_on_hand ?? '0.000',
+                    'system_quantity' => $balances->get($product->getKey())->stock_on_hand ?? '0.000',
                 ]);
             }
 

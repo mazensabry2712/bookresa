@@ -17,6 +17,7 @@ final class SubmitInventoryStockCount
                 throw ValidationException::withMessages(['count' => 'Only an open stock count can be submitted.']);
             }
 
+            /** @var \\Illuminate\\Support\\Collection<int, \\App\\Domain\\Inventory\\Models\\InventoryStockCountLine> $lines */
             $lines = $locked->lines()->lockForUpdate()->get();
             if ($lines->isEmpty() || $lines->contains(fn ($line): bool => $line->counted_quantity === null)) {
                 throw ValidationException::withMessages(['count' => 'Enter an actual quantity for every product before submitting the count.']);

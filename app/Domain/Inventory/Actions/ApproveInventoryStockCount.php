@@ -18,6 +18,7 @@ final class ApproveInventoryStockCount
                 throw ValidationException::withMessages(['count' => 'Only a submitted stock count can be approved.']);
             }
 
+            /** @var \\Illuminate\\Support\\Collection<int, \\App\\Domain\\Inventory\\Models\\InventoryStockCountLine> $lines */
             $lines = $locked->lines()->orderBy('product_id')->lockForUpdate()->get();
             InventoryProduct::query()->whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
             foreach ($lines as $line) {
