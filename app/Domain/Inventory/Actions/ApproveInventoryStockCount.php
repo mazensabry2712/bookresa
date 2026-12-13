@@ -7,6 +7,7 @@ use App\Domain\Inventory\Models\InventoryProduct;
 use App\Domain\Inventory\Models\InventoryStockCount;
 use App\Domain\Inventory\Models\InventoryStockCountLine;
 use App\Domain\Inventory\Models\InventoryWarehouseStock;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +21,7 @@ final class ApproveInventoryStockCount
                 throw ValidationException::withMessages(['count' => 'Only a submitted stock count can be approved.']);
             }
 
-            /** @var IlluminateDatabaseEloquentCollection<int, InventoryStockCountLine> $lines */
+            /** @var Collection<int, InventoryStockCountLine> $lines */
             $lines = $locked->lines()->orderBy('product_id')->lockForUpdate()->get();
             InventoryProduct::query()->whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
             foreach ($lines as $line) {
