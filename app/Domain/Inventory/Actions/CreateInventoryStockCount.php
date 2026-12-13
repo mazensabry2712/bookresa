@@ -32,6 +32,7 @@ final class CreateInventoryStockCount
             $products = InventoryProduct::query()
                 ->where('is_active', true)
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get(['id', 'name', 'sku', 'unit']);
 
             if ($products->isEmpty()) {
@@ -41,6 +42,8 @@ final class CreateInventoryStockCount
             $balances = InventoryWarehouseStock::query()
                 ->where('warehouse_id', $warehouse->getKey())
                 ->whereIn('product_id', $products->modelKeys())
+                ->orderBy('product_id')
+                ->lockForUpdate()
                 ->get()
                 ->keyBy('product_id');
 
