@@ -23,6 +23,7 @@ final class ApproveInventoryStockCount
 
             /** @var Collection<int, InventoryStockCountLine> $lines */
             $lines = $locked->lines()->orderBy('product_id')->lockForUpdate()->get();
+
             InventoryProduct::query()->whereIn('id', $lines->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
             foreach ($lines as $line) {
                 $current = InventoryWarehouseStock::query()
