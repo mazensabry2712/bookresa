@@ -119,9 +119,8 @@ test('a guest reopening an already linked booking claim can sign in and resume t
     $this->get(linkedCustomerPortalTestUrl($tenant, $booking))
         ->assertOk()
         ->assertSee(__('customer_portal.profile_already_linked_sign_in'))
-        ->assertSee(route('customer.portal.login'));
-
-    $this->assertSessionHas('customer_portal.pending_claim');
+        ->assertSee(route('customer.portal.login'))
+        ->assertSessionHas('customer_portal.pending_claim');
 
     $this->post(route('customer.portal.login.store'), [
         'email' => $account->email,
@@ -158,10 +157,10 @@ test('signing in with the wrong customer account does not transfer a linked prof
     ])->assertRedirect(route('customer.portal.claim.resume'));
 
     $this->get(route('customer.portal.claim.resume'))
-        ->assertRedirect(route('customer.portal.login'));
+        ->assertRedirect(route('customer.portal.login'))
+        ->assertSessionHas('customer_portal.pending_claim');
 
     $this->assertGuest('customer');
-    $this->assertSessionHas('customer_portal.pending_claim');
     $this->assertDatabaseHas('customer_account_customers', [
         'customer_account_id' => $ownerAccount->getKey(),
         'customer_id' => $customer->getKey(),
@@ -218,10 +217,10 @@ test('a different signed-in customer is offered a safe account switch for an alr
         ->assertSee(__('customer_portal.sign_out_and_switch'));
 
     $this->post(route('customer.portal.logout'))
-        ->assertRedirect(route('customer.portal.login'));
+        ->assertRedirect(route('customer.portal.login'))
+        ->assertSessionHas('customer_portal.pending_claim');
 
     $this->assertGuest('customer');
-    $this->assertSessionHas('customer_portal.pending_claim');
     $this->assertDatabaseHas('customer_account_customers', [
         'customer_account_id' => $ownerAccount->getKey(),
         'customer_id' => $customer->getKey(),
