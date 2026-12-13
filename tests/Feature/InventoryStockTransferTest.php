@@ -295,7 +295,6 @@ test('transfer creation rejects identical and cross-tenant warehouse selections'
     expect(app(CurrentTenant::class)->run($tenantA, fn () => InventoryStockTransfer::query()->count()))->toBe(0);
 });
 
-
 test('draft transfers can be cancelled without stock movement and dispatched transfers cannot be cancelled', function (): void {
     [$owner, $tenant] = inventoryTransferTestWorkspace('Transfer Cancellation Workspace');
     $product = inventoryTransferTestProduct($tenant, 'TRF-CANCEL-01');
